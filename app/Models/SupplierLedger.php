@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class SupplierLedger extends Model
+{
+    protected $guarded = [];
+
+    public function depot(): BelongsTo
+    {
+        return $this->belongsTo(Depot::class);
+    }
+
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    public function reference()
+    {
+        switch ($this->type) {
+            case 'purchase':
+                return $this->belongsTo(Purchase::class, 'reference_id');
+            case 'return':
+                return $this->belongsTo(PurchaseReturn::class, 'reference_id');
+            case 'payment':
+                return $this->belongsTo(SupplierPayment::class, 'reference_id');
+        }
+    }
+}
