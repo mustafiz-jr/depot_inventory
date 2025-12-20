@@ -23,7 +23,7 @@
                 :host {
                     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
                     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-                    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+                    --: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
                     --color-red-50: oklch(.971 .013 17.38);
                     --color-red-100: oklch(.936 .032 17.717);
                     --color-red-200: oklch(.885 .062 18.334);
@@ -382,9 +382,9 @@
                     --default-font-family: var(--font-sans);
                     --default-font-feature-settings: var(--font-sans--font-feature-settings);
                     --default-font-variation-settings: var(--font-sans--font-variation-settings);
-                    --default-mono-font-family: var(--font-mono);
-                    --default-mono-font-feature-settings: var(--font-mono--font-feature-settings);
-                    --default-mono-font-variation-settings: var(--font-mono--font-variation-settings)
+                    --default-mono-font-family: var(--);
+                    --default-mono-font-feature-settings: var(----font-feature-settings);
+                    --default-mono-font-variation-settings: var(----font-variation-settings)
                 }
             }
 
@@ -917,7 +917,7 @@
                     background-color: #fff2f2
                 }
 
-                .bg-white {
+                . {
                     background-color: var(--color-white)
                 }
 
@@ -1256,7 +1256,7 @@
                             border-color: var(--color-white)
                         }
 
-                        .dark\:hover\:bg-white:hover {
+                        .dark\:hover\::hover {
                             background-color: var(--color-white)
                         }
                     }
@@ -1549,14 +1549,14 @@
         class="flex items-center justify-center w-full transition-opacity opacity-100 duration-750 lg:grow starting:opacity-0">
         <main class="flex max-w-[335px] w-full flex-col-reverse lg:max-w-4xl lg:flex-row">
             <div
-                class="text-[13px] leading-[20px] flex-1 p-6 pb-12 lg:p-20 bg-white dark:bg-[#161615] dark:text-[#EDEDEC] shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d] rounded-bl-lg rounded-br-lg lg:rounded-tl-lg lg:rounded-br-none">
+                class="text-[13px] leading-[20px] flex-1 p-6 pb-12 lg:p-20  dark:bg-[#161615] dark:text-[#EDEDEC] shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d] rounded-bl-lg rounded-br-lg lg:rounded-tl-lg lg:rounded-br-none">
                 <h1 class="mb-1 font-medium">Let's get started</h1>
                 <p class="mb-2 text-[#706f6c] dark:text-[#A1A09A]">Laravel has an incredibly rich ecosystem. <br>We
                     suggest starting with the following.</p>
                 <ul class="flex flex-col mb-4 lg:mb-6">
                     <li
                         class="flex items-center gap-4 py-2 relative before:border-l before:border-[#e3e3e0] dark:before:border-[#3E3E3A] before:top-1/2 before:bottom-0 before:left-[0.4rem] before:absolute">
-                        <span class="relative py-1 bg-white dark:bg-[#161615]">
+                        <span class="relative py-1  dark:bg-[#161615]">
                             <span
                                 class="flex items-center justify-center rounded-full bg-[#FDFDFC] dark:bg-[#161615] shadow-[0px_0px_1px_0px_rgba(0,0,0,0.03),0px_1px_2px_0px_rgba(0,0,0,0.06)] w-3.5 h-3.5 border dark:border-[#3E3E3A] border-[#e3e3e0]">
                                 <span class="rounded-full bg-[#dbdbd7] dark:bg-[#3E3E3A] w-1.5 h-1.5"></span>
@@ -1577,7 +1577,7 @@
                     </li>
                     <li
                         class="flex items-center gap-4 py-2 relative before:border-l before:border-[#e3e3e0] dark:before:border-[#3E3E3A] before:bottom-1/2 before:top-0 before:left-[0.4rem] before:absolute">
-                        <span class="relative py-1 bg-white dark:bg-[#161615]">
+                        <span class="relative py-1  dark:bg-[#161615]">
                             <span
                                 class="flex items-center justify-center rounded-full bg-[#FDFDFC] dark:bg-[#161615] shadow-[0px_0px_1px_0px_rgba(0,0,0,0.03),0px_1px_2px_0px_rgba(0,0,0,0.06)] w-3.5 h-3.5 border dark:border-[#3E3E3A] border-[#e3e3e0]">
                                 <span class="rounded-full bg-[#dbdbd7] dark:bg-[#3E3E3A] w-1.5 h-1.5"></span>
@@ -1600,7 +1600,7 @@
                 <ul class="flex gap-3 text-sm leading-normal">
                     <li>
                         <a href="https://cloud.laravel.com" target="_blank"
-                            class="inline-block dark:bg-[#eeeeec] dark:border-[#eeeeec] dark:text-[#1C1C1A] dark:hover:bg-white dark:hover:border-white hover:bg-black hover:border-black px-5 py-1.5 bg-[#1b1b18] rounded-sm border border-black text-white text-sm leading-normal">
+                            class="inline-block dark:bg-[#eeeeec] dark:border-[#eeeeec] dark:text-[#1C1C1A] dark:hover: dark:hover:border-white hover:bg-black hover:border-black px-5 py-1.5 bg-[#1b1b18] rounded-sm border border-black text-white text-sm leading-normal">
                             Deploy now
                         </a>
                     </li>

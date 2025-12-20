@@ -13,11 +13,20 @@ return new class extends Migration
     {
         Schema::create('supplier_payments', function (Blueprint $table) {
             $table->id();
+
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
             $table->foreignId('supplier_id')->constrained('suppliers')->cascadeOnDelete();
-            $table->enum('payment_method', ['cash', 'bank', 'other'])->default('cash');
+
+            $table->enum('transaction_type', ['payment', 'adjustment'])->default('payment');
+
+            $table->date('payment_date');
+            $table->enum('payment_method', ['cash', 'bank', 'check', 'discount', 'other'])->default('cash');
             $table->string('reference_no')->nullable();
-            $table->decimal('amount', 10, 2)->default(0.00);
+            $table->decimal('amount', 12, 2)->default(0.00);
+
+            $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('approved_at')->nullable();
+
             $table->longText('note')->nullable();
             $table->timestamps();
         });
