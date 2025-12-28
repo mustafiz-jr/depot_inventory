@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import ReactDOM from "react-dom/client";
+import axios from "axios";
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate } from "react-router-dom";
 import {
     LogOut, Users2Icon, Users, ShoppingBag, Settings,
@@ -9,7 +10,6 @@ import {
 } from "lucide-react";
 
 // Components Import (Ensure paths are correct)
-import ProductList from "./components/product/ProductList";
 import UserList from "./components/user/UserList";
 import CustomerList from "./components/customer/CustomerList";
 import CustomerForm from "./components/customer/CustomerForm";
@@ -21,6 +21,30 @@ import RoleList from "./components/role/RoleList";
 import CustomerCollection from "./components/customer/CustomerCollection";
 import SupplierPayment from "./components/supplier/SupplierPayment";
 import LoanPayment from "./components/loan/LoanPayment";
+import LoanForm from "./components/loan/LoanForm";
+import ProductList from "./components/product/ProductList";
+import ProductForm from './components/product/ProductForm';
+
+// logout function
+const handleLogout = async () => {
+    try {
+        const response = await axios.post('/api/logout');
+        localStorage.clear();
+        if (response.data.status === 'success') {
+            window.location.href = "/login";
+        }
+    } catch (error) {
+        console.error("Logout failed", error);
+        window.location.href = "/login";
+    }
+};
+// logout
+
+const userName = localStorage.getItem("user_name");
+const userRole = localStorage.getItem("user_role");
+const userEmail = localStorage.getItem('user_email');
+const userRoleId = localStorage.getItem('role_id');
+const depotName = localStorage.getItem('depot_name');
 
 const sidebarGroups = [
     {
@@ -52,15 +76,15 @@ const sidebarGroups = [
             { id: 'supplier-list', name: 'Supplier List', icon: UserCheck, component: <SupplierList /> },
             { id: 'employee-portal', name: 'Employee Portal', icon: Users, component: <EmployeeList /> },
             { id: 'product-inventory', name: 'Product Inventory', icon: ShoppingBag, component: <ProductList /> },
-            { id: 'loan-tracking', name: 'Loan Tracking', icon: UserMinus, component: <LoanList /> },
+            { id: 'loan-list', name: 'Loan Tracking', icon: UserMinus, component: <LoanList /> },
         ]
     },
     {
         title: "Analytics",
         icon: BarChart3,
         items: [
-            { id: 'stock-report', name: 'Stock Report', icon: FileText, component: <p className="p-10 font-bold italic text-xs tracking-widest">Generating Stock Data...</p> },
-            { id: 'sales-purchase-analysis', name: 'Sales & Purchase', icon: FileText, component: <p className="p-10 font-bold italic text-xs tracking-widest">Compiling Transactional Logs...</p> },
+            { id: 'stock-report', name: 'Stock Report', icon: FileText, component: <p className="p-10  text-xs tracking-widest">Generating Stock Data...</p> },
+            { id: 'sales-purchase-analysis', name: 'Sales & Purchase', icon: FileText, component: <p className="p-10  text-xs tracking-widest">Compiling Transactional Logs...</p> },
         ]
     }
 ];
@@ -78,35 +102,36 @@ const App = () => {
 
     return (
         <div className="h-screen flex flex-col font-sans bg-[#F9FAFB] overflow-hidden text-slate-800 antialiased">
-            <header className="h-14 flex justify-between px-6 bg-[#07508f] text-white items-center shrink-0 z-50 border-b border-black/10 shadow-md">
-                <div className="flex items-center gap-6">
+            <header className="h-14 flex justify-between px-3 bg-[#07508f] text-white items-center shrink-0 z-50 border-b border-black/10 shadow-md">
+                <div className="flex items-center gap-3">
                     <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-1.5 hover:bg-white/20 rounded transition-colors active:scale-95">
                         {isSidebarOpen ? <MoveLeft size={20} strokeWidth={2.5} /> : <Menu size={20} strokeWidth={2.5} />}
                     </button>
                     <div className="flex items-center gap-4 border-l border-white/20 pl-6">
-                        <div className="flex flex-col">
-                            <span className="font-black text-sm tracking-[0.2em] leading-none">Admin</span>
-                            <span className="text-[9px] font-bold opacity-70 tracking-tighter">Enterprise</span>
-                        </div>
+                        <a href="/dashboard" title={depotName}>
+                            {depotName}
+                        </a>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-2">
                     <div className="md:flex items-center group">
                         <Languages size={14} className="text-white/60 group-hover:text-white transition-colors hidden md:block" />
-                        <select className="bg-transparent p-3 text-[11px] font-black tracking-widest text-white/90 focus:outline-none cursor-pointer appearance-none pr-4">
-                            <option className="text-slate-800 bg-white" value="bn">বাং</option>
+                        <select className="bg-transparent p-3 text-sm font-black tracking-widest text-white/90 focus:outline-none cursor-pointer appearance-none pr-4">
                             <option className="text-slate-800 bg-white" value="en">EN</option>
+                            <option className="text-slate-800 bg-white" value="bn">বাং</option>
                         </select>
                     </div>
 
                     <div className="flex items-center gap-2 group">
                         <div className="text-right hidden sm:block">
-                            <p className="text-[10px] font-black leading-none">Administrator</p>
-                            <p className="text-[8px] font-bold text-white/60 tracking-tighter">System Access</p>
+                            <p className="text-sm font-black leading-none">{userRole}</p>
+                            <p className="text-sm  text-white/60 tracking-tighter">{userEmail}</p>
                         </div>
                         <div className="w-8 h-8 bg-white/10 rounded-sm flex items-center justify-center border border-white/20">
-                            <Users size={16} strokeWidth={2.5} />
+                            <button onClick={handleLogout} title="Logout">
+                                <LogOut size={16} strokeWidth={2.5} />
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -115,20 +140,20 @@ const App = () => {
             <div className="flex flex-1 relative overflow-hidden">
                 <aside className={`bg-white transition-all duration-300 ease-in-out overflow-y-auto border-r border-[#F2EBD5] shadow-sm absolute inset-y-0 left-0 z-10 lg:relative lg:translate-x-0 ${isSidebarOpen ? "w-72" : "w-0 invisible"}`}>
                     <nav className="py-4">
-                        <Link to="/dashboard" className={`w-full flex items-center gap-4 font-bold px-6 py-4 text-xs transition-all border-e mb-2 ${currentPathId === 'dashboard' ? "text-[#1A2E40] bg-gray-200 font-black border-gray-400" : "text-[#1A2E40] border-transparent hover:bg-slate-50"}`}>
+                        <Link to="/dashboard" className={`w-full flex items-center gap-4  p-2 text-xs transition-all border-e mb-2 ${currentPathId === 'dashboard' ? "text-[#1A2E40] bg-gray-200 font-black border-gray-400" : "text-[#1A2E40] border-transparent hover:bg-slate-50"}`}>
                             <LayoutDashboard size={18} strokeWidth={2.5} />
                             <span className="tracking-[0.15em]">Dashboard</span>
                         </Link>
 
                         {sidebarGroups.map((group, idx) => (
                             <div key={idx} className="mb-2">
-                                <button onClick={() => toggleGroup(group.title)} className="w-full px-6 py-3 flex justify-between items-center text-[12px] font-black hover:bg-slate-50 transition-colors">
+                                <button onClick={() => toggleGroup(group.title)} className="w-full p-2 flex justify-between items-center text-sm font-black hover:bg-slate-50 transition-colors">
                                     <div className="flex items-center gap-2"><group.icon size={14} strokeWidth={3} /> {group.title}</div>
                                     <ChevronRight size={14} strokeWidth={3} className={`transition-transform duration-300 ${openGroups[group.title] ? "rotate-90" : ""}`} />
                                 </button>
                                 <div className={`overflow-hidden transition-all duration-300 bg-slate-50/50 ${openGroups[group.title] ? "max-h-[600px] opacity-100" : "max-h-0 opacity-0"}`}>
                                     {group.items.map((item) => (
-                                        <Link key={item.id} to={`/${item.id}`} className={`w-full flex items-center gap-4 px-10 py-3 text-[11px] transition-all border-e ${currentPathId === item.id ? "text-[#1A2E40] bg-gray-200 font-black border-gray-400" : "border-transparent hover:text-[#07508f] hover:bg-white hover:pl-11"}`}>
+                                        <Link key={item.id} to={`/${item.id}`} className={`w-full flex items-center gap-4 px-10 py-3 text-sm transition-all border-e ${currentPathId === item.id ? "text-[#1A2E40] bg-gray-200 font-black border-gray-400" : "border-transparent hover:text-[#07508f] hover:bg-white hover:pl-11"}`}>
                                             <item.icon size={15} strokeWidth={2.5} />
                                             <span className="tracking-wider">{item.name}</span>
                                         </Link>
@@ -140,22 +165,29 @@ const App = () => {
                 </aside>
 
                 <main className="flex-1 overflow-y-auto bg-slate-100/50 relative">
-                    <div className="p-8 min-h-full">
+                    <div className="p-4 min-h-full">
                         <Routes>
                             <Route path="/" element={<Navigate to="/dashboard" />} />
                             <Route path="/dashboard" element={<Dashboard />} />
+
                             {sidebarGroups.flatMap(group => group.items.map(item => (
                                 <Route key={item.id} path={`/${item.id}`} element={item.component} />
                             )))}
+
+                            <Route path="/loan-form" element={<LoanForm />} />
+                            <Route path="/loan-form/:id" element={<LoanForm />} />
+
                             <Route path="/add-customer" element={<CustomerForm />} />
                             <Route path="/edit-customer/:id" element={<CustomerForm />} />
-                            <Route path="*" element={<div className="p-12 border-2 border-dashed text-[#1A2E40] font-black text-xs tracking-widest uppercase text-center">Error 404: Module Not Initialized</div>} />
+                            <Route path="/products/create" element={<ProductForm />} />
+                            <Route path="/products/edit/:id" element={<ProductForm />} />
+                            <Route path="*" element={<div className="...">Error 404...</div>} />
                         </Routes>
                     </div>
                 </main>
             </div>
 
-            <footer className="h-10 shrink-0 flex items-center justify-between px-8 bg-gray-200 border-t border-[#F2EBD5] text-[9px] font-black tracking-[0.2em]">
+            <footer className="h-10 shrink-0 flex items-center justify-between px-4 bg-gray-200 border-t border-[#F2EBD5] text-sm font-black tracking-[0.2em]">
                 <span className="flex items-center gap-1.5 text-[#07508f]">
                     <div className="w-1.5 h-1.5 rounded-full bg-[#07508f] animate-pulse"></div> System Active
                 </span>

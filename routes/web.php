@@ -10,30 +10,30 @@ use Illuminate\Support\Facades\Auth;
 */
 
 
-Route::middleware('guest')->group(function () {
-    Route::get('/login', function () {
-        return view('login');
-    })->name('login');
+
+Route::get('/login', function () {
+    return view('login');
+})->name('login')->middleware('guest');
 
 
-    Route::fallback(function () {
-        return redirect()->route('login');
-    });
-});
 
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'check.dashboard'])->group(function () {
 
     Route::get('/{any?}', function () {
         $user = Auth::user();
-
-
         $allowedRoles = ['super-admin', 'admin', 'manager'];
+
 
         if (in_array($user->role, $allowedRoles)) {
             return view('dashboard');
         }
 
         return view('home');
-    })->where('any', '.*')->name('home');
+    })->where('any', '.*')->name('dashboard');
 });
+
+
+// Route::get('/{any?}', function () {
+//     return view('home');
+// });

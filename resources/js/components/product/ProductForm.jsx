@@ -1,166 +1,286 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Save, XCircle, Package, Hash, Tag, DollarSign, Layers, Truck, Building2, Info } from 'lucide-react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Database } from 'lucide-react';
+import axios from 'axios';
 
-const ProductForm = ({ onCancel, onSave, initialData }) => {
+const ProductForm = () => {
+    const { id } = useParams();
+    const navigate = useNavigate();
+
+    const storedDepotId = localStorage.getItem('depot_id');
+    const userRole = localStorage.getItem('user_role');
+
+    const [depots, setDepots] = useState([]);
+    const [suppliers, setSuppliers] = useState([]);
+    const [loading, setLoading] = useState(false);
+    const [selectedDepot, setSelectedDepot] = useState(storedDepotId || '');
+
     const [formData, setFormData] = useState({
-        depot_id: '',
+        depot_id: storedDepotId || '',
         supplier_id: '',
         name: '',
         code: '',
-        pack_quantity: 0,
-        stock_quantity: 0,
-        buy_price: 0,
-        sale_price: 0,
-        pack_unit_name: '',
-        stock_unit_name: ''
+        big_unit_name: 'Carton',
+        small_unit_name: 'Pcs',
+        big_unit_quantity: 1,
+        small_unit_quantity: 1,
+        big_unit_stock: 0,
+        small_unit_stock: 0,
+        buy_price_big_unit: 0,
+        buy_price_small_unit: 0,
+        sale_price_big_unit: 0,
+        sale_price_small_unit: 0,
     });
 
     useEffect(() => {
-        if (initialData) setFormData(initialData);
-    }, [initialData]);
+        if (userRole === 'super-admin') fetchDepots();
+        else fetchSuppliers(storedDepotId);
+        if (id) fetchProduct();
+    }, [id]);
+
+    const fetchDepots = async () => {
+        const res = await axios.get('/api/depots');
+        setDepots(res.data);
+    };
+
+    const fetchSuppliers = async (depotId) => {
+        const res = await axios.get(`/api/suppliers-list?depot_id=${depotId}`);
+        setSuppliers(res.data);
+    };
+
+    const fetchProduct = async () => {
+        const res = await axios.get(`/api/products/${id}`);
+        setFormData(res.data);
+        setSelectedDepot(res.data.depot_id);
+        fetchSuppliers(res.data.depot_id);
+    };
+
+    const handleDepotChange = (e) => {
+        const depotId = e.target.value;
+        setSelectedDepot(depotId);
+        setFormData(prev => ({ ...prev, depot_id: depotId, supplier_id: '' }));
+        fetchSuppliers(depotId);
+    };
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setFormData({ ...formData, [name]: value });
+        const val = parseFloat(value) || 0;
+
+        setFormData(prev => {
+            let data = { ...prev, [name]: value };
+            const pcsPerCarton = parseFloat(data.small_unit_quantity) || 1;
+
+            if (name === 'big_unit_stock') data.small_unit_stock = (val * pcsPerCarton).toFixed(2);
+            if (name === 'small_unit_stock') data.big_unit_stock = (val / pcsPerCarton).toFixed(2);
+
+            if (name === 'buy_price_big_unit') data.buy_price_small_unit = (val / pcsPerCarton).toFixed(2);
+            if (name === 'buy_price_small_unit') data.buy_price_big_unit = (val * pcsPerCarton).toFixed(2);
+
+            if (name === 'sale_price_big_unit') data.sale_price_small_unit = (val / pcsPerCarton).toFixed(2);
+            if (name === 'sale_price_small_unit') data.sale_price_big_unit = (val * pcsPerCarton).toFixed(2);
+
+            return data;
+        });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        onSave(formData);
+        setLoading(true);
+        try {
+            const url = id ? `/api/product-update/${id}` : `/api/product-store`;
+            await axios.post(url, formData);
+            navigate('/product-inventory');
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-8  text-slate-800">
-            <div className=" mx-auto space-y-8">
+        <div className="p-6 bg-gray-50 min-h-screen flex justify-center">
+            <div className="w-full ">
+                <button onClick={() => navigate(-1)} className="text-sm text-blue-700 mb-6 flex items-center gap-1">
+                    <ArrowLeft size={16} /> Back to Product List
+                </button>
 
-                {/* Navigation and Title */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <button
-                        onClick={onCancel}
-                        className="flex items-center gap-2  hover:text-[#07508f] font-bold text-sm transition-colors group"
-                    >
-                        <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
-                        Back to inventory
-                    </button>
-                    <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight text-right">
-                        {initialData ? 'Edit product details' : 'Add new product to master inventory'}
-                    </h2>
-                </div>
+                <form onSubmit={handleSubmit} className="bg-white p-6 border rounded-md shadow space-y-6">
+                    <h3 className="text-lg font-semibold text-gray-700 border-b pb-2 flex items-center gap-2">
+                        <Database size={20} /> Product Information
+                    </h3>
 
-                {/* Form Body */}
-                <div className="bg-white border border-[#E9ECEF] rounded-sm shadow-sm overflow-hidden">
-                    <form onSubmit={handleSubmit} className="p-8 space-y-10">
+                    {/* ---------------- DEPOT & SUPPLIER ---------------- */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {userRole === 'super-admin' && (
+                            <div className="flex flex-col">
+                                <label htmlFor="depot" className="mb-1 text-sm text-gray-600">Select Depot</label>
+                                <select
+                                    id="depot"
+                                    value={selectedDepot}
+                                    onChange={handleDepotChange}
+                                    className="input focus:ring-1 focus:ring-blue-400 border-gray-300 rounded-md p-2"
+                                >
+                                    <option value="">Select Depot</option>
+                                    {depots.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                </select>
+                            </div>
+                        )}
 
-                        {/* Section 1: Master Identification */}
-                        <section className="space-y-6">
-                            <div className="flex items-center gap-2 border-b  pb-2">
-                                <Package size={18} className="text-[#07508f]" />
-                                <h3 className="text-sm font-bold text-slate-900  tracking-wider">Master identification</h3>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                <div className="space-y-2">
-                                    <label className="text-sm flex items-center gap-2">Product name *</label>
-                                    <input name="name" required value={formData.name} onChange={handleChange}
-                                        className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] focus:bg-white text-sm"
-                                        placeholder="e.g. Basmati Rice 5kg" />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-sm flex items-center gap-2">Product code (SKU) *</label>
-                                    <div className="relative">
-                                        <Hash size={14} className="absolute left-3 top-1/2 -translate-y-1/2 " />
-                                        <input name="code" required value={formData.code} onChange={handleChange}
-                                            className="w-full pl-9 pr-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] focus:bg-white text-sm "
-                                            placeholder="SKU-000" />
-                                    </div>
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-sm flex items-center gap-2">Depot assignment *</label>
-                                    <div className="relative">
-                                        <Building2 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 " />
-                                        <input name="depot_id" type="text" required value={formData.depot_id} onChange={handleChange}
-                                            className="w-full pl-9 pr-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] focus:bg-white text-sm" />
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
-                        {/* Section 2: Logistics & Unit Configuration */}
-                        <section className="space-y-6">
-                            <div className="flex items-center gap-2 border-b  pb-2">
-                                <Layers size={18} className="text-[#07508f]" />
-                                <h3 className="text-sm font-bold text-slate-900  tracking-wider">Logistics & unit configuration</h3>
-                            </div>
-                            <div className="bg-[#FBFBFB] p-6 rounded-sm border border-[#E9ECEF] grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                                <div className="space-y-2">
-                                    <label className="text-[11px] font-bold   tracking-tight">Pack unit name</label>
-                                    <input name="pack_unit_name" value={formData.pack_unit_name} onChange={handleChange}
-                                        className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none bg-white text-sm" placeholder="e.g. Carton / Bag" />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[11px] font-bold   tracking-tight">Quantity per pack</label>
-                                    <input name="pack_quantity" type="text" step="0.01" value={formData.pack_quantity} onChange={handleChange}
-                                        className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none bg-white text-sm font-bold text-[#07508f]" />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[11px] font-bold   tracking-tight">Base stock unit *</label>
-                                    <input name="stock_unit_name" required value={formData.stock_unit_name} onChange={handleChange}
-                                        className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none bg-white text-sm" placeholder="e.g. Kg / Pcs" />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[11px] font-bold   tracking-tight">Opening stock qty</label>
-                                    <input name="stock_quantity" type="text" step="0.01" value={formData.stock_quantity} onChange={handleChange}
-                                        className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none bg-white text-sm font-bold" />
-                                </div>
-                            </div>
-                        </section>
-
-                        {/* Section 3: Financial Procurement Details */}
-                        <section className="space-y-6">
-                            <div className="flex items-center gap-2 border-b  pb-2">
-                                <DollarSign size={18} className="text-[#07508f]" />
-                                <h3 className="text-sm font-bold text-slate-900  tracking-wider">Financial procurement</h3>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                <div className="space-y-2">
-                                    <label className="text-sm flex items-center gap-2">Primary supplier id *</label>
-                                    <div className="relative">
-                                        <Truck size={14} className="absolute left-3 top-1/2 -translate-y-1/2 " />
-                                        <input name="supplier_id" type="text" required value={formData.supplier_id} onChange={handleChange}
-                                            className="w-full pl-9 pr-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] focus:bg-white text-sm" />
-                                    </div>
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-sm flex items-center gap-2">Buying price per unit (BDT) *</label>
-                                    <input name="buy_price" type="text" step="0.01" required value={formData.buy_price} onChange={handleChange}
-                                        className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] focus:bg-white text-sm font-bold text-slate-900" />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-sm flex items-center gap-2">Selling price per unit (BDT) *</label>
-                                    <input name="sale_price" type="text" step="0.01" required value={formData.sale_price} onChange={handleChange}
-                                        className="w-full px-4 py-3 border-2 border-[#07508f]/20 bg-white rounded-sm outline-none focus:border-[#07508f] text-sm font-bold text-[#07508f]" />
-                                </div>
-                            </div>
-                        </section>
-
-                        {/* Form Actions */}
-                        <div className="flex flex-col sm:flex-row gap-4 pt-8 border-t ">
-                            <button type="button" onClick={onCancel} className="flex-1 flex items-center justify-center gap-2 px-6 py-3 border border-[#E9ECEF]  rounded-sm hover:bg-slate-50 font-bold text-sm transition-all">
-                                <XCircle size={18} /> Discard entry
-                            </button>
-                            <button type="submit" className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#015c7d] font-bold text-sm shadow-sm transition-all">
-                                <Save size={18} /> {initialData ? 'Update master record' : 'Register product to inventory'}
-                            </button>
+                        <div className="flex flex-col">
+                            <label htmlFor="supplier" className="mb-1 text-sm text-gray-600">Supplier</label>
+                            <select
+                                id="supplier"
+                                name="supplier_id"
+                                value={formData.supplier_id}
+                                onChange={handleChange}
+                                className="input focus:ring-1 focus:ring-blue-400 border-gray-300 rounded-md p-2"
+                            >
+                                <option value="">Select Supplier</option>
+                                {suppliers.map(s => <option key={s.id} value={s.id}>{s.company_name}</option>)}
+                            </select>
                         </div>
-                    </form>
-                </div>
+                    </div>
 
-                {/* Data Integrity Notice */}
-                <div className="flex items-start gap-3 bg-slate-100 p-4 rounded-sm border-l-4 ">
-                    <Info size={18} className=" mt-0.5" />
-                    <p className="text-xs  leading-relaxed">
-                        <strong>Inventory Data Integrity:</strong> Ensure that the base stock unit (e.g., Kg) matches the buying and selling price calculations. Discrepancies here will impact procurement reports and depot stock reconciliations.
-                    </p>
-                </div>
+                    {/* ---------------- PRODUCT NAME & CODE ---------------- */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Product Name</label>
+                            <input
+                                type="text"
+                                name="name"
+                                value={formData.name}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Product Code</label>
+                            <input
+                                type="text"
+                                name="code"
+                                value={formData.code}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                    </div>
+
+                    {/* ---------------- UNIT NAMES ---------------- */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Big Unit Name</label>
+                            <input
+                                name="big_unit_name"
+                                value={formData.big_unit_name}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Small Unit Name</label>
+                            <input
+                                name="small_unit_name"
+                                value={formData.small_unit_name}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                    </div>
+
+                    {/* ---------------- QUANTITIES ---------------- */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Big Unit Quantity</label>
+                            <input type="number" value={formData.big_unit_quantity} readOnly className="input bg-gray-100 border-gray-300 rounded-md p-2" />
+                        </div>
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Small Unit Quantity</label>
+                            <input
+                                type="number"
+                                name="small_unit_quantity"
+                                value={formData.small_unit_quantity}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                    </div>
+
+                    {/* ---------------- PRICES ---------------- */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Buy Price ({formData.big_unit_name})</label>
+                            <input
+                                type="number"
+                                name="buy_price_big_unit"
+                                value={formData.buy_price_big_unit}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Buy Price ({formData.small_unit_name})</label>
+                            <input
+                                type="number"
+                                name="buy_price_small_unit"
+                                value={formData.buy_price_small_unit}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Sale Price ({formData.big_unit_name})</label>
+                            <input
+                                type="number"
+                                name="sale_price_big_unit"
+                                value={formData.sale_price_big_unit}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Sale Price ({formData.small_unit_name})</label>
+                            <input
+                                type="number"
+                                name="sale_price_small_unit"
+                                value={formData.sale_price_small_unit}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                    </div>
+
+                    {/* ---------------- STOCK ---------------- */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Stock (Big Unit)</label>
+                            <input
+                                type="number"
+                                name="big_unit_stock"
+                                value={formData.big_unit_stock}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                        <div className="flex flex-col">
+                            <label className="mb-1 text-sm text-gray-600">Stock (Small Unit)</label>
+                            <input
+                                type="number"
+                                name="small_unit_stock"
+                                value={formData.small_unit_stock}
+                                onChange={handleChange}
+                                className="input border-gray-300 rounded-md p-2 focus:ring-1 focus:ring-blue-400"
+                            />
+                        </div>
+                    </div>
+
+                    <button
+                        disabled={loading}
+                        className="w-full bg-blue-700 hover:bg-blue-800 text-white py-3 text-sm font-semibold rounded"
+                    >
+                        {loading ? 'Processing...' : 'Save Product'}
+                    </button>
+                </form>
             </div>
         </div>
     );

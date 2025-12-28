@@ -1,174 +1,188 @@
-import React, { useState } from 'react';
-import { Edit, Trash2, Plus, Search, DollarSign, Calendar, Building2, TrendingUp, Download, PieChart } from 'lucide-react';
-import LoanForm from './LoanForm';
+import React, { useState, useEffect } from 'react';
+import { Trash2, Plus, Search, Building2, Filter, Edit3 } from 'lucide-react';
+import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 
 const LoanList = () => {
-    const [isCreating, setIsCreating] = useState(false);
-    const [editingLoan, setEditingLoan] = useState(null);
+    const navigate = useNavigate();
+    const [loans, setLoans] = useState([]);
+    const [depots, setDepots] = useState([]);
+    const [loading, setLoading] = useState(true);
+
     const [searchTerm, setSearchTerm] = useState("");
+    const [selectedDepot, setSelectedDepot] = useState("all");
+    const [selectedStatus, setSelectedStatus] = useState("all");
 
-    const [loans, setLoans] = useState([
-        {
-            id: 1,
-            lender_name: "City Bank Ltd",
-            lender_email: "loans@citybank.com",
-            loan_amount: "500000.00",
-            monthly_interest_percent: "1.5",
-            yearly_interest_percent: "18.00",
-            total_interest_amount: "90000.00",
-            loan_period_months: 12,
-            payment_date: "2024-01-20",
-            depot_id: 101,
-            note: "Capital investment loan"
-        }
-    ]);
+    const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
+    const isSuperAdmin = userRole === 'super-admin' || localStorage.getItem("role_id") === "1";
+    const userName = localStorage.getItem("user_name");
+    const userEmail = localStorage.getItem('user_email');
+    const userRoleId = localStorage.getItem('role_id');
+    const depotName = localStorage.getItem('depot_name');
+    useEffect(() => {
+        fetchLoans();
+        if (isSuperAdmin) fetchDepots();
+    }, [isSuperAdmin]);
 
-    const handleDelete = (id) => {
-        if (window.confirm("CRITICAL ACTION: Confirm permanent deletion of this loan record? This will affect liability reports.")) {
-            setLoans(loans.filter(l => l.id !== id));
+    const fetchLoans = async () => {
+        try {
+            setLoading(true);
+            const response = await axios.get('/api/loan-list');
+            setLoans(Array.isArray(response.data) ? response.data : []);
+        } catch (error) {
+            console.error("Fetch error:", error);
+        } finally {
+            setLoading(false);
         }
     };
 
-    if (isCreating || editingLoan) {
-        return <LoanForm onCancel={() => { setIsCreating(false); setEditingLoan(null); }} onSave={() => { }} initialData={editingLoan} />;
-    }
+    const fetchDepots = async () => {
+        try {
+            const response = await axios.get('/api/depots-list');
+            setDepots(response.data);
+        } catch (error) {
+            console.error("Depot fetch error:", error);
+        }
+    };
+
+    const handleDelete = async (id) => {
+        if (window.confirm("Are you sure you want to delete this loan record permanently?")) {
+            try {
+                const response = await axios.delete(`/api/loan-delete/${id}`);
+                if (response.status === 200) {
+                    setLoans(loans.filter(loan => loan.id !== id));
+                    alert("Record deleted successfully.");
+                }
+            } catch (error) {
+                alert("Failed to delete.");
+            }
+        }
+    };
+
+    const filteredLoans = loans.filter((loan) => {
+        const matchesSearch =
+            loan.lender_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            loan.loan_reference_no?.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesDepot = selectedDepot === "all" || String(loan.depot_id) === String(selectedDepot);
+        const matchesStatus = selectedStatus === "all" || loan.loan_status === selectedStatus;
+        return matchesSearch && matchesDepot && matchesStatus;
+    });
+
+    // if (loading) return <div className="p-10 text-center text-[#07508f]">Loading Financial Records...</div>;
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-8  text-slate-800">
-            <div className=" mx-auto space-y-8">
+        <div className="bg-[#F8F9FA] h-screen overflow-hidden flex flex-col p-3">
+            <div className="max-w-7xl mx-auto w-full flex flex-col h-full space-y-3">
 
-                {/* Header Section */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                    <div>
-                        <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">Financial liabilities & loans</h2>
-                        <p className="text-sm  mt-1">Managing capital debt and interest schedules for {loans.length} active facilities</p>
-                    </div>
-                    <div className="flex gap-3">
-                        <button className="flex items-center justify-center gap-2 border border-[#E9ECEF] bg-white  px-4 py-2.5 rounded-sm font-bold text-sm hover:bg-slate-50 transition-colors">
-                            <Download size={18} /> Schedule export
-                        </button>
-                        <button onClick={() => setIsCreating(true)} className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#015c7d] text-white px-6 py-2.5 rounded-sm font-black text-sm  tracking-widest transition-all shadow">
-                            <Plus size={18} /> Record new loan
-                        </button>
-                    </div>
-                </div>
+                {/* --- Sticky Header & Controls --- */}
+                <div className="sticky top-0 z-10 flex flex-col md:flex-row justify-between items-end gap-4 bg-white p-3 border rounded-sm shadow-sm">
+                    <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                            <input
+                                type="text"
+                                placeholder="Search Reference/Lender..."
+                                className="w-full pl-10 pr-4 py-2 border rounded-sm text-sm focus:border-[#07508f] outline-none"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
+                        </div>
 
-                {/* Summary Metrics */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="bg-white border border-[#E9ECEF] p-5 rounded-sm flex items-center gap-4 shadow-sm">
-                        <div className="p-3 bg-slate-50 text-[#07508f]"><DollarSign size={24} /></div>
-                        <div>
-                            <p className="text-[10px] font-bold   tracking-widest">Total principal</p>
-                            <p className="text-xl font-black text-slate-900">৳{loans.reduce((acc, curr) => acc + parseFloat(curr.loan_amount), 0).toLocaleString()}</p>
+                        {isSuperAdmin ? (
+                            <div className="relative">
+                                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                                <select
+                                    className="w-full pl-10 pr-4 py-2 border rounded-sm text-sm bg-white outline-none"
+                                    value={selectedDepot}
+                                    onChange={(e) => setSelectedDepot(e.target.value)}
+                                >
+                                    <option value="all">All Depots</option>
+                                    {depots.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                </select>
+                            </div>
+                        ) : (
+                            <div className="flex items-center px-4 py-2 bg-slate-50 border text-slate-500 text-sm rounded-sm">
+                                <Building2 size={16} className="mr-2" /> Your Depot View
+                            </div>
+                        )}
+
+                        <div className="relative">
+                            <Filter className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                            <select
+                                className="w-full pl-10 pr-4 py-2 border rounded-sm text-sm bg-white outline-none"
+                                value={selectedStatus}
+                                onChange={(e) => setSelectedStatus(e.target.value)}
+                            >
+                                <option value="all">All Status</option>
+                                <option value="running">Running</option>
+                                <option value="completed">Completed</option>
+                            </select>
                         </div>
                     </div>
-                    <div className="bg-white border border-[#E9ECEF] p-5 rounded-sm flex items-center gap-4 shadow-sm">
-                        <div className="p-3 bg-slate-50 text-blue-600"><TrendingUp size={24} /></div>
-                        <div>
-                            <p className="text-[10px] font-bold   tracking-widest">Total projected interest</p>
-                            <p className="text-xl font-black text-slate-900">৳{loans.reduce((acc, curr) => acc + parseFloat(curr.total_interest_amount), 0).toLocaleString()}</p>
-                        </div>
-                    </div>
-                    <div className="bg-white border border-[#E9ECEF] p-5 rounded-sm flex items-center gap-4 shadow-sm">
-                        <div className="p-3 bg-slate-50 text-[#1A2E40]"><PieChart size={24} /></div>
-                        <div>
-                            <p className="text-[10px] font-bold   tracking-widest">Avg. annual rate</p>
-                            <p className="text-xl font-black text-slate-900">18.00%</p>
-                        </div>
-                    </div>
+
+                    <button
+                        onClick={() => navigate('/loan-form')}
+                        className="bg-[#07508f] text-white px-4 py-2 rounded-sm text-xs  hover:bg-[#053d6d] transition-all whitespace-nowrap"
+                    >
+                        + ADD LOAN
+                    </button>
                 </div>
 
-                {/* Filter & Search */}
-                <div className="bg-white border border-[#E9ECEF] p-4 rounded-sm flex items-center gap-4 shadow-sm">
-                    <Search className="" size={18} />
-                    <input
-                        type="text"
-                        placeholder="Search by bank or lender name..."
-                        className="w-full outline-none text-sm  bg-transparent"
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                </div>
-
-                {/* Loan Table */}
-                <div className="bg-white border border-[#E9ECEF] rounded-sm overflow-hidden shadow-sm">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead>
-                                <tr className="bg-[#FBFBFB] border-b border-[#E9ECEF]">
-                                    <th className="px-6 py-4 text-xs font-bold   tracking-wider">Lender identity</th>
-                                    <th className="px-6 py-4 text-xs font-bold   tracking-wider">Principal amount</th>
-                                    <th className="px-6 py-4 text-xs font-bold   tracking-wider">Rate structure</th>
-                                    <th className="px-6 py-4 text-xs font-bold   tracking-wider">Maturity & timeline</th>
-                                    <th className="px-6 py-4 text-xs font-bold   tracking-wider text-right">Actions</th>
+                {/* --- Scrollable Table Section --- */}
+                <div className="bg-white border rounded-sm overflow-hidden shadow-sm flex-1 flex flex-col">
+                    <div className="overflow-y-auto flex-1">
+                        <table className="w-full text-left border-collapse min-w-[800px]">
+                            {/* Sticky Table Header */}
+                            <thead className="bg-slate-50 border-b sticky top-0 z-20 shadow-sm">
+                                <tr>
+                                    <th className="p-2 text-xs font-black text-slate-500 ">SL</th>
+                                    <th className="p-2 text-xs font-black text-slate-500 ">Ref No</th>
+                                    <th className="p-2 text-xs font-black text-slate-500 ">Lender</th>
+                                    <th className="p-2 text-xs font-black text-slate-500 ">Depot</th>
+                                    <th className="p-2 text-xs font-black text-slate-500 ">Amount</th>
+                                    <th className="p-2 text-xs font-black text-slate-500 ">Status</th>
+                                    <th className="p-2 text-xs font-black text-slate-500  text-right">Action</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-50">
-                                {loans
-                                    .filter(l => l.lender_name.toLowerCase().includes(searchTerm.toLowerCase()))
-                                    .map((loan) => (
-                                        <tr key={loan.id} className="hover:bg-slate-50/50 transition-colors group">
-                                            <td className="px-6 py-5">
-                                                <div className="font-bold text-slate-900 text-sm">{loan.lender_name}</div>
-                                                <div className="flex items-center gap-2 mt-1">
-                                                    <span className="text-[10px] font-bold bg-slate-100  px-1.5 py-0.5 rounded-sm  tracking-tighter">
-                                                        Depot {loan.depot_id}
-                                                    </span>
-                                                    <span className="text-xs  truncate">{loan.lender_email}</span>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5">
-                                                <div className="font-black text-[#07508f] text-base">৳{parseFloat(loan.loan_amount).toLocaleString()}</div>
-                                                <div className="text-[10px]  font-bold  tracking-tight mt-0.5">Capital principal</div>
-                                            </td>
-                                            <td className="px-6 py-5">
-                                                <div className="flex flex-col gap-1">
-                                                    <div className="flex items-center gap-2 text-xs font-bold ">
-                                                        <span className="w-4 ">M:</span> {loan.monthly_interest_percent}%
-                                                    </div>
-                                                    <div className="flex items-center gap-2 text-xs font-bold text-[#1A2E40]">
-                                                        <span className="w-4 ">Y:</span> {loan.yearly_interest_percent}%
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5">
-                                                <div className="flex items-center gap-2 font-bold  text-sm">
-                                                    <Calendar size={14} className="" />
-                                                    {new Date(loan.payment_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                                                </div>
-                                                <div className="text-[11px]  mt-1 italic">
-                                                    Term duration: {loan.loan_period_months} months
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5 text-right">
-                                                <div className="flex justify-end items-center gap-4">
-                                                    <button
-                                                        onClick={() => setEditingLoan(loan)}
-                                                        className="text-xs font-bold text-[#07508f] hover:underline underline-offset-4"
-                                                    >
-                                                        Review
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleDelete(loan.id)}
-                                                        className="p-2  hover:text-[#1A2E40] transition-colors"
-                                                    >
-                                                        <Trash2 size={18} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
+                            <tbody className="divide-y divide-slate-100">
+                                {filteredLoans.length > 0 ? filteredLoans.map((loan, index) => (
+                                    <tr key={loan.id} className="hover:bg-slate-50 transition-colors">
+                                        <td className="p-2 text-xs font-medium text-slate-400">{index + 1}</td>
+                                        <td className="p-2 text-xs  text-[#07508f]">{loan.loan_reference_no}</td>
+                                        <td className="p-2">
+                                            <div className="text-sm  text-slate-800">{loan.lender_name}</div>
+                                            <div className="text-sm text-slate-400">{loan.lender_email}</div>
+                                        </td>
+                                        <td className="p-2">
+                                            <span className="text-sm  px-2 py-1 bg-blue-50 text-blue-700 rounded-sm border border-blue-100">
+                                                {loan.depot?.name || 'Unknown'}
+                                            </span>
+                                        </td>
+                                        <td className="p-2 text-sm font-black text-slate-900">
+                                            ৳{parseFloat(loan.principal_amount).toLocaleString()}
+                                        </td>
+                                        <td className="p-2">
+                                            <span className={`px-2 py-1 text-sm font-black  rounded-sm border ${loan.loan_status === 'running'
+                                                ? 'bg-green-50 text-green-600 border-green-100'
+                                                : 'bg-blue-50 text-blue-600 border-blue-100'
+                                                }`}>
+                                                {loan.loan_status}
+                                            </span>
+                                        </td>
+                                        <td className="p-2 text-right">
+                                            <div className="flex justify-end gap-3">
+                                                <button onClick={() => navigate(`/loan-form/${loan.id}`)} className="text-slate-400 hover:text-[#07508f] transition-colors"><Edit3 size={16} /></button>
+                                                <button onClick={() => handleDelete(loan.id)} className="text-slate-400 hover:text-red-600 transition-colors"><Trash2 size={16} /></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                )) : (
+                                    <tr>
+                                        <td colSpan="7" className="px-3 py-20 text-center text-slate-400 ">No records found.</td>
+                                    </tr>
+                                )}
                             </tbody>
                         </table>
-                    </div>
-                </div>
-
-                <div className="bg-blue-50/50 border border-blue-100 p-4 flex items-start gap-3 rounded-sm">
-                    <TrendingUp size={18} className="text-blue-500 mt-0.5" />
-                    <div>
-                        <p className="text-xs font-bold text-blue-900">Amortization warning</p>
-                        <p className="text-[11px] text-blue-700/80 leading-relaxed mt-0.5">
-                            Interest calculations shown are static projections. Actual monthly repayments may vary based on bank-specific compounding rules or fluctuating base rates.
-                        </p>
                     </div>
                 </div>
             </div>

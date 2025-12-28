@@ -6,7 +6,11 @@ const RoleList = () => {
     const [view, setView] = useState('list'); // 'list' or 'form'
     const [editingRole, setEditingRole] = useState(null);
     const [searchTerm, setSearchTerm] = useState("");
-
+    const userName = localStorage.getItem("user_name");
+    const userRole = localStorage.getItem("user_role");
+    const userEmail = localStorage.getItem('user_email');
+    const userRoleId = localStorage.getItem('role_id');
+    const depotName = localStorage.getItem('depot_name');
     const [roles, setRoles] = useState([
         { id: 1, name: "Super admin", slug: "super-admin", description: "Full access to all system modules and global configuration settings.", is_active: true },
         { id: 2, name: "Inventory manager", slug: "inventory-manager", description: "General management of users, stock levels, and procurement reports.", is_active: true },
@@ -31,10 +35,10 @@ const RoleList = () => {
 
     if (view === 'form') {
         return (
-            <div className="space-y-6">
+            <div className="space-y-3">
                 <button
                     onClick={() => { setView('list'); setEditingRole(null); }}
-                    className="flex items-center gap-2  hover:text-[#07508f] text-[10px] font-black  tracking-[0.2em] transition-all"
+                    className="flex items-center gap-2  hover:text-[#07508f] text-sm font-black  tracking-[0.2em] transition-all"
                 >
                     <ArrowLeft size={14} strokeWidth={3} /> Return to Security Ledger
                 </button>
@@ -48,18 +52,18 @@ const RoleList = () => {
     }
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-8  text-slate-800">
-            <div className="mx-auto space-y-8">
+        <div className="bg-[#F8F9FA] min-h-screen p-4  text-slate-800">
+            <div className="mx-auto space-y-4">
 
                 {/* Header */}
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                     <div>
-                        <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight ">System access roles</h2>
-                        <p className="text-sm  mt-1  text-[10px] font-bold tracking-widest">Defined {roles.length} administrative permission levels</p>
+                        <h2 className="text-2xl font- text-slate-900 tracking-tight ">System access roles</h2>
+                        <p className="text-sm  mt-1  text-sm  tracking-widest">Defined {roles.length} administrative permission levels</p>
                     </div>
                     <button
                         onClick={() => { setEditingRole(null); setView('form'); }}
-                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#015c7d] text-white px-6 py-2.5 rounded-sm font-black text-sm  tracking-widest transition-all shadow"
+                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#015c7d] text-white px-3 py-2.5 rounded-sm font-black text-sm  tracking-widest transition-all shadow"
                     >
                         <Plus size={18} strokeWidth={3} /> Add new role
                     </button>
@@ -71,7 +75,7 @@ const RoleList = () => {
                     <input
                         type="text"
                         placeholder="SEARCH ROLES BY NAME OR IDENTIFIER..."
-                        className="w-full outline-none text-[11px] font-black  bg-transparent  tracking-widest placeholder:"
+                        className="w-full outline-none text-sm font-black  bg-transparent  tracking-widest placeholder:"
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </div>
@@ -82,10 +86,10 @@ const RoleList = () => {
                         <table className="w-full text-left border-collapse">
                             <thead>
                                 <tr className="bg-[#FBFBFB] border-b border-[#E9ECEF]">
-                                    <th className="px-6 py-4 text-[10px] font-black tracking-widest">Role and identifier</th>
-                                    <th className="px-6 py-4 text-[10px] font-black tracking-widest">Scope description</th>
-                                    <th className="px-6 py-4 text-[10px] font-black tracking-widest">Status</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-[#07508f]  tracking-widest text-right">Actions</th>
+                                    <th className="p-2 text-sm font-black tracking-widest">Role and identifier</th>
+                                    <th className="p-2 text-sm font-black tracking-widest">Scope description</th>
+                                    <th className="p-2 text-sm font-black tracking-widest">Status</th>
+                                    <th className="p-2 text-sm font-black text-[#07508f]  tracking-widest text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
@@ -93,40 +97,40 @@ const RoleList = () => {
                                     .filter(r => r.name.toLowerCase().includes(searchTerm.toLowerCase()))
                                     .map((role) => (
                                         <tr key={role.id} className="hover:bg-slate-50/50 transition-colors group">
-                                            <td className="px-6 py-5">
+                                            <td className="px-3 py-5">
                                                 <div className="flex items-center gap-4">
                                                     <div className={`w-10 h-10 flex items-center justify-center rounded-sm border ${role.slug === 'super-admin' ? 'bg-[#1A2E40]/5 border-[#1A2E40]/20 text-[#1A2E40]' : 'bg-slate-50  text-[#07508f]'}`}>
                                                         <Settings size={20} />
                                                     </div>
                                                     <div>
                                                         <div className="font-black text-slate-900 text-xs  tracking-tight">{role.name}</div>
-                                                        <div className="flex items-center gap-1.5 text-[9px]  font-bold mt-0.5  tracking-widest">
+                                                        <div className="flex items-center gap-1.5 text-sm   mt-0.5  tracking-widest">
                                                             <Key size={10} /> {role.slug}
                                                         </div>
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-5">
-                                                <p className="text-[11px] font-bold  max-w-md leading-relaxed  tracking-tighter">
+                                            <td className="px-3 py-5">
+                                                <p className="text-sm   max-w-md leading-relaxed  tracking-tighter">
                                                     {role.description || 'No scope description provided for this role.'}
                                                 </p>
                                             </td>
-                                            <td className="px-6 py-5">
+                                            <td className="px-3 py-5">
                                                 {role.is_active ? (
-                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#07508f]/10 text-[#07508f] rounded-sm text-[9px] font-black  tracking-widest border border-[#07508f]/20">
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#07508f]/10 text-[#07508f] rounded-sm text-sm font-black  tracking-widest border border-[#07508f]/20">
                                                         <ShieldCheck size={12} strokeWidth={3} /> Active
                                                     </span>
                                                 ) : (
-                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100  rounded-sm text-[9px] font-black  tracking-widest">
+                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100  rounded-sm text-sm font-black  tracking-widest">
                                                         <ShieldAlert size={12} strokeWidth={3} /> Disabled
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="px-6 py-5 text-right">
+                                            <td className="px-3 py-5 text-right">
                                                 <div className="flex justify-end items-center gap-4">
                                                     <button
                                                         onClick={() => { setEditingRole(role); setView('form'); }}
-                                                        className="text-[10px] font-black text-[#07508f]  tracking-[0.2em] hover:underline underline-offset-4"
+                                                        className="text-sm font-black text-[#07508f]  tracking-[0.2em] hover:underline underline-offset-4"
                                                     >
                                                         Edit permissions
                                                     </button>
@@ -144,8 +148,8 @@ const RoleList = () => {
                         </table>
                     </div>
 
-                    <div className="px-6 py-4 border-t border-[#E9ECEF] bg-[#FBFBFB]">
-                        <p className="text-[9px]  font-black  tracking-[0.2em] italic">
+                    <div className="p-2 border-t border-[#E9ECEF] bg-[#FBFBFB]">
+                        <p className="text-sm  font-black  tracking-[0.2em] ">
                             Security notice: Role modifications affect all associated users instantly.
                         </p>
                     </div>

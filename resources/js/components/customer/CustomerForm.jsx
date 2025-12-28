@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom'; // রাউটিং এর জন্য ইম্পোর্ট
+import React, { useState, useEffect } from 'react';// রাউটিং এর জন্য ইম্পোর্ট
 import { ArrowLeft, Save, XCircle, Building2, User, Phone, Mail, MapPin, Fingerprint } from 'lucide-react';
 
 const CustomerForm = ({ customers, onSave }) => {
     const navigate = useNavigate();
-    const { id } = useParams(); // URL থেকে ID নেওয়ার জন্য (এডিট মোডের ক্ষেত্রে)
+    const { id } = useParams();
 
     const [formData, setFormData] = useState({
         organization_name: '',
@@ -13,8 +12,12 @@ const CustomerForm = ({ customers, onSave }) => {
         email: '',
         address: ''
     });
+    const userName = localStorage.getItem("user_name");
+    const userRole = localStorage.getItem("user_role");
+    const userEmail = localStorage.getItem('user_email');
+    const userRoleId = localStorage.getItem('role_id');
+    const depotName = localStorage.getItem('depot_name');
 
-    // যদি URL এ ID থাকে, তাহলে ওই কাস্টমারের ডাটা লোড হবে (Edit Mode)
     useEffect(() => {
         if (id && customers) {
             const customerToEdit = customers.find(c => c.id === parseInt(id));
@@ -27,16 +30,16 @@ const CustomerForm = ({ customers, onSave }) => {
     const handleSubmit = (e) => {
         e.preventDefault();
         onSave(formData);
-        // ডাটা সেভ হওয়ার পর লিস্ট পেজে ফিরে যাবে
+
         navigate('/customerList');
     };
 
-    // ক্যান্সেল বা ব্যাক করার ফাংশন
+
     const handleBack = () => navigate('/customerList');
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-8 text-slate-800">
-            <div className="mx-auto space-y-8">
+        <div className="bg-[#F8F9FA] min-h-screen p-4 text-slate-800">
+            <div className="mx-auto space-y-4">
 
                 {/* Protocol Header */}
                 <div className="flex items-center justify-between border-b pb-6">
@@ -52,14 +55,14 @@ const CustomerForm = ({ customers, onSave }) => {
                             <h2 className="text-xl font-black text-slate-900 tracking-tighter">
                                 {id ? 'Modify Client Registry' : 'New Corporate Enrollment'}
                             </h2>
-                            <p className="text-[10px] font-bold text-[#07508f] tracking-[0.2em]">
+                            <p className="text-sm  text-[#07508f] tracking-[0.2em]">
                                 Customer Identification Protocol
                             </p>
                         </div>
                     </div>
                     <div className="hidden md:block text-right">
-                        <div className="text-[10px] font-black">Registry Status</div>
-                        <div className="flex items-center gap-2 text-[#07508f] font-bold text-xs">
+                        <div className="text-sm font-black">Registry Status</div>
+                        <div className="flex items-center gap-2 text-[#07508f]  text-xs">
                             <Fingerprint size={14} /> ACTIVE_ENROLLMENT
                         </div>
                     </div>
@@ -67,15 +70,15 @@ const CustomerForm = ({ customers, onSave }) => {
 
                 {/* Form Core */}
                 <div className="bg-white border shadow-sm rounded-sm overflow-hidden border-t-4 border-t-[#07508f]">
-                    <form onSubmit={handleSubmit} className="p-10 space-y-10">
+                    <form onSubmit={handleSubmit} className="p-10 space-y-4">
 
                         {/* Section 1: Entity Identification */}
-                        <div className="space-y-6">
-                            <h3 className="text-[11px] font-black text-slate-900 tracking-[0.15em] flex items-center gap-2">
+                        <div className="space-y-3">
+                            <h3 className="text-sm font-black text-slate-900 tracking-[0.15em] flex items-center gap-2">
                                 <span className="w-1.5 h-1.5 bg-[#07508f] rounded-full"></span>
                                 Primary Entity Details
                             </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <label className="text-sm flex items-center gap-2">
                                         <Building2 size={12} strokeWidth={3} /> Organization Name *
@@ -85,7 +88,7 @@ const CustomerForm = ({ customers, onSave }) => {
                                         required
                                         value={formData.organization_name}
                                         onChange={handleChange}
-                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs font-bold text-slate-800 tracking-tight transition-all"
+                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs  text-slate-800 tracking-tight transition-all"
                                         placeholder="LEGAL ENTITY NAME"
                                     />
                                 </div>
@@ -98,7 +101,7 @@ const CustomerForm = ({ customers, onSave }) => {
                                         required
                                         value={formData.owner_name}
                                         onChange={handleChange}
-                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs font-bold text-slate-800 tracking-tight transition-all"
+                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs  text-slate-800 tracking-tight transition-all"
                                         placeholder="OWNER / REPRESENTATIVE"
                                     />
                                 </div>
@@ -106,12 +109,12 @@ const CustomerForm = ({ customers, onSave }) => {
                         </div>
 
                         {/* Section 2: Contact Matrix */}
-                        <div className="space-y-6">
-                            <h3 className="text-[11px] font-black text-slate-900 tracking-[0.15em] flex items-center gap-2">
+                        <div className="space-y-3">
+                            <h3 className="text-sm font-black text-slate-900 tracking-[0.15em] flex items-center gap-2">
                                 <span className="w-1.5 h-1.5 bg-[#07508f] rounded-full"></span>
                                 Communication Matrix
                             </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <label className="text-sm flex items-center gap-2">
                                         <Phone size={12} strokeWidth={3} /> Primary Line
@@ -120,7 +123,7 @@ const CustomerForm = ({ customers, onSave }) => {
                                         name="phone"
                                         value={formData.phone}
                                         onChange={handleChange}
-                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs font-bold text-slate-800 tracking-widest transition-all"
+                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs  text-slate-800 tracking-widest transition-all"
                                         placeholder="+880 1XXX-XXXXXX"
                                     />
                                 </div>
@@ -133,7 +136,7 @@ const CustomerForm = ({ customers, onSave }) => {
                                         type="email"
                                         value={formData.email}
                                         onChange={handleChange}
-                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs font-bold text-slate-800 lowercase transition-all"
+                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs  text-slate-800 lowercase transition-all"
                                         placeholder="billing@company.com"
                                     />
                                 </div>
@@ -150,7 +153,7 @@ const CustomerForm = ({ customers, onSave }) => {
                                 rows="3"
                                 value={formData.address}
                                 onChange={handleChange}
-                                className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs font-bold text-slate-800 tracking-wide transition-all resize-none"
+                                className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs  text-slate-800 tracking-wide transition-all resize-none"
                                 placeholder="STREET, SUITE, AREA, CITY"
                             ></textarea>
                         </div>
@@ -160,13 +163,13 @@ const CustomerForm = ({ customers, onSave }) => {
                             <button
                                 type="button"
                                 onClick={handleBack}
-                                className="flex-1 flex items-center justify-center gap-2 px-6 py-4 border hover:bg-[#1A2E40] hover:text-white hover:border-[#1A2E40] font-black text-[10px] tracking-[0.2em] transition-all"
+                                className="flex-1 flex items-center justify-center gap-2 p-2 border hover:bg-[#1A2E40] hover:text-white hover:border-[#1A2E40] font-black text-sm tracking-[0.2em] transition-all"
                             >
                                 <XCircle size={16} /> Discard Protocol
                             </button>
                             <button
                                 type="submit"
-                                className="flex-1 flex items-center justify-center gap-2 px-6 py-4 bg-[#07508f] text-white font-black text-[10px] tracking-[0.2em] hover:bg-[#237a7a] shadow-md transition-all"
+                                className="flex-1 flex items-center justify-center gap-2 p-2 bg-[#07508f] text-white font-black text-sm tracking-[0.2em] hover:bg-[#237a7a] shadow-md transition-all"
                             >
                                 <Save size={16} /> {id ? 'Update Core Record' : 'Confirm Registration'}
                             </button>

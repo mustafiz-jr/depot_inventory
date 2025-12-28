@@ -40,7 +40,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
 
             <button
                 onClick={() => navigate('/customer-list')}
-                className="flex items-center gap-2 text-[10px] font-black border border-[#07508f] rounded hover:font-bold hover:bg-[#07508f] hover:text-white p-2 tracking-[0.2em] transition-all"
+                className="flex items-center gap-2 text-sm font-black border border-[#07508f] rounded hover: hover:bg-[#07508f] hover:text-white p-2 tracking-[0.2em] transition-all"
             >
                 <ArrowLeft size={14} strokeWidth={3} /> Return to registry
             </button>
@@ -54,7 +54,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                         </div>
                         <div>
                             <h3 className="text-xl font-black text-slate-900 tracking-tighter">Customer Ledger Entry</h3>
-                            <p className="text-[9px] font-bold tracking-[0.2em] mt-1"> Protocol: {formData.transaction_type || 'N/A'}</p>
+                            <p className="text-sm  tracking-[0.2em] mt-1"> Protocol: {formData.transaction_type || 'N/A'}</p>
                         </div>
                     </div>
 
@@ -65,7 +65,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                         </label>
                         <select
                             required
-                            className={`w-full p-3 text-[10px] font-black border tracking-widest outline-none transition-all ${formData.transaction_type === ''
+                            className={`w-full p-3 text-sm font-black border tracking-widest outline-none transition-all ${formData.transaction_type === ''
                                 ? 'bg-[#FFF9E6] border-[#F2EBD5] text-amber-700'
                                 : 'bg-slate-50 border-[#F2EBD5] text-slate-800'
                                 }`}
@@ -115,7 +115,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                             <input
                                 type="date"
                                 required
-                                className="w-full bg-slate-50 border p-3 text-xs font-bold outline-none focus:border-[#07508f] transition-all"
+                                className="w-full bg-slate-50 border p-3 text-xs  outline-none focus:border-[#07508f] transition-all"
                                 value={formData.payment_date}
                                 onChange={(e) => setFormData({ ...formData, payment_date: e.target.value })}
                             />
@@ -151,7 +151,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                         <div className="space-y-2">
                             <label className="text-sm flex items-center gap-2">Transaction Amount (BDT)</label>
                             <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-xs">৳</span>
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2  text-xs">৳</span>
                                 <input
                                     type="text"
                                     required
@@ -165,7 +165,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
 
                         {/* Reference No */}
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black tracking-widest">Reference / Voucher No</label>
+                            <label className="text-sm font-black tracking-widest">Reference / Voucher No</label>
                             <input
                                 type="text"
                                 placeholder="E.G. VCH-99210"
@@ -182,7 +182,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                             </label>
                             <textarea
                                 rows="3"
-                                className="w-full bg-slate-50 border p-4 text-xs font-bold tracking-tight outline-none focus:border-[#07508f] transition-all"
+                                className="w-full bg-slate-50 border p-4 text-xs  tracking-tight outline-none focus:border-[#07508f] transition-all"
                                 placeholder="PROVIDE TRANSACTION JUSTIFICATION..."
                                 value={formData.note}
                                 onChange={(e) => setFormData({ ...formData, note: e.target.value })}
@@ -193,8 +193,8 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                     {/* Status Alert */}
                     <div className="bg-[#FFF8F7] p-2 flex items-start gap-1">
                         <AlertCircle size={16} className="text-[#07508f] mt-0.5" />
-                        <p className="text-[10px] font-bold tracking-tight leading-relaxed">
-                            PROTOCOL NOTICE: This transaction will be marked as <span className="text-slate-900 font-black italic">"Pending Approval"</span>.
+                        <p className="text-sm  tracking-tight leading-relaxed">
+                            PROTOCOL NOTICE: This transaction will be marked as <span className="text-slate-900 font-black ">"Pending Approval"</span>.
                             Authorized personnel (Manager/Admin) must verify this entry to reflect in the final ledger.
                         </p>
                     </div>
@@ -204,14 +204,14 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                         <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="flex-1 rounded bg-[#07508f] hover:bg-[#014175] text-white py-2 font-black text-[12px] flex items-center justify-center gap-3 transition-all shadow-lg disabled:opacity-50"
+                            className="flex-1 rounded bg-[#07508f] hover:bg-[#014175] text-white py-2 font-black text-sm flex items-center justify-center gap-3 transition-all shadow-lg disabled:opacity-50"
                         >
                             {isSubmitting ? 'Processing...' : <><Save size={18} strokeWidth={3} /> Post to Ledger</>}
                         </button>
                         <button
                             type="button"
                             onClick={() => navigate('/customer-list')}
-                            className="flex justify-center items-center px-12 hover:bg-red-400 border-red-500 border py-2 font-black text-[9px] tracking-[0.3em] text-red-500 hover:text-white transition-all rounded"
+                            className="flex justify-center items-center px-12 hover:bg-red-400 border-red-500 border py-2 font-black text-sm tracking-[0.3em] text-red-500 hover:text-white transition-all rounded"
                         >
                             <X size={16} strokeWidth={3} /> Abort
                         </button>

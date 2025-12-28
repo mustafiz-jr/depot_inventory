@@ -10,7 +10,11 @@ const UserForm = ({ onCancel, onSave, initialData }) => {
         password: '',
         status: 0 // 0 for Inactive, 1 for Active
     });
-
+    const userName = localStorage.getItem("user_name");
+    const userRole = localStorage.getItem("user_role");
+    const userEmail = localStorage.getItem('user_email');
+    const userRoleId = localStorage.getItem('role_id');
+    const depotName = localStorage.getItem('depot_name');
     useEffect(() => {
         if (initialData) {
             setFormData({ ...initialData, password: '' });
@@ -31,30 +35,30 @@ const UserForm = ({ onCancel, onSave, initialData }) => {
     };
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-8  text-slate-800">
-            <div className="mx-auto space-y-8">
+        <div className="bg-[#F8F9FA] min-h-screen p-4  text-slate-800">
+            <div className="mx-auto space-y-4">
 
                 {/* Header section */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <button
                         onClick={onCancel}
-                        className="flex items-center gap-2  hover:text-[#07508f] font-bold text-sm transition-colors group"
+                        className="flex items-center gap-2  hover:text-[#07508f]  text-sm transition-colors group"
                     >
                         <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
                         Back to user list
                     </button>
-                    <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                    <h2 className="text-2xl font- text-slate-900 tracking-tight">
                         {initialData ? 'Update user access' : 'Create system user'}
                     </h2>
                 </div>
 
                 {/* Form card */}
                 <div className="bg-white border border-[#E9ECEF] rounded-sm shadow-sm overflow-hidden">
-                    <div className="p-6 border-b border-[#E9ECEF] bg-[#FBFBFB]">
-                        <p className="text-xs font-bold   tracking-widest">Account information</p>
+                    <div className="p-3 border-b border-[#E9ECEF] bg-[#FBFBFB]">
+                        <p className="text-xs    tracking-widest">Account information</p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="p-8 space-y-8">
+                    <form onSubmit={handleSubmit} className="p-4 space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
 
                             {/* Full name */}
@@ -142,7 +146,7 @@ const UserForm = ({ onCancel, onSave, initialData }) => {
 
                             {/* Status selection */}
                             <div className="space-y-2">
-                                <label className="text-sm font-bold  block">Account status</label>
+                                <label className="text-sm   block">Account status</label>
                                 <div className="flex gap-4 h-12 items-center">
                                     <label className="flex items-center gap-2 cursor-pointer group">
                                         <input
@@ -155,7 +159,7 @@ const UserForm = ({ onCancel, onSave, initialData }) => {
                                         <div className={`w-5 h-5 border-2 flex items-center justify-center rounded-sm transition-all ${formData.status === 1 ? 'border-[#07508f] bg-[#07508f]' : ''}`}>
                                             {formData.status === 1 && <Check size={14} className="text-white" />}
                                         </div>
-                                        <span className={`text-sm font-bold ${formData.status === 1 ? 'text-slate-900' : ''}`}>Active</span>
+                                        <span className={`text-sm  ${formData.status === 1 ? 'text-slate-900' : ''}`}>Active</span>
                                     </label>
 
                                     <label className="flex items-center gap-2 cursor-pointer group">
@@ -169,7 +173,7 @@ const UserForm = ({ onCancel, onSave, initialData }) => {
                                         <div className={`w-5 h-5 border-2 flex items-center justify-center rounded-sm transition-all ${formData.status === 0 ? 'border-[#1A2E40] bg-[#1A2E40]' : ''}`}>
                                             {formData.status === 0 && <Check size={14} className="text-white" />}
                                         </div>
-                                        <span className={`text-sm font-bold ${formData.status === 0 ? 'text-slate-900' : ''}`}>Inactive</span>
+                                        <span className={`text-sm  ${formData.status === 0 ? 'text-slate-900' : ''}`}>Inactive</span>
                                     </label>
                                 </div>
                             </div>
@@ -180,13 +184,13 @@ const UserForm = ({ onCancel, onSave, initialData }) => {
                             <button
                                 type="button"
                                 onClick={onCancel}
-                                className="px-8 py-3 border border-[#E9ECEF]  rounded-sm hover:bg-slate-50 font-bold text-sm transition-all"
+                                className="px-4 py-3 border border-[#E9ECEF]  rounded-sm hover:bg-slate-50  text-sm transition-all"
                             >
                                 Discard changes
                             </button>
                             <button
                                 type="submit"
-                                className="px-8 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#015c7d] font-bold text-sm transition-all flex items-center justify-center gap-2"
+                                className="px-4 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#015c7d]  text-sm transition-all flex items-center justify-center gap-2"
                             >
                                 <Save size={18} /> {initialData ? 'Update user profile' : 'Register system user'}
                             </button>
@@ -194,7 +198,7 @@ const UserForm = ({ onCancel, onSave, initialData }) => {
                     </form>
                 </div>
 
-                <p className="text-center text-xs  font-medium italic">
+                <p className="text-center text-xs  font-medium ">
                     All fields marked with an asterisk are required for system authentication.
                 </p>
             </div>

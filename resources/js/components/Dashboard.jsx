@@ -5,7 +5,11 @@ import {
 import {
     TrendingDown, DollarSign, Calendar, Activity, ShieldCheck, ArrowRight, Layers
 } from 'lucide-react';
-
+const userName = localStorage.getItem("user_name");
+const userRole = localStorage.getItem("user_role");
+const userEmail = localStorage.getItem('user_email');
+const userRoleId = localStorage.getItem('role_id');
+const depotName = localStorage.getItem('depot_name');
 const Dashboard = () => {
     const summaryData = [
         { name: 'Daily', income: 4000, expense: 2400 },
@@ -40,52 +44,52 @@ const Dashboard = () => {
 
     return (
         <div className="bg-[#F8F9FA] min-h-screen  text-slate-800">
-            <nav className="bg-white border-b border-[#E9ECEF] px-4 md:px-8 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <nav className="bg-white border-b border-[#E9ECEF] px-4 md:px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
                 <div className="flex items-center gap-3 md:gap-4 text-center md:text-left">
                     <div className="text-[#07508f]">
                         <Layers size={24} strokeWidth={2.5} className="w-5 h-5 md:w-6 md:h-6" />
                     </div>
                     <div>
-                        <h1 className="text-sm sm:text-base md:text-lg font-bold tracking-tight text-slate-900 leading-tight">
+                        <h1 className="text-sm sm:text-base md:text-lg  tracking-tight text-slate-900 leading-tight">
                             Business management core
                         </h1>
-                        <p className="text-[10px] sm:text-xs  font-medium">
+                        <p className="text-sm sm:text-xs  font-medium">
                             Enterprise financial monitoring
                         </p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-4 md:gap-6 w-full md:w-auto justify-between md:justify-end">
+                <div className="flex items-center gap-4 md:gap-3 w-full md:w-auto justify-between md:justify-end">
                     <div className="text-left md:text-right">
-                        <p className="text-[9px] sm:text-[10px] md:text-[11px]  font-semibold tracking-wider ">
+                        <p className="text-sm sm:text-sm md:text-sm   tracking-wider ">
                             System status
                         </p>
-                        <p className="text-[10px] sm:text-xs font-bold text-[#07508f]">
+                        <p className="text-sm sm:text-xs  text-[#07508f]">
                             Active and synced
                         </p>
                     </div>
 
                     <div className="bg-slate-50 border border-[#F2EBD5] px-3 md:px-4 py-1.5 md:py-2 rounded-sm">
-                        <span className="text-[10px] sm:text-xs font-bold  whitespace-nowrap">
+                        <span className="text-sm sm:text-xs   whitespace-nowrap">
                             {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                         </span>
                     </div>
                 </div>
             </nav>
 
-            <main className="p-8 space-y-8 mx-auto">
+            <main className="p-4 space-y-4 mx-auto">
 
-                <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 lg:gap-6">
+                <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4 lg:gap-3">
                     {stats.map((stat, i) => (
-                        <div key={i} className="p-4 md:p-6 bg-white border border-[#E9ECEF] rounded-sm hover:border-[#07508f]/30 transition-all shadow-sm group">
+                        <div key={i} className="p-4 md:p-3 bg-white border border-[#E9ECEF] rounded-sm hover:border-[#07508f]/30 transition-all shadow-sm group">
                             <div className="flex justify-between items-start mb-3 md:mb-4">
                                 <div className={`p-1.5 md:p-2 rounded-sm ${stat.bg} ${stat.color} transition-transform group-hover:scale-110`}>
                                     <stat.icon size={18} className="md:w-5 md:h-5" />
                                 </div>
-                                <span className="text-[8px] md:text-[10px] font-black   tracking-[0.2em]">Live</span>
+                                <span className="text-sm md:text-sm font-black   tracking-[0.2em]">Live</span>
                             </div>
 
-                            <p className=" text-xs md:text-sm font-bold  tracking-wide mb-1">
+                            <p className=" text-xs md:text-sm   tracking-wide mb-1">
                                 {stat.title}
                             </p>
 
@@ -93,31 +97,31 @@ const Dashboard = () => {
                                 {stat.amount}
                             </h2>
 
-                            <p className="text-[9px] md:text-[11px] font-bold  mt-2 flex items-center gap-1">
+                            <p className="text-sm md:text-sm   mt-2 flex items-center gap-1">
                                 {stat.delta}
                             </p>
                         </div>
                     ))}
                 </section>
 
-                <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 lg:gap-8">
-                    <section className="col-span-1 xl:col-span-3 bg-white border border-[#E9ECEF] p-4 sm:p-6 md:p-8 rounded-sm shadow-sm transition-all">
+                <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 lg:gap-4">
+                    <section className="col-span-1 xl:col-span-3 bg-white border border-[#E9ECEF] p-4 sm:p-3 md:p-4 rounded-sm shadow-sm transition-all">
 
                         <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-6 md:mb-10">
                             <div>
                                 <h3 className="text-sm sm:text-base md:text-lg font-black text-slate-900  tracking-tight">
                                     Financial performance variance
                                 </h3>
-                                <p className="text-[10px] sm:text-xs md:text-sm  mt-1 font-medium">
+                                <p className="text-sm sm:text-xs md:text-sm  mt-1 font-medium">
                                     Comparison of total revenue against operational expenses
                                 </p>
                             </div>
 
                             <div className="flex gap-4 self-end md:self-start">
-                                <div className="flex items-center gap-2 text-[10px] md:text-xs font-bold   tracking-wider">
+                                <div className="flex items-center gap-2 text-sm md:text-xs    tracking-wider">
                                     <div className="w-2.5 h-2.5 bg-[#07508f] rounded-full"></div> Revenue
                                 </div>
-                                <div className="flex items-center gap-2 text-[10px] md:text-xs font-bold   tracking-wider">
+                                <div className="flex items-center gap-2 text-sm md:text-xs    tracking-wider">
                                     <div className="w-2.5 h-2.5 bg-[#1A2E40] rounded-full"></div> Expense
                                 </div>
                             </div>
@@ -174,7 +178,7 @@ const Dashboard = () => {
                 </div>
 
                 {/* Data Ledgers */}
-                <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 lg:gap-8 pb-12">
+                <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-3 lg:gap-4 pb-12">
                     <TableCard
                         title="Sales revenue ledger"
                         data={tableData.sales}
@@ -210,8 +214,8 @@ const TableCard = ({ title, data, type, color }) => {
 
     return (
         <div className="bg-white border border-[#E9ECEF] rounded-sm overflow-hidden shadow-sm transition-all h-full flex flex-col">
-            <div className={`px-4 sm:px-5 md:px-6 py-3 md:py-4 border-b border-[#E9ECEF] flex justify-between items-center bg-[#FBFBFB]/50`}>
-                <h4 className={`font-black text-[10px] sm:text-[11px] lg:text-xs xl:text-sm  tracking-[0.15em] md:tracking-widest ${isMaroon ? 'text-[#1A2E40]' : 'text-[#07508f]'} truncate pr-2`}>
+            <div className={`px-4 sm:px-5 md:p-2 md:py-4 border-b border-[#E9ECEF] flex justify-between items-center bg-[#FBFBFB]/50`}>
+                <h4 className={`font-black text-sm sm:text-sm lg:text-xs xl:text-sm  tracking-[0.15em] md:tracking-widest ${isMaroon ? 'text-[#1A2E40]' : 'text-[#07508f]'} truncate pr-2`}>
                     {title}
                 </h4>
                 <div className={`shrink-0 w-1.5 h-1.5 md:w-2 md:h-2 rounded-full animate-pulse ${isMaroon ? 'bg-[#1A2E40]' : 'bg-[#07508f]'}`}></div>
@@ -221,17 +225,17 @@ const TableCard = ({ title, data, type, color }) => {
                 <table className="w-full text-left border-collapse min-w-[280px]">
                     <thead className="bg-[#FBFBFB] border-b border-[#E9ECEF] ">
                         <tr>
-                            <th className="px-4 sm:px-5 md:px-6 py-3 text-[9px] md:text-[10px] lg:text-xs font-black  tracking-widest">
+                            <th className="px-4 sm:px-5 md:p-2 text-sm md:text-sm lg:text-xs font-black  tracking-widest">
                                 Description
                             </th>
 
                             {(type === 'sales' || type === 'purchase') && (
-                                <th className="px-3 md:px-4 py-3 text-[9px] md:text-[10px] lg:text-xs font-black  tracking-widest text-center">
+                                <th className="px-3 md:px-4 py-3 text-sm md:text-sm lg:text-xs font-black  tracking-widest text-center">
                                     Qty
                                 </th>
                             )}
 
-                            <th className="px-4 sm:px-5 md:px-6 py-3 text-[9px] md:text-[10px] lg:text-xs font-black  tracking-widest text-right">
+                            <th className="px-4 sm:px-5 md:p-2 text-sm md:text-sm lg:text-xs font-black  tracking-widest text-right">
                                 Amount
                             </th>
                         </tr>
@@ -240,23 +244,23 @@ const TableCard = ({ title, data, type, color }) => {
                     <tbody className="divide-y divide-slate-50">
                         {data.map((row) => (
                             <tr key={row.id} className="hover:bg-slate-50/50 transition-colors group">
-                                <td className="px-4 sm:px-5 md:px-6 py-3 md:py-4">
-                                    <div className="text-[10px] sm:text-[11px] md:text-xs lg:text-[13px] font-bold   leading-snug group-hover:text-black">
+                                <td className="px-4 sm:px-5 md:p-2 md:py-4">
+                                    <div className="text-sm sm:text-sm md:text-xs lg:text-md    leading-snug group-hover:text-black">
                                         {row.item || row.reason || row.source}
                                     </div>
-                                    <div className="text-[8px] md:text-[9px]  font-bold mt-0.5 tracking-tighter md:tracking-normal ">
+                                    <div className="text-sm md:text-sm   mt-0.5 tracking-tighter md:tracking-normal ">
                                         ID: #{row.id.toString().padStart(3, '0')}
                                     </div>
                                 </td>
 
                                 {(type === 'sales' || type === 'purchase') && (
-                                    <td className="px-3 md:px-4 py-3 md:py-4  text-center text-[10px] sm:text-[11px] md:text-xs font-black tabular-nums">
+                                    <td className="px-3 md:px-4 py-3 md:py-4  text-center text-sm sm:text-sm md:text-xs font-black tabular-nums">
                                         {row.qty}
                                     </td>
                                 )}
 
-                                <td className="px-4 sm:px-5 md:px-6 py-3 md:py-4 text-right">
-                                    <span className="text-[11px] sm:text-xs md:text-sm lg:text-base font-black text-slate-900 tracking-tighter tabular-nums leading-none">
+                                <td className="px-4 sm:px-5 md:p-2 md:py-4 text-right">
+                                    <span className="text-sm sm:text-xs md:text-sm lg:text-base font-black text-slate-900 tracking-tighter tabular-nums leading-none">
                                         ৳{row.amount.toLocaleString()}
                                     </span>
                                 </td>

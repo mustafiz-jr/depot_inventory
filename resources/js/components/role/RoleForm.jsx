@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Save, XCircle, Shield, Key, FileText, ToggleRight } from 'lucide-react';
-
+const userName = localStorage.getItem("user_name");
+const userRole = localStorage.getItem("user_role");
+const userEmail = localStorage.getItem('user_email');
+const userRoleId = localStorage.getItem('role_id');
+const depotName = localStorage.getItem('depot_name');
 const RoleForm = ({ onCancel, onSave, initialData }) => {
     const [formData, setFormData] = useState({
         name: '',
@@ -33,30 +37,30 @@ const RoleForm = ({ onCancel, onSave, initialData }) => {
     };
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-8  text-slate-800">
-            <div className=" mx-auto space-y-8">
+        <div className="bg-[#F8F9FA] min-h-screen p-4  text-slate-800">
+            <div className=" mx-auto space-y-4">
 
                 {/* Navigation and title */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <button
                         onClick={onCancel}
-                        className="flex items-center gap-2  hover:text-[#07508f] font-bold text-sm transition-colors group"
+                        className="flex items-center gap-2  hover:text-[#07508f]  text-sm transition-colors group"
                     >
                         <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
                         Back to roles
                     </button>
-                    <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight text-right">
+                    <h2 className="text-2xl font- text-slate-900 tracking-tight text-right">
                         {initialData ? 'Edit role configuration' : 'Define new system role'}
                     </h2>
                 </div>
 
                 {/* Form card */}
                 <div className="bg-white border border-[#E9ECEF] rounded-sm shadow-sm overflow-hidden">
-                    <div className="p-6 border-b border-[#E9ECEF] bg-[#FBFBFB]">
-                        <p className="text-xs font-bold   tracking-widest">Permission architecture</p>
+                    <div className="p-3 border-b border-[#E9ECEF] bg-[#FBFBFB]">
+                        <p className="text-xs    tracking-widest">Permission architecture</p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="p-8 space-y-8">
+                    <form onSubmit={handleSubmit} className="p-4 space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
 
                             {/* Role Name */}
@@ -106,7 +110,7 @@ const RoleForm = ({ onCancel, onSave, initialData }) => {
 
                         {/* Active Status Toggle */}
                         <div className="flex items-center gap-4 p-4 bg-slate-50 border border-[#E9ECEF] rounded-sm w-fit">
-                            <div className="flex items-center gap-2 text-sm font-bold ">
+                            <div className="flex items-center gap-2 text-sm  ">
                                 <ToggleRight size={20} className={formData.is_active ? "text-[#07508f]" : ""} />
                                 <span>Role status: {formData.is_active ? 'Active' : 'Disabled'}</span>
                             </div>
@@ -124,13 +128,13 @@ const RoleForm = ({ onCancel, onSave, initialData }) => {
                             <button
                                 type="button"
                                 onClick={onCancel}
-                                className="px-8 py-3 border border-[#E9ECEF]  rounded-sm hover:bg-slate-50 font-bold text-sm transition-all flex items-center justify-center gap-2"
+                                className="px-4 py-3 border border-[#E9ECEF]  rounded-sm hover:bg-slate-50  text-sm transition-all flex items-center justify-center gap-2"
                             >
                                 <XCircle size={18} /> Discard changes
                             </button>
                             <button
                                 type="submit"
-                                className="px-8 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#015c7d] font-bold text-sm transition-all shadow-sm flex items-center justify-center gap-2"
+                                className="px-4 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#015c7d]  text-sm transition-all shadow-sm flex items-center justify-center gap-2"
                             >
                                 <Save size={18} /> {initialData ? 'Update role configuration' : 'Confirm role creation'}
                             </button>
@@ -139,7 +143,7 @@ const RoleForm = ({ onCancel, onSave, initialData }) => {
                 </div>
 
                 <div className="bg-[#1A2E40]/5 border-l-4 border-[#1A2E40] p-4">
-                    <p className="text-xs text-[#1A2E40] font-semibold leading-relaxed">
+                    <p className="text-xs text-[#1A2E40]  leading-relaxed">
                         Security warning: Altering role definitions can lead to immediate permission shifts for all users assigned to this key. Ensure the role slug matches your backend permission logic.
                     </p>
                 </div>
