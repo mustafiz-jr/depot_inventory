@@ -1,67 +1,64 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Trash2, Plus, Building2, Package, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { Plus, Building2, Package, Search, Filter, X } from 'lucide-react';
 import axios from 'axios';
+import Swal from 'sweetalert2';
+import Table from '../table/Table';
 
 const ProductList = () => {
     const navigate = useNavigate();
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage, setItemsPerPage] = useState(10);
 
     // Filtering States
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedDepot, setSelectedDepot] = useState('all');
     const [selectedSupplier, setSelectedSupplier] = useState('all');
-    const userRole = localStorage.getItem("user_role");
+
+    // Pagination States
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(10);
+
+    const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
+    const isSuperAdmin = userRole === 'super-admin' || localStorage.getItem("role_id") === "1";
+
     useEffect(() => {
         fetchProducts();
     }, []);
 
     const fetchProducts = async () => {
+        setLoading(true);
         try {
             const res = await axios.get('/api/product-list');
-            setProducts(res.data || []);
+            setProducts(Array.isArray(res.data) ? res.data : []);
         } catch (err) {
             console.error("Error fetching products:", err);
+            setProducts([]);
         } finally {
             setLoading(false);
         }
     };
 
-    // --- Filter Logic ---
-    const filteredProducts = products.filter(p => {
-        const query = searchQuery.toLowerCase();
-
-        const matchesSearch =
-            p.name.toLowerCase().includes(query) ||
-            p.code.toLowerCase().includes(query) ||
-            (p.supplier?.company_name && p.supplier.company_name.toLowerCase().includes(query));
-
-        const matchesDepot = selectedDepot === 'all' || p.depot_id?.toString() === selectedDepot;
-        const matchesSupplier = selectedSupplier === 'all' || p.supplier_id?.toString() === selectedSupplier;
-
-        return matchesSearch && matchesDepot && matchesSupplier;
-    });
-
-    // --- Pagination Calculation ---
-    const isAll = itemsPerPage === 'all';
-    const totalItems = filteredProducts.length;
-    const effectiveItemsPerPage = isAll ? totalItems : parseInt(itemsPerPage);
-    const totalPages = isAll ? 1 : Math.ceil(totalItems / effectiveItemsPerPage);
-    const currentItems = filteredProducts.slice((currentPage - 1) * effectiveItemsPerPage, currentPage * effectiveItemsPerPage);
-
-    // Get Unique Depots & Suppliers for Select Options
-    const uniqueDepots = [...new Map(products.map(p => [p.depot?.id, p.depot])).values()].filter(Boolean);
-    const uniqueSuppliers = [...new Map(products.map(p => [p.supplier?.id, p.supplier])).values()].filter(Boolean);
-
     const handleDelete = async (id) => {
-        if (!window.confirm("Delete this product?")) return;
-        try {
-            await axios.delete(`/api/product-delete/${id}`);
-            setProducts(products.filter(p => p.id !== id));
-        } catch (err) { alert("Delete failed"); }
+        const result = await Swal.fire({
+            title: 'Are you sure to delete the product?',
+            text: "You won't be able to revert this!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#07508f',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Yes, delete it!'
+        });
+
+        if (result.isConfirmed) {
+            try {
+                await axios.delete(`/api/product-delete/${id}`);
+                setProducts(products.filter(p => p.id !== id));
+                Swal.fire('Deleted!', 'Product has been deleted.', 'success');
+            } catch (err) {
+                Swal.fire('Error!', 'Delete failed.', 'error');
+            }
+        }
     };
 
     const resetFilters = () => {
@@ -71,160 +68,197 @@ const ProductList = () => {
         setCurrentPage(1);
     };
 
-    return (
-        <div className="min-h-screen p-4 font-sans text-slate-900 bg-slate-50">
-            <div className="mx-auto space-y-3">
+    // --- Filtering Logic ---
+    const filteredProducts = products.filter(p => {
+        const query = searchQuery.toLowerCase();
+        const matchesSearch =
+            (p.name?.toLowerCase() || "").includes(query) ||
+            (p.code?.toLowerCase() || "").includes(query) ||
+            (p.supplier?.company_name?.toLowerCase() || "").includes(query);
 
-                {/* HEADER */}
-                <div className="flex justify-between items-center bg-white p-5 border border-slate-200 rounded-sm">
-                    <h2 className="text-xl flex items-center gap-2 font-black tracking-tight text-slate-800">
-                        <Package size={24} /> Product Inventory
-                    </h2>
-                    <button onClick={() => navigate('/products/create')} className="bg-[#07508f] text-white px-5 py-2 rounded-sm text-sm font-bold flex items-center gap-2 hover:bg-black transition-all">
-                        <Plus size={16} /> Add Product
+        const matchesDepot = selectedDepot === 'all' || String(p.depot_id) === String(selectedDepot);
+        const matchesSupplier = selectedSupplier === 'all' || String(p.supplier_id) === String(selectedSupplier);
+
+        return matchesSearch && matchesDepot && matchesSupplier;
+    });
+
+    const isAll = itemsPerPage === 'all';
+    const effectiveItemsPerPage = isAll ? (filteredProducts.length || 1) : parseInt(itemsPerPage);
+
+    const currentItems = filteredProducts.slice(
+        (currentPage - 1) * effectiveItemsPerPage,
+        currentPage * effectiveItemsPerPage
+    );
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, selectedDepot, selectedSupplier]);
+
+    const uniqueDepots = [...new Map(products.map(p => [p.depot?.id, p.depot])).values()].filter(Boolean);
+    const uniqueSuppliers = [...new Map(products.map(p => [p.supplier?.id, p.supplier])).values()].filter(Boolean);
+
+    // --- Column Definitions ---
+    const columns = [
+        {
+            header: "SL",
+            width: '5%',
+            align: 'text-center',
+            render: (_, index) => <span className="">{(currentPage - 1) * effectiveItemsPerPage + index + 1}</span>
+        },
+        {
+            header: "Code",
+            width: '10%',
+            render: (p) => <span className="font-mono text-slate-500">{p.code}</span>
+        },
+        {
+            header: "Product & Supplier",
+            width: isSuperAdmin ? '30%' : '40%',
+            render: (p) => (
+                <div>
+                    <div className="font-bold text-slate-900 leading-tight">{p.name}</div>
+                    <div className="text-xs font-semibold text-slate-500 mt-0.5 flex items-center gap-1">
+                        <span className="text-slate-400 font-normal">By:</span> {p.supplier?.company_name}
+                    </div>
+                </div>
+            )
+        },
+        ...(isSuperAdmin ? [{
+            header: "Depot",
+            width: '15%',
+            render: (p) => (
+                <span className="font-bold text-slate-600 flex items-center gap-1">
+                    <Building2 size={12} className="text-slate-400" /> {p.depot?.name || 'N/A'}
+                </span>
+            )
+        }] : []),
+        {
+            header: "Price (Ctn/Pcs)",
+            width: '20%',
+            align: "text-center",
+            render: (p) => (
+                <div className="flex flex-col">
+                    <div className="text-slate-900 font-semibold text-xs">
+                        Sale: {p.sale_price_big_unit} / {p.sale_price_small_unit}
+                    </div>
+                    <div className="text-slate-500 text-[10px] italic">
+                        Buy: {p.buy_price_big_unit} / {p.buy_price_small_unit}
+                    </div>
+                </div>
+            )
+        },
+        {
+            header: "Stock Status",
+            width: '20%',
+            align: "text-center",
+            render: (p) => (
+                <div className="bg-slate-50/50 py-1 rounded-sm">
+                    <div className="text-xs font-bold text-slate-800 uppercase">
+                        {Number(p.big_unit_stock || 0).toFixed(0)} <span className="text-slate-400 lowercase">{p.big_unit_name}</span>
+                    </div>
+                    <div className="text-xs font-medium text-slate-500 border-t border-slate-200 mt-1 pt-0.5 uppercase">
+                        {Number(p.small_unit_stock || 0).toFixed(0)} <span className="text-slate-400 lowercase">{p.small_unit_name}</span>
+                    </div>
+                </div>
+            )
+        }
+    ];
+
+    return (
+        <div className="h-screen overflow-hidden flex flex-col p-2">
+            <div className="mx-auto w-full flex flex-col h-full space-y-2">
+                {/* Header */}
+                <div className="flex p-2 justify-between items-center">
+                    <h1 className='text-2xl font-semibold text-slate-800 flex items-center gap-2'>
+                        <Package size={24} className="text-slate-600" /> Product Inventory
+                    </h1>
+                    <button
+                        onClick={() => navigate('/products/create')}
+                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
+                    >
+                        + Add New Product
                     </button>
                 </div>
 
-                {/* CONTROLS & FILTERS */}
-                <div className="bg-white p-4 border border-slate-200 rounded-sm space-y-4">
-                    <div className="flex flex-wrap items-center gap-4">
-
-                        {/* 1. Search Box */}
-                        <div className="relative flex-1 min-w-[250px]">
-                            <Search className="absolute left-3 top-2.5 text-slate-400" size={18} />
+                {/* Filters */}
+                <div className="flex flex-col md:flex-row justify-between items-end gap-2 p-2">
+                    <div className="flex-1 grid grid-cols-1 md:grid-cols-4 gap-2 w-full">
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                             <input
                                 type="text"
-                                placeholder="Search by name or code..."
+                                placeholder="Search Name/Code..."
+                                className="w-full pl-10 pr-4 py-2 border rounded-sm text-sm focus:border-[#07508f] outline-none"
                                 value={searchQuery}
-                                onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                                className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-sm text-sm outline-none focus:border-[#07508f]"
+                                onChange={(e) => setSearchQuery(e.target.value)}
                             />
                         </div>
 
-                        {/* 2. Depot Filter */}
-                        {userRole === 'super-admin' ?
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs font-bold text-slate-500 uppercase">Depot:</span>
+                        {isSuperAdmin && (
+                            <div className="relative">
+                                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                                 <select
+                                    className="w-full pl-10 pr-4 py-2 border rounded-sm text-sm bg-white outline-none"
                                     value={selectedDepot}
-                                    onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
-                                    className="border border-slate-300 rounded px-2 py-2 text-sm outline-none bg-white text-slate-800 min-w-[140px]"
+                                    onChange={(e) => setSelectedDepot(e.target.value)}
                                 >
                                     <option value="all">All Depots</option>
-                                    {uniqueDepots.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                    {uniqueDepots.map(d => (
+                                        <option key={d.id} value={d.id}>{d.name}</option>
+                                    ))}
                                 </select>
                             </div>
-                            :
+                        )}
 
-                            <div></div>
-                        }
+                        <div className="relative">
 
-                        {/* 3. Supplier Filter */}
-                        <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-500 uppercase">Supplier:</span>
                             <select
+                                className="w-full p-2 border rounded-sm text-sm bg-white outline-none"
                                 value={selectedSupplier}
-                                onChange={(e) => { setSelectedSupplier(e.target.value); setCurrentPage(1); }}
-                                className="border border-slate-300 rounded px-2 py-2 text-sm outline-none bg-white text-slate-800 min-w-[140px]"
+                                onChange={(e) => setSelectedSupplier(e.target.value)}
                             >
                                 <option value="all">All Suppliers</option>
-                                {uniqueSuppliers.map(s => <option key={s.id} value={s.id}>{s.company_name}</option>)}
+                                {uniqueSuppliers.map(s => (
+                                    <option key={s.id} value={s.id}>{s.company_name}</option>
+                                ))}
                             </select>
                         </div>
 
-                        {/* 4. Show Rows */}
-                        <div className="flex items-center gap-2 border-l pl-4">
-                            <span className="text-xs font-bold text-slate-500 uppercase">Rows:</span>
-                            <select value={itemsPerPage} onChange={(e) => { setItemsPerPage(e.target.value); setCurrentPage(1); }} className="border border-slate-300 rounded px-1 py-1.5 text-sm outline-none bg-white">
-                                <option value="10">10</option>
-                                <option value="20">20</option>
-                                <option value="50">50</option>
-                                <option value="all">All</option>
+                        <div className="flex items-center gap-2">
+                            <select
+                                value={itemsPerPage}
+                                onChange={(e) => setItemsPerPage(e.target.value)}
+                                className="w-full p-2 border rounded-sm text-sm bg-white outline-none focus:border-[#07508f]"
+                            >
+                                <option value="10">10 Rows</option>
+                                <option value="20">20 Rows</option>
+                                <option value="50">50 Rows</option>
+                                <option value="all">Show All</option>
                             </select>
+                            <button
+                                onClick={resetFilters}
+                                className="p-2 text-slate-400 hover:text-red-500 transition-colors border rounded-sm"
+                                title="Reset Filters"
+                            >
+                                <X size={18} />
+                            </button>
                         </div>
-
-                        {/* Reset Button */}
-                        <button onClick={resetFilters} className="p-2 text-slate-400 hover:text-red-500 transition-colors" title="Reset Filters">
-                            <X size={20} />
-                        </button>
-                    </div>
-
-                    <div className="text-xs font-bold text-slate-400 tracking-widest uppercase border-t pt-2">
-                        Found: <span className="text-slate-800">{totalItems} Products</span>
                     </div>
                 </div>
 
-                {/* TABLE CONTAINER */}
-                <div className="bg-white border border-slate-200 rounded-sm overflow-hidden flex flex-col shadow-sm">
-                    <table className="w-full text-left border-collapse table-fixed">
-                        <thead>
-                            <tr className="bg-slate-200 border-b border-slate-300">
-                                <th className="p-3 text-sm font-black w-[10%] text-slate-600 uppercase">Code</th>
-                                <th className="p-3 text-sm font-black w-[25%] text-slate-800 uppercase">Product Name</th>
-                                <th className="p-3 text-sm font-black w-[25%] text-slate-800 uppercase">Supplier & Depot</th>
-                                <th className="p-3 text-sm font-black w-[12%] text-slate-600 text-center uppercase">Ctn/Bag Price</th>
-                                <th className="p-3 text-sm font-black w-[12%] text-slate-600 text-center uppercase">Price/Pcs</th>
-                                <th className="p-3 text-sm font-black w-[12%] text-slate-600 text-center uppercase">Stock Status</th>
-                                <th className="p-3 text-sm font-black w-[10%] text-slate-600 text-center uppercase">Actions</th>
-                            </tr>
-                        </thead>
-                    </table>
-
-                    <div className="overflow-y-auto max-h-[55vh] bg-white">
-                        <table className="w-full text-left border-collapse table-fixed">
-                            <tbody className="divide-y divide-slate-100">
-                                {loading ? (
-                                    <tr><td colSpan="7" className="text-center py-20 text-sm font-black text-slate-300">LOADING DATA...</td></tr>
-                                ) : currentItems.length > 0 ? (
-                                    currentItems.map(p => (
-                                        <tr key={p.id} className="hover:bg-slate-50 transition-colors">
-                                            <td className="p-3 w-[10%] text-sm font-mono text-slate-500">{p.code}</td>
-                                            <td className="p-3 w-[25%] text-sm font-bold text-slate-900">{p.name}</td>
-                                            <td className="p-3 w-[25%]">
-                                                <div className="text-sm font-bold text-slate-700">{p.supplier?.company_name}</div>
-                                                <div className="text-xs text-slate-400 flex items-center gap-1 mt-1"><Building2 size={12} /> {p.depot?.name}</div>
-                                            </td>
-                                            <td className="p-3 w-[12%] text-center border-x border-slate-50">
-                                                <div className="text-xs text-slate-400 italic">B: ৳{p.buy_price_big_unit}</div>
-                                                <div className="text-sm font-bold text-slate-700">S: ৳{p.sale_price_big_unit}</div>
-                                            </td>
-                                            <td className="p-3 w-[12%] text-center border-r border-slate-50">
-                                                <div className="text-xs text-slate-400 italic">B: ৳{p.buy_price_small_unit}</div>
-                                                <div className="text-sm font-bold text-slate-700">S: ৳{p.sale_price_small_unit}</div>
-                                            </td>
-                                            <td className="p-3 w-[12%] text-center bg-slate-50/30 border-r border-slate-50">
-                                                <div className="text-sm font-black text-slate-800">{Number(p.big_unit_stock).toFixed(0)} <span className="text-[10px] text-slate-400 uppercase">{p.big_unit_name}</span></div>
-                                                <div className="text-sm font-black text-slate-500 border-t border-slate-200 mt-1 pt-0.5">{Number(p.small_unit_stock).toFixed(0)} <span className="text-[10px] text-slate-400 uppercase">{p.small_unit_name}</span></div>
-                                            </td>
-                                            <td className="p-3 w-[10%]">
-                                                <div className="flex justify-center items-center gap-4">
-                                                    <button onClick={() => navigate(`/products/edit/${p.id}`)} className="text-sm font-black text-[#07508f] hover:underline">Edit</button>
-                                                    <button onClick={() => handleDelete(p.id)} className="text-red-600 hover:text-red-800 transition-colors">
-                                                        <Trash2 size={16} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr><td colSpan="7" className="text-center py-20 text-slate-400 font-bold">No products found matching filters.</td></tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                {/* Table Section */}
+                <div className="flex-1">
+                    <Table
+                        columns={columns}
+                        data={currentItems}
+                        loading={loading}
+                        totalItems={filteredProducts.length}
+                        itemsPerPage={itemsPerPage}
+                        currentPage={currentPage}
+                        setCurrentPage={setCurrentPage}
+                        onEdit={(p) => navigate(`/products/edit/${p.id}`)}
+                        onDelete={handleDelete}
+                    />
                 </div>
-
-                {/* PAGINATION */}
-                {/* PAGINATION */}
-                {!isAll && totalPages > 1 && (
-                    <div className="flex justify-center items-center gap-1 py-4">
-                        <button disabled={currentPage === 1} onClick={() => setCurrentPage(prev => prev - 1)} className="p-1.5 border border-slate-300 rounded-sm bg-white text-slate-600 disabled:opacity-30"><ChevronLeft size={14} /></button>
-                        {[...Array(totalPages)].map((_, i) => (
-                            <button key={i} onClick={() => setCurrentPage(i + 1)} className={`px-3 py-1 border text-sm font-bold rounded-sm ${currentPage === i + 1 ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}`}>{i + 1}</button>
-                        ))}
-                        <button disabled={currentPage === totalPages} onClick={() => setCurrentPage(prev => prev + 1)} className="p-1.5 border border-slate-300 rounded-sm bg-white text-slate-600 disabled:opacity-30"><ChevronRight size={14} /></button>
-                    </div>
-                )}
             </div>
         </div>
     );

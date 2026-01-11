@@ -1,121 +1,202 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-import { Plus, Search, Building2, Trash2 } from 'lucide-react';
-import CustomerForm from "./CustomerForm";
-
+import { Plus, Search, Building2 } from 'lucide-react';
+import axios from 'axios';
+import Swal from 'sweetalert2';
+import Table from '../table/Table';
 
 const CustomerList = () => {
     const navigate = useNavigate();
     const [searchTerm, setSearchTerm] = useState("");
-    const userName = localStorage.getItem("user_name");
-    const userRole = localStorage.getItem("user_role");
-    const userEmail = localStorage.getItem('user_email');
-    const userRoleId = localStorage.getItem('role_id');
-    const depotName = localStorage.getItem('depot_name');
-    const [customers, setCustomers] = useState([
-        { id: 1, organization_name: "ABC Tech Ltd", owner_name: "Rahim Uddin", phone: "01711000001", email: "info@abctech.com", address: "Green Road, Dhaka" },
-        { id: 2, organization_name: "Global Solutions", owner_name: "Anisur Rahman", phone: "01812345678", email: "anis@global.com", address: "Gulshan 2, Dhaka" },
-        { id: 3, organization_name: "Nexus Industries", owner_name: "Sajid Hasan", phone: "01999888777", email: "nexus@corp.com", address: "Agrabad, Chattogram" },
-        { id: 4, organization_name: "Creative Soft", owner_name: "Farhana Ahmed", phone: "01555444333", email: "hello@creative.soft", address: "Banani, Dhaka" },
-        { id: 5, organization_name: "Blue Ocean Trading", owner_name: "Kamal Pasha", phone: "01333222111", email: "kamal@blueocean.com", address: "Narayanganj" },
-        { id: 6, organization_name: "Delta Dynamics", owner_name: "Zubair Khan", phone: "01611223344", email: "contact@delta.io", address: "Uttara Sector 4, Dhaka" },
-        { id: 7, organization_name: "Visionary Group", owner_name: "Nasrin Akter", phone: "01755667788", email: "nasrin@visionary.com", address: "Sylhet Sadar" },
-        { id: 8, organization_name: "E-Com Express", owner_name: "Tanvir Islam", phone: "01822334455", email: "ops@ecom.com", address: "Mirpur 10, Dhaka" },
-        { id: 9, organization_name: "Pioneer Logistics", owner_name: "Mehedi Hasan", phone: "01911445566", email: "mehedi@pioneer.log", address: "Khulna City" },
-        { id: 10, organization_name: "Smart Systems BD", owner_name: "Ariful Hoque", phone: "01700998877", email: "ceo@smartbd.com", address: "Rajshahi Town" }
-    ]);
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 10;
 
-    const handleEdit = (id) => {
-        navigate(`/edit-customer/${id}`);
-    };
+    const userRole = localStorage.getItem('user_role');
+    const userDepotId = localStorage.getItem('depot_id');
 
-    const handleDelete = (id) => {
-        if (window.confirm("PROTOCOL ALERT: Confirm permanent deletion?")) {
-            setCustomers(customers.filter(c => c.id !== id));
+    const [customers, setCustomers] = useState([]);
+    const [depots, setDepots] = useState([]);
+    const [selectedDepot, setSelectedDepot] = useState("");
+
+    const fetchData = async () => {
+        setLoading(true);
+        try {
+            const [customerRes, depotRes] = await Promise.all([
+                axios.get('/api/customer-list'),
+                axios.get('/api/depots')
+            ]);
+            setCustomers(customerRes.data || []);
+            setDepots(depotRes.data || []);
+
+            if (userRole !== 'super-admin' && userDepotId) {
+                setSelectedDepot(userDepotId);
+            }
+        } catch (error) {
+            console.error("Error fetching data:", error);
+        } finally {
+            setLoading(false);
         }
     };
 
+
+    useEffect(() => {
+        fetchData();
+    }, []);
+
+    const columns = [
+        {
+            header: "SL",
+            width: '5%',
+            align: 'text-center',
+            render: (_, index) => <span className="font-bold text-slate-400">{(currentPage - 1) * itemsPerPage + index + 1}</span>
+        },
+        {
+            header: "Entity & Stakeholder",
+            width: "30%",
+            render: (row) => (
+                <div className="flex items-center gap-3">
+                    <div className="p-2 bg-slate-100 text-[#07508f] rounded-sm">
+                        <Building2 size={16} />
+                    </div>
+                    <div>
+                        <div className="font-black text-xs text-slate-800 leading-none mb-1">
+                            {row.organization_name}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-medium">
+                            {row.owner_name}
+                        </div>
+                    </div>
+                </div>
+            )
+        },
+        {
+            header: "Contact Details",
+            width: "30%",
+            render: (row) => (
+                <div className="space-y-0.5">
+                    <div className="font-bold text-slate-700">{row.phone || 'N/A'}</div>
+                    <div className="text-[11px] text-slate-400 lowercase">{row.email || 'no-email@store.com'}</div>
+                </div>
+            )
+        },
+        {
+            header: "Location",
+            width: "20%",
+            key: "address",
+            cellClassName: "text-slate-500 font-medium truncate"
+        }
+    ];
+    const [loading, setLoading] = useState(true);
+    const handleEdit = (row) => {
+        navigate(`/customer-update/${row.id}`);
+    };
+
+    const handleDelete = async (id) => {
+        Swal.fire({
+            title: 'Are you sure to delete the Customer?',
+            text: "You won't be able to revert this!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#07508f',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Yes, delete it!'
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                try {
+                    await axios.delete(`/api/customer-delete/${id}`);
+                    setCustomers(customers.filter(c => c.id !== id));
+
+                    Swal.fire({
+                        title: 'DELETED!',
+                        text: 'Customer record has been purged.',
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false
+                    });
+                } catch (error) {
+                    Swal.fire('ERROR!', 'Failed to delete customer record.', 'error');
+                }
+            }
+        });
+    };
+
+    const filteredCustomers = customers.filter(c => {
+        const matchesSearch = (c.organization_name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+            (c.owner_name?.toLowerCase() || "").includes(searchTerm.toLowerCase());
+
+        const matchesDepot = selectedDepot === "" || selectedDepot === "all" || String(c.depot_id) === String(selectedDepot);
+
+        return matchesSearch && matchesDepot;
+    });
+
+    const paginatedData = filteredCustomers.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
+
     return (
-        <div className="space-y-3">
+        <div className="space-y-3 flex flex-col h-full">
             {/* Header Area */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-3 shadow-sm">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4">
                 <div>
-                    <h2 className="text-2xl font- text-slate-900 tracking-tight ">Customer Registry</h2>
-                    <p className="text-sm mt-1 text-slate-500 ">Total Records: {customers.length}</p>
+                    <h2 className="text-xl font-black text-slate-900 ">
+                        Customer Registry
+                    </h2>
+                    <p className="text-[10px] mt-1 text-slate-400 font-bold  ">
+                        Active Database Records: {filteredCustomers.length}
+                    </p>
                 </div>
                 <button
-                    onClick={() => navigate('/add-customer')}
-                    className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#015c7d] text-white px-3 py-2.5 rounded-sm font-black text-sm tracking-widest transition-all"
+                    onClick={() => navigate('/customer-create')}
+                    className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
                 >
-                    <Plus size={18} strokeWidth={3} /> Add New Customer
+                    <Plus size={16} strokeWidth={3} /> Register New Customer
                 </button>
             </div>
 
-            {/* Search Bar */}
-            <div className="bg-white p-1 flex items-center gap-3 shadow-sm border border-slate-100">
-                <div className="p-3 text-[#07508f]">
-                    <Search size={18} />
+            {/* Filter & Search Bar */}
+            <div className="flex flex-col md:flex-row gap-3 p-3 rounded-sm">
+                <div className="flex-1 flex items-center gap-3 px-3 border border-slate-200 rounded-sm focus-within:border-[#07508f] transition-all">
+                    <Search className="text-slate-400" size={18} />
+                    <input
+                        type="text"
+                        placeholder="Search by company, agent, email or phone..."
+                        className="w-full py-2 outline-none text-sm bg-white"
+                        value={searchTerm}
+                        onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                    />
                 </div>
-                <input
-                    type="text"
-                    placeholder="SEARCH BY ORGANIZATION OR OWNER..."
-                    className="w-full outline-none text-xs  bg-transparent tracking-wider"
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                />
+
+                {userRole === 'super-admin' ?
+                    <div className="w-full md:w-64 flex items-center gap-2 px-3 border border-slate-200 rounded-sm bg-slate-50 focus-within:border-[#07508f] transition-all">
+                        <Building2 className="text-[#07508f] shrink-0" size={18} />
+                        <select
+                            className="w-full py-2 outline-none text-sm bg-transparent font-medium cursor-pointer"
+                            value={selectedDepot}
+                            onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
+                        >
+                            <option value="all">All Depots</option>
+                            {depots.map(depot => (
+                                <option key={depot.id} value={depot.id.toString()}>{depot.name}</option>
+                            ))}
+                        </select>
+                    </div>
+                    : ''}
             </div>
 
-            {/* Table */}
-            <div className="bg-white overflow-hidden shadow-sm border border-slate-100">
-                <table className="w-full text-left">
-                    <thead className="bg-[#F9FAFB] border-b border-slate-100">
-                        <tr>
-                            <th className="p-2 text-sm font-black tracking-widest text-slate-500 ">Entity & Stakeholder</th>
-                            <th className="p-2 text-sm font-black tracking-widest text-slate-500 ">Contact</th>
-                            <th className="p-2 text-sm font-black tracking-widest text-slate-500  text-right">Operations</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                        {customers
-                            .filter(c =>
-                                c.organization_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                                c.owner_name.toLowerCase().includes(searchTerm.toLowerCase())
-                            )
-                            .map((customer) => (
-                                <tr key={customer.id} className="hover:bg-slate-50 transition-colors">
-                                    <td className="p-2">
-                                        <div className="flex items-center gap-3">
-                                            <div className="p-2 bg-slate-100 text-[#07508f]"><Building2 size={16} /></div>
-                                            <div>
-                                                <div className="font-black text-xs text-slate-800  tracking-tight">{customer.organization_name}</div>
-                                                <div className="text-sm  text-slate-500 ">{customer.owner_name}</div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td className="p-2 text-sm  text-slate-600">
-                                        <div>{customer.phone}</div>
-                                        <div className="font-medium text-slate-400 lowercase">{customer.email}</div>
-                                    </td>
-                                    <td className="p-2 text-right">
-                                        <div className="flex justify-end gap-3 items-center">
-                                            <button
-                                                onClick={() => handleEdit(customer.id)}
-                                                className="text-[#07508f] hover:text-blue-800 text-sm font-black tracking-widest border border-[#07508f]/20 px-3 py-1 rounded-sm hover:bg-blue-50"
-                                            >
-                                                EDIT
-                                            </button>
-                                            <button
-                                                onClick={() => handleDelete(customer.id)}
-                                                className="text-red-400 hover:text-red-600 p-1.5 hover:bg-red-50 rounded-full"
-                                            >
-                                                <Trash2 size={15} />
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                    </tbody>
-                </table>
+            {/* Table Component */}
+            <div className="flex-1 min-h-[400px]">
+                <Table
+                    columns={columns}
+                    data={paginatedData}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                    currentPage={currentPage}
+                    itemsPerPage={itemsPerPage}
+                    setCurrentPage={setCurrentPage}
+                    totalItems={filteredCustomers.length}
+                    loading={loading}
+                />
             </div>
         </div>
     );

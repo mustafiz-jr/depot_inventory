@@ -58,7 +58,7 @@ const SupplierPayment = ({ suppliers, onSave, onCancel }) => {
                             <CreditCard size={24} strokeWidth={3} />
                         </div>
                         <div>
-                            <h3 className="text-xl font-black text-slate-900  tracking-tighter">Supplier Disbursement</h3>
+                            <h3 className="text-xl font-black text-slate-900 er">Supplier Disbursement</h3>
                             <p className="text-sm    tracking-[0.2em] mt-1">
                                 Protocol: {formData.transaction_type || 'Awaiting Selection'}
                             </p>
@@ -67,12 +67,12 @@ const SupplierPayment = ({ suppliers, onSave, onCancel }) => {
 
                     {/* Entry Method Selector - Mandatory Selection */}
                     <div className="w-full md:w-72 space-y-2">
-                        <label className="text-sm font-black   tracking-widest flex items-center gap-2">
+                        <label className="text-sm font-black    flex items-center gap-2">
                             <CheckCircle2 size={10} strokeWidth={3} /> Transaction Protocol
                         </label>
                         <select
                             required
-                            className={`w-full  p-3 text-sm font-black border tracking-widest outline-none transition-all ${!formData.transaction_type
+                            className={`w-full  p-3 text-sm font-black border  outline-none transition-all ${!formData.transaction_type
                                 ? 'bg-[#FFF9E6] text-amber-700'
                                 : 'bg-white text-slate-800 '
                                 }`}
@@ -103,7 +103,7 @@ const SupplierPayment = ({ suppliers, onSave, onCancel }) => {
                             </label>
                             <select
                                 required
-                                className="w-full bg-slate-50 p-3 text-xs font-black border tracking-widest outline-none transition-all"
+                                className="w-full bg-slate-50 p-3 text-xs font-black border  outline-none transition-all"
                                 value={formData.supplier_id}
                                 onChange={(e) => setFormData({ ...formData, supplier_id: e.target.value })}
                             >
@@ -134,7 +134,7 @@ const SupplierPayment = ({ suppliers, onSave, onCancel }) => {
                                 <Building2 size={12} strokeWidth={3} /> Method / Logic
                             </label>
                             <select
-                                className="w-full bg-slate-50 p-3 text-xs font-black border tracking-widest outline-none transition-all"
+                                className="w-full bg-slate-50 p-3 text-xs font-black border  outline-none transition-all"
                                 value={formData.payment_method}
                                 onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
                             >
@@ -158,7 +158,7 @@ const SupplierPayment = ({ suppliers, onSave, onCancel }) => {
                         <div className="space-y-2">
                             <label className="text-sm flex items-center gap-2">Transaction Amount (BDT)</label>
                             <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2   text-xs">৳</span>
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2   text-xs"></span>
                                 <input
                                     type="text"
                                     required
@@ -176,7 +176,7 @@ const SupplierPayment = ({ suppliers, onSave, onCancel }) => {
                             <input
                                 type="text"
                                 placeholder="E.G. PV-772024"
-                                className="w-full bg-slate-50 p-3 text-xs font-black border tracking-widest outline-none transition-all placeholder:"
+                                className="w-full bg-slate-50 p-3 text-xs font-black border  outline-none transition-all placeholder:"
                                 value={formData.reference_no}
                                 onChange={(e) => setFormData({ ...formData, reference_no: e.target.value })}
                             />
@@ -189,7 +189,7 @@ const SupplierPayment = ({ suppliers, onSave, onCancel }) => {
                             </label>
                             <textarea
                                 rows="3"
-                                className="w-full bg-slate-50 p-4 text-xs   tracking-tight outline-none transition-all"
+                                className="w-full bg-slate-50 p-4 text-xs   outline-none transition-all"
                                 placeholder="PROVIDE AUDIT TRAIL DETAILS..."
                                 value={formData.note}
                                 onChange={(e) => setFormData({ ...formData, note: e.target.value })}
@@ -200,7 +200,7 @@ const SupplierPayment = ({ suppliers, onSave, onCancel }) => {
                     {/* Industrial Security Notice */}
                     <div className="bg-[#FFF8F7] p-2 flex items-start gap-1">
                         <AlertTriangle size={16} className="text-[#8C322A] mt-0.5" />
-                        <p className="text-sm  tracking-tight leading-relaxed">
+                        <p className="text-sm  leading-relaxed">
                             PROTOCOL NOTICE: This disbursement will be queued for <span className="text-slate-900 font-black  underline">Authorization</span>.
                             The transaction must be validated by a Manager or Administrator to reflect in the financial ledger.
                         </p>

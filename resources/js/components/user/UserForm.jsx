@@ -1,206 +1,260 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Save, XCircle, User, Mail, Lock, ShieldCheck, Building2, Check } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { ArrowLeft, Save, XCircle, Building2, User, Mail, Lock, ShieldCheck, Power } from 'lucide-react';
+import axios from 'axios';
+import Swal from 'sweetalert2';
+import { useNavigate, useParams } from 'react-router-dom';
+import Input from '../form/Input';
 
-const UserForm = ({ onCancel, onSave, initialData }) => {
+const UserForm = () => {
+    const navigate = useNavigate();
+    const { id } = useParams();
+
+    const currentUserRole = localStorage.getItem('user_role');
+    const currentUserDepotId = localStorage.getItem('depot_id');
+
     const [formData, setFormData] = useState({
-        depot_id: '',
-        role_id: '',
         name: '',
         email: '',
         password: '',
-        status: 0 // 0 for Inactive, 1 for Active
+        role_id: '',
+        depot_id: '',
+        status: 1
     });
-    const userName = localStorage.getItem("user_name");
-    const userRole = localStorage.getItem("user_role");
-    const userEmail = localStorage.getItem('user_email');
-    const userRoleId = localStorage.getItem('role_id');
-    const depotName = localStorage.getItem('depot_name');
-    useEffect(() => {
-        if (initialData) {
-            setFormData({ ...initialData, password: '' });
+
+    const [depots, setDepots] = useState([]);
+    const [roles, setRoles] = useState([]);
+    const [loading, setLoading] = useState(false);
+
+    const fetchDependencies = useCallback(async () => {
+        try {
+            const [roleRes, depotRes] = await Promise.all([
+                axios.get('/api/role-list'),
+                currentUserRole === 'super-admin' ? axios.get('/api/depots') : Promise.resolve({ data: [] })
+            ]);
+            setRoles(roleRes.data);
+            if (depotRes) setDepots(depotRes.data);
+        } catch (error) {
+            console.error("Dependency fetch error:", error);
         }
-    }, [initialData]);
+    }, [currentUserRole]);
+
+    const fetchUserData = useCallback(async () => {
+        if (id) {
+            try {
+                const response = await axios.get(`/api/user-show/${id}`);
+                const userData = response.data.data;
+                setFormData({
+                    name: userData.name || '',
+                    email: userData.email || '',
+                    password: '',
+                    role_id: userData.role_id || '',
+                    depot_id: userData.depot_id || '',
+                    status: userData.status
+                });
+            } catch (error) {
+                Swal.fire('Error!', 'Could not load user data.', 'error');
+                navigate('/user-management');
+            }
+        }
+    }, [id, navigate]);
+
+    useEffect(() => {
+        fetchDependencies();
+        fetchUserData();
+
+        if (!id && currentUserRole !== 'super-admin' && currentUserDepotId) {
+            setFormData(prev => ({ ...prev, depot_id: currentUserDepotId }));
+        }
+    }, [fetchDependencies, fetchUserData, id, currentUserRole, currentUserDepotId]);
 
     const handleChange = (e) => {
-        const { name, value, type, checked } = e.target;
-        setFormData({
-            ...formData,
-            [name]: type === 'checkbox' ? (checked ? 1 : 0) : value
-        });
+        const { name, value } = e.target;
+        setFormData({ ...formData, [name]: value });
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        onSave(formData);
+
+        if (currentUserRole === 'super-admin' && !formData.depot_id) {
+            return Swal.fire('Error!', 'Please assign a depot to this user.', 'warning');
+        }
+        if (!formData.role_id) {
+            return Swal.fire('Error!', 'Please select a user role.', 'warning');
+        }
+
+        const result = await Swal.fire({
+            title: id ? 'Update User Record?' : 'Confirm Registration?',
+            text: "Please verify all entity details before saving.",
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#07508f',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Yes, Confirm!'
+        });
+
+        if (result.isConfirmed) {
+            setLoading(true);
+            try {
+                const dataToSubmit = { ...formData };
+
+                if (currentUserRole !== 'super-admin') {
+                    dataToSubmit.depot_id = currentUserDepotId;
+                }
+
+                if (id && !dataToSubmit.password) {
+                    delete dataToSubmit.password;
+                }
+
+                if (id) {
+                    await axios.put(`/api/user-update/${id}`, dataToSubmit);
+                    Swal.fire('Updated!', 'User profile modified.', 'success');
+                } else {
+                    await axios.post('/api/user-store', dataToSubmit);
+                    Swal.fire('Created!', 'New user registered successfully.', 'success');
+                }
+                navigate('/user-management');
+            } catch (error) {
+                const errorMsg = error.response?.data?.message || 'Failed to save user.';
+                Swal.fire('Error!', errorMsg, 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
     };
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-4  text-slate-800">
-            <div className="mx-auto space-y-4">
-
-                {/* Header section */}
+        <div className="bg-[#F8F9FA] min-h-screen p-4 text-slate-800">
+            <div className="mx-auto space-y-2">
+                {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <button
-                        onClick={onCancel}
-                        className="flex items-center gap-2  hover:text-[#07508f]  text-sm transition-colors group"
+                        onClick={() => navigate('/user-management')}
+                        className="flex items-center gap-2 hover:text-[#07508f] text-sm transition-colors group"
                     >
                         <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
-                        Back to user list
+                        Back to User List
                     </button>
-                    <h2 className="text-2xl font- text-slate-900 tracking-tight">
-                        {initialData ? 'Update user access' : 'Create system user'}
+                    <h2 className="text-2xl font-bold text-slate-900">
+                        {id ? 'Update User Access' : 'Create New User'}
                     </h2>
                 </div>
 
-                {/* Form card */}
                 <div className="bg-white border border-[#E9ECEF] rounded-sm shadow-sm overflow-hidden">
-                    <div className="p-3 border-b border-[#E9ECEF] bg-[#FBFBFB]">
-                        <p className="text-xs    tracking-widest">Account information</p>
-                    </div>
-
-                    <form onSubmit={handleSubmit} className="p-4 space-y-4">
+                    <form onSubmit={handleSubmit} className="p-6 space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
 
-                            {/* Full name */}
-                            <div className="space-y-2">
-                                <label className="text-sm flex items-center gap-2">
-                                    <User size={16} className="text-[#07508f]" /> Full name
-                                </label>
-                                <input
-                                    name="name"
-                                    required
-                                    value={formData.name}
-                                    onChange={handleChange}
-                                    className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] focus:bg-white transition-all text-sm"
-                                    placeholder="Enter full legal name"
-                                />
-                            </div>
+                            {/* Name */}
+                            <Input
+                                label={<span><User size={16} className="inline mr-1 text-[#07508f]" /> Full Name *</span>}
+                                name="name"
+                                value={formData.name}
+                                onChange={handleChange}
+                                placeholder="Enter user's full name"
+                                required
+                            />
 
-                            {/* Email address */}
-                            <div className="space-y-2">
-                                <label className="text-sm flex items-center gap-2">
-                                    <Mail size={16} className="text-[#07508f]" /> Email address
-                                </label>
-                                <input
-                                    name="email"
-                                    type="email"
-                                    required
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                    className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] focus:bg-white transition-all text-sm"
-                                    placeholder="operator@enterprise.com"
-                                />
-                            </div>
+                            {/* Email */}
+                            <Input
+                                label={<span><Mail size={16} className="inline mr-1 text-[#07508f]" /> Email Address *</span>}
+                                name="email"
+                                type="email"
+                                value={formData.email}
+                                onChange={handleChange}
+                                placeholder="example@domain.com"
+                                required
+                            />
 
                             {/* Password */}
-                            <div className="space-y-2">
-                                <label className="text-sm flex items-center gap-2">
-                                    <Lock size={16} className="text-[#07508f]" /> {initialData ? 'New password (optional)' : 'System password'}
-                                </label>
-                                <input
-                                    name="password"
-                                    type="password"
-                                    required={!initialData}
-                                    value={formData.password}
-                                    onChange={handleChange}
-                                    className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] focus:bg-white transition-all text-sm"
-                                    placeholder="••••••••"
-                                />
-                            </div>
+                            <Input
+                                label={<span><Lock size={16} className="inline mr-1 text-[#07508f]" /> Password {id && '(Leave blank to keep current)'}</span>}
+                                name="password"
+                                type="password"
+                                value={formData.password}
+                                onChange={handleChange}
+                                placeholder="••••••••"
+                                required={!id}
+                            />
 
-                            {/* Depot assignment */}
-                            <div className="space-y-2">
-                                <label className="text-sm flex items-center gap-2">
-                                    <Building2 size={16} className="text-[#07508f]" /> Assign depot
-                                </label>
-                                <select
-                                    name="depot_id"
-                                    required
-                                    value={formData.depot_id}
-                                    onChange={handleChange}
-                                    className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] focus:bg-white transition-all text-sm appearance-none"
-                                >
-                                    <option value="">Select a location</option>
-                                    <option value="1">Main headquarters</option>
-                                    <option value="2">South regional depot</option>
-                                </select>
-                            </div>
-
-                            {/* System role */}
-                            <div className="space-y-2">
-                                <label className="text-sm flex items-center gap-2">
-                                    <ShieldCheck size={16} className="text-[#07508f]" /> System role
-                                </label>
-                                <select
-                                    name="role_id"
-                                    required
-                                    value={formData.role_id}
-                                    onChange={handleChange}
-                                    className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] focus:bg-white transition-all text-sm appearance-none"
-                                >
-                                    <option value="">Select access level</option>
-                                    <option value="1">System administrator</option>
-                                    <option value="2">Inventory manager</option>
-                                </select>
-                            </div>
-
-                            {/* Status selection */}
-                            <div className="space-y-2">
-                                <label className="text-sm   block">Account status</label>
-                                <div className="flex gap-4 h-12 items-center">
-                                    <label className="flex items-center gap-2 cursor-pointer group">
-                                        <input
-                                            type="radio"
-                                            name="status"
-                                            checked={formData.status === 1}
-                                            onChange={() => setFormData({ ...formData, status: 1 })}
-                                            className="sr-only"
-                                        />
-                                        <div className={`w-5 h-5 border-2 flex items-center justify-center rounded-sm transition-all ${formData.status === 1 ? 'border-[#07508f] bg-[#07508f]' : ''}`}>
-                                            {formData.status === 1 && <Check size={14} className="text-white" />}
-                                        </div>
-                                        <span className={`text-sm  ${formData.status === 1 ? 'text-slate-900' : ''}`}>Active</span>
+                            {/* Role Selection */}
+                            {currentUserRole != 'super-admin' ? '' :
+                                <div className="flex flex-col gap-1">
+                                    <label className="text-sm font-black text-slate-500 mb-2 flex items-center gap-2">
+                                        <ShieldCheck size={16} className="text-[#07508f]" /> Assign Role *
                                     </label>
-
-                                    <label className="flex items-center gap-2 cursor-pointer group">
-                                        <input
-                                            type="radio"
-                                            name="status"
-                                            checked={formData.status === 0}
-                                            onChange={() => setFormData({ ...formData, status: 0 })}
-                                            className="sr-only"
-                                        />
-                                        <div className={`w-5 h-5 border-2 flex items-center justify-center rounded-sm transition-all ${formData.status === 0 ? 'border-[#1A2E40] bg-[#1A2E40]' : ''}`}>
-                                            {formData.status === 0 && <Check size={14} className="text-white" />}
-                                        </div>
-                                        <span className={`text-sm  ${formData.status === 0 ? 'text-slate-900' : ''}`}>Inactive</span>
-                                    </label>
+                                    <select
+                                        name="role_id"
+                                        required
+                                        value={formData.role_id}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none text-sm bg-[#F8F9FA] focus:border-[#07508f] focus:bg-white"
+                                    >
+                                        <option value="">Select Role</option>
+                                        {roles.map(role => (
+                                            <option key={role.id} value={role.id}>{role.name}</option>
+                                        ))}
+                                    </select>
                                 </div>
+                            }
+
+
+                            {/* Depot Selection - Super Admin Only */}
+                            {currentUserRole === 'super-admin' && (
+                                <div className="flex flex-col gap-1">
+                                    <label className="text-sm font-black text-slate-500 mb-2 flex items-center gap-2">
+                                        <Building2 size={16} className="text-[#07508f]" /> Assigned Depot *
+                                    </label>
+                                    <select
+                                        name="depot_id"
+                                        required
+                                        value={formData.depot_id}
+                                        onChange={handleChange}
+                                        className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none text-sm bg-[#F8F9FA] focus:border-[#07508f] focus:bg-white"
+                                    >
+                                        <option value="">Select Depot</option>
+                                        {depots.map(depot => (
+                                            <option key={depot.id} value={depot.id}>{depot.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
+                            {/* Status Selection */}
+                            <div className="flex flex-col">
+                                <label className="text-sm font-black text-slate-500 flex items-center gap-2">
+                                    <Power size={16} className="text-[#07508f]" /> Account Status
+                                </label>
+                                <select
+                                    name="status"
+                                    value={formData.status}
+                                    onChange={handleChange}
+                                    className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none text-sm bg-[#F8F9FA] focus:border-[#07508f] focus:bg-white"
+                                >
+                                    <option value={1}>Active</option>
+                                    <option value={0}>Inactive</option>
+                                </select>
                             </div>
                         </div>
 
-                        {/* Action buttons */}
+                        {/* Actions */}
                         <div className="flex flex-col sm:flex-row gap-4 pt-8 border-t border-[#E9ECEF]">
                             <button
                                 type="button"
-                                onClick={onCancel}
-                                className="px-4 py-3 border border-[#E9ECEF]  rounded-sm hover:bg-slate-50  text-sm transition-all"
+                                onClick={() => navigate('/user-management')}
+                                className="px-4 py-3 border border-[#E9ECEF] rounded-sm hover:bg-slate-50 text-sm font-bold transition-all flex items-center justify-center gap-2 flex-1"
                             >
-                                Discard changes
+                                <XCircle size={18} /> Cancel
                             </button>
                             <button
                                 type="submit"
-                                className="px-4 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#015c7d]  text-sm transition-all flex items-center justify-center gap-2"
+                                disabled={loading}
+                                className="px-4 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#064073] text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2 flex-1"
                             >
-                                <Save size={18} /> {initialData ? 'Update user profile' : 'Register system user'}
+                                <Save size={18} />
+                                {loading ? 'Processing...' : (id ? 'Update User' : 'Register User')}
                             </button>
                         </div>
                     </form>
                 </div>
-
-                <p className="text-center text-xs  font-medium ">
-                    All fields marked with an asterisk are required for system authentication.
-                </p>
             </div>
         </div>
     );

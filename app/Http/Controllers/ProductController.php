@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\Supplier;
+use App\Models\Depot;
 use Illuminate\Http\Request;
 
 class ProductController extends Controller
@@ -13,7 +14,6 @@ class ProductController extends Controller
         $user = auth()->user();
         $query = Product::with(['depot', 'supplier']);
 
-        // Simplified role check
         $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
 
         if (!$isSuperAdmin) {
@@ -26,9 +26,11 @@ class ProductController extends Controller
     public function getSuppliers(Request $request)
     {
         $query = Supplier::query();
+
         if ($request->has('depot_id') && $request->depot_id != '') {
             $query->where('depot_id', $request->depot_id);
         }
+
         return response()->json($query->get());
     }
 
@@ -36,7 +38,6 @@ class ProductController extends Controller
     {
         $user = auth()->user();
 
-        // Match validation with your migration table fields
         $request->validate([
             'depot_id'              => 'nullable|exists:depots,id',
             'supplier_id'           => 'required|exists:suppliers,id',
@@ -53,7 +54,6 @@ class ProductController extends Controller
             'small_unit_name'       => 'required|string|max:50',
         ]);
 
-        // LOGIC: If Super Admin, take depot_id from request, else take from auth user
         $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
         $targetDepotId = $isSuperAdmin ? $request->depot_id : $user->depot_id;
 
@@ -61,12 +61,27 @@ class ProductController extends Controller
             return response()->json(['message' => 'Depot ID is required!'], 422);
         }
 
-        // Automatic Product Code Generation
+        /** ================= PRODUCT CODE GENERATION ================= */
+
+        $depot = Depot::findOrFail($targetDepotId);
         $supplier = Supplier::findOrFail($request->supplier_id);
-        $shortName = strtoupper(substr(str_replace(' ', '', $supplier->company_name), 0, 3));
-        $lastProduct = Product::where('code', "LIKE", $shortName . '_%')->latest()->first();
-        $serial = $lastProduct ? (int)explode('_', $lastProduct->code)[1] + 1 : 1;
-        $productCode = $shortName . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
+
+        $depotCode = strtoupper(substr(preg_replace('/\s+/', '', $depot->name), 0, 3));
+        $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
+
+        $prefix = $depotCode . '_' . $supplierCode;
+
+        $lastProduct = Product::where('code', 'LIKE', $prefix . '_%')
+            ->latest('id')
+            ->first();
+
+        $serial = $lastProduct
+            ? ((int) substr($lastProduct->code, -4)) + 1
+            : 1;
+
+        $productCode = $prefix . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
+
+        /** ============================================================ */
 
         $product = Product::create([
             'depot_id'              => $targetDepotId,
@@ -86,10 +101,25 @@ class ProductController extends Controller
         ]);
 
         return response()->json([
-            'status' => 'Success',
+            'status'  => 'success',
             'message' => 'Product Created Successfully!',
-            'data' => $product
+            'data'    => $product
         ], 201);
+    }
+
+    public function show($id)
+    {
+        try {
+
+            $product = Product::with(['depot', 'supplier'])->findOrFail($id);
+
+            return response()->json($product);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Product not found'
+            ], 404);
+        }
     }
 
     public function update(Request $request, $id)
@@ -113,18 +143,33 @@ class ProductController extends Controller
             'small_unit_name'       => 'required|string|max:50',
         ]);
 
-        // LOGIC: Maintain Depot ID based on role
         $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
         $targetDepotId = $isSuperAdmin ? ($request->depot_id ?? $product->depot_id) : $user->depot_id;
 
-        // Regenerate code only if supplier changes
         $productCode = $product->code;
-        if ($product->supplier_id != $request->supplier_id) {
+
+        if (
+            $product->supplier_id != $request->supplier_id ||
+            $product->depot_id != $targetDepotId
+        ) {
+            $depot = Depot::findOrFail($targetDepotId);
             $supplier = Supplier::findOrFail($request->supplier_id);
-            $shortName = strtoupper(substr(str_replace(' ', '', $supplier->company_name), 0, 3));
-            $lastProduct = Product::where('code', 'LIKE', $shortName . '_%')->where('id', '!=', $id)->latest()->first();
-            $serial = $lastProduct ? (int)explode('_', $lastProduct->code)[1] + 1 : 1;
-            $productCode = $shortName . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
+
+            $depotCode = strtoupper(substr(preg_replace('/\s+/', '', $depot->name), 0, 3));
+            $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
+
+            $prefix = $depotCode . '_' . $supplierCode;
+
+            $lastProduct = Product::where('code', 'LIKE', $prefix . '_%')
+                ->where('id', '!=', $product->id)
+                ->latest('id')
+                ->first();
+
+            $serial = $lastProduct
+                ? ((int) substr($lastProduct->code, -4)) + 1
+                : 1;
+
+            $productCode = $prefix . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
         }
 
         $product->update([
@@ -145,9 +190,9 @@ class ProductController extends Controller
         ]);
 
         return response()->json([
-            'status' => 'success',
+            'status'  => 'success',
             'message' => 'Product updated successfully',
-            'data' => $product
+            'data'    => $product
         ], 200);
     }
 
@@ -168,6 +213,7 @@ class ProductController extends Controller
         }
 
         $product->delete();
+
         return response()->json(['message' => 'Product deleted successfully']);
     }
 }

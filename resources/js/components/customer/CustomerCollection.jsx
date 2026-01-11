@@ -53,7 +53,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                             <DollarSign size={24} />
                         </div>
                         <div>
-                            <h3 className="text-xl font-black text-slate-900 tracking-tighter">Customer Ledger Entry</h3>
+                            <h3 className="text-xl font-black text-slate-900er">Customer Ledger Entry</h3>
                             <p className="text-sm  tracking-[0.2em] mt-1"> Protocol: {formData.transaction_type || 'N/A'}</p>
                         </div>
                     </div>
@@ -65,7 +65,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                         </label>
                         <select
                             required
-                            className={`w-full p-3 text-sm font-black border tracking-widest outline-none transition-all ${formData.transaction_type === ''
+                            className={`w-full p-3 text-sm font-black border  outline-none transition-all ${formData.transaction_type === ''
                                 ? 'bg-[#FFF9E6] border-[#F2EBD5] text-amber-700'
                                 : 'bg-slate-50 border-[#F2EBD5] text-slate-800'
                                 }`}
@@ -96,7 +96,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                             </label>
                             <select
                                 required
-                                className="w-full bg-slate-50 p-3 text-xs font-black border tracking-widest outline-none transition-all"
+                                className="w-full bg-slate-50 p-3 text-xs font-black border  outline-none transition-all"
                                 value={formData.customer_id}
                                 onChange={(e) => setFormData({ ...formData, customer_id: e.target.value })}
                             >
@@ -127,7 +127,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                                 <Building2 size={12} strokeWidth={3} /> Method / Logic
                             </label>
                             <select
-                                className="w-full bg-slate-50 p-3 text-xs font-black border tracking-widest outline-none transition-all"
+                                className="w-full bg-slate-50 p-3 text-xs font-black border  outline-none transition-all"
                                 value={formData.payment_method}
                                 onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
                             >
@@ -151,7 +151,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                         <div className="space-y-2">
                             <label className="text-sm flex items-center gap-2">Transaction Amount (BDT)</label>
                             <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2  text-xs">৳</span>
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2  text-xs"></span>
                                 <input
                                     type="text"
                                     required
@@ -165,11 +165,11 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
 
                         {/* Reference No */}
                         <div className="space-y-2">
-                            <label className="text-sm font-black tracking-widest">Reference / Voucher No</label>
+                            <label className="text-sm font-black ">Reference / Voucher No</label>
                             <input
                                 type="text"
                                 placeholder="E.G. VCH-99210"
-                                className="w-full bg-slate-50 border p-3 text-xs font-black tracking-widest outline-none focus:border-[#07508f] transition-all"
+                                className="w-full bg-slate-50 border p-3 text-xs font-black  outline-none focus:border-[#07508f] transition-all"
                                 value={formData.reference_no}
                                 onChange={(e) => setFormData({ ...formData, reference_no: e.target.value })}
                             />
@@ -182,7 +182,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                             </label>
                             <textarea
                                 rows="3"
-                                className="w-full bg-slate-50 border p-4 text-xs  tracking-tight outline-none focus:border-[#07508f] transition-all"
+                                className="w-full bg-slate-50 border p-4 text-xs  outline-none focus:border-[#07508f] transition-all"
                                 placeholder="PROVIDE TRANSACTION JUSTIFICATION..."
                                 value={formData.note}
                                 onChange={(e) => setFormData({ ...formData, note: e.target.value })}
@@ -193,7 +193,7 @@ const CustomerCollection = ({ customers, onSave, onCancel }) => {
                     {/* Status Alert */}
                     <div className="bg-[#FFF8F7] p-2 flex items-start gap-1">
                         <AlertCircle size={16} className="text-[#07508f] mt-0.5" />
-                        <p className="text-sm  tracking-tight leading-relaxed">
+                        <p className="text-sm  leading-relaxed">
                             PROTOCOL NOTICE: This transaction will be marked as <span className="text-slate-900 font-black ">"Pending Approval"</span>.
                             Authorized personnel (Manager/Admin) must verify this entry to reflect in the final ledger.
                         </p>

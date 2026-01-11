@@ -322,12 +322,12 @@
                     --font-weight-bold: 700;
                     --font-weight-: 800;
                     --font-weight-black: 900;
-                    --tracking-tighter: -.05em;
+                    --: -.05em;
                     --tracking-tight: -.025em;
                     --tracking-normal: 0em;
                     --tracking-wide: .025em;
                     --tracking-wider: .05em;
-                    --tracking-widest: .1em;
+                    --: .1em;
                     --leading-tight: 1.25;
                     --leading-snug: 1.375;
                     --leading-normal: 1.5;

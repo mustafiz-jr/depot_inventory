@@ -1,177 +1,240 @@
-import React, { useState, useEffect } from 'react';// রাউটিং এর জন্য ইম্পোর্ট
-import { ArrowLeft, Save, XCircle, Building2, User, Phone, Mail, MapPin, Fingerprint } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { ArrowLeft, Save, XCircle, Building2, User, Mail, Phone, MapPin } from 'lucide-react';
+import axios from 'axios';
+import Swal from 'sweetalert2';
+import { useNavigate, useParams } from 'react-router-dom';
+import Input from '../form/Input';
 
-const CustomerForm = ({ customers, onSave }) => {
+const CustomerForm = () => {
     const navigate = useNavigate();
     const { id } = useParams();
 
+    const userRole = localStorage.getItem('user_role');
+    const userDepotId = localStorage.getItem('depot_id');
+
     const [formData, setFormData] = useState({
+        depot_id: '',
         organization_name: '',
         owner_name: '',
-        phone: '',
         email: '',
+        phone: '',
         address: ''
     });
-    const userName = localStorage.getItem("user_name");
-    const userRole = localStorage.getItem("user_role");
-    const userEmail = localStorage.getItem('user_email');
-    const userRoleId = localStorage.getItem('role_id');
-    const depotName = localStorage.getItem('depot_name');
+
+    const [depots, setDepots] = useState([]);
+    const [loading, setLoading] = useState(false);
+
+    const fetchDepots = useCallback(async () => {
+        if (userRole === 'super-admin') {
+            try {
+                const response = await axios.get('/api/depots');
+                setDepots(response.data);
+            } catch (error) {
+                console.error("Depot fetch error:", error);
+            }
+        }
+    }, [userRole]);
+
+    const fetchCustomerData = useCallback(async () => {
+        if (id) {
+            try {
+                const response = await axios.get(`/api/customer-show/${id}`);
+
+                const customerData = response.data.data;
+
+                setFormData({
+                    depot_id: customerData.depot_id || '',
+                    organization_name: customerData.organization_name || '',
+                    owner_name: customerData.owner_name || '',
+                    email: customerData.email || '',
+                    phone: customerData.phone || '',
+                    address: customerData.address || ''
+                });
+            } catch (error) {
+                Swal.fire('Error!', 'Could not load customer data.', 'error');
+                navigate('/customer-list');
+            }
+        }
+    }, [id, navigate]);
 
     useEffect(() => {
-        if (id && customers) {
-            const customerToEdit = customers.find(c => c.id === parseInt(id));
-            if (customerToEdit) setFormData(customerToEdit);
+        fetchDepots();
+        fetchCustomerData();
+
+        if (!id && userRole !== 'super-admin' && userDepotId) {
+            setFormData(prev => ({
+                ...prev,
+                depot_id: userDepotId
+            }));
         }
-    }, [id, customers]);
+    }, [fetchDepots, fetchCustomerData, id, userRole, userDepotId]);
 
-    const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
-
-    const handleSubmit = (e) => {
-        e.preventDefault();
-        onSave(formData);
-
-        navigate('/customerList');
+    const handleChange = (e) => {
+        setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
+    const handleSubmit = async (e) => {
+        e.preventDefault();
 
-    const handleBack = () => navigate('/customerList');
+        if (userRole === 'super-admin' && !formData.depot_id) {
+            return Swal.fire('Error!', 'Please select a depot.', 'warning');
+        }
+
+        const result = await Swal.fire({
+            title: id ? 'Update Customer Record?' : 'Confirm Registration?',
+            text: "Please verify all entity details before saving.",
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#07508f',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Yes, Confirm!'
+        });
+
+        if (result.isConfirmed) {
+            setLoading(true);
+            try {
+                const dataToSubmit = { ...formData };
+
+                if (userRole !== 'super-admin') {
+                    dataToSubmit.depot_id = userDepotId;
+                }
+
+                if (id) {
+                    await axios.put(`/api/customer-update/${id}`, dataToSubmit);
+                    Swal.fire('Updated!', 'Customer registry modified successfully.', 'success');
+                } else {
+                    await axios.post('/api/customer-store', dataToSubmit);
+                    Swal.fire('Saved!', 'New customer enrollment completed.', 'success');
+                }
+                navigate('/customer-list');
+            } catch (error) {
+                const errorMsg = error.response?.data?.message || 'Protocol failure during data storage.';
+                Swal.fire('Error!', errorMsg, 'error');
+            } finally {
+                setLoading(false);
+            }
+        }
+    };
 
     return (
         <div className="bg-[#F8F9FA] min-h-screen p-4 text-slate-800">
-            <div className="mx-auto space-y-4">
-
-                {/* Protocol Header */}
-                <div className="flex items-center justify-between border-b pb-6">
-                    <div className="flex items-center gap-4">
-                        <button
-                            type="button"
-                            onClick={handleBack}
-                            className="p-2 border bg-white hover:border-[#07508f] hover:text-[#07508f] transition-all rounded-sm group"
-                        >
-                            <ArrowLeft size={20} strokeWidth={2.5} />
-                        </button>
-                        <div>
-                            <h2 className="text-xl font-black text-slate-900 tracking-tighter">
-                                {id ? 'Modify Client Registry' : 'New Corporate Enrollment'}
-                            </h2>
-                            <p className="text-sm  text-[#07508f] tracking-[0.2em]">
-                                Customer Identification Protocol
-                            </p>
-                        </div>
-                    </div>
-                    <div className="hidden md:block text-right">
-                        <div className="text-sm font-black">Registry Status</div>
-                        <div className="flex items-center gap-2 text-[#07508f]  text-xs">
-                            <Fingerprint size={14} /> ACTIVE_ENROLLMENT
-                        </div>
-                    </div>
+            <div className="mx-auto space-y-4 max-w-6xl">
+                {/* Header Section */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <button
+                        type="button"
+                        onClick={() => navigate('/customer-list')}
+                        className="flex items-center gap-2 hover:text-[#07508f] text-sm transition-colors group"
+                    >
+                        <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
+                        Back to customers
+                    </button>
+                    <h2 className="text-2xl font-bold text-slate-900 text-right ">
+                        {id ? 'Modify Customer Registry' : 'New Customer Registry'}
+                    </h2>
                 </div>
 
-                {/* Form Core */}
-                <div className="bg-white border shadow-sm rounded-sm overflow-hidden border-t-4 border-t-[#07508f]">
-                    <form onSubmit={handleSubmit} className="p-10 space-y-4">
+                {/* Main Card */}
+                <div className="bg-white border border-[#E9ECEF] rounded-sm shadow-sm overflow-hidden">
+                    <div className="p-3 border-b border-[#E9ECEF] bg-[#FBFBFB]">
+                        <p className="text-xs  font-bold text-slate-500 ">Primary Entity details</p>
+                    </div>
 
-                        {/* Section 1: Entity Identification */}
-                        <div className="space-y-3">
-                            <h3 className="text-sm font-black text-slate-900 tracking-[0.15em] flex items-center gap-2">
-                                <span className="w-1.5 h-1.5 bg-[#07508f] rounded-full"></span>
-                                Primary Entity Details
-                            </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <label className="text-sm flex items-center gap-2">
-                                        <Building2 size={12} strokeWidth={3} /> Organization Name *
+                    <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+
+                            {/* Depot Selection - Super Admin Only */}
+                            {userRole === 'super-admin' && (
+                                <div className="flex flex-col col-span-2 gap-1 border-b pb-4">
+                                    <label className="text-sm font-black text-slate-500 mb-2 flex items-center gap-2">
+                                        <Building2 size={16} className="text-[#07508f]" /> Assigned Depot *
                                     </label>
-                                    <input
-                                        name="organization_name"
+                                    <select
+                                        name="depot_id"
                                         required
-                                        value={formData.organization_name}
+                                        value={formData.depot_id}
                                         onChange={handleChange}
-                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs  text-slate-800 tracking-tight transition-all"
-                                        placeholder="LEGAL ENTITY NAME"
-                                    />
+                                        className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none transition-all text-sm bg-[#F8F9FA] focus:border-[#07508f] focus:bg-white appearance-none cursor-pointer"
+                                    >
+                                        <option value="">Select Customer Depot</option>
+                                        {depots.map(depot => (
+                                            <option key={depot.id} value={depot.id}>{depot.name}</option>
+                                        ))}
+                                    </select>
                                 </div>
-                                <div className="space-y-2">
-                                    <label className="text-sm flex items-center gap-2">
-                                        <User size={12} strokeWidth={3} /> Lead Stakeholder *
-                                    </label>
-                                    <input
-                                        name="owner_name"
-                                        required
-                                        value={formData.owner_name}
-                                        onChange={handleChange}
-                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs  text-slate-800 tracking-tight transition-all"
-                                        placeholder="OWNER / REPRESENTATIVE"
-                                    />
-                                </div>
-                            </div>
+                            )}
+
+                            {/* Organization Name */}
+                            <Input
+                                label={<span><Building2 size={16} className="inline mr-1 text-[#07508f]" /> Organization Name *</span>}
+                                name="organization_name"
+                                value={formData.organization_name}
+                                onChange={handleChange}
+                                placeholder="Legal Entity Name"
+                                required
+                            />
+
+                            {/* Owner/Lead Stakeholder */}
+                            <Input
+                                label={<span><User size={16} className="inline mr-1 text-[#07508f]" />Owner Name *</span>}
+                                name="owner_name"
+                                value={formData.owner_name}
+                                onChange={handleChange}
+                                placeholder="Owner / Representative Name"
+                                required
+                            />
+
+                            {/* Email Address */}
+                            <Input
+                                label={<span><Mail size={16} className="inline mr-1 text-[#07508f]" /> Official Email</span>}
+                                name="email"
+                                type="email"
+                                value={formData.email}
+                                onChange={handleChange}
+                                placeholder="billing@company.com"
+                            />
+
+                            {/* Phone Number */}
+                            <Input
+                                label={<span><Phone size={16} className="inline mr-1 text-[#07508f]" /> Contact Phone</span>}
+                                name="phone"
+                                value={formData.phone}
+                                onChange={handleChange}
+                                placeholder="+880 1XXX-XXXXXX"
+                            />
                         </div>
 
-                        {/* Section 2: Contact Matrix */}
-                        <div className="space-y-3">
-                            <h3 className="text-sm font-black text-slate-900 tracking-[0.15em] flex items-center gap-2">
-                                <span className="w-1.5 h-1.5 bg-[#07508f] rounded-full"></span>
-                                Communication Matrix
-                            </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <label className="text-sm flex items-center gap-2">
-                                        <Phone size={12} strokeWidth={3} /> Primary Line
-                                    </label>
-                                    <input
-                                        name="phone"
-                                        value={formData.phone}
-                                        onChange={handleChange}
-                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs  text-slate-800 tracking-widest transition-all"
-                                        placeholder="+880 1XXX-XXXXXX"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-sm flex items-center gap-2">
-                                        <Mail size={12} strokeWidth={3} /> Official Email
-                                    </label>
-                                    <input
-                                        name="email"
-                                        type="email"
-                                        value={formData.email}
-                                        onChange={handleChange}
-                                        className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs  text-slate-800 lowercase transition-all"
-                                        placeholder="billing@company.com"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Section 3: Geolocation */}
-                        <div className="space-y-3 pt-2">
-                            <label className="text-sm flex items-center gap-2">
-                                <MapPin size={12} className="text-[#1A2E40]" strokeWidth={3} /> Registered Address
+                        {/* Registered Office Address */}
+                        <div className="space-y-2 mt-4">
+                            <label className="text-sm font-black text-slate-500 mb-2 flex items-center gap-2 ">
+                                <MapPin size={16} className="text-[#07508f]" /> Organization Address
                             </label>
                             <textarea
                                 name="address"
                                 rows="3"
                                 value={formData.address}
                                 onChange={handleChange}
-                                className="w-full px-4 py-3 bg-[#FBFBFB] border focus:border-[#07508f] focus:bg-white outline-none text-xs  text-slate-800 tracking-wide transition-all resize-none"
-                                placeholder="STREET, SUITE, AREA, CITY"
+                                className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none resize-none focus:border-[#07508f] focus:bg-white transition-all text-sm"
+                                placeholder="Street, Area, City and Postal Code"
                             ></textarea>
                         </div>
 
-                        {/* Action Bar */}
-                        <div className="flex flex-col sm:flex-row gap-4 pt-10 border-t ">
+                        {/* Form Actions */}
+                        <div className="flex flex-col sm:flex-row gap-4 pt-8 border-t border-[#E9ECEF]">
                             <button
                                 type="button"
-                                onClick={handleBack}
-                                className="flex-1 flex items-center justify-center gap-2 p-2 border hover:bg-[#1A2E40] hover:text-white hover:border-[#1A2E40] font-black text-sm tracking-[0.2em] transition-all"
+                                onClick={() => navigate('/customer-list')}
+                                className="px-4 py-3 border border-[#E9ECEF] rounded-sm hover:bg-slate-50 text-sm font-bold transition-all flex items-center justify-center gap-2 flex-1 "
                             >
-                                <XCircle size={16} /> Discard Protocol
+                                <XCircle size={18} /> Discard Protocol
                             </button>
                             <button
                                 type="submit"
-                                className="flex-1 flex items-center justify-center gap-2 p-2 bg-[#07508f] text-white font-black text-sm tracking-[0.2em] hover:bg-[#237a7a] shadow-md transition-all"
+                                disabled={loading}
+                                className="px-4 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#064073] text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2 flex-1 "
                             >
-                                <Save size={16} /> {id ? 'Update Core Record' : 'Confirm Registration'}
+                                <Save size={18} />
+                                {loading ? 'Processing...' : (id ? 'Update Registry' : 'Confirm Registration')}
                             </button>
                         </div>
                     </form>

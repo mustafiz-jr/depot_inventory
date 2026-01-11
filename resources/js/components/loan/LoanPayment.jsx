@@ -39,7 +39,7 @@ const LoanPayment = () => {
             </button>
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pl-4 py-1">
                 <div>
-                    <h2 className="text-xl md:text-2xl font-black text-slate-900  tracking-tighter ">Loan Transaction Terminal</h2>
+                    <h2 className="text-xl md:text-2xl font-black text-slate-900 er ">Loan Transaction Terminal</h2>
                     <p className="text-sm md:text-xs    tracking-[0.3em]">Credit & Interest Management Protocol</p>
                 </div>
 
@@ -117,7 +117,7 @@ const LoanPayment = () => {
                                                 className={`relative py-2 border text-sm font-black  transition-all flex items-center justify-center gap-2
                         ${paymentMethod === m
                                                         ? "border-[#07508f] bg-blue-50 text-[#07508f] ring-1 ring-[#07508f]"
-                                                        : "border-[#F2EBD5]  hover:bg-slate-50"
+                                                        : "border-[#F2EBD5]  hover:bg-[#053d6d]"
                                                     }`}
                                             >
                                                 {paymentMethod === m && <CheckCircle2 size={12} strokeWidth={3} />}
@@ -153,16 +153,16 @@ const LoanPayment = () => {
                             <Wallet size={120} />
                         </div>
                         <p className="text-sm font-black  tracking-[0.3em] ">Current Outstanding</p>
-                        <h4 className="text-3xl font-black mt-1  tracking-tighter">৳ 4,50,000.00</h4>
+                        <h4 className="text-3xl font-black mt-1 er"> 4,50,000.00</h4>
 
                         <div className="mt-6 space-y-3">
                             <div className="flex justify-between items-center text-sm border-b border-white/10 pb-2">
                                 <span className="  ">Principal</span>
-                                <span className="font-black ">৳ 4,00,000</span>
+                                <span className="font-black "> 4,00,000</span>
                             </div>
                             <div className="flex justify-between items-center text-sm border-b border-white/10 pb-2">
                                 <span className="  ">Total Interest</span>
-                                <span className="font-black  text-blue-600">৳ 50,000</span>
+                                <span className="font-black  text-blue-600"> 50,000</span>
                             </div>
                         </div>
                     </div>

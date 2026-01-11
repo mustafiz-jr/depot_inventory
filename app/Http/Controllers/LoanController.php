@@ -25,11 +25,6 @@ class LoanController extends Controller
         return response()->json($query->latest()->get());
     }
 
-    public function getDepots()
-    {
-        $depots = \App\Models\Depot::select('id', 'name')->get();
-        return response()->json($depots);
-    }
 
     public function show($id)
     {

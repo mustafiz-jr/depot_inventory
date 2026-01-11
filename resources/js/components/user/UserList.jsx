@@ -1,160 +1,213 @@
-import React, { useState } from 'react';
-import { Trash2, Plus, Search, User, Shield, Mail, CheckCircle, XCircle, Building2, ArrowLeft } from 'lucide-react';
-import UserForm from './UserForm';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Search, UserCircle, Building2, ShieldCheck, Mail } from 'lucide-react';
+import axios from 'axios';
+import Swal from 'sweetalert2';
+import Table from '../table/Table';
 
 const UserList = () => {
-    const [view, setView] = useState('list');
-    const [editingUser, setEditingUser] = useState(null);
+    const navigate = useNavigate();
     const [searchTerm, setSearchTerm] = useState("");
-    const userName = localStorage.getItem("user_name");
-    const userRole = localStorage.getItem("user_role");
-    const userEmail = localStorage.getItem('user_email');
-    const userRoleId = localStorage.getItem('role_id');
-    const depotName = localStorage.getItem('depot_name');
-    const [users, setUsers] = useState([
-        { id: 1, name: "Sajid Ahmed", email: "sajid@admin.com", depot_id: "Main headquarters", role_id: "System administrator", status: 1 },
-        { id: 2, name: "Kamal Hossain", email: "kamal@depot.com", depot_id: "South regional depot", role_id: "Inventory manager", status: 0 }
-    ]);
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 10;
 
-    const handleDelete = (id) => {
-        if (window.confirm("Are you sure you want to remove this user?")) {
-            setUsers(users.filter(u => u.id !== id));
+    const userRole = localStorage.getItem('user_role');
+    const userDepotId = localStorage.getItem('depot_id');
+
+    const [users, setUsers] = useState([]);
+    const [depots, setDepots] = useState([]);
+    const [selectedDepot, setSelectedDepot] = useState("");
+
+    const fetchData = async () => {
+        setLoading(true);
+        try {
+            const [userRes, depotRes] = await Promise.all([
+                axios.get('/api/user-list'),
+                axios.get('/api/depots')
+            ]);
+            setUsers(userRes.data || []);
+            setDepots(depotRes.data || []);
+
+            if (userRole !== 'super-admin' && userDepotId) {
+                setSelectedDepot(userDepotId);
+            }
+        } catch (error) {
+            console.error("Error fetching user data:", error);
+        } finally {
+            setLoading(false);
         }
     };
 
-    const handleSave = (formData) => {
-        if (editingUser) {
-            setUsers(users.map(u => u.id === editingUser.id ? { ...formData, id: u.id } : u));
-        } else {
-            setUsers([...users, { ...formData, id: Date.now() }]);
+    useEffect(() => {
+        fetchData();
+    }, []);
+
+    const columns = [
+        {
+            header: "SL",
+            width: '5%',
+            align: 'text-center',
+            render: (_, index) => <span className="font-bold text-slate-400">{(currentPage - 1) * itemsPerPage + index + 1}</span>
+        },
+        {
+            header: "User Identity",
+            width: "30%",
+            render: (row) => (
+                <div className="flex items-center gap-3">
+                    <div className="p-2 bg-slate-100 text-[#07508f] rounded-sm">
+                        <UserCircle size={18} />
+                    </div>
+                    <div>
+                        <div className="font-black text-xs text-slate-800 leading-none mb-1 tracking-tight">
+                            {row.name}
+                        </div>
+                        <div className="flex items-center gap-1 text-[11px] text-slate-500 font-medium lowercase">
+                            <Mail size={10} /> {row.email}
+                        </div>
+                    </div>
+                </div>
+            )
+        },
+        {
+            header: userRole == 'super-admin' ? "Role & Depot" : 'Role',
+            width: "25%",
+            render: (row) => (
+                <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                        <div className="p-1 bg-blue-50 text-blue-600 rounded">
+                            <ShieldCheck size={14} />
+                        </div>
+                        <span className="text-[11px] font-black text-slate-700">
+                            {row.role?.name || 'No Role'}
+                        </span>
+                    </div>
+
+                    {userRole == 'super-admin' ?
+                        <div className="flex items-center gap-2 p-1">
+                            <Building2 size={13} className="text-slate-400" />
+                            <span className="text-[11px] font-bold text-slate-500">
+                                {row.depot?.name || 'Global Access'}
+                            </span>
+                        </div>
+                        : ''}
+                </div>
+            )
+        },
+        {
+            header: "Account Status",
+            width: "15%",
+            render: (row) => (
+                <span className={`px-2 py-1 rounded-full text-[10px] font-black  ${row.status == 1 ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'}`}>
+                    {row.status == 1 ? 'Active' : 'Locked'}
+                </span>
+            )
         }
-        setView('list');
-        setEditingUser(null);
+    ];
+
+    const [loading, setLoading] = useState(true);
+    const handleEdit = (row) => {
+        navigate(`/user-update/${row.id}`);
     };
 
+    const handleDelete = async (id) => {
+        Swal.fire({
+            title: 'Terminate User Access?',
+            text: "This user will no longer be able to login!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#07508f',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Yes, Delete User'
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                try {
+                    await axios.delete(`/api/user-delete/${id}`);
+                    setUsers(users.filter(u => u.id !== id));
+                    Swal.fire('Deleted!', 'User record has been purged.', 'success');
+                } catch (error) {
+                    Swal.fire('Error!', 'Failed to terminate user account.', 'error');
+                }
+            }
+        });
+    };
 
-    if (view === 'form') {
-        return (
-            <div className="p-4 space-y-3">
-                <button
-                    onClick={() => { setView('list'); setEditingUser(null); }}
-                    className="flex items-center gap-2  hover:text-[#07508f] text-sm font-black  tracking-[0.2em] transition-all"
-                >
-                    <ArrowLeft size={14} strokeWidth={3} /> Return to operator list
-                </button>
-                <UserForm
-                    initialData={editingUser}
-                    onSave={handleSave}
-                    onCancel={() => { setView('list'); setEditingUser(null); }}
-                />
-            </div>
-        );
-    }
+    const filteredUsers = users.filter(u => {
+        const matchesSearch = (u.name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+            (u.email?.toLowerCase() || "").includes(searchTerm.toLowerCase());
+
+        const matchesDepot = selectedDepot === "" || selectedDepot === "all" || String(u.depot_id) === String(selectedDepot);
+
+        return matchesSearch && matchesDepot;
+    });
+
+    const paginatedData = filteredUsers.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-4  text-slate-800">
-            <div className="mx-auto space-y-4">
-
-                {/* Header Section */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                    <div>
-                        <h2 className="text-2xl font- text-slate-900 tracking-tight ">User management</h2>
-                        <p className="text-sm  mt-1  text-sm  tracking-widest">Directing and monitoring {users.length} system operators</p>
-                    </div>
-                    <button
-                        onClick={() => { setEditingUser(null); setView('form'); }}
-                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#015c7d] text-white px-3 py-2.5 rounded-sm font-black text-sm  tracking-widest transition-all shadow"
-                    >
-                        <Plus size={18} strokeWidth={3} /> Add new user
-                    </button>
+        <div className="space-y-3 flex flex-col h-full">
+            {/* Header Area */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 shadow-sm border border-slate-100">
+                <div>
+                    <h2 className="text-xl font-black text-slate-900 tracking-tight">
+                        User Management
+                    </h2>
+                    <p className="text-[10px] mt-1 text-slate-400 font-bold ">
+                        Total System Users: {filteredUsers.length}
+                    </p>
                 </div>
+                <button
+                    onClick={() => navigate('/user-create')}
+                    className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
+                >
+                    <Plus size={16} strokeWidth={3} /> Create New User
+                </button>
+            </div>
 
-                {/* Filter Bar */}
-                <div className="bg-white border border-[#E9ECEF] p-4 rounded-sm flex items-center gap-4 shadow-sm border-l-4 border-l-[#07508f]">
-                    <Search className="" size={18} strokeWidth={3} />
+            {/* Filter & Search Bar */}
+            <div className="flex flex-col md:flex-row gap-3 bg-white p-3 rounded-sm border border-slate-200 shadow-sm shrink-0">
+                <div className="flex-1 flex items-center gap-3 px-3 border border-slate-200 rounded-sm focus-within:border-[#07508f] transition-all">
+                    <Search className="text-slate-400" size={18} />
                     <input
                         type="text"
-                        placeholder="SEARCH BY NAME OR EMAIL ADDRESS..."
-                        className="w-full outline-none text-sm font-black  bg-transparent  tracking-widest"
-                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder="Search by name or email..."
+                        className="w-full py-2 outline-none text-sm bg-transparent"
+                        value={searchTerm}
+                        onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                     />
                 </div>
 
-                {/* Data Table */}
-                <div className="bg-white border border-[#E9ECEF] rounded-sm overflow-hidden shadow-sm">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead>
-                                <tr className="bg-[#FBFBFB] border-b border-[#E9ECEF]">
-                                    <th className="p-2 text-sm font-black tracking-widest">User details</th>
-                                    <th className="p-2 text-sm font-black tracking-widest">Access and location</th>
-                                    <th className="p-2 text-sm font-black tracking-widest text-center">Current status</th>
-                                    <th className="p-2 text-sm font-black text-[#07508f]  tracking-widest text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50">
-                                {users
-                                    .filter(u => u.name.toLowerCase().includes(searchTerm.toLowerCase()) || u.email.toLowerCase().includes(searchTerm.toLowerCase()))
-                                    .map((user) => (
-                                        <tr key={user.id} className="hover:bg-slate-50/50 transition-colors group">
-                                            <td className="px-3 py-5">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="w-10 h-10 bg-slate-50 border  flex items-center justify-center  rounded-sm">
-                                                        <User size={20} />
-                                                    </div>
-                                                    <div>
-                                                        <div className="font-black text-slate-900 text-xs  tracking-tight">{user.name}</div>
-                                                        <div className="text-sm  flex items-center gap-1.5 mt-0.5  ">
-                                                            <Mail size={12} className="" /> {user.email}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-3 py-5">
-                                                <div className="flex items-center gap-2 text-sm font-black   tracking-tight">
-                                                    <Shield size={14} strokeWidth={3} className="text-[#07508f]" /> {user.role_id}
-                                                </div>
-                                                <div className="text-sm mt-1.5   flex items-center gap-1.5  tracking-widest">
-                                                    <Building2 size={12} /> {user.depot_id}
-                                                </div>
-                                            </td>
-                                            <td className="px-3 py-5 text-center">
-                                                {user.status === 1 ? (
-                                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#07508f]/10 text-[#07508f] rounded-full text-sm font-black  tracking-widest border border-[#07508f]/20">
-                                                        <CheckCircle size={12} strokeWidth={3} /> Active
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100  rounded-full text-sm font-black  tracking-widest">
-                                                        <XCircle size={12} strokeWidth={3} /> Disabled
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td className="px-3 py-5">
-                                                <div className="flex justify-end items-center gap-4">
-                                                    <button
-                                                        onClick={() => { setEditingUser(user); setView('form'); }}
-                                                        className="text-sm font-black text-[#07508f] hover:underline underline-offset-4 transition-all  tracking-widest"
-                                                    >
-                                                        Edit profile
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleDelete(user.id)}
-                                                        className="p-2  hover:text-[#1A2E40] transition-colors"
-                                                    >
-                                                        <Trash2 size={18} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                            </tbody>
-                        </table>
+                {userRole === 'super-admin' && (
+                    <div className="w-full md:w-64 flex items-center gap-2 px-3 border border-slate-200 rounded-sm bg-slate-50 focus-within:border-[#07508f] transition-all">
+                        <Building2 className="text-[#07508f] shrink-0" size={18} />
+                        <select
+                            className="w-full py-2 outline-none text-sm bg-transparent font-medium cursor-pointer"
+                            value={selectedDepot}
+                            onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
+                        >
+                            <option value="all">All Depots</option>
+                            {depots.map(depot => (
+                                <option key={depot.id} value={depot.id.toString()}>{depot.name}</option>
+                            ))}
+                        </select>
                     </div>
-                    {/* Footer */}
-                    <div className="p-2 border-t border-[#E9ECEF] bg-[#FBFBFB] flex justify-between items-center">
-                        <p className="text-sm  font-black  tracking-widest ">Monitoring {users.length} operators</p>
-                    </div>
-                </div>
+                )}
+            </div>
+
+            {/* Table Component */}
+            <div className="flex-1 min-h-[400px]">
+                <Table
+                    columns={columns}
+                    data={paginatedData}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                    currentPage={currentPage}
+                    itemsPerPage={itemsPerPage}
+                    setCurrentPage={setCurrentPage}
+                    totalItems={filteredUsers.length}
+                    loading={loading}
+                />
             </div>
         </div>
     );

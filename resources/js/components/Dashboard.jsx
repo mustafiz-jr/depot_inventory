@@ -18,10 +18,10 @@ const Dashboard = () => {
     ];
 
     const stats = [
-        { title: "Today's income", amount: "৳ 4,000", delta: "Daily update", color: "text-[#07508f]", bg: "bg-[#07508f]/5", icon: DollarSign },
-        { title: "Today's expense", amount: "৳ 2,400", delta: "Operational", color: "text-[#1A2E40]", bg: "bg-[#1A2E40]/5", icon: TrendingDown },
-        { title: "Monthly income", amount: "৳ 45,000", delta: "Month to date", color: "text-[#07508f]", bg: "bg-[#07508f]/5", icon: Calendar },
-        { title: "Yearly projection", amount: "৳ 5,40,000", delta: "Annual forecast", color: "", bg: "bg-slate-100", icon: Activity },
+        { title: "Today's income", amount: " 4,000", delta: "Daily update", color: "text-[#07508f]", bg: "bg-[#07508f]/5", icon: DollarSign },
+        { title: "Today's expense", amount: " 2,400", delta: "Operational", color: "text-[#1A2E40]", bg: "bg-[#1A2E40]/5", icon: TrendingDown },
+        { title: "Monthly income", amount: " 45,000", delta: "Month to date", color: "text-[#07508f]", bg: "bg-[#07508f]/5", icon: Calendar },
+        { title: "Yearly projection", amount: " 5,40,000", delta: "Annual forecast", color: "", bg: "bg-slate-100", icon: Activity },
     ];
 
     const tableData = {
@@ -50,7 +50,7 @@ const Dashboard = () => {
                         <Layers size={24} strokeWidth={2.5} className="w-5 h-5 md:w-6 md:h-6" />
                     </div>
                     <div>
-                        <h1 className="text-sm sm:text-base md:text-lg  tracking-tight text-slate-900 leading-tight">
+                        <h1 className="text-sm sm:text-base md:text-lg  text-slate-900 leading-tight">
                             Business management core
                         </h1>
                         <p className="text-sm sm:text-xs  font-medium">
@@ -93,7 +93,7 @@ const Dashboard = () => {
                                 {stat.title}
                             </p>
 
-                            <h2 className="text-xl sm:text-2xl md:text-2xl lg:text-3xl font-black text-slate-900 tracking-tight leading-none">
+                            <h2 className="text-xl sm:text-2xl md:text-2xl lg:text-3xl font-black text-slate-900 leading-none">
                                 {stat.amount}
                             </h2>
 
@@ -109,7 +109,7 @@ const Dashboard = () => {
 
                         <div className="flex flex-col md:flex-row justify-between items-start gap-4 mb-6 md:mb-10">
                             <div>
-                                <h3 className="text-sm sm:text-base md:text-lg font-black text-slate-900  tracking-tight">
+                                <h3 className="text-sm sm:text-base md:text-lg font-black text-slate-900 ">
                                     Financial performance variance
                                 </h3>
                                 <p className="text-sm sm:text-xs md:text-sm  mt-1 font-medium">
@@ -127,7 +127,7 @@ const Dashboard = () => {
                             </div>
                         </div>
 
-                        <div className="h-[250px] sm:h-[300px] md:h-[350px] lg:h-[400px] w-full overflow-hidden">
+                        <div className="h-[250px] sm:h-[300px] md:h-[350px] lg:h-[400px]  w-full overflow-hidden">
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart
                                     data={summaryData}
@@ -215,7 +215,7 @@ const TableCard = ({ title, data, type, color }) => {
     return (
         <div className="bg-white border border-[#E9ECEF] rounded-sm overflow-hidden shadow-sm transition-all h-full flex flex-col">
             <div className={`px-4 sm:px-5 md:p-2 md:py-4 border-b border-[#E9ECEF] flex justify-between items-center bg-[#FBFBFB]/50`}>
-                <h4 className={`font-black text-sm sm:text-sm lg:text-xs xl:text-sm  tracking-[0.15em] md:tracking-widest ${isMaroon ? 'text-[#1A2E40]' : 'text-[#07508f]'} truncate pr-2`}>
+                <h4 className={`font-black text-sm sm:text-sm lg:text-xs xl:text-sm  tracking-[0.15em] md: ${isMaroon ? 'text-[#1A2E40]' : 'text-[#07508f]'} truncate pr-2`}>
                     {title}
                 </h4>
                 <div className={`shrink-0 w-1.5 h-1.5 md:w-2 md:h-2 rounded-full animate-pulse ${isMaroon ? 'bg-[#1A2E40]' : 'bg-[#07508f]'}`}></div>
@@ -225,17 +225,17 @@ const TableCard = ({ title, data, type, color }) => {
                 <table className="w-full text-left border-collapse min-w-[280px]">
                     <thead className="bg-[#FBFBFB] border-b border-[#E9ECEF] ">
                         <tr>
-                            <th className="px-4 sm:px-5 md:p-2 text-sm md:text-sm lg:text-xs font-black  tracking-widest">
+                            <th className="px-4 sm:px-5 md:p-2 text-sm md:text-sm lg:text-xs font-black  ">
                                 Description
                             </th>
 
                             {(type === 'sales' || type === 'purchase') && (
-                                <th className="px-3 md:px-4 py-3 text-sm md:text-sm lg:text-xs font-black  tracking-widest text-center">
+                                <th className="px-3 md:px-4 py-3 text-sm md:text-sm lg:text-xs font-black   text-center">
                                     Qty
                                 </th>
                             )}
 
-                            <th className="px-4 sm:px-5 md:p-2 text-sm md:text-sm lg:text-xs font-black  tracking-widest text-right">
+                            <th className="px-4 sm:px-5 md:p-2 text-sm md:text-sm lg:text-xs font-black   text-right">
                                 Amount
                             </th>
                         </tr>
@@ -243,12 +243,12 @@ const TableCard = ({ title, data, type, color }) => {
 
                     <tbody className="divide-y divide-slate-50">
                         {data.map((row) => (
-                            <tr key={row.id} className="hover:bg-slate-50/50 transition-colors group">
+                            <tr key={row.id} className="hover:bg-gray-100 transition-colors group">
                                 <td className="px-4 sm:px-5 md:p-2 md:py-4">
                                     <div className="text-sm sm:text-sm md:text-xs lg:text-md    leading-snug group-hover:text-black">
                                         {row.item || row.reason || row.source}
                                     </div>
-                                    <div className="text-sm md:text-sm   mt-0.5 tracking-tighter md:tracking-normal ">
+                                    <div className="text-sm md:text-sm   mt-0.5er md:tracking-normal ">
                                         ID: #{row.id.toString().padStart(3, '0')}
                                     </div>
                                 </td>
@@ -260,8 +260,8 @@ const TableCard = ({ title, data, type, color }) => {
                                 )}
 
                                 <td className="px-4 sm:px-5 md:p-2 md:py-4 text-right">
-                                    <span className="text-sm sm:text-xs md:text-sm lg:text-base font-black text-slate-900 tracking-tighter tabular-nums leading-none">
-                                        ৳{row.amount.toLocaleString()}
+                                    <span className="text-sm sm:text-xs md:text-sm lg:text-base font-black text-slate-900er tabular-nums leading-none">
+                                        {row.amount.toLocaleString()}
                                     </span>
                                 </td>
                             </tr>

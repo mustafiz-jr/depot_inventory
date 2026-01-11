@@ -1,155 +1,212 @@
-import React, { useState } from 'react';
-import { Trash2, Plus, Search, Truck, User, Phone, Mail, MapPin, Building2, ArrowLeft } from 'lucide-react';
-import SupplierForm from './SupplierForm';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Plus, Search, Truck, User, Phone, Mail, MapPin, Building2 } from 'lucide-react';
+import axios from 'axios';
+import Swal from 'sweetalert2';
+import { useNavigate } from 'react-router-dom';
+import Table from '../table/Table';
 
 const SupplierList = () => {
-    const [view, setView] = useState('list');
-    const [editingSupplier, setEditingSupplier] = useState(null);
+    const navigate = useNavigate();
+    const [suppliers, setSuppliers] = useState([]);
+    const [depots, setDepots] = useState([]);
+    const [currentPage, setCurrentPage] = useState(1);
+
     const [searchTerm, setSearchTerm] = useState("");
-    const userName = localStorage.getItem("user_name");
-    const userRole = localStorage.getItem("user_role");
-    const userEmail = localStorage.getItem('user_email');
-    const userRoleId = localStorage.getItem('role_id');
-    const depotName = localStorage.getItem('depot_name');
-    const [suppliers, setSuppliers] = useState([
-        { id: 1, company_name: "Fresh foods distribution", agent_name: "Abdul Karim", email: "karim@freshfoods.com", phone: "01711223344", address: "Tejgaon industrial area, Dhaka", depot_id: "Main headquarters" },
-        { id: 2, company_name: "Square consumer goods", agent_name: "Tanvir Ahmed", email: "sales@square.com", phone: "01822334455", address: "Pabna road, Ishwardi", depot_id: "South regional depot" }
-    ]);
+    const [selectedDepot, setSelectedDepot] = useState("all");
+    const [loading, setLoading] = useState(true);
+    const itemsPerPage = 10;
+
+    const userRole = localStorage.getItem('user_role');
+    const userDepotId = localStorage.getItem('depot_id');
+
+    const fetchData = useCallback(async () => {
+        setLoading(true);
+        try {
+            const [supplierRes, depotRes] = await Promise.all([
+                axios.get('/api/supplier-list'),
+                axios.get('/api/depots')
+            ]);
+            setSuppliers(Array.isArray(supplierRes.data) ? supplierRes.data : []);
+            setDepots(Array.isArray(depotRes.data) ? depotRes.data : []);
+        } catch (error) {
+            console.error("Fetch Error:", error);
+            Swal.fire({ icon: 'error', title: 'Data Load Failed' });
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
+
+    useEffect(() => {
+        if (userRole !== 'super-admin' && userDepotId) {
+            setSelectedDepot(userDepotId.toString());
+        } else {
+            setSelectedDepot("all");
+        }
+    }, [userRole, userDepotId]);
+
+    const filteredSuppliers = useMemo(() => {
+        return suppliers.filter(item => {
+            const matchesSearch =
+                (item.company_name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+                (item.agent_name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+                (item.email?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+                (item.phone || "").includes(searchTerm);
+
+            const matchesDepot = selectedDepot === "all" || item.depot_id?.toString() === selectedDepot;
+
+            return matchesSearch && matchesDepot;
+        });
+    }, [suppliers, searchTerm, selectedDepot]);
+
+    const paginatedData = filteredSuppliers.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
 
     const handleDelete = (id) => {
-        if (window.confirm("Are you sure you want to delete this supplier?")) {
-            setSuppliers(suppliers.filter(s => s.id !== id));
-        }
+        Swal.fire({
+            title: 'Are you sure to delete the Supplier?',
+            text: "You won't be able to revert this!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#07508f',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Yes, delete it!'
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                try {
+                    await axios.delete(`/api/supplier-delete/${id}`);
+                    setSuppliers(prev => prev.filter(s => s.id !== id));
+                    Swal.fire('Deleted!', '', 'success');
+                } catch (error) {
+                    Swal.fire('Error!', 'Failed to delete.', 'error');
+                }
+            }
+        });
     };
 
-    const handleSave = (formData) => {
-        if (editingSupplier) {
-            setSuppliers(suppliers.map(s => s.id === editingSupplier.id ? { ...formData, id: s.id } : s));
-        } else {
-            setSuppliers([...suppliers, { ...formData, id: Date.now() }]);
-        }
-        setView('list');
-        setEditingSupplier(null);
-    };
+    const columns = [
+        {
+            header: "SL",
+            width: '5%',
+            align: 'text-center',
+            render: (_, index) => <span>{(currentPage - 1) * itemsPerPage + index + 1}</span>
+        },
+        {
+            header: "Company and agent",
+            width: "30%",
+            render: (row) => (
+                <div className="flex items-center gap-3 p-1">
+                    <div className="w-8 h-8 bg-slate-100 flex items-center justify-center text-[#07508f] rounded-sm">
+                        <Truck size={16} />
+                    </div>
+                    <div>
+                        <div className="font-bold text-slate-900">{row.company_name}</div>
+                        <div className="text-slate-500 flex items-center gap-1">
+                            <ul size={10} /> {row.agent_name}
+                        </div>
+                    </div>
+                </div>
+            )
+        },
+        {
+            header: "Contact details",
+            width: "25%",
+            render: (row) => (
+                <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 text-slate-700">
+                        <Phone size={12} className="text-[#07508f]" /> {row.phone || 'N/A'}
+                    </div>
+                    <div className="flex items-center gap-2 text-slate-500 text-xs">
+                        <Mail size={12} /> {row.email || 'N/A'}
+                    </div>
+                </div>
+            )
+        },
+        {
+            header: "Company Address",
+            width: "30%",
+            render: (row) => (
+                <div>
+                    <div className="text-slate-600 flex items-start gap-1.5 leading-tight">
+                        <MapPin size={12} className="shrink-0 mt-0.5 text-slate-400" />
+                        <span className="line-clamp-1">{row.address || 'No Address'}</span>
+                    </div>
 
-    if (view === 'form') {
-        return (
-            <div className="space-y-3">
-                <button
-                    onClick={() => { setView('list'); setEditingSupplier(null); }}
-                    className="flex items-center gap-2  hover:text-[#07508f] text-xs font-black  tracking-widest transition-all"
-                >
-                    <ArrowLeft size={16} /> Back to list
-                </button>
-                <SupplierForm
-                    initialData={editingSupplier}
-                    onSave={handleSave}
-                    onCancel={() => { setView('list'); setEditingSupplier(null); }}
-                />
-            </div>
-        );
-    }
+                    {userRole === 'super-admin' ?
+                        <div className="text-[10px] mt-1 text-[#07508f] font-bold flex items-center gap-1">
+                            <Building2 size={10} /> {row.depot?.name || 'Unknown Depot'}
+                        </div>
+                        : ''}
+                </div>
+            )
+        }
+    ];
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-4  text-slate-800">
-            <div className="max-w-[1400px] mx-auto space-y-4">
-
-                {/* Header section */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="bg-[#F8F9FA] min-h-screen p-4 text-slate-800">
+            <div className="max-w-[1400px] mx-auto space-y-4 flex flex-col h-[calc(100vh-40px)]">
+                {/* Header */}
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 shrink-0">
                     <div>
-                        <h2 className="text-2xl font- text-slate-900 tracking-tight">Suppliers ledger</h2>
-                        <p className="text-sm  mt-1">Managing {suppliers.length} active supply chain partners</p>
+                        <h2 className="text-2xl font-bold text-slate-900">Suppliers Ledger</h2>
+                        <p className="text-sm text-slate-500 mt-1">Total {filteredSuppliers.length} supply chain partners</p>
                     </div>
                     <button
-                        onClick={() => { setEditingSupplier(null); setView('form'); }}
-                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#015c7d] text-white px-3 py-2.5 rounded-sm font-black text-sm  tracking-widest transition-all shadow"
+                        onClick={() => navigate('/supplier-create')}
+                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
                     >
-                        <Plus size={18} /> Add new supplier
+                        <Plus size={18} /> Add New Supplier
                     </button>
                 </div>
 
-                {/* Filter section */}
-                <div className="bg-white border border-[#E9ECEF] p-4 rounded-sm flex items-center gap-4">
-                    <Search className="" size={18} />
-                    <input
-                        type="text"
-                        placeholder="Search by company name or agent..."
-                        className="w-full outline-none text-sm  bg-transparent"
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
+                {/* Filter Section */}
+                <div className="flex flex-col md:flex-row gap-3 p-3 shrink-0">
+                    <div className="flex-1 flex items-center gap-3 px-3 border border-slate-200 rounded-sm focus-within:border-[#07508f] transition-all">
+                        <Search className="text-slate-400" size={18} />
+                        <input
+                            type="text"
+                            placeholder="Search by company, agent, email or phone..."
+                            className="w-full bg-white py-2 outline-none text-sm "
+                            value={searchTerm}
+                            onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                        />
+                    </div>
+
+                    {userRole === 'super-admin' ?
+                        <div className="w-full md:w-64 flex items-center gap-2 px-3 border border-slate-200 rounded-sm bg-slate-50 focus-within:border-[#07508f] transition-all">
+                            <Building2 className="text-[#07508f] shrink-0" size={18} />
+                            <select
+                                className="w-full py-2 outline-none text-sm bg-transparent font-medium cursor-pointer"
+                                value={selectedDepot}
+                                onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
+                            >
+                                <option value="all">All Depots</option>
+                                {depots.map(depot => (
+                                    <option key={depot.id} value={depot.id.toString()}>{depot.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                        : ''}
                 </div>
 
-                {/* Table section */}
-                <div className="bg-white border border-[#E9ECEF] rounded-sm overflow-hidden shadow-sm">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead>
-                                <tr className="bg-[#FBFBFB] border-b border-[#E9ECEF]">
-                                    <th className="p-2 text-xs    tracking-wider">Company and agent</th>
-                                    <th className="p-2 text-xs    tracking-wider">Contact details</th>
-                                    <th className="p-2 text-xs    tracking-wider">Operational location</th>
-                                    <th className="p-2 text-xs    tracking-wider text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50">
-                                {suppliers
-                                    .filter(s => s.company_name.toLowerCase().includes(searchTerm.toLowerCase()) || s.agent_name.toLowerCase().includes(searchTerm.toLowerCase()))
-                                    .map((supplier) => (
-                                        <tr key={supplier.id} className="hover:bg-slate-50/50 transition-colors group">
-                                            <td className="px-3 py-5">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="w-10 h-10 bg-slate-100 flex items-center justify-center text-[#07508f] rounded-sm">
-                                                        <Truck size={20} />
-                                                    </div>
-                                                    <div>
-                                                        <div className=" text-slate-900 text-sm">{supplier.company_name}</div>
-                                                        <div className="text-xs  flex items-center gap-1.5 mt-0.5">
-                                                            <User size={12} className="" /> {supplier.agent_name}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-3 py-5">
-                                                <div className="text-sm space-y-1.5">
-                                                    <div className="flex items-center gap-2  ">
-                                                        <Phone size={14} className="text-[#07508f]" /> {supplier.phone}
-                                                    </div>
-                                                    <div className="flex items-center gap-2  text-xs">
-                                                        <Mail size={14} /> {supplier.email}
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-3 py-5">
-                                                <div className="text-sm  flex items-start gap-2 max-w-[280px] leading-relaxed">
-                                                    <MapPin size={16} className=" shrink-0 mt-0.5" />
-                                                    <span>{supplier.address}</span>
-                                                </div>
-                                                <div className="text-sm mt-2  text-[#07508f] flex items-center gap-1.5 ">
-                                                    <Building2 size={12} /> {supplier.depot_id}
-                                                </div>
-                                            </td>
-                                            <td className="px-3 py-5 text-right">
-                                                <div className="flex justify-end items-center gap-4">
-                                                    <button
-                                                        onClick={() => { setEditingSupplier(supplier); setView('form'); }}
-                                                        className="text-xs font-black text-[#07508f] hover:underline underline-offset-4 transition-all  tracking-widest"
-                                                    >
-                                                        Edit info
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleDelete(supplier.id)}
-                                                        className="p-2  hover:text-[#1A2E40] transition-colors"
-                                                        title="Remove supplier"
-                                                    >
-                                                        <Trash2 size={18} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                            </tbody>
-                        </table>
-                    </div>
+                {/* Table Body */}
+                <div className="flex-1 min-h-0">
+                    <Table
+                        columns={columns}
+                        data={paginatedData}
+                        loading={loading}
+                        totalItems={filteredSuppliers.length}
+                        itemsPerPage={itemsPerPage}
+                        currentPage={currentPage}
+                        setCurrentPage={setCurrentPage}
+                        onEdit={(row) => navigate(`/supplier-edit/${row.id}`)}
+                        onDelete={handleDelete}
+                    />
                 </div>
             </div>
         </div>

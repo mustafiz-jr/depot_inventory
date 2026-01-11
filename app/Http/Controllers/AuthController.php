@@ -15,12 +15,18 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
-        if (Auth::attempt($credentials, true)) {
+        $credentials['status'] = 1;
+
+        if (Auth::attempt($credentials, $request->remember)) {
             $request->session()->regenerate();
 
             $user = Auth::user()->load('role', 'depot');
-            $allowedRoles = ['Super Admin', 'Admin', 'Manager'];
-            $redirectUrl = in_array($user->role, $allowedRoles) ? '/dashboard' : '/login';
+
+            $allowedRoles = ['super-admin', 'admin', 'manager'];
+
+            $userRole = $user->role->slug ?? $user->role->name ?? '';
+
+            $redirectUrl = in_array($userRole, $allowedRoles) ? '/dashboard' : '/login';
 
             return response()->json([
                 'status' => 'success',
@@ -30,14 +36,13 @@ class AuthController extends Controller
         }
 
         throw ValidationException::withMessages([
-            'email' => ['Invalid email or password.'],
+            'email' => ['The provided credentials do not match our records or the account is inactive.'],
         ]);
     }
 
     public function logout(Request $request)
     {
         Auth::guard('web')->logout();
-
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 

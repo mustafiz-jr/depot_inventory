@@ -10,24 +10,22 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-
-        DB::table('users')->insert([
-            'name' => 'Super Admin',
-            'email' => 'superadmin@example.com',
-            'password' => Hash::make('password'),
-            'role_id' => 1,
-            'depot_id' => 1,
-            'status' => 1,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
+        DB::table('users')->updateOrInsert(
+            ['email' => 'superadmin@example.com'],
+            [
+                'name' => 'Super Admin',
+                'password' => Hash::make('password'),
+                'role_id' => 1,
+                'depot_id' => null,
+                'status' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
 
         $depots = DB::table('depots')->get();
 
         foreach ($depots as $depot) {
-
-
             DB::table('users')->insert([
                 'name' => $depot->name . ' Admin',
                 'email' => 'admin_' . $depot->id . '@example.com',
@@ -38,7 +36,6 @@ class UserSeeder extends Seeder
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-
 
             DB::table('users')->insert([
                 'name' => $depot->name . ' Manager',

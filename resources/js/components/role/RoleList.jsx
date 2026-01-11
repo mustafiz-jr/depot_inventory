@@ -1,159 +1,157 @@
-import React, { useState } from 'react';
-import { Trash2, Plus, Search, ShieldCheck, ShieldAlert, Key, Settings, ArrowLeft } from 'lucide-react';
-import RoleForm from './RoleForm'; // নিশ্চিত করুন এই ফাইলটি তৈরি করেছেন
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Search, ShieldCheck } from 'lucide-react';
+import axios from 'axios';
+import Swal from 'sweetalert2';
+import Table from '../table/Table';
 
 const RoleList = () => {
-    const [view, setView] = useState('list'); // 'list' or 'form'
-    const [editingRole, setEditingRole] = useState(null);
+    const navigate = useNavigate();
     const [searchTerm, setSearchTerm] = useState("");
-    const userName = localStorage.getItem("user_name");
-    const userRole = localStorage.getItem("user_role");
-    const userEmail = localStorage.getItem('user_email');
-    const userRoleId = localStorage.getItem('role_id');
-    const depotName = localStorage.getItem('depot_name');
-    const [roles, setRoles] = useState([
-        { id: 1, name: "Super admin", slug: "super-admin", description: "Full access to all system modules and global configuration settings.", is_active: true },
-        { id: 2, name: "Inventory manager", slug: "inventory-manager", description: "General management of users, stock levels, and procurement reports.", is_active: true },
-        { id: 3, name: "Depot operator", slug: "depot-operator", description: "Operational level access restricted to assigned depot activities.", is_active: true }
-    ]);
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 10;
 
-    const handleDelete = (id) => {
-        if (window.confirm("Warning: Deleting a role may restrict access for assigned users. Proceed?")) {
-            setRoles(roles.filter(r => r.id !== id));
+    const [roles, setRoles] = useState([]);
+    const [loading, setLoading] = useState(true);
+
+    const fetchData = async () => {
+        setLoading(true);
+        try {
+            const response = await axios.get('/api/role-list');
+            const data = response.data.data || response.data;
+            setRoles(data);
+        } catch (error) {
+            console.error("Error fetching roles:", error);
+        } finally {
+            setLoading(false);
         }
     };
 
-    const handleSave = (formData) => {
-        if (editingRole) {
-            setRoles(roles.map(r => r.id === editingRole.id ? { ...formData, id: r.id } : r));
-        } else {
-            setRoles([...roles, { ...formData, id: Date.now(), slug: formData.name.toLowerCase().replace(/\s+/g, '-') }]);
+    useEffect(() => {
+        fetchData();
+    }, []);
+
+    const columns = [
+        {
+            header: "SL",
+            width: '5%',
+            align: 'text-center',
+            render: (_, index) => <span className="font-bold text-slate-400">{index}</span>
+        },
+        {
+            header: "Role Name",
+            width: "30%",
+            render: (row) => (
+                <div className="flex items-center gap-3">
+                    <div className="p-2 bg-slate-100 text-[#07508f] rounded-sm">
+                        <ShieldCheck size={16} />
+                    </div>
+                    <div className="font-black text-xs text-slate-800 ">
+                        {row.name}
+                    </div>
+                </div>
+            )
+        },
+        {
+            header: "Description",
+            width: "40%",
+            render: (row) => (
+                <div className="text-[11px] text-slate-500 font-medium">
+                    {row.description || 'No description provided'}
+                </div>
+            )
+        },
+        {
+            header: "Status",
+            width: "10%",
+            render: (row) => (
+                <span className={`px-2 py-1 rounded-full text-[10px] font-black   ${row.is_active ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'
+                    }`}>
+                    {row.is_active ? 'Active' : 'Inactive'}
+                </span>
+            )
         }
-        setView('list');
-        setEditingRole(null);
+    ];
+
+    const handleEdit = (row) => {
+        navigate(`/role-update/${row.id}`);
     };
 
-    if (view === 'form') {
-        return (
-            <div className="space-y-3">
-                <button
-                    onClick={() => { setView('list'); setEditingRole(null); }}
-                    className="flex items-center gap-2  hover:text-[#07508f] text-sm font-black  tracking-[0.2em] transition-all"
-                >
-                    <ArrowLeft size={14} strokeWidth={3} /> Return to Security Ledger
-                </button>
-                <RoleForm
-                    initialData={editingRole}
-                    onSave={handleSave}
-                    onCancel={() => { setView('list'); setEditingRole(null); }}
-                />
-            </div>
-        );
-    }
+    const handleDelete = async (id) => {
+        Swal.fire({
+            title: 'Are you sure?',
+            text: "This role will be permanently removed!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#07508f',
+            cancelButtonColor: '#d33',
+            confirmButtonText: 'Yes, Delete'
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                try {
+                    await axios.delete(`/api/role-delete/${id}`);
+                    setRoles(roles.filter(r => r.id !== id));
+                    Swal.fire('Deleted!', 'Role has been removed.', 'success');
+                } catch (error) {
+                    Swal.fire('Error!', 'Failed to delete role.', 'error');
+                }
+            }
+        });
+    };
+
+    // Simple Filter by Name
+    const filteredRoles = roles.filter(r =>
+        r.name.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+    const paginatedData = filteredRoles.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-4  text-slate-800">
-            <div className="mx-auto space-y-4">
-
-                {/* Header */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                    <div>
-                        <h2 className="text-2xl font- text-slate-900 tracking-tight ">System access roles</h2>
-                        <p className="text-sm  mt-1  text-sm  tracking-widest">Defined {roles.length} administrative permission levels</p>
-                    </div>
-                    <button
-                        onClick={() => { setEditingRole(null); setView('form'); }}
-                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#015c7d] text-white px-3 py-2.5 rounded-sm font-black text-sm  tracking-widest transition-all shadow"
-                    >
-                        <Plus size={18} strokeWidth={3} /> Add new role
-                    </button>
+        <div className="space-y-3 flex flex-col h-full">
+            {/* Header */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 shadow-sm border border-slate-100">
+                <div>
+                    <h2 className="text-xl font-black text-slate-900 ">Role Management</h2>
+                    <p className="text-[10px] mt-1 text-slate-400 font-bold  ">Total Roles: {filteredRoles.length}</p>
                 </div>
+                <button
+                    onClick={() => navigate('/role-create')}
+                    className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
+                >
+                    <Plus size={16} strokeWidth={3} /> Add New Role
+                </button>
+            </div>
 
-                {/* Filter section */}
-                <div className="bg-white border border-[#E9ECEF] p-4 rounded-sm flex items-center gap-4 shadow-sm border-l-4 border-l-[#07508f]">
-                    <Search className="" size={18} strokeWidth={3} />
+            {/* Search */}
+            <div className="bg-white p-3 rounded-sm border border-slate-200 shadow-sm shrink-0">
+                <div className="flex items-center gap-3 px-3 border border-slate-200 rounded-sm focus-within:border-[#07508f] transition-all max-w-md">
+                    <Search className="text-slate-400" size={18} />
                     <input
                         type="text"
-                        placeholder="SEARCH ROLES BY NAME OR IDENTIFIER..."
-                        className="w-full outline-none text-sm font-black  bg-transparent  tracking-widest placeholder:"
-                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder="Search roles..."
+                        className="w-full py-2 outline-none text-sm bg-transparent"
+                        value={searchTerm}
+                        onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                     />
                 </div>
+            </div>
 
-                {/* Role Table */}
-                <div className="bg-white border border-[#E9ECEF] rounded-sm overflow-hidden shadow-sm">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                            <thead>
-                                <tr className="bg-[#FBFBFB] border-b border-[#E9ECEF]">
-                                    <th className="p-2 text-sm font-black tracking-widest">Role and identifier</th>
-                                    <th className="p-2 text-sm font-black tracking-widest">Scope description</th>
-                                    <th className="p-2 text-sm font-black tracking-widest">Status</th>
-                                    <th className="p-2 text-sm font-black text-[#07508f]  tracking-widest text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-50">
-                                {roles
-                                    .filter(r => r.name.toLowerCase().includes(searchTerm.toLowerCase()))
-                                    .map((role) => (
-                                        <tr key={role.id} className="hover:bg-slate-50/50 transition-colors group">
-                                            <td className="px-3 py-5">
-                                                <div className="flex items-center gap-4">
-                                                    <div className={`w-10 h-10 flex items-center justify-center rounded-sm border ${role.slug === 'super-admin' ? 'bg-[#1A2E40]/5 border-[#1A2E40]/20 text-[#1A2E40]' : 'bg-slate-50  text-[#07508f]'}`}>
-                                                        <Settings size={20} />
-                                                    </div>
-                                                    <div>
-                                                        <div className="font-black text-slate-900 text-xs  tracking-tight">{role.name}</div>
-                                                        <div className="flex items-center gap-1.5 text-sm   mt-0.5  tracking-widest">
-                                                            <Key size={10} /> {role.slug}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-3 py-5">
-                                                <p className="text-sm   max-w-md leading-relaxed  tracking-tighter">
-                                                    {role.description || 'No scope description provided for this role.'}
-                                                </p>
-                                            </td>
-                                            <td className="px-3 py-5">
-                                                {role.is_active ? (
-                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#07508f]/10 text-[#07508f] rounded-sm text-sm font-black  tracking-widest border border-[#07508f]/20">
-                                                        <ShieldCheck size={12} strokeWidth={3} /> Active
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100  rounded-sm text-sm font-black  tracking-widest">
-                                                        <ShieldAlert size={12} strokeWidth={3} /> Disabled
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td className="px-3 py-5 text-right">
-                                                <div className="flex justify-end items-center gap-4">
-                                                    <button
-                                                        onClick={() => { setEditingRole(role); setView('form'); }}
-                                                        className="text-sm font-black text-[#07508f]  tracking-[0.2em] hover:underline underline-offset-4"
-                                                    >
-                                                        Edit permissions
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleDelete(role.id)}
-                                                        className="p-2  hover:text-[#1A2E40] transition-colors"
-                                                    >
-                                                        <Trash2 size={18} />
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div className="p-2 border-t border-[#E9ECEF] bg-[#FBFBFB]">
-                        <p className="text-sm  font-black  tracking-[0.2em] ">
-                            Security notice: Role modifications affect all associated users instantly.
-                        </p>
-                    </div>
-                </div>
+            {/* Table */}
+            <div className="flex-1 min-h-[400px]">
+                <Table
+                    columns={columns}
+                    data={paginatedData}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                    currentPage={currentPage}
+                    itemsPerPage={itemsPerPage}
+                    setCurrentPage={setCurrentPage}
+                    totalItems={filteredRoles.length}
+                    loading={loading}
+                />
             </div>
         </div>
     );
