@@ -152,10 +152,10 @@ const ProductList = () => {
             align: "text-center",
             render: (p) => (
                 <div className="bg-slate-50/50 py-1 rounded-sm">
-                    <div className="text-xs font-bold text-slate-800 uppercase">
+                    <div className="text-xs font-bold text-slate-800 ">
                         {Number(p.big_unit_stock || 0).toFixed(0)} <span className="text-slate-400 lowercase">{p.big_unit_name}</span>
                     </div>
-                    <div className="text-xs font-medium text-slate-500 border-t border-slate-200 mt-1 pt-0.5 uppercase">
+                    <div className="text-xs font-medium text-slate-500 border-t border-slate-200 mt-1 pt-0.5 ">
                         {Number(p.small_unit_stock || 0).toFixed(0)} <span className="text-slate-400 lowercase">{p.small_unit_name}</span>
                     </div>
                 </div>
@@ -164,8 +164,8 @@ const ProductList = () => {
     ];
 
     return (
-        <div className="h-screen overflow-hidden flex flex-col p-2">
-            <div className="mx-auto w-full flex flex-col h-full space-y-2">
+        <div className="flex flex-col p-2">
+            <div className="mx-auto w-full flex flex-col space-y-2">
                 {/* Header */}
                 <div className="flex p-2 justify-between items-center">
                     <h1 className='text-2xl font-semibold text-slate-800 flex items-center gap-2'>

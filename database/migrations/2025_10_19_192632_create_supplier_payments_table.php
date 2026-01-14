@@ -21,7 +21,7 @@ return new class extends Migration
 
             $table->date('payment_date');
             $table->enum('payment_method', ['cash', 'bank', 'check', 'discount', 'other'])->default('cash');
-            $table->string('reference_no')->nullable();
+            $table->string('reference_no')->nullable()->unique();
             $table->decimal('amount', 12, 2)->default(0.00);
 
             $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();

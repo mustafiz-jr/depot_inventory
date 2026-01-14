@@ -20,7 +20,7 @@ const Input = ({
     return (
         <div className="flex flex-col gap-1 w-full">
             {label && (
-                <label htmlFor={name} className="block text-[11px] font-black text-slate-500  ">
+                <label htmlFor={name} className="block text-sm font-black text-slate-500  ">
                     {label}
                 </label>
             )}

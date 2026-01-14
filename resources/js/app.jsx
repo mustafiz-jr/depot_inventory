@@ -31,7 +31,8 @@ import ProductList from "./components/product/ProductList";
 import ProductForm from './components/product/ProductForm';
 import EmployeeForm from "./components/employee/EmployeeForm";
 import SupplierForm from "./components/supplier/SupplierForm";
-
+import LedgerSelect from "./components/report/LedgerSelect";
+import CustomerLedger from "./components/report/CustomerLedger";
 const handleLogout = async () => {
     try {
         const response = await axios.post('/api/logout');
@@ -51,6 +52,7 @@ const userEmail = localStorage.getItem('user_email');
 const depotName = localStorage.getItem('depot_name');
 
 const sidebarGroups = [
+    // userRole === 'admin' &&
     {
         title: "Accounting",
         icon: CreditCard,
@@ -89,9 +91,10 @@ const sidebarGroups = [
         items: [
             { id: 'stock-report', name: 'Stock Report', icon: FileText, component: <p className="p-10 text-xs ">Generating Stock Data...</p> },
             { id: 'sales-purchase-analysis', name: 'Sales & Purchase', icon: FileText, component: <p className="p-10 text-xs ">Compiling Transactional Logs...</p> },
+            { id: 'ledger-report', name: 'Ledger Reports', icon: FileText, component: <LedgerSelect /> },
         ]
     }
-];
+].filter(Boolean);
 
 const App = () => {
     const location = useLocation();
@@ -181,7 +184,7 @@ const App = () => {
 
                 {/* Main Content Area */}
                 <main className="flex-1 overflow-y-auto bg-slate-100/50 relative">
-                    <div className="p-2 min-h-full">
+                    <div className="p-2">
                         {loading && (
                             <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-slate-100/60 backdrop-blur-md">
                                 <BeatLoader color="#07508f" size={15} margin={2} />
@@ -210,8 +213,11 @@ const App = () => {
                             <Route path="/role-update/:id" element={<RoleForm />} />
                             <Route path="/user-create" element={<UserForm />} />
                             <Route path="/user-update/:id" element={<UserForm />} />
-
-                            <Route path="*" element={<div className="flex items-center justify-center h-full font-bold text-slate-400 uppercase ">Error 404 | Page Not Found</div>} />
+                            <Route path="/ledger-report" element={<LedgerSelect />} />
+                            <Route path="/customer-ledger-show" element={<CustomerLedger />} />
+                            <Route path="/ledger/:id" element={<CustomerLedger />} />
+                            <Route path="/edit-customer-collection/:id" element={<CustomerCollection />} />
+                            <Route path="*" element={<div className="flex items-center justify-center h-full font-bold text-slate-400  ">Error 404 | Page Not Found</div>} />
                         </Routes>
                     </div>
                 </main>

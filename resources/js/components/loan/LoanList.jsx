@@ -155,8 +155,8 @@ const LoanList = () => {
     ];
 
     return (
-        <div className="h-screen overflow-hidden flex flex-col p-2 ">
-            <div className="mx-auto w-full flex flex-col h-full space-y-2">
+        <div className=" flex flex-col p-2 ">
+            <div className="mx-auto w-full flex flex-col space-y-2">
                 <div className="flex p-2 justify-between items-center">
                     <h1 className='text-2xl font-semibold text-slate-800'>Loan Registry</h1>
                     <button

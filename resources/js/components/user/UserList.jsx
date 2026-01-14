@@ -148,12 +148,12 @@ const UserList = () => {
     return (
         <div className="space-y-3 flex flex-col h-full">
             {/* Header Area */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 shadow-sm border border-slate-100">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 ">
                 <div>
                     <h2 className="text-xl font-black text-slate-900 tracking-tight">
                         User Management
                     </h2>
-                    <p className="text-[10px] mt-1 text-slate-400 font-bold ">
+                    <p className="text-xs mt-1 text-slate-400 font-bold ">
                         Total System Users: {filteredUsers.length}
                     </p>
                 </div>
@@ -166,13 +166,13 @@ const UserList = () => {
             </div>
 
             {/* Filter & Search Bar */}
-            <div className="flex flex-col md:flex-row gap-3 bg-white p-3 rounded-sm border border-slate-200 shadow-sm shrink-0">
+            <div className="flex flex-col md:flex-row gap-3 ">
                 <div className="flex-1 flex items-center gap-3 px-3 border border-slate-200 rounded-sm focus-within:border-[#07508f] transition-all">
                     <Search className="text-slate-400" size={18} />
                     <input
                         type="text"
-                        placeholder="Search by name or email..."
-                        className="w-full py-2 outline-none text-sm bg-transparent"
+                        placeholder="Search by company, agent, email or phone..."
+                        className="w-full py-2 outline-none text-sm bg-white"
                         value={searchTerm}
                         onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                     />

@@ -67,7 +67,7 @@ const Login = () => {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F9FAFB] p-4 md:p-8">
+        <div className="min-h-screen flex items-center justify-center bg-[#F9FAFB] p-2 md:p-4">
             {/* Main Container: No Shadow, Flat Border */}
             <div className="w-full max-w-[450px] md:max-w-[500px] bg-white rounded-sm border border-gray-200 overflow-hidden shadow-none">
 
@@ -85,8 +85,8 @@ const Login = () => {
                 </div>
 
                 {/* Form Section */}
-                <div className="p-6 md:p-10">
-                    <form className="space-y-5" onSubmit={handleLogin}>
+                <div className="p-3 md:p-6">
+                    <form className="space-y-2" onSubmit={handleLogin}>
 
                         {/* Email Field Using Reusable Input */}
                         <Input
@@ -114,10 +114,10 @@ const Login = () => {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full bg-[#07508f] hover:bg-[#053a69] text-white py-3 md:py-3.5 mt-2 flex items-center justify-center gap-3 transition-all active:scale-[0.98] group rounded-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                            className="w-full bg-[#07508f] hover:bg-[#053a69] text-white py-3 md:py-3.5 mt-4 flex items-center justify-center gap-3 transition-all active:scale-[0.98] group rounded-sm disabled:opacity-70 disabled:cursor-not-allowed"
                         >
                             <span className="text-xs md:text-sm font-black tracking-[0.2em] ">
-                                {loading ? "Authorizing..." : "Initialize Login"}
+                                {loading ? "Authorizing..." : "Login"}
                             </span>
                             <LogIn size={18} className={loading ? 'animate-pulse' : ''} />
                         </button>

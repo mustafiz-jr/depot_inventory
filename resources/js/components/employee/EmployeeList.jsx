@@ -154,7 +154,7 @@ const EmployeeList = () => {
     ];
 
     return (
-        <div className="min-h-screen p-4 font-sans text-slate-900 bg-slate-50">
+        <div className="p-4 font-sans text-slate-900 bg-slate-50">
             <div className="mx-auto space-y-6">
                 {/* HEADER */}
                 <div className="flex justify-between items-center">

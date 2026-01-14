@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Faker\Provider\Payment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -9,15 +10,25 @@ class CustomerLedger extends Model
 {
     protected $guarded = [];
 
+    protected $casts = [
+        'type' => 'string',
+    ];
+
     public function depot(): BelongsTo
     {
         return $this->belongsTo(Depot::class);
     }
-
+    public function payment()
+    {
+        return $this->belongsTo(CustomerPayment::class, 'payment_id');
+    }
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
+
+
+
 
     public function reference()
     {

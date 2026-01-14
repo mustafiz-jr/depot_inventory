@@ -15,11 +15,11 @@ return new class extends Migration
             $table->id();
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
             $table->foreignId('customer_id')->constrained('customers')->cascadeOnDelete();
-            $table->enum('type', ['sale', 'payment', 'return']);
-            $table->unsignedBigInteger('reference_id');
-            $table->decimal('debit', 10, 2)->default(0.00);
-            $table->decimal('credit', 10, 2)->default(0.00);
-            $table->decimal('balance', 10, 2)->default(0.00);
+            $table->string('type')->nullable();
+            $table->foreignId('payment_id')->nullable()->constrained('customer_payments')->cascadeOnDelete();
+            $table->decimal('debit', 12, 2)->default(0.00);
+            $table->decimal('credit', 12, 2)->default(0.00);
+            $table->decimal('balance', 12, 2)->default(0.00);
             $table->timestamps();
         });
     }

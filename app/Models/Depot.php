@@ -16,14 +16,14 @@ class Depot extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function suppliers(): HasMany
-    {
-        return $this->hasMany(Supplier::class);
-    }
 
     public function customers(): HasMany
     {
         return $this->hasMany(Customer::class);
+    }
+    public function suppliers(): HasMany
+    {
+        return $this->hasMany(Supplier::class);
     }
 
     public function products(): HasMany

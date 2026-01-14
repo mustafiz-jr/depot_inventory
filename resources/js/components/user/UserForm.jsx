@@ -123,13 +123,13 @@ const UserForm = () => {
     };
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-4 text-slate-800">
+        <div className="bg-[#F8F9FA] p-4 text-slate-800">
             <div className="mx-auto space-y-2">
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <button
                         onClick={() => navigate('/user-management')}
-                        className="flex items-center gap-2 hover:text-[#07508f] text-sm transition-colors group"
+                        className="text-sm text-[#07508f] font-bold mb-6 flex items-center gap-1 hover:underline"
                     >
                         <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
                         Back to User List

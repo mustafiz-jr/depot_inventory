@@ -10,13 +10,13 @@ class SupplierController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Supplier::with('depot');
+        $user = auth()->user();
 
-        if ($request->filled('depot_id')) {
-            $query->where('depot_id', $request->depot_id);
+        if ($user->role_id === 1) {
+            $suppliers = Supplier::with('depot')->latest()->get();
+        } else {
+            $suppliers = Supplier::where('depot_id', $user->depot_id)->latest()->get();
         }
-
-        $suppliers = $query->latest()->get();
 
         return response()->json($suppliers, 200);
     }

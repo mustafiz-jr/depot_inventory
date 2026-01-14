@@ -10,6 +10,6 @@ class GeneralController extends Controller
     public function getDepots()
     {
         $depots = \App\Models\Depot::select('id', 'name')->get();
-        return response()->json($depots);
+        return response()->json($depots, 200);
     }
 }

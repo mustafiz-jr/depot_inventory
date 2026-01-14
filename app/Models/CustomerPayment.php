@@ -22,7 +22,7 @@ class CustomerPayment extends Model
 
     public function ledger()
     {
-        return $this->hasOne(CustomerLedger::class, 'reference_id')
+        return $this->hasOne(CustomerLedger::class, 'payment_id')
             ->where('type', 'payment');
     }
 }
