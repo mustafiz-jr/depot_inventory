@@ -20,7 +20,7 @@ const Dashboard = () => {
     const stats = [
         { title: "Today's income", amount: " 4,000", delta: "Daily update", color: "text-[#07508f]", bg: "bg-[#07508f]/5", icon: DollarSign },
         { title: "Today's expense", amount: " 2,400", delta: "Operational", color: "text-[#1A2E40]", bg: "bg-[#1A2E40]/5", icon: TrendingDown },
-        { title: "Monthly income", amount: " 45,000", delta: "Month to date", color: "text-[#07508f]", bg: "bg-[#07508f]/5", icon: Calendar },
+        { title: "Monthly income", amount: " 45,000", delta: "Month End Date", color: "text-[#07508f]", bg: "bg-[#07508f]/5", icon: Calendar },
         { title: "Yearly projection", amount: " 5,40,000", delta: "Annual forecast", color: "", bg: "bg-slate-100", icon: Activity },
     ];
 

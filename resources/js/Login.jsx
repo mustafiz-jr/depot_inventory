@@ -39,6 +39,7 @@ const Login = () => {
                 if (user.depot) {
                     localStorage.setItem('depot_id', user.depot.id);
                     localStorage.setItem('depot_name', user.depot.name);
+                    localStorage.setItem('owner_name', user.depot.owner_name);
                 }
 
                 Swal.fire({

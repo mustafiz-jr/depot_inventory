@@ -178,6 +178,7 @@ const SupplierPayment = () => {
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: "#07508f",
+            cancelButtonColor: "#d33",
             cancelButtonText: 'Cancel',
             confirmButtonText: isEditMode ? 'Yes, Update' : 'Yes, Confirm!'
         });
@@ -241,7 +242,7 @@ const SupplierPayment = () => {
                 </div>
             </div>
 
-            <div className="bg-slate-100 overflow-hidden ">
+            <div className=" overflow-hidden ">
                 <div className="p-3 flex flex-col items-center justify-center gap-4 md:flex-row md:justify-start md:gap-20 bg-[#F9FAFB]/50 w-full">
                     <div className="space-y-1 w-full md:w-[50%]">
                         <label className="text-sm font-black text-slate-700 flex items-center gap-2">
@@ -353,7 +354,7 @@ const SupplierPayment = () => {
 
                         <div className='pt-3 lg:pt-8'>
                             <p className="text-lg text-slate-800 animate-in fade-in italic">
-                                {formData.amount && (
+                                ..  {formData.amount && (
                                     <span>{numberToWords(formData.amount)}</span>
                                 )}
                             </p>

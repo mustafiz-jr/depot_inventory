@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom'; // Added useParams
+import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import {
@@ -9,7 +9,7 @@ import {
 import Input from '../form/Input';
 
 const CustomerCollection = () => {
-    const { id } = useParams(); // Get ID for Edit mode
+    const { id } = useParams();
     const isEditMode = !!id;
     const navigate = useNavigate();
     const dropdownRef = useRef(null);
@@ -35,15 +35,15 @@ const CustomerCollection = () => {
         note: ''
     });
 
-    // Fetch initial data
+
     useEffect(() => {
         const fetchData = async () => {
             try {
-                // Fetch customer list
+
                 const custRes = await axios.get('/api/customer-list');
                 setCustomers(custRes.data);
 
-                // If Edit Mode, fetch existing payment details
+
                 if (isEditMode) {
                     const editRes = await axios.get(`/api/customer-collection-details/${id}`);
                     const data = editRes.data;
@@ -55,7 +55,7 @@ const CustomerCollection = () => {
                         transaction_type: data.transaction_type,
                         payment_date: data.payment_date,
                         payment_method: data.payment_method,
-                        amount: data.amount.toString().split('.')[0], // Remove decimal for clean input
+                        amount: data.amount.toString().split('.')[0],
                         note: data.note || ''
                     });
                     setSearchTerm(data.customer?.organization_name || '');
@@ -70,7 +70,7 @@ const CustomerCollection = () => {
         fetchData();
     }, [id]);
 
-    // ... (Keep your numberToWords, formatCurrency, and handleSearch functions exactly as they are)
+
     const numberToWords = (num) => {
         if (!num || isNaN(num) || num == 0) return "";
         const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
@@ -168,12 +168,11 @@ const CustomerCollection = () => {
         let endpoint = '';
 
         if (isEditMode) {
-            // Logic for Update
+
             endpoint = formData.transaction_type === 'payment'
                 ? `/api/customer-collection-update/${id}`
                 : `/api/customer-adjustment-update/${id}`;
         } else {
-            // Logic for Create
             endpoint = formData.transaction_type === 'payment'
                 ? '/api/customer-ledger-collection'
                 : '/api/customer-ledger-adjustment';
@@ -224,7 +223,7 @@ const CustomerCollection = () => {
                 </div>
             </div>
 
-            <div className="bg-slate-100 overflow-hidden ">
+            <div className=" overflow-hidden ">
                 <div className="p-3 flex flex-col items-center justify-center gap-4 md:flex-row md:justify-start md:gap-20 bg-[#F9FAFB]/50 w-full">
                     <div className="space-y-1 w-full md:w-[50%]">
                         <label className="text-sm font-black text-slate-700 flex items-center gap-2">

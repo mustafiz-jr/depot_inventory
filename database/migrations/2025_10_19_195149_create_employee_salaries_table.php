@@ -15,13 +15,14 @@ return new class extends Migration
             $table->id();
             $table->foreignId('employee_id')->constrained('employees')->cascadeOnDelete();
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
+            $table->string('reference_no')->unique();
             $table->string('month');
             $table->decimal('base_salary', 10, 2);
             $table->decimal('bonus', 10, 2)->default(0);
             $table->decimal('deduction', 10, 2)->default(0);
             $table->decimal('net_salary', 10, 2);
             $table->date('payment_date')->nullable();
-            $table->enum('payment_type', ['regular', 'advance', 'bonus'])->default('regular');
+            $table->enum('payment_type', ['salary pay', 'advance', 'bonus', 'salary generated']);
             $table->enum('status', ['pending', 'paid'])->default('pending');
             $table->text('note')->nullable();
             $table->timestamps();

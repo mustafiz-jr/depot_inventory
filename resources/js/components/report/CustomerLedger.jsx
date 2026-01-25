@@ -12,7 +12,8 @@ const formatCurrency = (value) => {
 const CustomerLedger = () => {
     const location = useLocation();
     const queryParams = new URLSearchParams(location.search);
-
+    const depotName = localStorage.getItem('depot_name');
+    const userRole = localStorage.getItem('user_role');
     const customerId = queryParams.get('customer_id');
     const startDate = queryParams.get('start_date');
     const endDate = queryParams.get('end_date');
@@ -61,7 +62,6 @@ const CustomerLedger = () => {
                     const response = await axios.delete(`/api/customer-ledger-delete/${id}`);
 
                     if (response.data.status === 'success') {
-                        // Show success message
                         Swal.fire(
                             'Deleted!',
                             'Transaction has been removed.',
@@ -131,7 +131,11 @@ const CustomerLedger = () => {
 
             }
         `}} />
-            <div id='ledger' className="mx-auto bg-white border border-slate-200 rounded-sm print:border-0">
+            <div id='ledger' className="mx-auto bg-white rounded-sm print:border-0">
+                <div className='justify-center gap-2 flex flex-col items-center border-b-2 py-3'>
+                    <h1 className='text-3xl font-bold text-[#07508f]'>{depotName}</h1>
+                    <p className='font-semibold text-slate-700'>Customer Ledger</p>
+                </div>
 
                 {/* Header */}
                 <div className="p-4 border-b border-slate-100 flex justify-between items-start bg-white">
@@ -185,7 +189,9 @@ const CustomerLedger = () => {
                                 <th className="py-2 text-center w-[10%]">Debit (Sale)</th>
                                 <th className="py-2 text-center w-[10%]">Credit (Collection)</th>
                                 <th className="py-2 text-center w-[10%]">Balance</th>
-                                <th className="py-2 text-center w-[5%] print:hidden">Action</th>
+                                {userRole == 'super-admin' ?
+                                    <th className="py-2 text-center w-[5%] print:hidden">Action</th>
+                                    : ''}
                             </tr>
                         </thead>
 
@@ -235,27 +241,27 @@ const CustomerLedger = () => {
                                     <td className="p-1 border text-right font-bold text-[#07508f]">
                                         {formatCurrency(r.balance)}
                                     </td>
+                                    {userRole == 'super-admin' ?
+                                        <td className="p-1 border text-center print:hidden">
+                                            <div className="flex justify-center gap-2">
+                                                <Link
+                                                    to={`/edit-customer-collection/${r.payment_id}`}
+                                                    className="text-blue-500 hover:scale-[1.15] transition-all"
+                                                    title="Edit"
+                                                >
+                                                    <EditIcon size={18} />
+                                                </Link>
 
-                                    {/* Actions */}
-                                    <td className="p-1 border text-center print:hidden">
-                                        <div className="flex justify-center gap-2">
-                                            <Link
-                                                to={`/edit-customer-collection/${r.payment_id}`}
-                                                className="text-blue-500 hover:scale-[1.15] transition-all"
-                                                title="Edit"
-                                            >
-                                                <EditIcon size={18} />
-                                            </Link>
-
-                                            <button
-                                                onClick={() => handleDelete(r.id)}
-                                                className="text-red-500 hover:scale-[1.15] transition-all"
-                                                title="Delete"
-                                            >
-                                                <Trash size={18} />
-                                            </button>
-                                        </div>
-                                    </td>
+                                                <button
+                                                    onClick={() => handleDelete(r.id)}
+                                                    className="text-red-500 hover:scale-[1.15] transition-all"
+                                                    title="Delete"
+                                                >
+                                                    <Trash size={18} />
+                                                </button>
+                                            </div>
+                                        </td>
+                                        : ''}
                                 </tr>
                             ))}
                         </tbody>
@@ -291,7 +297,7 @@ const CustomerLedger = () => {
                     </table>
                 </div>
             </div>
-        </div>
+        </div >
     );
 };
 

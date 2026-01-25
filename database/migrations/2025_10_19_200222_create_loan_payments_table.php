@@ -14,12 +14,11 @@ return new class extends Migration
         Schema::create('loan_payments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('loan_id')->constrained('loans')->cascadeOnDelete();
-            $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
-            $table->decimal('amount', 10, 2);
-            $table->string('payment_method');
+            $table->decimal('amount', 15, 2);
+            $table->decimal('principal_paid', 15, 2);
+            $table->decimal('interest_paid', 15, 2);
             $table->date('paid_at');
-            $table->enum('status', ['pending', 'paid'])->default('paid');
-            $table->text('note')->nullable();
+            $table->string('payment_method');
             $table->timestamps();
         });
     }

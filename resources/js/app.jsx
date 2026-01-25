@@ -9,10 +9,8 @@ import {
     Menu, Languages, LucideShoppingBag, RotateCcw, BadgeDollarSign, Undo2, MoveLeft
 } from "lucide-react";
 
-// react-spinners import
 import { BeatLoader } from "react-spinners";
 
-// Components Import
 import UserList from "./components/user/UserList";
 import UserForm from "./components/user/UserForm";
 import CustomerList from "./components/customer/CustomerList";
@@ -33,6 +31,10 @@ import EmployeeForm from "./components/employee/EmployeeForm";
 import SupplierForm from "./components/supplier/SupplierForm";
 import LedgerSelect from "./components/report/LedgerSelect";
 import CustomerLedger from "./components/report/CustomerLedger";
+import SupplierLedger from "./components/report/SupplierLedger";
+import EmployeePayment from "./components/employee/EmployeePayment";
+import EmployeeLedger from "./components/report/EmployeeLedger";
+import SalaryInvoice from "./components/SalaryInvoice";
 const handleLogout = async () => {
     try {
         const response = await axios.post('/api/logout');
@@ -59,7 +61,8 @@ const sidebarGroups = [
         items: [
             { id: 'customer-collection', name: 'Customer Collection', icon: Wallet, component: <CustomerCollection /> },
             { id: 'supplier-payment', name: 'Supplier Payment', icon: CreditCard, component: <SupplierPayment /> },
-            { id: 'loan-repayment', name: 'Loan Repayment', icon: Wallet, component: <LoanPayment /> },
+            { id: 'loan-payment', name: 'Loan payment', icon: Wallet, component: <LoanPayment /> },
+            { id: 'employee-payment', name: 'Employee Payment', icon: CreditCard, component: <EmployeePayment /> },
         ]
     },
     {
@@ -108,7 +111,7 @@ const App = () => {
         setLoading(true);
         const timer = setTimeout(() => {
             setLoading(false);
-        }, 400); // Animation duration 400ms
+        }, 400);
         return () => clearTimeout(timer);
     }, [location.pathname]);
 
@@ -119,9 +122,9 @@ const App = () => {
     };
 
     return (
-        <div className="h-screen flex flex-col font-sans bg-[#F9FAFB] overflow-hidden text-slate-800 antialiased">
+        <div className="h-screen flex flex-col  overflow-hidden text-slate-800 antialiased">
             {/* Header */}
-            <header className="h-14 flex justify-between px-3 bg-[#07508f] text-white items-center shrink-0 z-50 border-b border-black/10 shadow-md">
+            <header className="print:hidden h-14 flex justify-between px-3 bg-[#07508f] text-white items-center shrink-0 z-50 border-b border-black/10 shadow-md">
                 <div className="flex items-center gap-3">
                     <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-1.5 hover:bg-white/20 rounded transition-colors active:scale-95">
                         {isSidebarOpen ? <MoveLeft size={20} strokeWidth={2.5} /> : <Menu size={20} strokeWidth={2.5} />}
@@ -156,7 +159,7 @@ const App = () => {
 
             <div className="flex flex-1 relative overflow-hidden">
                 {/* Sidebar */}
-                <aside className={`bg-white transition-all duration-300 ease-in-out overflow-y-auto border-r border-[#F2EBD5] shadow-sm absolute inset-y-0 left-0 z-10 lg:relative lg:translate-x-0 ${isSidebarOpen ? "w-64" : "w-0 invisible"}`}>
+                <aside className={`print:hidden bg-white transition-all duration-300 ease-in-out overflow-y-auto border-r border-[#F2EBD5] shadow-sm absolute inset-y-0 left-0 z-10 lg:relative lg:translate-x-0 ${isSidebarOpen ? "w-64" : "w-0 invisible"}`}>
                     <nav className="py-4">
                         <Link to="/dashboard" className={`w-full flex items-center gap-4 p-2 text-xs transition-all border-e mb-2 ${currentPathId === 'dashboard' ? "text-[#1A2E40] bg-gray-200 font-black border-gray-400" : "text-[#1A2E40] border-transparent hover:bg-gray-100"}`}>
                             <LayoutDashboard size={18} strokeWidth={2.5} />
@@ -183,7 +186,7 @@ const App = () => {
                 </aside>
 
                 {/* Main Content Area */}
-                <main className="flex-1 overflow-y-auto bg-slate-100/50 relative">
+                <main className="flex-1 overflow-y-auto relative bg-white">
                     <div className="p-2">
                         {loading && (
                             <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-slate-100/60 backdrop-blur-md">
@@ -213,10 +216,15 @@ const App = () => {
                             <Route path="/role-update/:id" element={<RoleForm />} />
                             <Route path="/user-create" element={<UserForm />} />
                             <Route path="/user-update/:id" element={<UserForm />} />
-                            <Route path="/ledger-report" element={<LedgerSelect />} />
-                            <Route path="/customer-ledger-show" element={<CustomerLedger />} />
-                            <Route path="/ledger/:id" element={<CustomerLedger />} />
+                            <Route id="ledger-report" path="/ledger-report" element={<LedgerSelect />} />
+                            <Route id="ledger-report" path="/customer-ledger-show" element={<CustomerLedger />} />
+                            <Route id="ledger-report" path="/ledger/:id" element={<CustomerLedger />} />
                             <Route path="/edit-customer-collection/:id" element={<CustomerCollection />} />
+                            <Route id="ledger-report" path="/supplier-ledger-show" element={<SupplierLedger />} />
+                            <Route path="/edit-supplier-payment/:id" element={<SupplierPayment />} />
+                            <Route id="ledger-report" path="/employee-ledger-show" element={<EmployeeLedger />} />
+                            <Route id="ledger-report" path="/employee-salary-edit/:id" element={<EmployeePayment />} />
+                            <Route id="ledger-report" path="/employee-salary-invoice/:id" element={<SalaryInvoice />} />
                             <Route path="*" element={<div className="flex items-center justify-center h-full font-bold text-slate-400  ">Error 404 | Page Not Found</div>} />
                         </Routes>
                     </div>
@@ -224,7 +232,7 @@ const App = () => {
             </div>
 
             {/* Footer */}
-            <footer className="h-10 p-2 shrink-0 flex items-center justify-between border-t border-gray-200 bg-white">
+            <footer className="print:hidden h-10 p-2 shrink-0 flex items-center justify-between border-t border-gray-200 bg-white">
                 <p></p>
                 <p className="text-xs">All Reserved by <strong className="hover:text-[#07508f] transition-colors cursor-pointer">Mustafiuzr Rahman</strong></p>
             </footer>

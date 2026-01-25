@@ -21,7 +21,7 @@
 
                 :root,
                 :host {
-                    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+                    --: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
                     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
                     --: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
                     --color-red-50: oklch(.971 .013 17.38);
@@ -379,9 +379,9 @@
                     --aspect-video: 16/9;
                     --default-transition-duration: .15s;
                     --default-transition-timing-function: cubic-bezier(.4, 0, .2, 1);
-                    --default-font-family: var(--font-sans);
-                    --default-font-feature-settings: var(--font-sans--font-feature-settings);
-                    --default-font-variation-settings: var(--font-sans--font-variation-settings);
+                    --default-font-family: var(--);
+                    --default-font-feature-settings: var(----font-feature-settings);
+                    --default-font-variation-settings: var(----font-variation-settings);
                     --default-mono-font-family: var(--);
                     --default-mono-font-feature-settings: var(----font-feature-settings);
                     --default-mono-font-variation-settings: var(----font-variation-settings)

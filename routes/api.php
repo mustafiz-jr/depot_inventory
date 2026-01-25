@@ -11,6 +11,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
+use App\Models\Employee;
 
 Route::post('/login', [AuthController::class, 'login']);
 
@@ -52,7 +53,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/employee-show/{id}', [EmployeeController::class, 'show']);
     Route::put('/employee-update/{id}', [EmployeeController::class, 'update']);
     Route::delete('/employee-delete/{id}', [EmployeeController::class, 'destroy']);
-
+    Route::get('/ledgerEmployee', [EmployeeController::class, 'ledgerEmployee']);
+    Route::get('/employee-ledger', [EmployeeController::class, 'ledger']);
+    Route::post('/employee-salary-pay', [EmployeeController::class, 'paySalary']);
+    Route::post('/employee-salary-update/{id}', [EmployeeController::class, 'updateSalary']);
+    Route::delete('/employee-ledger-delete/{id}', [EmployeeController::class, 'destroyLedger']);
+    Route::get('/employee-salary-details/{id}', [EmployeeController::class, 'showSalaryDetails']);
+    Route::get('/employee-salary-invoice/{id}', [EmployeeController::class, 'salaryInvoice']);
+    Route::get('/employee-current-balance/{id}', [EmployeeController::class, 'getCurrentBalance']);
 
     // Supplier Routes
     Route::get('/supplier-list', [SupplierController::class, 'index']);
@@ -60,6 +68,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/supplier-show/{id}', [SupplierController::class, 'show']);
     Route::put('/supplier-update/{id}', [SupplierController::class, 'update']);
     Route::delete('/supplier-delete/{id}', [SupplierController::class, 'destroy']);
+    Route::post('/supplier-ledger-payment', [SupplierController::class, 'payment']);
+    Route::post('/supplier-ledger-adjustment', [SupplierController::class, 'adjustment']);
+    Route::get('/supplier-ledger', [SupplierController::class, 'ledger']);
+    Route::get('ledgerSupplier', [SupplierController::class, 'ledgerSupplier']);
+    Route::get('/supplier-payment-details/{id}', [SupplierController::class, 'getPaymentDetails']);
+    Route::post('/supplier-payment-update/{id}', [SupplierController::class, 'updatePayment']);
+    Route::post('/supplier-adjustment-update/{id}', [SupplierController::class, 'updateAdjustment']);
+    Route::delete('/supplier-ledger-delete/{id}', [SupplierController::class, 'destroyLedger']);
 
 
     // Customer Routes
@@ -77,6 +93,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/customer-collection-update/{id}', [CustomerController::class, 'updateCollection']);
     Route::post('/customer-adjustment-update/{id}', [CustomerController::class, 'updateAdjustment']);
     Route::delete('/customer-ledger-delete/{id}', [CustomerController::class, 'destroyLedger']);
+
     // Role Routes
     Route::get('/role-list', [RoleController::class, 'index']);
     Route::post('/role-store', [RoleController::class, 'store']);

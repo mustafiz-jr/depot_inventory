@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Employee extends Model
 {
@@ -19,5 +20,10 @@ class Employee extends Model
     public function salaries(): HasMany
     {
         return $this->hasMany(EmployeeSalary::class);
+    }
+
+    public function ledgers(): HasMany
+    {
+        return $this->hasMany(EmployeeLedger::class);
     }
 }

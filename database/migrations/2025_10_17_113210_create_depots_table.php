@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->string('username')->unique();
+            $table->string('owner_name');
             $table->string('address')->nullable();
             $table->string('phone');
             $table->timestamps();

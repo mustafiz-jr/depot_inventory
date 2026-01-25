@@ -108,7 +108,7 @@ const ProductList = () => {
         {
             header: "Code",
             width: '10%',
-            render: (p) => <span className="font-mono text-slate-500">{p.code}</span>
+            render: (p) => <span className=" text-slate-500">{p.code}</span>
         },
         {
             header: "Product & Supplier",
