@@ -4,15 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\Depot;
 use App\Models\Loan;
+use App\Models\LoanLedger;
+use App\Models\LoanPayment;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class LoanController extends Controller
 {
+
     public function index()
     {
         $user = auth()->user();
-
         $roleName = strtolower(trim($user->role ?? ''));
         $roleId = $user->role_id;
 
@@ -26,27 +28,19 @@ class LoanController extends Controller
     }
 
 
-    public function show($id)
-    {
-        $loan = Loan::findOrFail($id);
-        return response()->json($loan);
-    }
-
     public function store(Request $request)
     {
         $user = auth()->user();
 
         $request->validate([
             'lender_name'          => 'required|string|max:255',
-            'lender_email'         => 'nullable|email|max:255',
             'principal_amount'     => 'required|numeric|min:0',
             'annual_interest_rate' => 'required|numeric|min:0',
             'loan_duration_value'  => 'required|integer|min:1',
             'loan_duration_unit'   => 'required|in:days,months,years',
-            'repayment_schedule'   => 'required|in:daily,weekly,monthly,quarterly,one_time',
+            'repayment_schedule'   => 'required|in:daily,weekly,monthly,one_time',
             'disbursement_date'    => 'required|date',
         ]);
-
 
         $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
         $depot_id = $isSuperAdmin ? $request->depot_id : $user->depot_id;
@@ -55,34 +49,51 @@ class LoanController extends Controller
             return response()->json(['message' => 'Depot ID is required'], 422);
         }
 
-        $month = date('m');
-        $year = date('Y');
-        $lastLoan = Loan::whereYear('created_at', $year)->whereMonth('created_at', $month)->latest()->first();
-        $serial = $lastLoan ? (int)substr($lastLoan->loan_reference_no, -4) + 1 : 1;
-        $reference_no = $month . '_' . $year . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
+        return DB::transaction(function () use ($request, $depot_id) {
+            $month = date('m');
+            $year = date('Y');
+            $lastLoan = Loan::whereYear('created_at', $year)->whereMonth('created_at', $month)->latest()->first();
+            $serial = $lastLoan ? (int)substr($lastLoan->loan_reference_no, -4) + 1 : 1;
+            $reference_no = $month . '_' . $year . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
 
+            $calculations = $this->calculateLoanAmounts($request);
 
-        $calculations = $this->calculateLoanAmounts($request);
+            $loan = Loan::create([
+                'loan_reference_no'    => $reference_no,
+                'lender_name'          => $request->lender_name,
+                'lender_email'         => $request->lender_email,
+                'principal_amount'     => $request->principal_amount,
+                'annual_interest_rate' => $request->annual_interest_rate,
+                'loan_duration_value'  => $request->loan_duration_value,
+                'loan_duration_unit'   => $request->loan_duration_unit,
+                'repayment_schedule'   => $request->repayment_schedule,
+                'installment_value'    => $calculations['installment_value'],
+                'disbursement_date'    => $request->disbursement_date,
+                'loan_status'          => 'running',
+                'total_amount_payable' => $calculations['total_payable'],
+                'current_balance_due'  => $calculations['total_payable'],
+                'depot_id'             => $depot_id,
+            ]);
 
-        $loan = Loan::create([
-            'loan_reference_no'    => $reference_no,
-            'lender_name'          => $request->lender_name,
-            'lender_email'         => $request->lender_email,
-            'principal_amount'     => $request->principal_amount,
-            'annual_interest_rate' => $request->annual_interest_rate,
-            'loan_duration_value'  => $request->loan_duration_value,
-            'loan_duration_unit'   => $request->loan_duration_unit,
-            'repayment_schedule'   => $request->repayment_schedule,
-            'installment_value'    => $calculations['installment_value'],
-            'disbursement_date'    => $request->disbursement_date,
-            'loan_status'          => 'running',
-            'total_amount_payable' => $calculations['total_payable'],
-            'current_balance_due'  => $calculations['total_payable'],
-            'depot_id'             => $depot_id,
-        ]);
+            LoanLedger::create([
+                'loan_id'  => $loan->id,
+                'depot_id' => $depot_id,
+                'type'     => 'disbursement',
+                'date'     => $request->disbursement_date,
+                'debit'    => $calculations['total_payable'],
+                'credit'   => 0,
+                'balance'  => $calculations['total_payable'],
+            ]);
 
-        return response()->json(['status' => 'success', 'data' => $loan], 201);
+            return response()->json(['status' => 'success', 'data' => $loan], 201);
+        });
     }
+
+    public function show($id)
+    {
+        return response()->json(Loan::findOrFail($id));
+    }
+
 
     public function update(Request $request, $id)
     {
@@ -95,19 +106,15 @@ class LoanController extends Controller
             'annual_interest_rate' => 'required|numeric|min:0',
             'loan_duration_value'  => 'required|integer|min:1',
             'loan_duration_unit'   => 'required|in:days,months,years',
-            'repayment_schedule'   => 'required|in:daily,weekly,monthly,quarterly,one_time',
+            'repayment_schedule'   => 'required|in:daily,weekly,monthly,one_time',
             'disbursement_date'    => 'required|date',
         ]);
 
-        $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
-        $depot_id = $isSuperAdmin ? ($request->depot_id ?? $loan->depot_id) : $user->depot_id;
-
-        // Inside update method...
         $calculations = $this->calculateLoanAmounts($request);
 
         $loan->update([
             'lender_name'          => $request->lender_name,
-            'lender_email'      => $request->lender_email,
+            'lender_email'         => $request->lender_email,
             'principal_amount'     => $request->principal_amount,
             'annual_interest_rate' => $request->annual_interest_rate,
             'loan_duration_value'  => $request->loan_duration_value,
@@ -117,21 +124,119 @@ class LoanController extends Controller
             'disbursement_date'    => $request->disbursement_date,
             'total_amount_payable' => $calculations['total_payable'],
             'current_balance_due'  => $calculations['total_payable'] - $loan->total_paid_amount,
-            'depot_id'             => $depot_id,
         ]);
 
-        return response()->json([
-            'status'  => 'success',
-            'message' => 'Loan updated successfully!',
-            'data'    => $loan
-        ]);
+        $this->syncLoanAndLedger($loan->id);
+
+        return response()->json(['status' => 'success', 'message' => 'Loan updated and ledger synced', 'data' => $loan]);
     }
+
 
     public function destroy($id)
     {
-        $loan = Loan::findOrFail($id);
-        $loan->delete();
+        Loan::findOrFail($id)->delete();
         return response()->json(['message' => 'Loan deleted successfully!']);
+    }
+
+
+    public function storePayment(Request $request)
+    {
+        $request->validate([
+            'loan_id'        => 'required|exists:loans,id',
+            'amount'         => 'required|numeric|min:0.01',
+            'paid_at'        => 'required|date',
+            'payment_method' => 'required|string',
+        ]);
+
+        return DB::transaction(function () use ($request) {
+            $loan = Loan::lockForUpdate()->findOrFail($request->loan_id);
+
+            $payment = LoanPayment::create([
+                'loan_id'        => $loan->id,
+                'depot_id'       => $loan->depot_id,
+                'amount'         => $request->amount,
+                'principal_paid' => $request->principal_paid ?? $request->amount,
+                'interest_paid'  => $request->interest_paid ?? 0,
+                'paid_at'        => $request->paid_at,
+                'payment_method' => $request->payment_method,
+                'note'           => $request->note,
+            ]);
+
+            $this->syncLoanAndLedger($loan->id);
+
+            return response()->json(['status' => 'success', 'message' => 'Payment posted successfully']);
+        });
+    }
+
+    public function updatePayment(Request $request, $id)
+    {
+        $request->validate([
+            'amount'  => 'required|numeric|min:0.01',
+            'paid_at' => 'required|date',
+        ]);
+
+        return DB::transaction(function () use ($request, $id) {
+            $payment = LoanPayment::findOrFail($id);
+            $payment->update([
+                'amount'         => $request->amount,
+                'principal_paid' => $request->principal_paid ?? $request->amount,
+                'interest_paid'  => $request->interest_paid ?? 0,
+                'paid_at'        => $request->paid_at,
+                'payment_method' => $request->payment_method,
+                'note'           => $request->note,
+            ]);
+
+            $this->syncLoanAndLedger($payment->loan_id);
+
+            return response()->json(['status' => 'success', 'message' => 'Payment updated and balances recalculated']);
+        });
+    }
+
+
+    public function destroyPayment($id)
+    {
+        return DB::transaction(function () use ($id) {
+            $payment = LoanPayment::findOrFail($id);
+            $loanId = $payment->loan_id;
+
+            $payment->delete();
+            $this->syncLoanAndLedger($loanId);
+
+            return response()->json(['message' => 'Payment deleted and balances restored']);
+        });
+    }
+
+    private function syncLoanAndLedger($loanId)
+    {
+        $loan = Loan::lockForUpdate()->findOrFail($loanId);
+
+        $totalPaid = LoanPayment::where('loan_id', $loanId)->sum('amount');
+
+        $loan->total_paid_amount = $totalPaid;
+        $loan->current_balance_due = max(0, $loan->total_amount_payable - $totalPaid);
+        $loan->loan_status = ($loan->current_balance_due <= 0) ? 'completed' : 'running';
+        $loan->save();
+
+        LoanLedger::where('loan_id', $loanId)->where('type', '!=', 'disbursement')->delete();
+
+        $disbursement = LoanLedger::where('loan_id', $loanId)->where('type', 'disbursement')->first();
+        $runningBalance = $disbursement ? $disbursement->balance : $loan->total_amount_payable;
+
+        $payments = LoanPayment::where('loan_id', $loanId)->orderBy('paid_at', 'asc')->orderBy('id', 'asc')->get();
+
+        foreach ($payments as $pay) {
+            $runningBalance -= $pay->amount;
+            LoanLedger::create([
+                'loan_id'    => $loan->id,
+                'depot_id'   => $loan->depot_id,
+                'payment_id' => $pay->id,
+                'type'       => 'payment',
+                'date'       => $pay->paid_at,
+                'debit'      => 0,
+                'credit'     => $pay->amount,
+                'balance'    => $runningBalance,
+            ]);
+        }
     }
 
 
@@ -151,25 +256,70 @@ class LoanController extends Controller
         $total_payable  = $principal + $total_interest;
 
         $numberOfInstallments = 1;
-
-        if ($schedule === 'one_time') {
-            $numberOfInstallments = 1;
-        } else {
+        if ($schedule !== 'one_time') {
             $days = $duration;
             if ($unit === 'months') $days = $duration * 30;
             if ($unit === 'years') $days = $duration * 365;
 
             if ($schedule === 'daily') $numberOfInstallments = $days;
-            if ($schedule === 'weekly') $numberOfInstallments = $days / 7;
-            if ($schedule === 'monthly') $numberOfInstallments = $days / 30;
+            elseif ($schedule === 'weekly') $numberOfInstallments = $days / 7;
+            elseif ($schedule === 'monthly') $numberOfInstallments = $days / 30;
         }
 
         $numberOfInstallments = max(1, floor($numberOfInstallments));
-        $installment_value = $total_payable / $numberOfInstallments;
-
         return [
             'total_payable' => round($total_payable, 2),
-            'installment_value' => round($installment_value, 2)
+            'installment_value' => round($total_payable / $numberOfInstallments, 2)
         ];
+    }
+
+
+    public function individualLedger(Request $request, $id)
+    {
+        $request->validate([
+            'start_date' => 'nullable|date',
+            'end_date'   => 'nullable|date',
+        ]);
+
+        $loanId = $id;
+        $fromDate = $request->start_date;
+
+        $openingBalance = LoanLedger::where('loan_id', $loanId)
+            ->when($fromDate, function ($q) use ($fromDate) {
+                return $q->where('date', '<', $fromDate);
+            })
+            ->selectRaw('SUM(debit) - SUM(credit) as balance')
+            ->value('balance') ?? 0;
+
+        $query = LoanLedger::with(['payment'])->where('loan_id', $loanId);
+
+        if ($request->start_date && $request->end_date) {
+            $query->whereBetween('date', [$request->start_date, $request->end_date]);
+        }
+
+        $data = $query->orderBy('date', 'asc')->orderBy('id', 'asc')->get();
+
+        return response()->json([
+            'status' => 'success',
+            'loan' => Loan::with('depot')->find($loanId),
+            'opening_balance' => (float)$openingBalance,
+            'data' => $data
+        ]);
+    }
+
+
+    public function getLoanBalance($id)
+    {
+        $loan = Loan::select('current_balance_due', 'loan_reference_no')->findOrFail($id);
+        return response()->json([
+            'balance'           => $loan->current_balance_due,
+            'loan_reference_no' => $loan->loan_reference_no
+        ]);
+    }
+
+
+    public function showPaymentDetails($id)
+    {
+        return response()->json(LoanPayment::with('loan')->findOrFail($id));
     }
 }

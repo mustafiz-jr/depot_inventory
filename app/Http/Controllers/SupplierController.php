@@ -20,7 +20,6 @@ class SupplierController extends Controller
         } else {
             $suppliers = Supplier::where('depot_id', $user->depot_id)->latest()->get();
         }
-
         return response()->json($suppliers, 200);
     }
 

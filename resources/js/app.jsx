@@ -35,6 +35,10 @@ import SupplierLedger from "./components/report/SupplierLedger";
 import EmployeePayment from "./components/employee/EmployeePayment";
 import EmployeeLedger from "./components/report/EmployeeLedger";
 import SalaryInvoice from "./components/SalaryInvoice";
+import LoanLedger from "./components/report/LoanLedger";
+import ProductStockSelection from "./components/product/ProductStockSelection";
+
+
 const handleLogout = async () => {
     try {
         const response = await axios.post('/api/logout');
@@ -79,12 +83,12 @@ const sidebarGroups = [
         title: "Setup",
         icon: Settings,
         items: [
-            { id: 'user-management', name: 'User Management', icon: Users, component: <UserList /> },
+            ...(userRole === 'super-admin' ? [{ id: 'user-management', name: 'User Management', icon: Users, component: <UserList /> }] : []),
             ...(userRole === 'super-admin' ? [{ id: 'role-permissions', name: 'Role Permissions', icon: Users2Icon, component: <RoleList /> }] : []),
             { id: 'customer-list', name: 'Customer List', icon: Truck, component: <CustomerList /> },
             { id: 'supplier-list', name: 'Supplier List', icon: UserCheck, component: <SupplierList /> },
             { id: 'employee-portal', name: 'Employee Portal', icon: Users, component: <EmployeeList /> },
-            { id: 'product-inventory', name: 'Product Inventory', icon: ShoppingBag, component: <ProductList /> },
+            { id: 'product-inventory', name: 'Product List', icon: ShoppingBag, component: <ProductList /> },
             { id: 'loan-list', name: 'Loan Tracking', icon: UserMinus, component: <LoanList /> },
         ]
     },
@@ -92,7 +96,7 @@ const sidebarGroups = [
         title: "Analytics",
         icon: BarChart3,
         items: [
-            { id: 'stock-report', name: 'Stock Report', icon: FileText, component: <p className="p-10 text-xs ">Generating Stock Data...</p> },
+            { id: 'product-report', name: 'Product Report', icon: FileText, component: <ProductStockSelection /> },
             { id: 'sales-purchase-analysis', name: 'Sales & Purchase', icon: FileText, component: <p className="p-10 text-xs ">Compiling Transactional Logs...</p> },
             { id: 'ledger-report', name: 'Ledger Reports', icon: FileText, component: <LedgerSelect /> },
         ]
@@ -225,6 +229,9 @@ const App = () => {
                             <Route id="ledger-report" path="/employee-ledger-show" element={<EmployeeLedger />} />
                             <Route id="ledger-report" path="/employee-salary-edit/:id" element={<EmployeePayment />} />
                             <Route id="ledger-report" path="/employee-salary-invoice/:id" element={<SalaryInvoice />} />
+                            <Route id="loan-payment" path="/loan-payment-edit/:id" element={<LoanPayment />} />
+
+                            <Route id="ledger-report" path="/loan-ledger/:id" element={<LoanLedger />} />
                             <Route path="*" element={<div className="flex items-center justify-center h-full font-bold text-slate-400  ">Error 404 | Page Not Found</div>} />
                         </Routes>
                     </div>

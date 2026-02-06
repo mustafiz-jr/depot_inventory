@@ -7,6 +7,8 @@ import CustomerLedgerSelect from '../customer/CustomerLedgerSelect';
 import SupplierLedgerSelect from '../supplier/SupplierLedgerSelect';
 import Swal from 'sweetalert2';
 import EmployeeLedgerSelect from '../employee/EmployeeLedgerSelect';
+import LoanLedgerSelect from '../loan/LoanLedgerSelect';
+
 
 const LedgerSelect = () => {
     const navigate = useNavigate();
@@ -130,6 +132,9 @@ const LedgerSelect = () => {
                 </div>
                 <div>
                     <EmployeeLedgerSelect selectedDepot={selectedDepot} />
+                </div>
+                <div>
+                    <LoanLedgerSelect selectedDepot={selectedDepot} />
                 </div>
             </div>
         </div>

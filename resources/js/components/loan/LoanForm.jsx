@@ -14,7 +14,7 @@ const LoanForm = () => {
     const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
     const isSuperAdmin = userRole === 'super-admin' || localStorage.getItem("role_id") === "1";
 
-    const [formData, setFormData] = useState({
+    const initialFormState = {
         lender_name: '',
         lender_email: '',
         principal_amount: '',
@@ -26,11 +26,19 @@ const LoanForm = () => {
         disbursement_date: '',
         internal_note: '',
         depot_id: ''
-    });
+    };
+
+    const [formData, setFormData] = useState(initialFormState);
 
     useEffect(() => {
         if (isSuperAdmin) fetchDepots();
-        if (id) fetchLoanDetails();
+
+        if (id) {
+            fetchLoanDetails();
+        } else {
+            // Reset form if navigating from Edit to Create
+            setFormData(initialFormState);
+        }
     }, [id, isSuperAdmin]);
 
     const fetchDepots = async () => {
@@ -46,8 +54,26 @@ const LoanForm = () => {
 
     const fetchLoanDetails = async () => {
         try {
-            const res = await axios.get(`/api/loans/${id}`);
-            setFormData(res.data);
+            const res = await axios.get(`/api/loan-show/${id}`);
+            // console.log("API Response:", res.data); 
+
+            const data = res.data.data || res.data;
+            // Format date for HTML5 input (YYYY-MM-DD)
+            const formattedDate = data.disbursement_date ? data.disbursement_date.split('T')[0] : '';
+
+            setFormData({
+                lender_name: data.lender_name || '',
+                lender_email: data.lender_email || '',
+                principal_amount: data.principal_amount || '',
+                annual_interest_rate: data.annual_interest_rate || '',
+                interest_type: data.interest_type || 'flat',
+                loan_duration_value: data.loan_duration_value || '',
+                loan_duration_unit: data.loan_duration_unit || 'months',
+                repayment_schedule: data.repayment_schedule || 'monthly',
+                disbursement_date: formattedDate,
+                internal_note: data.internal_note || '',
+                depot_id: data.depot_id || ''
+            });
         } catch (err) {
             Swal.fire({
                 icon: "error",
@@ -55,11 +81,13 @@ const LoanForm = () => {
                 text: "Could not fetch loan details!",
                 confirmButtonColor: "#07508f",
             });
+            navigate('/loan-list');
         }
     };
 
     const handleChange = (e) => {
         const { name, value } = e.target;
+        // Numeric validation for specific fields
         if (['principal_amount', 'annual_interest_rate', 'loan_duration_value'].includes(name)) {
             const regex = /^[0-9]*\.?[0-9]*$/;
             if (value === '' || regex.test(value)) {
@@ -72,6 +100,7 @@ const LoanForm = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
         if (isSuperAdmin && !formData.depot_id) {
             Swal.fire('Error', 'Please select a depot.', 'error');
             return;
@@ -91,8 +120,10 @@ const LoanForm = () => {
         if (result.isConfirmed) {
             setSubmitting(true);
             try {
+                // Determine API path and method
                 const url = id ? `/api/loan-update/${id}` : '/api/loan-store';
                 const method = id ? 'put' : 'post';
+
                 await axios[method](url, formData);
 
                 await Swal.fire({
@@ -272,7 +303,14 @@ const LoanForm = () => {
                                         </select>
                                     </div>
                                 </div>
-                                <Input label="Disbursement Date" name="disbursement_date" type="date" value={formData.disbursement_date} onChange={handleChange} required />
+                                <Input
+                                    label="Disbursement Date"
+                                    name="disbursement_date"
+                                    type="date"
+                                    value={formData.disbursement_date}
+                                    onChange={handleChange}
+                                    required
+                                />
                             </div>
                         </section>
 

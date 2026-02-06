@@ -14,7 +14,8 @@ return new class extends Migration
         Schema::create('loan_ledgers', function (Blueprint $table) {
             $table->id();
             $table->foreignId('loan_id')->constrained('loans')->cascadeOnDelete();
-            $table->foreignId('payment_id')->nullable()->constrained('loan_payments');
+            $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
+            $table->foreignId('payment_id')->nullable()->constrained('loan_payments')->onDelete('cascade');
             $table->string('type');
             $table->date('date');
             $table->decimal('debit', 15, 2)->default(0);

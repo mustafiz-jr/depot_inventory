@@ -34,6 +34,6 @@ Route::middleware(['auth', 'check.dashboard'])->group(function () {
 });
 
 
-// Route::get('/{any?}', function () {
-//     return view('home');
-// });
+Route::get('/{any?}', function () {
+    return view('home');
+});

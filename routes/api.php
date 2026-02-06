@@ -30,12 +30,22 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/user-delete/{id}', [UserController::class, 'destroy']);
 
 
-    //Loan routes
+    // Loan Management Routes
     Route::get('/loan-list', [LoanController::class, 'index']);
-    Route::get('/loan-show/{id}', [LoanController::class, 'show']);
     Route::post('/loan-store', [LoanController::class, 'store']);
+    Route::get('/loan-show/{id}', [LoanController::class, 'show']);
     Route::put('/loan-update/{id}', [LoanController::class, 'update']);
     Route::delete('/loan-delete/{id}', [LoanController::class, 'destroy']);
+    Route::get('/loan-ledger/{id}', [LoanController::class, 'individualLedger']);
+    Route::post('/loan-payment-store', [LoanController::class, 'storePayment']);
+    Route::post('/loan-payment-update/{id}', [LoanController::class, 'updatePayment']);
+    Route::delete('/loan-payment-delete/{id}', [LoanController::class, 'destroyPayment']);
+    Route::get('/loan-payment-details/{id}', [LoanController::class, 'showPaymentDetails']);
+    Route::get('/loan-payment-invoice/{id}', [LoanController::class, 'paymentInvoice']);
+    Route::get('/loan-current-balance/{id}', [LoanController::class, 'getLoanBalance']);
+
+
+
 
 
     // Product Routes

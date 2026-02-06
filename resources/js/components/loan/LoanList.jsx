@@ -99,59 +99,114 @@ const LoanList = () => {
         setCurrentPage(1);
     }, [searchTerm, selectedDepot, selectedStatus]);
 
-    // --- Column Definitions ---
     const columns = [
         {
             header: "SL",
             width: '5%',
             align: 'text-center',
-            render: (_, index) => <span className="">{index + 1}</span>
+            render: (_, index) => <span className="text-slate-500 font-medium">{index + 1}</span>
         },
         {
-            header: "Ref No",
-            key: "loan_reference_no",
-            width: '12%',
-        },
-        {
-            header: "Lender Info",
-            width: userRole === 'super-admin' ? '25%' : '35%',
+            header: "Loan Identity",
+            width: '22%',
             render: (row) => (
-                <div>
-                    <div className="font-bold text-slate-900">{row.lender_name}</div>
-                    <div className="text-slate-500">{row.lender_email}</div>
+                <div className="flex flex-col leading-tight">
+                    <span className="text-[10px] font-bold text-[#07508f] tracking-wider uppercase mb-0.5">
+                        {row.loan_reference_no}
+                    </span>
+                    <span className="font-bold text-slate-800 text-[14px]">
+                        {row.lender_name}
+                    </span>
+                    <span className="text-slate-500 text-xs italic truncate max-w-[180px]">
+                        {row.lender_email || 'No Email Provided'}
+                    </span>
+                </div>
+            )
+        },
+        {
+            header: "Amount Details",
+            width: '20%',
+            render: (row) => (
+                <div className="flex flex-col text-xs space-y-1">
+                    <div className="flex justify-between border-b border-slate-100 pb-0.5">
+                        <span className="text-slate-400 text-[10px] uppercase">Principal:</span>
+                        <span className="font-bold text-slate-700">৳{Number(row.principal_amount).toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between pt-0.5">
+                        <span className="text-slate-400 text-[10px] uppercase">Payable:</span>
+                        <span className="font-bold text-[#07508f]">৳{Number(row.total_amount_payable).toLocaleString()}</span>
+                    </div>
+                    <div className="text-[10px] text-right text-slate-400 italic">
+                        {row.annual_interest_rate}% ({row.interest_type})
+                    </div>
+                </div>
+            )
+        },
+        {
+            header: "Progress & Due",
+            width: '18%',
+            render: (row) => (
+                <div className="flex flex-col text-xs space-y-1">
+                    <div className="flex justify-between text-green-600">
+                        <span className="text-[10px] uppercase">Paid:</span>
+                        <span className="font-bold">৳{Number(row.total_paid_amount).toLocaleString()}</span>
+                    </div>
+                    <div className="flex justify-between text-red-600 border-b border-slate-100 pb-0.5">
+                        <span className="text-[10px] uppercase">Due:</span>
+                        <span className="font-bold">৳{Number(row.current_balance_due).toLocaleString()}</span>
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-medium">
+                        Inst: ৳{Number(row.installment_value).toLocaleString()} / {row.repayment_schedule}
+                    </div>
+                </div>
+            )
+        },
+        {
+            header: "Tenure & Dates",
+            width: '15%',
+            render: (row) => (
+                <div className="flex flex-col leading-tight space-y-1">
+                    <div className="text-slate-700 font-bold text-xs uppercase">
+                        {row.loan_duration_value} {row.loan_duration_unit}
+                    </div>
+                    <div className="flex flex-col text-[10px] text-slate-500">
+                        <span>Start: {row.disbursement_date}</span>
+                        <span className="text-slate-400 italic">Maturity: {row.maturity_date || 'N/A'}</span>
+                    </div>
                 </div>
             )
         },
         ...(isSuperAdmin ? [{
-            header: "Depot",
-            width: '19%',
+            header: "Depot & Status",
+            width: '15%',
+            align: 'text-center',
             render: (row) => (
-                <span className="font-bold text-slate-600">
-                    {row.depot?.name || 'N/A'}
-                </span>
-            )
-        }] : []),
-        {
-            header: "Amount",
-            align: "text-center",
-            width: '14%',
-            render: (row) => (
-                <div>
-                    <div className="text-slate-900 font-semibold">{parseFloat(row.principal_amount).toLocaleString()}</div>
-                    <div className="text-slate-600 ">Principal</div>
+                <div className='flex flex-col items-center gap-1.5'>
+                    <span className="font-bold text-slate-600 text-[11px] bg-slate-50 px-2 py-0.5 rounded border border-slate-100">
+                        {row.depot?.name || 'N/A'}
+                    </span>
+                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow-sm ${row.loan_status === 'running' ? 'bg-blue-100 text-[#07508f]' :
+                        row.loan_status === 'completed' ? 'bg-green-100 text-green-700' :
+                            row.loan_status === 'defaulted' ? 'bg-red-100 text-red-700' :
+                                'bg-slate-100 text-slate-600'
+                        }`}>
+                        {row.loan_status}
+                    </span>
                 </div>
             )
-        },
-        {
+        }] : [{
             header: "Status",
-            align: "text-center",
-            width: '14%',
+            width: '10%',
+            align: 'text-center',
             render: (row) => (
-                <span className={`font-semibold ${row.loan_status === 'running' ? 'text-[#064073]' : 'text-green-600'}`}>
+                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow-sm ${row.loan_status === 'running' ? 'bg-blue-100 text-[#07508f]' :
+                    row.loan_status === 'completed' ? 'bg-green-100 text-green-700' :
+                        'bg-slate-100 text-slate-600'
+                    }`}>
                     {row.loan_status}
                 </span>
             )
-        }
+        }])
     ];
 
     return (
@@ -221,7 +276,7 @@ const LoanList = () => {
                         itemsPerPage={itemsPerPage}
                         currentPage={currentPage}
                         setCurrentPage={setCurrentPage}
-                        onEdit={(row) => navigate(`/loan-create/${row.id}`)}
+                        onEdit={(row) => navigate(`/loan-update/${row.id}`)}
                         onDelete={handleDelete}
                     />
                 </div>

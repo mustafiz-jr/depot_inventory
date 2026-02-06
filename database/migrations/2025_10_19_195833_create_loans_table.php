@@ -6,6 +6,9 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    /**
+     * Run the migrations.
+     */
     public function up(): void
     {
         Schema::create('loans', function (Blueprint $table) {
@@ -25,11 +28,19 @@ return new class extends Migration
             $table->enum('repayment_schedule', ['daily', 'weekly', 'monthly', 'one_time']);
             $table->decimal('installment_value', 15, 2);
             $table->date('disbursement_date');
+
+            $table->date('repayment_start_date')->nullable();
+            $table->date('maturity_date')->nullable();
+            $table->text('internal_note')->nullable();
+
             $table->enum('loan_status', ['running', 'completed', 'defaulted', 'pending'])->default('pending');
             $table->timestamps();
         });
     }
 
+    /**
+     * Reverse the migrations.
+     */
     public function down(): void
     {
         Schema::dropIfExists('loans');
