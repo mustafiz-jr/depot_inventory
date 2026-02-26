@@ -41,7 +41,12 @@ const SupplierForm = () => {
                 const response = await axios.get(`/api/supplier-show/${id}`);
                 setFormData(response.data);
             } catch (error) {
-                Swal.fire('Error!', 'Could not load supplier data.', 'error');
+                Swal.fire({
+                    title: 'Error!',
+                    text: 'Could not load supplier data.',
+                    icon: 'error',
+                    customClass: { popup: 'swal-card', title: 'swal-title', confirmButton: 'btn btn-primary' }
+                });
                 navigate('/supplier-list');
             }
         }
@@ -67,7 +72,12 @@ const SupplierForm = () => {
         e.preventDefault();
 
         if (userRole === 'super-admin' && !formData.depot_id) {
-            return Swal.fire('Error!', 'Please select a depot.', 'warning');
+            return Swal.fire({
+                title: 'Error!',
+                text: 'Please select a depot.',
+                icon: 'warning',
+                customClass: { popup: 'swal-card' }
+            });
         }
 
         const result = await Swal.fire({
@@ -75,31 +85,34 @@ const SupplierForm = () => {
             text: "Please confirm the details are correct.",
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, Save it!'
+            confirmButtonText: 'Yes, Save it!',
+            customClass: {
+                popup: 'swal-card',
+                title: 'swal-title',
+                confirmButton: 'btn btn-confirm',
+                cancelButton: 'btn btn-delete'
+            }
         });
 
         if (result.isConfirmed) {
             setLoading(true);
             try {
                 const dataToSubmit = { ...formData };
-
                 if (userRole !== 'super-admin') {
                     dataToSubmit.depot_id = userDepotId;
                 }
 
                 if (id) {
                     await axios.put(`/api/supplier-update/${id}`, dataToSubmit);
-                    Swal.fire('Updated!', 'Supplier record has been updated.', 'success');
+                    Swal.fire({ title: 'Updated!', text: 'Supplier record updated.', icon: 'success', customClass: { popup: 'swal-card' } });
                 } else {
                     await axios.post('/api/supplier-store', dataToSubmit);
-                    Swal.fire('Saved!', 'New supplier registered successfully.', 'success');
+                    Swal.fire({ title: 'Saved!', text: 'Supplier registered.', icon: 'success', customClass: { popup: 'swal-card' } });
                 }
                 navigate('/supplier-list');
             } catch (error) {
-                const errorMsg = error.response?.data?.message || 'Something went wrong while saving.';
-                Swal.fire('Error!', errorMsg, 'error');
+                const errorMsg = error.response?.data?.message || 'Something went wrong.';
+                Swal.fire({ title: 'Error!', text: errorMsg, icon: 'error', customClass: { popup: 'swal-card' } });
             } finally {
                 setLoading(false);
             }
@@ -107,38 +120,44 @@ const SupplierForm = () => {
     };
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-4 text-slate-800">
-            <div className="mx-auto space-y-4">
+        <div className="bg-[var(--bg-main)] min-h-screen p-6">
+            <div className="mx-auto space-y-6">
+
+                {/* Header Section */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <button type="button" onClick={() => navigate('/supplier-list')} className="text-sm text-[#07508f] font-bold mb-6 flex items-center gap-1 hover:underline">
-                        <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
-                        Back to suppliers
+                    <button
+                        type="button"
+                        onClick={() => navigate('/supplier-list')}
+                        className="text-[var(--primary)] font-bold flex items-center gap-1 hover:opacity-80 transition-all text-sm uppercase tracking-wider"
+                    >
+                        <ArrowLeft size={18} /> Back to suppliers
                     </button>
-                    <h2 className="text-2xl font-bold text-slate-900 text-right">
-                        {id ? 'Update supplier profile' : 'Register new supplier'}
+                    <h2 className="text-title uppercase tracking-tight">
+                        {id ? 'Update Supplier Profile' : 'Register New Supplier'}
                     </h2>
                 </div>
 
-                <div className="bg-white border border-[#E9ECEF] rounded-sm shadow-sm overflow-hidden">
-                    <div className="p-3 border-b border-[#E9ECEF] bg-[#FBFBFB]">
-                        <p className="text-xs  font-bold text-slate-500 ">Partner identification</p>
+                {/* Main Card */}
+                <div className="ui-card shadow-sm border-[var(--border)]">
+                    <div className="pb-4 mb-6 border-b border-[var(--border)]">
+                        <p className="text-table-head text-[var(--text-secondary)]">Partner Identification</p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="p-4 space-y-4">
+                    <form onSubmit={handleSubmit} className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
 
-                            {/* Depot Selection only for Super Admin */}
+                            {/* Depot Selection */}
                             {userRole === 'super-admin' && (
-                                <div className="flex flex-col col-span-2 gap-1">
-                                    <label className="text-sm font-black text-slate-500 mb-2 flex items-center gap-2">
-                                        <Building2 size={16} className="text-[#07508f]" /> Assigned depot
+                                <div className="form-group col-span-2">
+                                    <label className="form-label flex items-center gap-2">
+                                        <Building2 size={16} className="text-[var(--primary)]" /> Assigned Depot
                                     </label>
                                     <select
                                         name="depot_id"
                                         required
                                         value={formData.depot_id}
                                         onChange={handleChange}
-                                        className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none transition-all text-sm bg-[#F8F9FA] focus:border-[#07508f] focus:bg-white appearance-none"
+                                        className="form-control"
                                     >
                                         <option value="">Select Supplier Depot</option>
                                         {depots.map(depot => (
@@ -148,25 +167,98 @@ const SupplierForm = () => {
                                 </div>
                             )}
 
-                            <Input label={<span><Truck size={16} className="inline mr-1 text-[#07508f]" /> Company name</span>} name="company_name" value={formData.company_name} onChange={handleChange} placeholder="Enter legal entity name" required />
-                            <Input label={<span><User size={16} className="inline mr-1 text-[#07508f]" /> Contact agent name</span>} name="agent_name" value={formData.agent_name} onChange={handleChange} placeholder="Full name of representative" required />
-                            <Input label={<span><Mail size={16} className="inline mr-1 text-[#07508f]" /> Email address</span>} name="email" type="email" value={formData.email} onChange={handleChange} placeholder="primary@company.com" />
-                            <Input label={<span><Phone size={16} className="inline mr-1 text-[#07508f]" /> Phone number</span>} name="phone" value={formData.phone} onChange={handleChange} placeholder="01XXXXXXXXX" />
+                            {/* Company Name */}
+                            <div className="form-group">
+                                <label className="form-label flex items-center gap-2">
+                                    <Truck size={16} className="text-[var(--primary)]" /> Company Name
+                                </label>
+                                <input
+                                    className="form-control"
+                                    name="company_name"
+                                    value={formData.company_name}
+                                    onChange={handleChange}
+                                    placeholder="Enter legal entity name"
+                                    required
+                                />
+                            </div>
+
+                            {/* Agent Name */}
+                            <div className="form-group">
+                                <label className="form-label flex items-center gap-2">
+                                    <User size={16} className="text-[var(--primary)]" /> Contact Agent Name
+                                </label>
+                                <input
+                                    className="form-control"
+                                    name="agent_name"
+                                    value={formData.agent_name}
+                                    onChange={handleChange}
+                                    placeholder="Full name of representative"
+                                    required
+                                />
+                            </div>
+
+                            {/* Email */}
+                            <div className="form-group">
+                                <label className="form-label flex items-center gap-2">
+                                    <Mail size={16} className="text-[var(--primary)]" /> Email Address
+                                </label>
+                                <input
+                                    type="email"
+                                    className="form-control"
+                                    name="email"
+                                    value={formData.email}
+                                    onChange={handleChange}
+                                    placeholder="primary@company.com"
+                                />
+                            </div>
+
+                            {/* Phone */}
+                            <div className="form-group">
+                                <label className="form-label flex items-center gap-2">
+                                    <Phone size={16} className="text-[var(--primary)]" /> Phone Number
+                                </label>
+                                <input
+                                    className="form-control"
+                                    name="phone"
+                                    value={formData.phone}
+                                    onChange={handleChange}
+                                    placeholder="01XXXXXXXXX"
+                                />
+                            </div>
                         </div>
 
-                        <div className="space-y-2 mt-4">
-                            <label className="text-sm font-black text-slate-500 mb-2 flex items-center gap-2">
-                                <MapPin size={16} className="text-[#07508f]" /> Office address
+                        {/* Address Field */}
+                        <div className="form-group pt-2">
+                            <label className="form-label flex items-center gap-2">
+                                <MapPin size={16} className="text-[var(--primary)]" /> Office Address
                             </label>
-                            <textarea name="address" rows="3" value={formData.address} onChange={handleChange} className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none resize-none focus:border-[#07508f] focus:bg-white transition-all text-sm" placeholder="Plot number, street, city, and postal code"></textarea>
+                            <textarea
+                                name="address"
+                                rows="3"
+                                value={formData.address}
+                                onChange={handleChange}
+                                className="form-control resize-none"
+                                placeholder="Plot number, street, city, and postal code"
+                            ></textarea>
+                            <p className="text-small mt-1 italic text-slate-400">Provide full registered office details.</p>
                         </div>
 
-                        <div className="flex flex-col sm:flex-row gap-4 pt-8 border-t border-[#E9ECEF]">
-                            <button type="button" onClick={() => navigate('/supplier-list')} className="px-4 py-3 border border-[#E9ECEF] rounded-sm hover:bg-slate-50 text-sm transition-all flex items-center justify-center gap-2 flex-1">
-                                <XCircle size={18} /> Discard entries
+                        {/* Form Actions */}
+                        <div className="flex flex-col sm:flex-row gap-4 pt-6 border-t border-[var(--border)]">
+                            <button
+                                type="button"
+                                onClick={() => navigate('/supplier-list')}
+                                className="btn btn-edit flex-1 flex items-center justify-center gap-2"
+                            >
+                                <XCircle size={18} /> Discard Entries
                             </button>
-                            <button type="submit" disabled={loading} className="px-4 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#064073] text-sm transition-all shadow-sm flex items-center justify-center gap-2 flex-1">
-                                <Save size={18} /> {loading ? 'Processing...' : (id ? 'Update supplier records' : 'Save supplier profile')}
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 shadow-md"
+                            >
+                                <Save size={18} />
+                                {loading ? 'Processing...' : (id ? 'Update Supplier Records' : 'Save Supplier Profile')}
                             </button>
                         </div>
                     </form>

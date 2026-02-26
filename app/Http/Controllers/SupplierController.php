@@ -11,15 +11,19 @@ use Illuminate\Support\Facades\DB;
 
 class SupplierController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $user = auth()->user();
+        $query = Supplier::query();
 
-        if ($user->role_id === 1) {
-            $suppliers = Supplier::with('depot')->latest()->get();
-        } else {
-            $suppliers = Supplier::where('depot_id', $user->depot_id)->latest()->get();
+        if ($request->has('depot_id') && !empty($request->depot_id)) {
+            $query->where('depot_id', $request->depot_id);
+        } elseif ($user->role_id !== 1) {
+            $query->where('depot_id', $user->depot_id);
         }
+
+        $suppliers = $query->with('depot')->latest()->get();
+
         return response()->json($suppliers, 200);
     }
 
@@ -96,9 +100,6 @@ class SupplierController extends Controller
 
 
 
-
-    // ledger related functions 
-
     public function payment(Request $request)
     {
         $validated = $request->validate([
@@ -115,6 +116,7 @@ class SupplierController extends Controller
                 $depotId = $user->depot_id;
                 $supplierId = $validated['supplier_id'];
 
+
                 $count = SupplierPayment::where('supplier_id', $supplierId)->count();
                 $refNo = str_pad($depotId, 2, '0', STR_PAD_LEFT) . str_pad($supplierId, 2, '0', STR_PAD_LEFT) . str_pad($count + 1, 8, '0', STR_PAD_LEFT);
 
@@ -124,23 +126,27 @@ class SupplierController extends Controller
                     'transaction_type' => 'payment',
                     'payment_date'     => $validated['payment_date'],
                     'payment_method'   => $validated['payment_method'],
-                    'reference_no'     => $refNo,
                     'amount'           => $validated['amount'],
                     'note'             => $validated['note'],
                     'approved_by'      => $user->id,
                     'approved_at'      => now(),
                 ]);
 
-                $prevBalance = SupplierLedger::where('supplier_id', $supplierId)->orderBy('id', 'desc')->value('balance') ?? 0;
+
+                $prevBalance = SupplierLedger::where('supplier_id', $supplierId)
+                    ->orderBy('id', 'desc')
+                    ->value('balance') ?? 0;
+
 
                 SupplierLedger::create([
                     'depot_id'    => $depotId,
                     'supplier_id' => $supplierId,
                     'type'        => 'payment',
+                    'reference_no'     => $refNo,
                     'payment_id'  => $payment->id,
                     'debit'       => $validated['amount'],
                     'credit'      => 0.00,
-                    'balance'     => (float)$prevBalance - (float)$validated['amount'],
+                    'balance'     => (float)$prevBalance + (float)$validated['amount'],
                 ]);
 
                 return response()->json(['status' => 'success', 'message' => 'Payment processed successfully', 'ref' => $refNo]);
@@ -174,23 +180,26 @@ class SupplierController extends Controller
                     'transaction_type' => 'adjustment',
                     'payment_date'     => $validated['payment_date'],
                     'payment_method'   => 'other',
-                    'reference_no' => $refNo,
                     'amount'           => $validated['amount'],
-                    'note'             => $validated['note'] ?? 'Ledger Adjustment',
+                    'note'             => $validated['note'] ?? 'Adjustment',
                     'approved_by'      => $user->id,
                     'approved_at'      => now(),
                 ]);
 
-                $prevBalance = SupplierLedger::where('supplier_id', $supplierId)->orderBy('id', 'desc')->value('balance') ?? 0;
+                $prevBalance = SupplierLedger::where('supplier_id', $supplierId)
+                    ->orderBy('id', 'desc')
+                    ->value('balance') ?? 0;
+
 
                 SupplierLedger::create([
                     'depot_id'    => $depotId,
                     'supplier_id' => $supplierId,
-                    'type'        => 'payment',
+                    'type'        => 'adjustment',
+                    'reference_no'     => $refNo,
                     'payment_id'  => $payment->id,
                     'debit'       => 0.00,
                     'credit'      => $validated['amount'],
-                    'balance'     => (float)$prevBalance + (float)$validated['amount'],
+                    'balance'     => (float)$prevBalance - (float)$validated['amount'],
                 ]);
 
                 return response()->json(['status' => 'success', 'message' => 'Adjustment added successfully']);
@@ -200,11 +209,15 @@ class SupplierController extends Controller
         }
     }
 
+
+
     public function getPaymentDetails($id)
     {
         $payment = SupplierPayment::with('supplier')->findOrFail($id);
         return response()->json($payment);
     }
+
+
 
     public function updatePayment(Request $request, $id)
     {
@@ -218,20 +231,26 @@ class SupplierController extends Controller
         try {
             return DB::transaction(function () use ($validated, $id) {
                 $payment = SupplierPayment::findOrFail($id);
+
+
                 $payment->update($validated);
+
 
                 SupplierLedger::where('payment_id', $id)->update([
                     'debit'  => $validated['amount'],
                     'credit' => 0.00,
                 ]);
 
+
                 $this->recalculateLedgerBalance($payment->supplier_id);
-                return response()->json(['status' => 'success', 'message' => 'Payment updated']);
+
+                return response()->json(['status' => 'success', 'message' => 'Payment updated successfully']);
             });
         } catch (\Exception $e) {
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
+
 
     public function updateAdjustment(Request $request, $id)
     {
@@ -244,6 +263,7 @@ class SupplierController extends Controller
         try {
             return DB::transaction(function () use ($validated, $id) {
                 $payment = SupplierPayment::findOrFail($id);
+
                 $payment->update($validated);
 
                 SupplierLedger::where('payment_id', $id)->update([
@@ -252,10 +272,29 @@ class SupplierController extends Controller
                 ]);
 
                 $this->recalculateLedgerBalance($payment->supplier_id);
-                return response()->json(['status' => 'success', 'message' => 'Adjustment updated']);
+
+                return response()->json(['status' => 'success', 'message' => 'Adjustment updated successfully']);
             });
         } catch (\Exception $e) {
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+
+    private function recalculateLedgerBalance($supplierId)
+    {
+        $ledgers = SupplierLedger::where('supplier_id', $supplierId)
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $runningBalance = 0;
+
+        foreach ($ledgers as $ledger) {
+            $runningBalance = $runningBalance + (float)$ledger->debit - (float)$ledger->credit;
+
+            $ledger->update([
+                'balance' => $runningBalance
+            ]);
         }
     }
 
@@ -312,16 +351,6 @@ class SupplierController extends Controller
         ]);
     }
 
-    private function recalculateLedgerBalance($supplierId)
-    {
-        $ledgers = SupplierLedger::where('supplier_id', $supplierId)->orderBy('id', 'asc')->get();
-        $runningBalance = 0;
-        foreach ($ledgers as $entry) {
-            $runningBalance = $runningBalance + (float)$entry->credit - (float)$entry->debit;
-            $entry->balance = $runningBalance;
-            $entry->save();
-        }
-    }
 
     public function ledgerSupplier(Request $request)
     {

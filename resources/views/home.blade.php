@@ -26,8 +26,7 @@
     @vite(['resources/js/app.jsx'])
 </head>
 
-<body class="antialiased bg-gray-100">
-
+<body class="main-bg">
 
     {{-- React root element --}}
     <div id="app">

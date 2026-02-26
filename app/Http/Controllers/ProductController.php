@@ -38,19 +38,18 @@ class ProductController extends Controller
     {
         $user = auth()->user();
 
+
         $request->validate([
             'depot_id'              => 'nullable|exists:depots,id',
             'supplier_id'           => 'required|exists:suppliers,id',
             'name'                  => 'required|string|max:255',
-            'big_unit_quantity'     => 'required|numeric|min:0',
-            'small_unit_quantity'   => 'required|numeric|min:0',
-            'big_unit_stock'        => 'required|numeric|min:0',
-            'small_unit_stock'      => 'required|numeric|min:0',
+            'pcs_per_carton'        => 'required|numeric|min:0.01',
+            'stock_in_pcs'          => 'required|numeric|min:0',
             'buy_price_big_unit'    => 'required|numeric|min:0',
-            'buy_price_small_unit'  => 'required|numeric|min:0',
             'sale_price_big_unit'   => 'required|numeric|min:0',
+            'buy_price_small_unit'  => 'required|numeric|min:0',
             'sale_price_small_unit' => 'required|numeric|min:0',
-            'big_unit_name'         => 'nullable|string|max:50',
+            'big_unit_name'         => 'required|string|max:50',
             'small_unit_name'       => 'required|string|max:50',
         ]);
 
@@ -61,40 +60,29 @@ class ProductController extends Controller
             return response()->json(['message' => 'Depot ID is required!'], 422);
         }
 
-        /** ================= PRODUCT CODE GENERATION ================= */
 
         $depot = Depot::findOrFail($targetDepotId);
         $supplier = Supplier::findOrFail($request->supplier_id);
 
         $depotCode = strtoupper(substr(preg_replace('/\s+/', '', $depot->name), 0, 3));
         $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
-
         $prefix = $depotCode . '_' . $supplierCode;
 
-        $lastProduct = Product::where('code', 'LIKE', $prefix . '_%')
-            ->latest('id')
-            ->first();
-
-        $serial = $lastProduct
-            ? ((int) substr($lastProduct->code, -4)) + 1
-            : 1;
-
+        $lastProduct = Product::where('code', 'LIKE', $prefix . '_%')->latest('id')->first();
+        $serial = $lastProduct ? ((int) substr($lastProduct->code, -4)) + 1 : 1;
         $productCode = $prefix . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
 
-        /** ============================================================ */
 
         $product = Product::create([
             'depot_id'              => $targetDepotId,
             'supplier_id'           => $request->supplier_id,
             'name'                  => $request->name,
             'code'                  => $productCode,
-            'big_unit_quantity'     => $request->big_unit_quantity,
-            'small_unit_quantity'   => $request->small_unit_quantity,
-            'big_unit_stock'        => $request->big_unit_stock,
-            'small_unit_stock'      => $request->small_unit_stock,
+            'pcs_per_carton'        => $request->pcs_per_carton,
+            'stock_in_pcs'          => $request->stock_in_pcs,
             'buy_price_big_unit'    => $request->buy_price_big_unit,
-            'buy_price_small_unit'  => $request->buy_price_small_unit,
             'sale_price_big_unit'   => $request->sale_price_big_unit,
+            'buy_price_small_unit'  => $request->buy_price_small_unit,
             'sale_price_small_unit' => $request->sale_price_small_unit,
             'big_unit_name'         => $request->big_unit_name,
             'small_unit_name'       => $request->small_unit_name,
@@ -106,6 +94,65 @@ class ProductController extends Controller
             'data'    => $product
         ], 201);
     }
+
+
+    public function update(Request $request, $id)
+    {
+        $user = auth()->user();
+        $product = Product::findOrFail($id);
+
+        $request->validate([
+            'supplier_id'           => 'required|exists:suppliers,id',
+            'name'                  => 'required|string|max:255',
+            'pcs_per_carton'        => 'required|numeric|min:0.01',
+            'stock_in_pcs'          => 'required|numeric|min:0',
+            'buy_price_big_unit'    => 'required|numeric|min:0',
+            'sale_price_big_unit'   => 'required|numeric|min:0',
+            'buy_price_small_unit'  => 'required|numeric|min:0',
+            'sale_price_small_unit' => 'required|numeric|min:0',
+            'big_unit_name'         => 'required|string|max:50',
+            'small_unit_name'       => 'required|string|max:50',
+        ]);
+
+        $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
+        $targetDepotId = $isSuperAdmin ? ($request->depot_id ?? $product->depot_id) : $user->depot_id;
+
+        $productCode = $product->code;
+
+
+        if ($product->supplier_id != $request->supplier_id || $product->depot_id != $targetDepotId) {
+            $depot = Depot::findOrFail($targetDepotId);
+            $supplier = Supplier::findOrFail($request->supplier_id);
+            $prefix = strtoupper(substr(preg_replace('/\s+/', '', $depot->name), 0, 3)) . '_' .
+                strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
+
+            $lastProduct = Product::where('code', 'LIKE', $prefix . '_%')->where('id', '!=', $id)->latest('id')->first();
+            $serial = $lastProduct ? ((int) substr($lastProduct->code, -4)) + 1 : 1;
+            $productCode = $prefix . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
+        }
+
+        $product->update([
+            'depot_id'              => $targetDepotId,
+            'supplier_id'           => $request->supplier_id,
+            'name'                  => $request->name,
+            'code'                  => $productCode,
+            'pcs_per_carton'        => $request->pcs_per_carton,
+            'stock_in_pcs'          => $request->stock_in_pcs,
+            'buy_price_big_unit'    => $request->buy_price_big_unit,
+            'sale_price_big_unit'   => $request->sale_price_big_unit,
+            'buy_price_small_unit'  => $request->buy_price_small_unit,
+            'sale_price_small_unit' => $request->sale_price_small_unit,
+            'big_unit_name'         => $request->big_unit_name,
+            'small_unit_name'       => $request->small_unit_name,
+        ]);
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Product updated successfully',
+            'data'    => $product
+        ], 200);
+    }
+
 
     public function show($id)
     {
@@ -120,80 +167,6 @@ class ProductController extends Controller
                 'message' => 'Product not found'
             ], 404);
         }
-    }
-
-    public function update(Request $request, $id)
-    {
-        $user = auth()->user();
-        $product = Product::findOrFail($id);
-
-        $request->validate([
-            'depot_id'              => 'nullable|exists:depots,id',
-            'supplier_id'           => 'required|exists:suppliers,id',
-            'name'                  => 'required|string|max:255',
-            'big_unit_quantity'     => 'required|numeric|min:0',
-            'small_unit_quantity'   => 'required|numeric|min:0',
-            'big_unit_stock'        => 'required|numeric|min:0',
-            'small_unit_stock'      => 'required|numeric|min:0',
-            'buy_price_big_unit'    => 'required|numeric|min:0',
-            'buy_price_small_unit'  => 'required|numeric|min:0',
-            'sale_price_big_unit'   => 'required|numeric|min:0',
-            'sale_price_small_unit' => 'required|numeric|min:0',
-            'big_unit_name'         => 'nullable|string|max:50',
-            'small_unit_name'       => 'required|string|max:50',
-        ]);
-
-        $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
-        $targetDepotId = $isSuperAdmin ? ($request->depot_id ?? $product->depot_id) : $user->depot_id;
-
-        $productCode = $product->code;
-
-        if (
-            $product->supplier_id != $request->supplier_id ||
-            $product->depot_id != $targetDepotId
-        ) {
-            $depot = Depot::findOrFail($targetDepotId);
-            $supplier = Supplier::findOrFail($request->supplier_id);
-
-            $depotCode = strtoupper(substr(preg_replace('/\s+/', '', $depot->name), 0, 3));
-            $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
-
-            $prefix = $depotCode . '_' . $supplierCode;
-
-            $lastProduct = Product::where('code', 'LIKE', $prefix . '_%')
-                ->where('id', '!=', $product->id)
-                ->latest('id')
-                ->first();
-
-            $serial = $lastProduct
-                ? ((int) substr($lastProduct->code, -4)) + 1
-                : 1;
-
-            $productCode = $prefix . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
-        }
-
-        $product->update([
-            'depot_id'              => $targetDepotId,
-            'supplier_id'           => $request->supplier_id,
-            'name'                  => $request->name,
-            'code'                  => $productCode,
-            'big_unit_quantity'     => $request->big_unit_quantity,
-            'small_unit_quantity'   => $request->small_unit_quantity,
-            'big_unit_stock'        => $request->big_unit_stock,
-            'small_unit_stock'      => $request->small_unit_stock,
-            'buy_price_big_unit'    => $request->buy_price_big_unit,
-            'buy_price_small_unit'  => $request->buy_price_small_unit,
-            'sale_price_big_unit'   => $request->sale_price_big_unit,
-            'sale_price_small_unit' => $request->sale_price_small_unit,
-            'big_unit_name'         => $request->big_unit_name,
-            'small_unit_name'       => $request->small_unit_name,
-        ]);
-
-        return response()->json([
-            'status'  => 'success',
-            'message' => 'Product updated successfully',
-            'data'    => $product
-        ], 200);
     }
 
     public function destroy($id)
@@ -215,5 +188,86 @@ class ProductController extends Controller
         $product->delete();
 
         return response()->json(['message' => 'Product deleted successfully']);
+    }
+
+
+
+
+    public function getProductReport(Request $request)
+    {
+        $depotId = $request->depotId;
+        $supplierId = $request->supplierId;
+        $reportType = $request->reportType;
+
+        $query = Product::query();
+
+        $query->when($depotId, fn($q) => $q->where('depot_id', $depotId))
+            ->when($supplierId, fn($q) => $q->where('supplier_id', $supplierId));
+
+        switch ($reportType) {
+            case 'low-stock':
+                $query->whereRaw('small_unit_stock <= 10');
+                break;
+
+            case 'out-of-stock':
+                $query->where('small_unit_stock', '<=', 0);
+                break;
+
+            case 'non-moving':
+                $query->where('updated_at', '<', now()->subDays(30));
+                break;
+
+            case 'buy-price':
+            case 'sale-price':
+            case 'combined-price':
+                break;
+        }
+
+        $products = $query->get();
+
+        $depot = $depotId ? Depot::find($depotId) : null;
+        $supplier = $supplierId ? Supplier::find($supplierId) : null;
+
+        return response()->json([
+            'products' => $products,
+            'depot' => $depot,
+            'supplier' => $supplier
+        ]);
+    }
+
+
+    public function priceReport(Request $request)
+    {
+        $query = Product::query();
+
+        if ($request->filled('depotId')) {
+            $query->where('depot_id', $request->depotId);
+        }
+
+        if ($request->filled('supplierId')) {
+            $query->where('supplier_id', $request->supplierId);
+        }
+
+        $products = $query->get()->map(function ($product) {
+            return [
+                'id' => $product->id,
+                'name' => $product->name,
+                'code' => $product->code,
+                'big_unit_stock' => $product->big_unit_stock,
+                'small_unit_stock' => $product->small_unit_stock,
+                'buy_price_small_unit' => (float)$product->buy_price_small_unit,
+                'buy_price_big_unit' => (float)$product->buy_price_big_unit,
+                'sale_price_small_unit' => (float)$product->sale_price_small_unit,
+                'sale_price_big_unit' => (float)$product->sale_price_big_unit,
+                'small_unit_name' => $product->small_unit_name,
+                'big_unit_name' => $product->big_unit_name ?? 'Ctn',
+            ];
+        });
+
+        return response()->json([
+            'products' => $products,
+            'depot' => Depot::find($request->depotId),
+            'supplier' => Supplier::find($request->supplierId),
+        ]);
     }
 }

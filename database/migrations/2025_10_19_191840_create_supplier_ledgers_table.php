@@ -15,8 +15,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
             $table->foreignId('supplier_id')->constrained('suppliers')->cascadeOnDelete();
-            $table->enum('type', ['purchase', 'payment', 'return']);
-            $table->foreignId('payment_id')->constrained('supplier_payments')->cascadeOnDelete();
+            $table->enum('type', ['purchase', 'payment', 'return', 'adjustment']);
+            $table->string('reference_no')->nullable();
+            $table->foreignId('payment_id')->nullable()->constrained('supplier_payments')->cascadeOnDelete();
             $table->decimal('debit', 10, 2)->default(0.00);
             $table->decimal('credit', 10, 2)->default(0.00);
             $table->decimal('balance', 10, 2)->default(0.00);

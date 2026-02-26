@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Building2, Package, Search, Filter, X } from 'lucide-react';
+import { Plus, Building2, Package, Search, X } from 'lucide-react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import Table from '../table/Table';
@@ -41,22 +41,26 @@ const ProductList = () => {
 
     const handleDelete = async (id) => {
         const result = await Swal.fire({
-            title: 'Are you sure to delete the product?',
+            title: 'Are you sure?',
             text: "You won't be able to revert this!",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, delete it!'
+            confirmButtonText: 'Yes, delete it!',
+            customClass: {
+                popup: 'swal-card',
+                title: 'swal-title',
+                confirmButton: 'btn btn-delete',
+                cancelButton: 'btn btn-edit'
+            }
         });
 
         if (result.isConfirmed) {
             try {
                 await axios.delete(`/api/product-delete/${id}`);
                 setProducts(products.filter(p => p.id !== id));
-                Swal.fire('Deleted!', 'Product has been deleted.', 'success');
+                Swal.fire({ title: 'Deleted!', icon: 'success', customClass: { popup: 'swal-card' } });
             } catch (err) {
-                Swal.fire('Error!', 'Delete failed.', 'error');
+                Swal.fire({ title: 'Error!', text: 'Delete failed.', icon: 'error', customClass: { popup: 'swal-card' } });
             }
         }
     };
@@ -68,7 +72,6 @@ const ProductList = () => {
         setCurrentPage(1);
     };
 
-    // --- Filtering Logic ---
     const filteredProducts = products.filter(p => {
         const query = searchQuery.toLowerCase();
         const matchesSearch =
@@ -103,21 +106,23 @@ const ProductList = () => {
             header: "SL",
             width: '5%',
             align: 'text-center',
-            render: (_, index) => <span className="">{(currentPage - 1) * effectiveItemsPerPage + index + 1}</span>
+            render: (_, index) => <span className="text-body">{(currentPage - 1) * effectiveItemsPerPage + index + 1}</span>
         },
         {
             header: "Code",
             width: '10%',
-            render: (p) => <span className=" text-slate-500">{p.code}</span>
+            render: (p) => <span className="text-muted font-mono">{p.code}</span>
         },
         {
             header: "Product & Supplier",
             width: isSuperAdmin ? '30%' : '40%',
             render: (p) => (
                 <div>
-                    <div className="font-bold text-slate-900 leading-tight">{p.name}</div>
-                    <div className="text-xs font-semibold text-slate-500 mt-0.5 flex items-center gap-1">
-                        <span className="text-slate-400 font-normal">By:</span> {p.supplier?.company_name}
+                    <div className="text-subtitle !text-[var(--primary-dark)] leading-tight">
+                        {p.name} <span className='text-small opacity-60'>({p.pcs_per_carton}/Ctn)</span>
+                    </div>
+                    <div className="text-small flex items-center gap-1 mt-1">
+                        <span className="opacity-70">Supplier:</span> <span className="font-semibold text-[var(--primary)]">{p.supplier?.company_name}</span>
                     </div>
                 </div>
             )
@@ -126,21 +131,21 @@ const ProductList = () => {
             header: "Depot",
             width: '15%',
             render: (p) => (
-                <span className="font-bold text-slate-600 flex items-center gap-1">
-                    <Building2 size={12} className="text-slate-400" /> {p.depot?.name || 'N/A'}
+                <span className="text-body font-semibold flex items-center gap-1 text-[var(--text-secondary)]">
+                    <Building2 size={14} /> {p.depot?.name || 'N/A'}
                 </span>
             )
         }] : []),
         {
-            header: "Price (Ctn/Pcs)",
+            header: "Pricing (BDT)",
             width: '20%',
-            align: "text-center",
+            align: "text-right",
             render: (p) => (
-                <div className="flex flex-col">
-                    <div className="text-slate-900 font-semibold text-xs">
+                <div className="flex flex-col items-end">
+                    <div className="text-body font-bold text-[var(--primary-dark)]">
                         Sale: {p.sale_price_big_unit} / {p.sale_price_small_unit}
                     </div>
-                    <div className="text-slate-500 text-[10px] italic">
+                    <div className="text-small italic opacity-70">
                         Buy: {p.buy_price_big_unit} / {p.buy_price_small_unit}
                     </div>
                 </div>
@@ -150,103 +155,110 @@ const ProductList = () => {
             header: "Stock Status",
             width: '20%',
             align: "text-center",
-            render: (p) => (
-                <div className="bg-slate-50/50 py-1 rounded-sm">
-                    <div className="text-xs font-bold text-slate-800 ">
-                        {Number(p.big_unit_stock || 0).toFixed(0)} <span className="text-slate-400 lowercase">{p.big_unit_name}</span>
+            render: (p) => {
+                const totalPcs = Number(p.stock_in_pcs || 0);
+                const pcsPerCtn = Number(p.pcs_per_carton || 1);
+                const cartons = Math.floor(totalPcs / pcsPerCtn);
+
+                return (
+                    <div className=" py-1 px-2">
+                        <div className="text-body font-bold text-[var(--primary-dark)]">
+                            {cartons} <span className="text-small font-normal">{p.big_unit_name}</span>
+                        </div>
+                        <div className="text-small border-t border-[var(--border)] mt-1 pt-0.5">
+                            {p.stock_in_pcs} <span className="opacity-70">{p.small_unit_name}</span>
+                        </div>
                     </div>
-                    <div className="text-xs font-medium text-slate-500 border-t border-slate-200 mt-1 pt-0.5 ">
-                        {Number(p.small_unit_stock || 0).toFixed(0)} <span className="text-slate-400 lowercase">{p.small_unit_name}</span>
-                    </div>
-                </div>
-            )
+                );
+            }
         }
     ];
 
     return (
-        <div className="flex flex-col p-2">
-            <div className="mx-auto w-full flex flex-col space-y-2">
-                {/* Header */}
-                <div className="flex p-2 justify-between items-center">
-                    <h1 className='text-2xl font-semibold text-slate-800 flex items-center gap-2'>
-                        <Package size={24} className="text-slate-600" /> Product Inventory
-                    </h1>
+        <div className="bg-[var(--bg-main)] min-h-screen p-4">
+            <div className="mx-auto space-y-4">
+
+                {/* PAGE HEADER */}
+                <div className="page-header p-4 rounded-lg ">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2  rounded-lg text-[var(--primary)]">
+                            <Package size={28} />
+                        </div>
+                        <div>
+                            <h1 className="text-title">Inventory Management</h1>
+                            <p className="text-small">Monitor and manage your product stock levels</p>
+                        </div>
+                    </div>
                     <button
                         onClick={() => navigate('/products/create')}
-                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
+                        className="btn btn-primary flex items-center gap-2 !py-2.5 !px-6 shadow-md"
                     >
-                        + Add New Product
+                        <Plus size={18} /> ADD NEW PRODUCT
                     </button>
                 </div>
 
-                {/* Filters */}
-                <div className="flex flex-col md:flex-row justify-between items-end gap-2 p-2">
-                    <div className="flex-1 grid grid-cols-1 md:grid-cols-4 gap-2 w-full">
-                        <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                {/* FILTERS SECTION */}
+                <div className="">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                        <div className="md:col-span-2 relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] opacity-50" size={18} />
                             <input
                                 type="text"
-                                placeholder="Search Name/Code..."
-                                className="w-full pl-10 pr-4 py-2 border rounded-sm text-sm focus:border-[#07508f] outline-none"
+                                placeholder="Search by name, code or supplier..."
+                                className="form-control !pl-10"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
                         </div>
 
                         {isSuperAdmin && (
-                            <div className="relative">
-                                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                                <select
-                                    className="w-full pl-10 pr-4 py-2 border rounded-sm text-sm bg-white outline-none"
-                                    value={selectedDepot}
-                                    onChange={(e) => setSelectedDepot(e.target.value)}
-                                >
-                                    <option value="all">All Depots</option>
-                                    {uniqueDepots.map(d => (
-                                        <option key={d.id} value={d.id}>{d.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                        )}
-
-                        <div className="relative">
-
                             <select
-                                className="w-full p-2 border rounded-sm text-sm bg-white outline-none"
-                                value={selectedSupplier}
-                                onChange={(e) => setSelectedSupplier(e.target.value)}
+                                className="form-control"
+                                value={selectedDepot}
+                                onChange={(e) => setSelectedDepot(e.target.value)}
                             >
-                                <option value="all">All Suppliers</option>
-                                {uniqueSuppliers.map(s => (
-                                    <option key={s.id} value={s.id}>{s.company_name}</option>
+                                <option value="all">All Depots</option>
+                                {uniqueDepots.map(d => (
+                                    <option key={d.id} value={d.id}>{d.name}</option>
                                 ))}
                             </select>
-                        </div>
+                        )}
+
+                        <select
+                            className="form-control"
+                            value={selectedSupplier}
+                            onChange={(e) => setSelectedSupplier(e.target.value)}
+                        >
+                            <option value="all">All Suppliers</option>
+                            {uniqueSuppliers.map(s => (
+                                <option key={s.id} value={s.id}>{s.company_name}</option>
+                            ))}
+                        </select>
 
                         <div className="flex items-center gap-2">
                             <select
                                 value={itemsPerPage}
                                 onChange={(e) => setItemsPerPage(e.target.value)}
-                                className="w-full p-2 border rounded-sm text-sm bg-white outline-none focus:border-[#07508f]"
+                                className="form-control"
                             >
                                 <option value="10">10 Rows</option>
                                 <option value="20">20 Rows</option>
                                 <option value="50">50 Rows</option>
-                                <option value="all">Show All</option>
+                                <option value="all">All</option>
                             </select>
                             <button
                                 onClick={resetFilters}
-                                className="p-2 text-slate-400 hover:text-red-500 transition-colors border rounded-sm"
+                                className="btn btn-edit !p-2 flex items-center justify-center text-[var(--danger)] border border-[var(--border)]"
                                 title="Reset Filters"
                             >
-                                <X size={18} />
+                                <X size={20} />
                             </button>
                         </div>
                     </div>
                 </div>
 
-                {/* Table Section */}
-                <div className="flex-1">
+                {/* TABLE SECTION */}
+                <div className=" overflow-hidden">
                     <Table
                         columns={columns}
                         data={currentItems}

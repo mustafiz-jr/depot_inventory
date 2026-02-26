@@ -216,7 +216,7 @@ const LoanList = () => {
                     <h1 className='text-2xl font-semibold text-slate-800'>Loan Registry</h1>
                     <button
                         onClick={() => navigate('/loan-create')}
-                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
+                        className="btn btn-primary"
                     >
                         + Add New Loan
                     </button>

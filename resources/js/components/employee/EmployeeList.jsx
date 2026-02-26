@@ -12,19 +12,17 @@ const EmployeeList = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedDepot, setSelectedDepot] = useState('all');
     const [currentPage, setCurrentPage] = useState(1);
+    const [loading, setLoading] = useState(true);
     const itemsPerPage = 10;
 
     const userRole = localStorage.getItem('user_role');
     const isSuperAdmin = userRole === 'super-admin';
 
     useEffect(() => {
-        fetchEmployees();
-        if (isSuperAdmin) {
-            fetchDepots();
-        }
-    }, []);
+        fetchData();
+    }, [isSuperAdmin]);
 
-    const fetchEmployees = async () => {
+    const fetchData = async () => {
         setLoading(true);
         try {
             const [empRes, depotRes] = await Promise.all([
@@ -44,34 +42,27 @@ const EmployeeList = () => {
         }
     };
 
-    const fetchDepots = async () => {
-        try {
-            const res = await axios.get('/api/depots');
-            setDepots(res.data || []);
-        } catch (err) {
-            console.error("Error fetching depots:", err);
-        }
-    };
-    const [loading, setLoading] = useState(true);
     const handleDelete = (id) => {
         Swal.fire({
-            title: 'Are you sure to delete the Employee?',
-            text: "You won't be able to revert this!",
+            title: 'Are you sure?',
+            text: "Employee record will be removed permanently.",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, delete it!'
+            confirmButtonText: 'Yes, delete it!',
+            customClass: {
+                popup: 'swal-card',
+                title: 'swal-title',
+                confirmButton: 'btn btn-delete',
+                cancelButton: 'btn btn-edit'
+            }
         }).then(async (result) => {
             if (result.isConfirmed) {
                 try {
-                    const response = await axios.delete(`/api/employee-delete/${id}`);
-                    if (response.status === 200) {
-                        setEmployees(employees.filter(e => e.id !== id));
-                        Swal.fire('Deleted!', 'Employee record has been deleted.', 'success');
-                    }
+                    await axios.delete(`/api/employee-delete/${id}`);
+                    setEmployees(employees.filter(e => e.id !== id));
+                    Swal.fire({ title: 'Deleted!', icon: 'success', customClass: { popup: 'swal-card' } });
                 } catch (err) {
-                    Swal.fire('Error!', 'Failed to delete the record.', 'error');
+                    Swal.fire({ title: 'Error!', text: 'Failed to delete.', icon: 'error', customClass: { popup: 'swal-card' } });
                 }
             }
         });
@@ -89,64 +80,54 @@ const EmployeeList = () => {
         currentPage * itemsPerPage
     );
 
-    // --- Table Column Definitions ---
     const columns = [
         {
             header: "#",
             width: '5%',
             align: 'text-center',
-            render: (_, index) => <span>{(currentPage - 1) * itemsPerPage + index + 1}</span>
-        }, {
+            render: (_, index) => <span className="text-small font-bold">{(currentPage - 1) * itemsPerPage + index + 1}</span>
+        },
+        {
             header: "Employee",
-            width: "20%",
+            width: "25%",
             render: (emp) => (
-                <div className="p-1">
-                    <div>{emp.name}</div>
-                    <div className='text-slate-500'>{emp.phone}</div>
+                <div className="flex flex-col">
+                    <span className="text-body font-semibold">{emp.name}</span>
+                    <span className="text-small opacity-70">{emp.phone}</span>
                 </div>
             )
         },
         {
-            header: "Designation",
-            width: "20%",
-            render: (emp) =>
-                <div>
-                    <span>
-                        {emp.designation}
-                    </span>
-                    <br />
-                    {isSuperAdmin ?
-                        <div className="flex items-center gap-1 text-slate-600">
-                            <Building2 size={12} />
-                            {emp.depot?.name || 'N/A'}
-                        </div>
-                        : ''}
-                </div>
-        },
-        {
-            header: "Address",
+            header: "Role & Depot",
             width: "20%",
             render: (emp) => (
-                <div title={emp.address}>
-                    {emp.address || <span>N/A</span>}
+                <div className="flex flex-col">
+                    <span className="text-body font-medium text-[var(--primary)]">{emp.designation}</span>
+                    {isSuperAdmin && (
+                        <div className="flex items-center gap-1 text-small italic">
+                            <Building2 size={12} /> {emp.depot?.name || 'N/A'}
+                        </div>
+                    )}
                 </div>
             )
         },
         {
             header: "Salary",
             width: "15%",
-            align: "text-center",
-            render: (emp) => <span>{parseFloat(emp.salary || 0).toLocaleString()}</span>
+            align: "text-right",
+            render: (emp) => <span className="font-mono font-bold text-[var(--primary-dark)]">
+                {parseFloat(emp.salary || 0).toLocaleString()}
+            </span>
         },
         {
             header: "Status",
             width: "10%",
             align: "text-center",
             render: (emp) => (
-                <span className={`text-[10px] font-bold px-2 py-1 rounded-sm border 
+                <span className={`text-[10px] uppercase font-bold px-3 py-1 rounded-full border 
                     ${emp.status === 'active'
-                        ? 'bg-emerald-50 text-emerald-700 rounded-full border-emerald-200'
-                        : 'bg-rose-50 text-rose-700 rounded-full border-rose-200'}`}>
+                        ? 'bg-emerald-50 text-[var(--success)] border-emerald-200'
+                        : 'bg-rose-50 text-[var(--danger)] border-rose-200'}`}>
                     {emp.status}
                 </span>
             )
@@ -154,31 +135,35 @@ const EmployeeList = () => {
     ];
 
     return (
-        <div className="p-4  text-slate-900">
-            <div className="mx-auto space-y-6">
-                {/* HEADER */}
-                <div className="flex justify-between items-center">
-                    <h2 className="text-xl flex items-center gap-2 text-slate-800 font-bold">
-                        <Users size={24} /> Employee Registry
-                    </h2>
+        <div className="bg-[var(--bg-main)] min-h-screen p-6">
+            <div className=" mx-auto space-y-6">
+
+                {/* PAGE HEADER */}
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div>
+                        <h2 className="text-title flex items-center gap-2">
+                            <Users size={28} className="text-[var(--primary)]" /> Employee Registry
+                        </h2>
+                        <p className="text-small">Manage staff records and depot assignments</p>
+                    </div>
                     <button
                         onClick={() => navigate('/employee-create')}
-                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
+                        className="btn btn-primary flex items-center gap-2 shadow-md py-2.5"
                     >
-                        <Plus size={16} /> Add New Employee
+                        <Plus size={18} /> ADD NEW EMPLOYEE
                     </button>
                 </div>
 
-                {/* SEARCH & FILTER BAR */}
-                <div className="rounded-sm flex flex-col md:flex-row gap-4">
+                {/* FILTERS CARD */}
+                <div className="flex flex-col md:flex-row gap-4 py-4">
                     <div className="relative flex-1">
-                        <Search className="absolute left-3 top-2.5 text-slate-400" size={18} />
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" size={18} />
                         <input
                             type="text"
-                            placeholder="Search employee name or role..."
+                            placeholder="Search by name or designation..."
                             value={searchQuery}
                             onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                            className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-sm text-sm outline-none focus:border-[#07508f]"
+                            className="form-control pl-10"
                         />
                     </div>
                     {isSuperAdmin && (
@@ -186,29 +171,31 @@ const EmployeeList = () => {
                             <select
                                 value={selectedDepot}
                                 onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
-                                className="w-full px-3 py-2 border border-slate-300 rounded-sm text-sm outline-none focus:border-[#07508f] font-semibold text-slate-700"
+                                className="form-control font-semibold"
                             >
                                 <option value="all">All Depots</option>
                                 {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id}>{depot.name}</option>
+                                    <option key={depot.id} value={depot.id}>{depot.name.toUpperCase()}</option>
                                 ))}
                             </select>
                         </div>
                     )}
                 </div>
 
-                {/* TABLE COMPONENT */}
-                <Table
-                    columns={columns}
-                    data={currentItems}
-                    loading={loading}
-                    onEdit={(emp) => navigate(`/employee-update/${emp.id}`)}
-                    onDelete={handleDelete}
-                    currentPage={currentPage}
-                    itemsPerPage={itemsPerPage}
-                    setCurrentPage={setCurrentPage}
-                    totalItems={filteredEmployees.length}
-                />
+                {/* TABLE SECTION */}
+                <div className=" p-0 overflow-hidden border-[var(--border)]">
+                    <Table
+                        columns={columns}
+                        data={currentItems}
+                        loading={loading}
+                        onEdit={(emp) => navigate(`/employee-update/${emp.id}`)}
+                        onDelete={handleDelete}
+                        currentPage={currentPage}
+                        itemsPerPage={itemsPerPage}
+                        setCurrentPage={setCurrentPage}
+                        totalItems={filteredEmployees.length}
+                    />
+                </div>
             </div>
         </div>
     );

@@ -8,6 +8,7 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\GeneralController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
@@ -20,7 +21,10 @@ Route::middleware('auth:sanctum')->group(function () {
         return $request->user();
     });
     Route::get('/depots', [GeneralController::class, 'getDepots']);
-
+    Route::get('/depot-show/{id}', [GeneralController::class, 'depot_show']);
+    Route::post('/depot-store', [GeneralController::class, 'depot_store']);
+    Route::put('/depot-update/{id}', [GeneralController::class, 'depot_update']);
+    Route::delete('/depot-delete/{id}', [GeneralController::class, 'depot_destroy']);
 
     //User routes
     Route::get('/user-list', [UserController::class, 'index']);
@@ -55,8 +59,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/product-update/{id}', [ProductController::class, 'update']);
     Route::delete('/product-delete/{id}', [ProductController::class, 'destroy']);
     Route::get('/suppliers-list', [ProductController::class, 'getSuppliers']);
-
-
+    Route::get('/reports/product-stock', [ProductController::class, 'getProductReport']);
+    Route::get('/reports/product-price', [ProductController::class, 'priceReport']);
     // Employee Routes
     Route::get('/employee-list', [EmployeeController::class, 'index']);
     Route::post('/employee-store', [EmployeeController::class, 'store']);
@@ -112,6 +116,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/role-delete/{id}', [RoleController::class, 'destroy']);
 
 
+
+    // purchase routes
+    Route::get('purchase-create', [PurchaseController::class, 'purchaseCreate']);
+    Route::post('/purchase-store', [PurchaseController::class, 'store']);
+    Route::match(['get', 'post'], 'purchase-invoice/{id}', [PurchaseController::class, 'invoice']);
 
 
     Route::post('/logout', [AuthController::class, 'logout']);

@@ -30,7 +30,7 @@ const SupplierList = () => {
             setDepots(Array.isArray(depotRes.data) ? depotRes.data : []);
         } catch (error) {
             console.error("Fetch Error:", error);
-            Swal.fire({ icon: 'error', title: 'Data Load Failed' });
+            Swal.fire({ icon: 'error', title: 'Data Load Failed', customClass: { popup: 'swal-card' } });
         } finally {
             setLoading(false);
         }
@@ -43,8 +43,6 @@ const SupplierList = () => {
     useEffect(() => {
         if (userRole !== 'super-admin' && userDepotId) {
             setSelectedDepot(userDepotId.toString());
-        } else {
-            setSelectedDepot("all");
         }
     }, [userRole, userDepotId]);
 
@@ -69,13 +67,16 @@ const SupplierList = () => {
 
     const handleDelete = (id) => {
         Swal.fire({
-            title: 'Are you sure to delete the Supplier?',
-            text: "You won't be able to revert this!",
+            title: 'Delete Supplier?',
+            text: "This action cannot be undone!",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, delete it!'
+            confirmButtonText: 'Yes, delete it!',
+            customClass: {
+                popup: 'swal-card',
+                confirmButton: 'btn btn-delete',
+                cancelButton: 'btn btn-edit'
+            }
         }).then(async (result) => {
             if (result.isConfirmed) {
                 try {
@@ -92,110 +93,112 @@ const SupplierList = () => {
     const columns = [
         {
             header: "SL",
-            width: '5%',
+            width: '60px',
             align: 'text-center',
-            render: (_, index) => <span>{(currentPage - 1) * itemsPerPage + index + 1}</span>
+            render: (_, index) => <span className="text-small font-bold">{(currentPage - 1) * itemsPerPage + index + 1}</span>
         },
         {
-            header: "Company and agent",
-            width: "30%",
+            header: "SUPPLY PARTNER",
+            width: "35%",
             render: (row) => (
-                <div className="flex items-center gap-3 p-1">
-                    <div className="w-8 h-8 bg-slate-100 flex items-center justify-center text-[#07508f] rounded-sm">
-                        <Truck size={16} />
+                <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 bg-[var(--accent-soft)] flex items-center justify-center text-[var(--primary)] rounded-lg shrink-0 border border-[var(--border)]">
+                        <Truck size={18} />
                     </div>
                     <div>
-                        <div className="font-bold text-slate-900">{row.company_name}</div>
-                        <div className="text-slate-500 flex items-center gap-1">
-                            <ul size={10} /> {row.agent_name}
+                        <div className="text-body font-bold text-[var(--primary-dark)]">{row.company_name}</div>
+                        <div className="text-small flex items-center gap-1.5 text-[var(--text-secondary)]">
+                            <User size={12} className="text-[var(--primary-light)]" /> {row.agent_name}
                         </div>
                     </div>
                 </div>
             )
         },
         {
-            header: "Contact details",
+            header: "CONTACT INFO",
             width: "25%",
             render: (row) => (
-                <div className="space-y-0.5">
-                    <div className="flex items-center gap-2 text-slate-700">
-                        <Phone size={12} className="text-[#07508f]" /> {row.phone || 'N/A'}
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-body font-medium">
+                        <Phone size={14} className="text-[var(--primary)]" /> {row.phone || 'N/A'}
                     </div>
-                    <div className="flex items-center gap-2 text-slate-500 text-xs">
-                        <Mail size={12} /> {row.email || 'N/A'}
+                    <div className="flex items-center gap-2 text-muted text-xs">
+                        <Mail size={14} /> {row.email || 'N/A'}
                     </div>
                 </div>
             )
         },
         {
-            header: "Company Address",
+            header: "LOCATION & DEPOT",
             width: "30%",
             render: (row) => (
-                <div>
-                    <div className="text-slate-600 flex items-start gap-1.5 leading-tight">
-                        <MapPin size={12} className="shrink-0 mt-0.5 text-slate-400" />
-                        <span className="line-clamp-1">{row.address || 'No Address'}</span>
+                <div className="space-y-1">
+                    <div className="text-body flex items-start gap-1.5">
+                        <MapPin size={14} className="shrink-0 mt-0.5 text-[var(--danger)] opacity-70" />
+                        <span className="line-clamp-1 italic">{row.address || 'No Address Provided'}</span>
                     </div>
-
-                    {userRole === 'super-admin' ?
-                        <div className="text-[10px] mt-1 text-[#07508f] font-bold flex items-center gap-1">
-                            <Building2 size={10} /> {row.depot?.name || 'Unknown Depot'}
+                    {userRole === 'super-admin' && (
+                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[10px] font-bold text-[var(--primary-dark)] uppercase border border-[var(--border)]">
+                            <Building2 size={10} /> {row.depot?.name || 'Central'}
                         </div>
-                        : ''}
+                    )}
                 </div>
             )
         }
     ];
 
     return (
-        <div className="p-4 text-slate-800">
-            <div className="mx-auto space-y-4 flex flex-col">
+        <div className="p-6 bg-[var(--bg-main)] min-h-screen">
+            <div className="max-w-[1600px] mx-auto space-y-6">
+
                 {/* Header */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 shrink-0">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
-                        <h2 className="text-2xl font-bold text-slate-900">Suppliers Ledger</h2>
-                        <p className="text-sm text-slate-500 mt-1">Total {filteredSuppliers.length} supply chain partners</p>
+                        <h2 className="text-title uppercase tracking-tight">Suppliers Ledger</h2>
+                        <p className="text-small font-medium text-[var(--text-secondary)]">
+                            Managing <span className="text-[var(--primary-dark)] font-bold">{filteredSuppliers.length}</span> verified supply chain partners
+                        </p>
                     </div>
                     <button
                         onClick={() => navigate('/supplier-create')}
-                        className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
+                        className="btn btn-primary flex items-center justify-center gap-2 py-2.5 px-6 shadow-md active:scale-95 transition-transform"
                     >
-                        <Plus size={18} /> Add New Supplier
+                        <Plus size={20} /> <span className="tracking-wide">REGISTER NEW SUPPLIER</span>
                     </button>
                 </div>
 
                 {/* Filter Section */}
-                <div className="flex flex-col md:flex-row gap-3 p-3 shrink-0">
-                    <div className="flex-1 flex items-center gap-3 px-3 border border-slate-200 rounded-sm focus-within:border-[#07508f] transition-all">
-                        <Search className="text-slate-400" size={18} />
+                <div className="flex flex-col md:flex-row gap-4 py-4 shadow-sm border-dashed">
+                    <div className="flex-1 flex items-center gap-3 px-4 form-control bg-[var(--bg-main)] border-none ring-1 ring-[var(--border)] focus-within:ring-2 focus-within:ring-[var(--primary)] transition-all">
+                        <Search className="text-[var(--text-secondary)]" size={18} />
                         <input
                             type="text"
-                            placeholder="Search by company, agent, email or phone..."
-                            className="w-full bg-white py-2 outline-none text-sm "
+                            placeholder="Search by company, agent, contact details..."
+                            className="w-full bg-transparent outline-none text-body"
                             value={searchTerm}
                             onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                         />
                     </div>
 
-                    {userRole === 'super-admin' ?
-                        <div className="w-full md:w-64 flex items-center gap-2 px-3 border border-slate-200 rounded-sm bg-slate-50 focus-within:border-[#07508f] transition-all">
-                            <Building2 className="text-[#07508f] shrink-0" size={18} />
+                    {userRole === 'super-admin' && (
+                        <div className="w-full md:w-72 flex items-center gap-2 px-4 form-control bg-[var(--bg-main)] border-none ring-1 ring-[var(--border)]">
+                            <Building2 className="text-[var(--primary)] shrink-0" size={18} />
                             <select
-                                className="w-full py-2 outline-none text-sm bg-transparent font-medium cursor-pointer"
+                                className="w-full py-2 outline-none text-body bg-transparent font-semibold cursor-pointer"
                                 value={selectedDepot}
                                 onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
                             >
-                                <option value="all">All Depots</option>
+                                <option value="all">ALL DEPOTS</option>
                                 {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id.toString()}>{depot.name}</option>
+                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.toUpperCase()}</option>
                                 ))}
                             </select>
                         </div>
-                        : ''}
+                    )}
                 </div>
 
-                {/* Table Body */}
-                <div className="flex-1 min-h-0">
+                {/* Table Section */}
+                <div className="p-0 overflow-hidden border-[var(--border)]">
                     <Table
                         columns={columns}
                         data={paginatedData}

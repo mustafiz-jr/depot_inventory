@@ -17,14 +17,13 @@ return new class extends Migration
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
             $table->foreignId('supplier_id')->constrained('suppliers')->cascadeOnDelete();
 
-            $table->enum('transaction_type', ['payment', 'adjustment'])->default('payment');
+            $table->enum('transaction_type', ['payment', 'adjustment', 'purchase'])->default('payment');
 
             $table->date('payment_date');
             $table->enum('payment_method', ['cash', 'bank', 'check', 'discount', 'other'])->default('cash');
-            $table->string('reference_no')->nullable()->unique();
             $table->decimal('amount', 12, 2)->default(0.00);
 
-            $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->string('approved_by')->nullable();
             $table->timestamp('approved_at')->nullable();
 
             $table->longText('note')->nullable();

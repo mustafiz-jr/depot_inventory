@@ -32,11 +32,9 @@ const LoanForm = () => {
 
     useEffect(() => {
         if (isSuperAdmin) fetchDepots();
-
         if (id) {
             fetchLoanDetails();
         } else {
-            // Reset form if navigating from Edit to Create
             setFormData(initialFormState);
         }
     }, [id, isSuperAdmin]);
@@ -55,31 +53,19 @@ const LoanForm = () => {
     const fetchLoanDetails = async () => {
         try {
             const res = await axios.get(`/api/loan-show/${id}`);
-            // console.log("API Response:", res.data); 
-
             const data = res.data.data || res.data;
-            // Format date for HTML5 input (YYYY-MM-DD)
             const formattedDate = data.disbursement_date ? data.disbursement_date.split('T')[0] : '';
 
             setFormData({
-                lender_name: data.lender_name || '',
-                lender_email: data.lender_email || '',
-                principal_amount: data.principal_amount || '',
-                annual_interest_rate: data.annual_interest_rate || '',
-                interest_type: data.interest_type || 'flat',
-                loan_duration_value: data.loan_duration_value || '',
-                loan_duration_unit: data.loan_duration_unit || 'months',
-                repayment_schedule: data.repayment_schedule || 'monthly',
-                disbursement_date: formattedDate,
-                internal_note: data.internal_note || '',
-                depot_id: data.depot_id || ''
+                ...data,
+                disbursement_date: formattedDate
             });
         } catch (err) {
             Swal.fire({
                 icon: "error",
                 title: "Oops...",
                 text: "Could not fetch loan details!",
-                confirmButtonColor: "#07508f",
+                confirmButtonColor: "var(--primary)",
             });
             navigate('/loan-list');
         }
@@ -87,7 +73,6 @@ const LoanForm = () => {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        // Numeric validation for specific fields
         if (['principal_amount', 'annual_interest_rate', 'loan_duration_value'].includes(name)) {
             const regex = /^[0-9]*\.?[0-9]*$/;
             if (value === '' || regex.test(value)) {
@@ -100,7 +85,6 @@ const LoanForm = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-
         if (isSuperAdmin && !formData.depot_id) {
             Swal.fire('Error', 'Please select a depot.', 'error');
             return;
@@ -111,36 +95,31 @@ const LoanForm = () => {
             text: id ? "Are you sure you want to update this record?" : "Do you want to authenticate this new loan?",
             icon: "question",
             showCancelButton: true,
-            confirmButtonColor: "#07508f",
-            cancelButtonColor: "#d33",
+            confirmButtonColor: "var(--primary)",
+            cancelButtonColor: "var(--danger)",
             confirmButtonText: id ? "Yes, Update" : "Yes, Save it!",
-            cancelButtonText: "Cancel"
         });
 
         if (result.isConfirmed) {
             setSubmitting(true);
             try {
-                // Determine API path and method
                 const url = id ? `/api/loan-update/${id}` : '/api/loan-store';
                 const method = id ? 'put' : 'post';
-
                 await axios[method](url, formData);
 
                 await Swal.fire({
                     icon: 'success',
                     title: id ? 'Updated Successfully!' : 'Created Successfully!',
-                    text: `Loan record has been ${id ? 'updated' : 'saved'}.`,
                     timer: 2000,
                     showConfirmButton: false
                 });
-
                 navigate('/loan-list');
             } catch (error) {
                 Swal.fire({
                     icon: "error",
                     title: "Action Failed",
-                    text: error.response?.data?.message || "Something went wrong while saving.",
-                    confirmButtonColor: "#07508f",
+                    text: error.response?.data?.message || "Something went wrong.",
+                    confirmButtonColor: "var(--primary)",
                 });
             } finally {
                 setSubmitting(false);
@@ -149,65 +128,53 @@ const LoanForm = () => {
     };
 
     return (
-        <div className="min-h-screen p-3 flex flex-col items-center">
+        <div className="min-h-screen p-4 bg-[var(--bg-main)] flex flex-col items-center">
             <div className="w-full">
-                <div className="flex flex-col mb-4">
+                {/* Header Section */}
+                <div className="flex flex-col mb-6">
                     <button
                         onClick={() => navigate('/loan-list')}
-                        className="text-sm text-[#07508f] font-bold mb-4 flex items-center gap-1 hover:underline self-start"
+                        className="text-sm font-bold mb-4 flex items-center gap-1 hover:opacity-80 self-start transition-all"
+                        style={{ color: 'var(--primary)' }}
                     >
                         <ArrowLeft size={18} /> Back to Loans
                     </button>
 
                     <div className="md:text-start text-center">
-                        <h1 className="text-2xl md:text-3xl font-bold text-[#07508f]">
+                        <h1 className="text-2xl md:text-3xl font-bold" style={{ color: 'var(--primary-dark)' }}>
                             {id ? 'Edit Liability Record' : 'New Loan Authentication'}
                         </h1>
-                        <p className="text-slate-400 text-xs mt-2">
+                        <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
                             N.B: Reference number will be auto-generated upon saving.
                         </p>
                     </div>
                 </div>
 
-                <div className="bg-white border border-[#E9ECEF] rounded-sm overflow-hidden shadow-sm">
-                    <form onSubmit={handleSubmit} className="p-3 md:p-5 space-y-4">
+                {/* Form Card */}
+                <div className="bg-white border border-[var(--border)] rounded-lg overflow-hidden shadow-sm">
+                    <form onSubmit={handleSubmit} className="p-4 md:p-8 space-y-8">
 
                         {/* Section 1: Entity & Location */}
-                        <section className="space-y-3">
-                            <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-[#07508f]">
-                                <Building2 size={18} />
+                        <section className="space-y-4">
+                            <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
+                                <Building2 size={20} />
                                 <h2 className="text-sm font-black uppercase tracking-wider">Entity & Location</h2>
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <Input
-                                    label="Lender Name"
-                                    name="lender_name"
-                                    type="text"
-                                    value={formData.lender_name}
-                                    onChange={handleChange}
-                                    required
-                                />
-                                <Input
-                                    label="Lender Email (Optional)"
-                                    name="lender_email"
-                                    type="email"
-                                    value={formData.lender_email}
-                                    onChange={handleChange}
-                                />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <Input label="Lender Name" name="lender_name" value={formData.lender_name} onChange={handleChange} required />
+                                <Input label="Lender Email (Optional)" name="lender_email" type="email" value={formData.lender_email} onChange={handleChange} />
                                 {isSuperAdmin && (
                                     <div className="md:col-span-2">
-                                        <label className="block text-xs font-black text-slate-500 mb-2">Select Depot</label>
+                                        <label className="text-label mb-2 block uppercase text-[10px] font-bold tracking-tight">Select Depot</label>
                                         <select
                                             name="depot_id"
                                             required
-                                            className="w-full p-3 bg-slate-50 border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] text-sm transition-all"
+                                            className="form-control h-[45px]"
                                             value={formData.depot_id}
                                             onChange={handleChange}
                                         >
                                             <option value="">Choose Depot</option>
-                                            {depots.map(d => (
-                                                <option key={d.id} value={d.id}>{d.name}</option>
-                                            ))}
+                                            {depots.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                                         </select>
                                     </div>
                                 )}
@@ -215,52 +182,26 @@ const LoanForm = () => {
                         </section>
 
                         {/* Section 2: Financial Terms */}
-                        <section className="space-y-3">
-                            <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-[#07508f]">
-                                <Calculator size={18} />
+                        <section className="space-y-4">
+                            <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
+                                <Calculator size={20} />
                                 <h2 className="text-sm font-black uppercase tracking-wider">Financial Terms</h2>
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <Input
-                                    label="Principal Amount"
-                                    name="principal_amount"
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={formData.principal_amount}
-                                    onChange={handleChange}
-                                    required
-                                />
-                                <Input
-                                    label="Annual Interest (%)"
-                                    name="annual_interest_rate"
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={formData.annual_interest_rate}
-                                    onChange={handleChange}
-                                    required
-                                />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <Input label="Principal Amount" name="principal_amount" inputMode="decimal" value={formData.principal_amount} onChange={handleChange} required />
+                                <Input label="Annual Interest (%)" name="annual_interest_rate" inputMode="decimal" value={formData.annual_interest_rate} onChange={handleChange} required />
 
                                 <div>
-                                    <label className="block text-xs font-black text-slate-500 mb-2">Interest Method</label>
-                                    <select
-                                        name="interest_type"
-                                        className="w-full px-4 py-3 bg-slate-50 border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] text-sm transition-all"
-                                        value={formData.interest_type}
-                                        onChange={handleChange}
-                                    >
+                                    <label className="text-label mb-2 block uppercase text-[10px] font-bold tracking-tight">Interest Method</label>
+                                    <select name="interest_type" className="form-control h-[45px]" value={formData.interest_type} onChange={handleChange}>
                                         <option value="flat">Flat Rate</option>
                                         <option value="reducing">Reducing Balance</option>
                                     </select>
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-black text-slate-500 mb-2">Repayment Cycle</label>
-                                    <select
-                                        name="repayment_schedule"
-                                        className="w-full px-4 py-3 bg-slate-50 border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] text-sm transition-all"
-                                        value={formData.repayment_schedule}
-                                        onChange={handleChange}
-                                    >
+                                    <label className="text-label mb-2 block uppercase text-[10px] font-bold tracking-tight">Repayment Cycle</label>
+                                    <select name="repayment_schedule" className="form-control h-[45px]" value={formData.repayment_schedule} onChange={handleChange}>
                                         <option value="monthly">Monthly</option>
                                         <option value="weekly">Weekly</option>
                                         <option value="daily">Daily</option>
@@ -271,61 +212,41 @@ const LoanForm = () => {
                         </section>
 
                         {/* Section 3: Timeline */}
-                        <section className="space-y-3">
-                            <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-[#07508f]">
-                                <Calendar size={18} />
+                        <section className="space-y-4">
+                            <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
+                                <Calendar size={20} />
                                 <h2 className="text-sm font-black uppercase tracking-wider">Timeline & Tenure</h2>
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="flex gap-2">
                                     <div className="flex-1">
-                                        <Input
-                                            label="Duration"
-                                            name="loan_duration_value"
-                                            type="text"
-                                            inputMode="numeric"
-                                            value={formData.loan_duration_value}
-                                            onChange={handleChange}
-                                            required
-                                        />
+                                        <Input label="Duration" name="loan_duration_value" value={formData.loan_duration_value} onChange={handleChange} required />
                                     </div>
                                     <div className="w-32">
-                                        <label className="block text-xs font-black text-slate-500 mb-2">Unit</label>
-                                        <select
-                                            name="loan_duration_unit"
-                                            className="w-full px-4 py-3 bg-slate-50 border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] text-sm transition-all"
-                                            value={formData.loan_duration_unit}
-                                            onChange={handleChange}
-                                        >
+                                        <label className="text-label mb-2 block uppercase text-[10px] font-bold tracking-tight">Unit</label>
+                                        <select name="loan_duration_unit" className="form-control h-[45px]" value={formData.loan_duration_unit} onChange={handleChange}>
                                             <option value="months">Months</option>
                                             <option value="years">Years</option>
                                             <option value="days">Days</option>
                                         </select>
                                     </div>
                                 </div>
-                                <Input
-                                    label="Disbursement Date"
-                                    name="disbursement_date"
-                                    type="date"
-                                    value={formData.disbursement_date}
-                                    onChange={handleChange}
-                                    required
-                                />
+                                <Input label="Disbursement Date" name="disbursement_date" type="date" value={formData.disbursement_date} onChange={handleChange} required />
                             </div>
                         </section>
 
                         {/* Section 4: Notes */}
-                        <section className="space-y-3">
-                            <div className="flex items-center gap-2 pb-2 border-b border-slate-100 text-[#07508f]">
-                                <FileText size={18} />
+                        <section className="space-y-4">
+                            <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
+                                <FileText size={20} />
                                 <h2 className="text-sm font-black uppercase tracking-wider">Additional Information</h2>
                             </div>
                             <div className="grid grid-cols-1">
-                                <label className="block text-xs font-black text-slate-500 mb-2">Internal Note (Optional)</label>
+                                <label className="text-label mb-2 block uppercase text-[10px] font-bold tracking-tight">Internal Note (Optional)</label>
                                 <textarea
                                     name="internal_note"
                                     rows="3"
-                                    className="w-full px-4 py-3 bg-slate-50 border border-[#E9ECEF] rounded-sm outline-none focus:border-[#07508f] text-sm transition-all"
+                                    className="form-control"
                                     value={formData.internal_note}
                                     onChange={handleChange}
                                     placeholder="Add any private notes regarding this loan..."
@@ -333,18 +254,19 @@ const LoanForm = () => {
                             </div>
                         </section>
 
-                        <div className="flex flex-col sm:flex-row gap-2 pt-4 border-t border-slate-100">
+                        {/* Action Buttons */}
+                        <div className="flex flex-col sm:flex-row gap-3 pt-6 border-t border-[var(--border)]">
                             <button
                                 type="button"
                                 onClick={() => navigate('/loan-list')}
-                                className="flex-1 py-4 border border-[#E9ECEF] text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors uppercase tracking-widest"
+                                className="btn flex-1 py-4 border "
                             >
                                 Discard
                             </button>
                             <button
                                 type="submit"
                                 disabled={submitting}
-                                className="flex-1 py-4 bg-[#07508f] text-white text-sm font-bold hover:bg-[#053d6d] disabled:bg-slate-300 transition-colors uppercase tracking-widest"
+                                className="btn btn-primary flex-1 py-4 uppercase tracking-widest font-bold disabled:bg-slate-300"
                             >
                                 {submitting ? 'Processing...' : id ? 'Update Loan' : 'Save Loan Record'}
                             </button>

@@ -17,6 +17,7 @@ const CustomerList = () => {
     const [customers, setCustomers] = useState([]);
     const [depots, setDepots] = useState([]);
     const [selectedDepot, setSelectedDepot] = useState("");
+    const [loading, setLoading] = useState(true);
 
     const fetchData = async () => {
         setLoading(true);
@@ -38,7 +39,6 @@ const CustomerList = () => {
         }
     };
 
-
     useEffect(() => {
         fetchData();
     }, []);
@@ -48,21 +48,21 @@ const CustomerList = () => {
             header: "SL",
             width: '5%',
             align: 'text-center',
-            render: (_, index) => <span className="font-bold text-slate-400">{(currentPage - 1) * itemsPerPage + index + 1}</span>
+            render: (_, index) => <span className="font-bold text-muted">{(currentPage - 1) * itemsPerPage + index + 1}</span>
         },
         {
             header: "Entity & Stakeholder",
             width: "30%",
             render: (row) => (
                 <div className="flex items-center gap-3">
-                    <div className="p-2 bg-slate-100 text-[#07508f] rounded-sm">
+                    <div className="p-2 ui-card-soft text-primary rounded-md">
                         <Building2 size={16} />
                     </div>
                     <div>
-                        <div className="font-black text-xs text-slate-800 leading-none mb-1">
+                        <div className="text-subtitle leading-none mb-1 uppercase tracking-tight">
                             {row.organization_name}
                         </div>
-                        <div className="text-[11px] text-slate-500 font-medium">
+                        <div className="text-small font-medium">
                             {row.owner_name}
                         </div>
                     </div>
@@ -74,8 +74,8 @@ const CustomerList = () => {
             width: "30%",
             render: (row) => (
                 <div className="space-y-0.5">
-                    <div className="font-bold text-slate-700">{row.phone || 'N/A'}</div>
-                    <div className="text-[11px] text-slate-400 lowercase">{row.email || 'no-email@store.com'}</div>
+                    <div className="font-bold text-body">{row.phone || 'N/A'}</div>
+                    <div className="text-small lowercase opacity-70">{row.email || 'no-email@store.com'}</div>
                 </div>
             )
         },
@@ -83,38 +83,41 @@ const CustomerList = () => {
             header: "Location",
             width: "20%",
             key: "address",
-            cellClassName: "text-slate-500 font-medium truncate"
+            cellClassName: "text-small font-medium truncate max-w-[200px]"
         }
     ];
-    const [loading, setLoading] = useState(true);
+
     const handleEdit = (row) => {
         navigate(`/customer-update/${row.id}`);
     };
 
     const handleDelete = async (id) => {
         Swal.fire({
-            title: 'Are you sure to delete the Customer?',
-            text: "You won't be able to revert this!",
+            title: 'Purge Customer Record?',
+            text: "This action cannot be undone!",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, delete it!'
+            confirmButtonText: 'Yes, Delete',
+            customClass: {
+                popup: 'swal-card',
+                title: 'swal-title',
+                confirmButton: 'btn btn-delete',
+                cancelButton: 'btn btn-primary'
+            }
         }).then(async (result) => {
             if (result.isConfirmed) {
                 try {
                     await axios.delete(`/api/customer-delete/${id}`);
                     setCustomers(customers.filter(c => c.id !== id));
-
                     Swal.fire({
-                        title: 'DELETED!',
-                        text: 'Customer record has been purged.',
+                        title: 'PURGED!',
+                        text: 'Record removed successfully.',
                         icon: 'success',
                         timer: 1500,
                         showConfirmButton: false
                     });
                 } catch (error) {
-                    Swal.fire('ERROR!', 'Failed to delete customer record.', 'error');
+                    Swal.fire('ERROR!', 'Purge failed.', 'error');
                 }
             }
         });
@@ -123,9 +126,7 @@ const CustomerList = () => {
     const filteredCustomers = customers.filter(c => {
         const matchesSearch = (c.organization_name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
             (c.owner_name?.toLowerCase() || "").includes(searchTerm.toLowerCase());
-
         const matchesDepot = selectedDepot === "" || selectedDepot === "all" || String(c.depot_id) === String(selectedDepot);
-
         return matchesSearch && matchesDepot;
     });
 
@@ -135,68 +136,68 @@ const CustomerList = () => {
     );
 
     return (
-        <div className="space-y-3 flex flex-col h-full">
+        <div className="space-y-4 flex flex-col h-full animate-in fade-in duration-500">
             {/* Header Area */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4">
+            <div className="page-header p-6 rounded-xl">
                 <div>
-                    <h2 className="text-xl font-black text-slate-900 ">
-                        Customer Registry
-                    </h2>
-                    <p className="text-[10px] mt-1 text-slate-400 font-bold  ">
-                        Active Database Records: {filteredCustomers.length}
+                    <h2 className="text-title">Customer Registry</h2>
+                    <p className="text-small font-bold text-secondary mt-1">
+                        Active Database Records: <span className="text-primary">{filteredCustomers.length}</span>
                     </p>
                 </div>
                 <button
                     onClick={() => navigate('/customer-create')}
-                    className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
+                    className="btn btn-primary flex items-center gap-2 shadow-md hover:scale-105 transition-transform"
                 >
-                    <Plus size={16} strokeWidth={3} /> Register New Customer
+                    <Plus size={18} strokeWidth={3} /> REGISTER NEW CUSTOMER
                 </button>
             </div>
 
-            {/* Filter & Search Bar */}
-            <div className="flex flex-col md:flex-row gap-3 p-3 rounded-sm">
-                <div className="flex-1 flex items-center gap-3 px-3 border border-slate-200 rounded-sm focus-within:border-[#07508f] transition-all">
-                    <Search className="text-slate-400" size={18} />
-                    <input
-                        type="text"
-                        placeholder="Search by company, agent, email or phone..."
-                        className="w-full py-2 outline-none text-sm bg-white"
-                        value={searchTerm}
-                        onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                    />
+            <div className="flex flex-col flex-1 overflow-hidden shadow-sm">
+                {/* Filter & Search Bar */}
+                <div className="flex flex-col md:flex-row gap-4 mb-6">
+                    <div className="flex-1 flex items-center gap-3 px-4 border border-[var(--border)] rounded-lg bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)] transition-all">
+                        <Search className="text-secondary" size={18} />
+                        <input
+                            type="text"
+                            placeholder="Search by company, agent, email or phone..."
+                            className="w-full py-2.5 outline-none text-body bg-transparent"
+                            value={searchTerm}
+                            onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                        />
+                    </div>
+
+                    {userRole === 'super-admin' && (
+                        <div className="w-full md:w-72 flex items-center gap-3 px-4 border border-[var(--border)] rounded-lg bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)]">
+                            <Building2 className="text-primary shrink-0" size={18} />
+                            <select
+                                className="w-full py-2.5 outline-none text-body bg-transparent font-semibold cursor-pointer"
+                                value={selectedDepot}
+                                onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
+                            >
+                                <option value="all">ALL DEPOTS</option>
+                                {depots.map(depot => (
+                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.toUpperCase()}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
                 </div>
 
-                {userRole === 'super-admin' ?
-                    <div className="w-full md:w-64 flex items-center gap-2 px-3 border border-slate-200 rounded-sm bg-slate-50 focus-within:border-[#07508f] transition-all">
-                        <Building2 className="text-[#07508f] shrink-0" size={18} />
-                        <select
-                            className="w-full py-2 outline-none text-sm bg-transparent font-medium cursor-pointer"
-                            value={selectedDepot}
-                            onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
-                        >
-                            <option value="all">All Depots</option>
-                            {depots.map(depot => (
-                                <option key={depot.id} value={depot.id.toString()}>{depot.name}</option>
-                            ))}
-                        </select>
-                    </div>
-                    : ''}
-            </div>
-
-            {/* Table Component */}
-            <div className="flex-1 min-h-[400px]">
-                <Table
-                    columns={columns}
-                    data={paginatedData}
-                    onEdit={handleEdit}
-                    onDelete={handleDelete}
-                    currentPage={currentPage}
-                    itemsPerPage={itemsPerPage}
-                    setCurrentPage={setCurrentPage}
-                    totalItems={filteredCustomers.length}
-                    loading={loading}
-                />
+                {/* Table Component Area */}
+                <div className="flex-1 overflow-x-auto">
+                    <Table
+                        columns={columns}
+                        data={paginatedData}
+                        onEdit={handleEdit}
+                        onDelete={handleDelete}
+                        currentPage={currentPage}
+                        itemsPerPage={itemsPerPage}
+                        setCurrentPage={setCurrentPage}
+                        totalItems={filteredCustomers.length}
+                        loading={loading}
+                    />
+                </div>
             </div>
         </div>
     );

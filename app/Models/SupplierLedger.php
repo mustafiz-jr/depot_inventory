@@ -26,11 +26,11 @@ class SupplierLedger extends Model
     {
         switch ($this->type) {
             case 'purchase':
-                return $this->belongsTo(Purchase::class, 'reference_id');
+                return $this->belongsTo(Purchase::class, 'reference_no');
             case 'return':
-                return $this->belongsTo(PurchaseReturn::class, 'reference_id');
+                return $this->belongsTo(PurchaseReturn::class, 'reference_no');
             case 'payment':
-                return $this->belongsTo(SupplierPayment::class, 'reference_id');
+                return $this->belongsTo(SupplierPayment::class, 'reference_no');
         }
     }
 }

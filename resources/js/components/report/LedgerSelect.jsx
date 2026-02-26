@@ -104,7 +104,7 @@ const LedgerSelect = () => {
 
     return (
         <div className="p-4">
-            <div className="flex justify-between items-center mb-6 p-4">
+            <div className="flex justify-between items-center mb-3 p-2">
                 <h1 className="font-black text-xl text-gray-800">Ledger Reports</h1>
 
                 {userRole === 'super-admin' && (

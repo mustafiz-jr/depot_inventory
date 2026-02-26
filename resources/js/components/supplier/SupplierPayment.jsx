@@ -1,23 +1,21 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import {
-    Save, X, DollarSign, Calendar, FileText, User, Search,
-    ArrowLeft, CheckCircle2, AlertCircle, Building2, Hash
+    DollarSign, Calendar, FileText, User,
+    ArrowLeft, CheckCircle2, AlertCircle, Building2
 } from 'lucide-react';
 import Input from '../form/Input';
+import Select from 'react-select';
+import { toWords } from 'number-to-words';
 
 const SupplierPayment = () => {
     const { id } = useParams();
     const isEditMode = !!id;
     const navigate = useNavigate();
-    const dropdownRef = useRef(null);
 
     const [suppliers, setSuppliers] = useState([]);
-    const [filteredSuppliers, setFilteredSuppliers] = useState([]);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [showDropdown, setShowDropdown] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [presentBalance, setPresentBalance] = useState(null);
@@ -35,14 +33,17 @@ const SupplierPayment = () => {
         note: ''
     });
 
-
     useEffect(() => {
         const fetchData = async () => {
             try {
-
                 const supRes = await axios.get('/api/supplier-list');
-                setSuppliers(supRes.data);
-
+                const formattedSuppliers = supRes.data.map(s => ({
+                    value: s.id,
+                    label: `${s.company_name} (${s.agent_name})`,
+                    depot_id: s.depot_id,
+                    company_name: s.company_name
+                }));
+                setSuppliers(formattedSuppliers);
 
                 if (isEditMode) {
                     const editRes = await axios.get(`/api/supplier-payment-details/${id}`);
@@ -59,7 +60,6 @@ const SupplierPayment = () => {
                         reference_no: data.reference_no || '',
                         note: data.note || ''
                     });
-                    setSearchTerm(data.supplier?.company_name || '');
                     fetchPresentBalance(data.supplier_id);
                 }
             } catch (error) {
@@ -71,59 +71,14 @@ const SupplierPayment = () => {
         fetchData();
     }, [id]);
 
-    const numberToWords = (num) => {
-        if (!num || isNaN(num) || num == 0) return "";
-        const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-        const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-        const formatHundreds = (n) => {
-            let str = '';
-            if (n > 99) { str += a[Math.floor(n / 100)] + 'Hundred '; n %= 100; }
-            if (n > 0) {
-                if (str !== '') str += 'and ';
-                if (n < 20) str += a[n];
-                else str += b[Math.floor(n / 10)] + ' ' + a[n % 10];
-            }
-            return str;
-        };
-        let n = parseInt(num);
-        let str = '';
-        const units = [{ label: 'Trillion ', val: 1000000000000 }, { label: 'Billion ', val: 1000000000 }, { label: 'Million ', val: 1000000 }, { label: 'Thousand ', val: 1000 }];
-        for (let unit of units) { if (n >= unit.val) { str += formatHundreds(Math.floor(n / unit.val)) + unit.label; n %= unit.val; } }
-        str += formatHundreds(n);
-        return str.trim() + " Taka Only";
-    };
-
-    const formatCurrency = (num) => {
-        if (!num) return "";
-        let n = num.toString();
-        let lastThree = n.substring(n.length - 3);
-        let otherNumbers = n.substring(0, n.length - 3);
-        if (otherNumbers !== '') { return otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + lastThree; }
-        return lastThree;
-    };
-
-    useEffect(() => {
-        const handleClickOutside = (event) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-                setShowDropdown(false);
-            }
-        };
-
-        document.addEventListener('mousedown', handleClickOutside);
-
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, [dropdownRef]);
-
     const fetchPresentBalance = async (supplierId) => {
+        if (!supplierId) return;
         setIsBalanceLoading(true);
         try {
             const response = await axios.get('/api/supplier-ledger', { params: { supplier_id: supplierId } });
             const ledgerData = response.data.data;
             const totalDebit = ledgerData.reduce((sum, item) => sum + parseFloat(item.debit || 0), 0);
             const totalCredit = ledgerData.reduce((sum, item) => sum + parseFloat(item.credit || 0), 0);
-
             setPresentBalance(totalCredit - totalDebit);
         } catch (error) {
             setPresentBalance(0);
@@ -132,27 +87,19 @@ const SupplierPayment = () => {
         }
     };
 
-    const handleSearch = (e) => {
-        const value = e.target.value;
-        setSearchTerm(value);
-        setShowDropdown(true);
-        const filtered = suppliers.filter(s =>
-            s.name.toLowerCase().includes(value.toLowerCase()) ||
-            s.phone?.toLowerCase().includes(value.toLowerCase())
-        );
-        setFilteredSuppliers(filtered);
-    };
-
-    const selectSupplier = (supplier) => {
-        setFormData(prev => ({
-            ...prev,
-            supplier_id: supplier.id,
-            supplier_name: supplier.company_name,
-            depot_id: supplier.depot_id
-        }));
-        setSearchTerm(supplier.company_name);
-        setShowDropdown(false);
-        fetchPresentBalance(supplier.id);
+    const handleSupplierChange = (selectedOption) => {
+        if (selectedOption) {
+            setFormData(prev => ({
+                ...prev,
+                supplier_id: selectedOption.value,
+                supplier_name: selectedOption.company_name,
+                depot_id: selectedOption.depot_id
+            }));
+            fetchPresentBalance(selectedOption.value);
+        } else {
+            setFormData(prev => ({ ...prev, supplier_id: '', supplier_name: '', depot_id: '' }));
+            setPresentBalance(null);
+        }
     };
 
     const handleChange = (e) => {
@@ -163,6 +110,21 @@ const SupplierPayment = () => {
         } else {
             setFormData(prev => ({ ...prev, [name]: value }));
         }
+    };
+
+    const getAmountInWords = (num) => {
+        if (!num || isNaN(num) || num == 0) return "";
+        try {
+            const words = toWords(num);
+            return words.replace(/-/g, ' ').toUpperCase() + " TAKA ONLY";
+        } catch (e) {
+            return "";
+        }
+    };
+
+    const formatCurrency = (num) => {
+        if (!num) return "";
+        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     };
 
     const handleSubmit = async (e) => {
@@ -177,80 +139,56 @@ const SupplierPayment = () => {
             text: `Confirming a ${formData.transaction_type} of BDT ${formData.amount}`,
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: "#07508f",
-            cancelButtonColor: "#d33",
-            cancelButtonText: 'Cancel',
+            confirmButtonClass: 'swal-confirm',
+            cancelButtonClass: 'swal-cancel',
             confirmButtonText: isEditMode ? 'Yes, Update' : 'Yes, Confirm!'
         });
 
         if (!result.isConfirmed) return;
         setIsSubmitting(true);
 
-        let endpoint = '';
-        if (isEditMode) {
-            endpoint = formData.transaction_type === 'payment'
-                ? `/api/supplier-payment-update/${id}`
-                : `/api/supplier-adjustment-update/${id}`;
-        } else {
-            endpoint = formData.transaction_type === 'payment'
-                ? '/api/supplier-ledger-payment'
-                : '/api/supplier-ledger-adjustment';
-        }
+        let endpoint = isEditMode
+            ? (formData.transaction_type === 'payment' ? `/api/supplier-payment-update/${id}` : `/api/supplier-adjustment-update/${id}`)
+            : (formData.transaction_type === 'payment' ? '/api/supplier-ledger-payment' : '/api/supplier-ledger-adjustment');
 
         try {
             const response = await axios.post(endpoint, formData);
             if (response.data.status === 'success') {
-                await Swal.fire({
-                    icon: 'success',
-                    title: 'Successful!',
-                    text: response.data.message,
-                    timer: 2000,
-                    showConfirmButton: false
-                });
+                await Swal.fire({ icon: 'success', title: 'Successful!', text: response.data.message, timer: 2000, showConfirmButton: false });
                 navigate('/supplier-list');
             }
         } catch (error) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Failed',
-                text: error.response?.data?.message || "Error occurred."
-            });
+            Swal.fire({ icon: 'error', title: 'Failed', text: error.response?.data?.message || "Error occurred." });
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    const highlightMatch = (text, query) => {
-        if (!query) return text;
-        const parts = text.split(new RegExp(`(${query})`, 'gi'));
-        return parts.map((part, i) =>
-            part.toLowerCase() === query.toLowerCase() ?
-                <span key={i} className="underline">{part}</span> : part
-        );
-    };
-
     return (
-        <div className="mx-auto animate-in slide-in-from-bottom-4 duration-500 pt-2">
-            <div className="flex flex-col items-center justify-center p-3 md:flex-row md:justify-between">
-                <button onClick={() => navigate('/supplier-list')} className="text-sm text-[#07508f] mb-6 flex items-center gap-1 hover:underline">
-                    <ArrowLeft size={14} strokeWidth={3} /> Back to Supplier List
-                </button>
-                <div className="text-right">
-                    <h3 className="text-xl font-black text-slate-900 leading-none">
+        <div className="container-fluid">
+            {/* Page Header */}
+            <div className="page-header">
+                <div>
+                    <button onClick={() => navigate('/supplier-list')} className="logout-btn" style={{ padding: 0, display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 'bold' }}>
+                        <ArrowLeft size={14} /> Back to Supplier List
+                    </button>
+                    <h1 className="text-title" style={{ marginTop: '5px' }}>
                         {isEditMode ? 'Edit Supplier Payment' : 'Supplier Ledger Posting'}
-                    </h3>
+                    </h1>
                 </div>
             </div>
 
-            <div className=" overflow-hidden ">
-                <div className="p-3 flex flex-col items-center justify-center gap-4 md:flex-row md:justify-start md:gap-20 bg-[#F9FAFB]/50 w-full">
-                    <div className="space-y-1 w-full md:w-[50%]">
-                        <label className="text-sm font-black text-slate-700 flex items-center gap-2">
-                            <CheckCircle2 size={12} strokeWidth={3} className="text-[#07508f]" />Select Entry Type
+            <div className="">
+                {/* Entry Type & Balance Section */}
+                <div className="" style={{ padding: '1.5rem', borderRadius: '8px', marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div className="form-group" style={{ minWidth: '300px', marginBottom: 0 }}>
+                        <label className="text-label" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                            <CheckCircle2 size={14} /> ENTRY TYPE
                         </label>
                         <select
                             required
-                            className={`w-[80%] mx-auto md:w-full p-2.5 text-[10px] md:text-xs font-black border outline-none transition-all rounded-sm ${!formData.transaction_type ? 'bg-red-50 text-red-600' : 'bg-slate-200 '}`}
+                            className="form-control"
+                            style={{ fontWeight: 'bold', border: !formData.transaction_type ? '1px solid var(--danger)' : '' }}
                             value={formData.transaction_type}
                             onChange={(e) => setFormData({ ...formData, transaction_type: e.target.value, payment_method: e.target.value === 'payment' ? 'cash' : 'other' })}
                         >
@@ -259,72 +197,71 @@ const SupplierPayment = () => {
                             <option value="adjustment">LEDGER ADJUSTMENT</option>
                         </select>
                     </div>
-                    <div className="text-right">
-                        <label className="text-sm font-black text-slate-500 ">Current Payable</label>
-                        <div className="flex items-center justify-end gap-2">
+
+                    <div style={{ textAlign: 'right' }}>
+                        <span className="text-small" style={{ fontWeight: 'bold', textTransform: 'uppercase' }}>Current Balance</span>
+                        <div style={{ marginTop: '5px' }}>
                             {isBalanceLoading ? (
-                                <span className="text-xs text-blue-500 animate-pulse ">Checking...</span>
+                                <span className="text-muted" style={{ fontWeight: 'bold' }}>Checking...</span>
                             ) : presentBalance !== null ? (
-                                <div className="flex flex-col items-end">
-                                    <h1 className={`text-xl font-black leading-none ${presentBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
-                                        {Math.abs(presentBalance).toLocaleString()} <span className="text-xs">TK</span>
-                                    </h1>
-                                    <span className={`text-[10px] px-2 py-0.5 rounded-full mt-1 ${presentBalance > 0 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                                <div>
+                                    <h2 className="text-metric" style={{ color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)', margin: 0 }}>
+                                        {Math.abs(presentBalance).toLocaleString()} <span style={{ fontSize: '14px' }}>TK</span>
+                                    </h2>
+                                    <span className="text-small" style={{
+                                        padding: '2px 8px',
+                                        borderRadius: '12px',
+                                        background: presentBalance > 0 ? '#FEE2E2' : '#DCFCE7',
+                                        color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)',
+                                        fontWeight: 'bold',
+                                        fontSize: '10px'
+                                    }}>
                                         {presentBalance > 0 ? 'DUE PAYABLE' : 'ADVANCE PAID'}
                                     </span>
                                 </div>
                             ) : (
-                                <h1 className="text-xl font-black text-slate-300">0.00</h1>
+                                <h2 className="text-metric" style={{ color: '#ccc' }}>0.00</h2>
                             )}
                         </div>
                     </div>
                 </div>
 
-                <form onSubmit={handleSubmit} className="px-3 py-1 space-y-2">
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                        <div className="w-full space-y-1 lg:col-span-2 relative" ref={dropdownRef}>
-                            <label className="text-sm font-black text-slate-500 flex items-center gap-2">
-                                <User size={12} strokeWidth={3} className="text-[#07508f]" /> Search & Select Supplier
+                {/* Main Form Body */}
+                <form onSubmit={handleSubmit}>
+                    <div className="dashboard-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                        <div className="form-group" style={{ gridColumn: 'span 2' }}>
+                            <label className="text-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <User size={14} /> SEARCH & SELECT SUPPLIER
                             </label>
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    placeholder={isLoading ? "Loading..." : "Type Supplier name or phone..."}
-                                    className="w-full bg-white border border-[#E9ECEF] p-2.5 pl-9 text-xs font-black outline-none focus:border-[#07508f] transition-all rounded-sm disabled:bg-gray-50"
-                                    value={searchTerm}
-                                    onChange={handleSearch}
-                                    onFocus={() => !isEditMode && setShowDropdown(true)}
-                                    disabled={isLoading || isEditMode}
-                                    required
-                                />
-                                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                            </div>
-
-                            {showDropdown && (
-                                <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 shadow-lg max-h-60 overflow-y-auto rounded-sm">
-                                    {(searchTerm === '' ? suppliers : filteredSuppliers).map(s => (
-                                        <div
-                                            key={s.id}
-                                            onClick={() => selectSupplier(s)}
-                                            className="p-3 text-xs cursor-pointer hover:bg-slate-50 border-b border-slate-50 last:border-0 flex flex-col"
-                                        >
-                                            <span className="font-black text-slate-700">{highlightMatch(s.company_name, searchTerm)}</span>
-                                            <span className="text-[10px] text-slate-500">Phone: {highlightMatch(s.phone || 'N/A', searchTerm)}</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
+                            <Select
+                                options={suppliers}
+                                value={suppliers.find(s => s.value === formData.supplier_id)}
+                                onChange={handleSupplierChange}
+                                isLoading={isLoading}
+                                placeholder="Type Organization or Agent Name..."
+                                isClearable
+                                theme={(theme) => ({
+                                    ...theme,
+                                    colors: { ...theme.colors, primary: 'var(--primary)' },
+                                })}
+                            />
                         </div>
 
-                        <div className='w-full'>
-                            <Input label="Payment Date" name="payment_date" type="date" icon={Calendar} value={formData.payment_date} onChange={handleChange} required />
-                        </div>
+                        <Input
+                            label="PAYMENT DATE"
+                            name="payment_date"
+                            type="date"
+                            icon={Calendar}
+                            value={formData.payment_date}
+                            onChange={handleChange}
+                            required
+                        />
 
-                        <div className="space-y-1">
-                            <label className="text-sm font-black text-slate-500 flex items-center gap-2">
-                                <Building2 size={12} strokeWidth={3} className="text-[#07508f]" /> Payment Method
+                        <div className="form-group">
+                            <label className="text-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <Building2 size={14} /> PAYMENT METHOD
                             </label>
-                            <select name="payment_method" className="w-full bg-white border border-[#E9ECEF] p-2.5 text-xs font-black outline-none rounded-sm" value={formData.payment_method} onChange={handleChange}>
+                            <select name="payment_method" className="form-control" value={formData.payment_method} onChange={handleChange}>
                                 {formData.transaction_type === 'payment' ? (
                                     <>
                                         <option value="cash">Hand Cash</option>
@@ -336,47 +273,41 @@ const SupplierPayment = () => {
                             </select>
                         </div>
 
-                        <div className="space-y-1">
-                            <label className="text-sm font-black text-slate-500 flex items-center gap-2">
-                                <DollarSign size={12} strokeWidth={3} className="text-[#07508f]" /> Amount (BDT)
-                            </label>
-                            <input
-                                type="text"
-                                name="amount"
-                                placeholder="0.00"
-                                className="w-full bg-white border border-[#E9ECEF] p-2.5 outline-none focus:border-[#07508f] transition-all rounded-sm font-black text-lg"
-                                value={formatCurrency(formData.amount)}
-                                onChange={handleChange}
-                                onInput={(e) => e.target.value = e.target.value.replace(/[^0-9]/g, '')}
-                                required
-                            />
-                        </div>
+                        <Input
+                            label="AMOUNT (BDT)"
+                            name="amount"
+                            placeholder="0.00"
+                            icon={DollarSign}
+                            value={formatCurrency(formData.amount)}
+                            onChange={handleChange}
+                            required
+                        />
 
-                        <div className='pt-3 lg:pt-8'>
-                            <p className="text-lg text-slate-800 animate-in fade-in italic">
-                                ..  {formData.amount && (
-                                    <span>{numberToWords(formData.amount)}</span>
-                                )}
+                        <div className="form-group" style={{ display: 'flex', alignItems: 'center' }}>
+                            <p className="text-muted" style={{ fontStyle: 'italic', fontWeight: '600', color: 'var(--primary)' }}>
+                                {formData.amount && ` ${getAmountInWords(formData.amount)}`}
                             </p>
                         </div>
 
-                        <div className="flex flex-col space-y-1 lg:col-span-2">
-                            <label className="text-sm font-black text-slate-500 flex items-center gap-2">
-                                <FileText size={12} strokeWidth={3} className="text-[#07508f]" /> Remarks / Note
+                        <div className="form-group" style={{ gridColumn: 'span 2' }}>
+                            <label className="text-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <FileText size={14} /> REMARKS / NOTE
                             </label>
-                            <textarea rows="4" name="note" className="w-full border border-[#E9ECEF] p-3 text-xs outline-none focus:border-[#07508f] rounded-sm" value={formData.note} onChange={handleChange} placeholder="Enter details about this transaction..."></textarea>
+                            <textarea rows="3" name="note" className="form-control" value={formData.note} onChange={handleChange} placeholder="Enter details about this transaction..."></textarea>
                         </div>
                     </div>
 
-                    <div className={`p-1 border flex items-start gap-3 rounded-sm ${formData.transaction_type === 'payment' ? 'bg-blue-50 border-blue-100' : 'bg-amber-50 border-amber-100'}`}>
-                        <AlertCircle size={18} className="text-[#07508f] mt-0.5" />
-                        <p className="text-red-600 text-sm ">Verify supplier and amount before posting to ledger.</p>
+                    <div className="ui-card-soft" style={{ padding: '10px 15px', display: 'flex', alignItems: 'center', gap: '10px', borderRadius: '6px', marginTop: '10px' }}>
+                        <AlertCircle size={16} color="var(--primary)" />
+                        <span style={{ fontSize: '13px', color: 'var(--danger)', fontWeight: '600' }}>Verify supplier and amount before posting to ledger.</span>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                        <button type="button" onClick={() => navigate('/supplier-list')} className="px-8 bg-white border-red-200 border py-3 font-black text-xs text-red-500 rounded-sm">DISCARD</button>
-                        <button type="submit" disabled={isSubmitting || !formData.transaction_type} className="flex-1 bg-[#07508f] text-white py-3 font-black text-xs rounded-sm">
-                            {isSubmitting ? 'Processing...' : isEditMode ? 'Update Record' : 'Post Payment'}
+                    <div style={{ display: 'flex', gap: '15px', paddingTop: '20px', borderTop: '1px solid var(--border)', marginTop: '20px' }}>
+                        <button type="button" onClick={() => navigate('/supplier-list')} className="btn" style={{ background: '#eee', color: 'var(--danger)', minWidth: '150px', fontWeight: 'bold' }}>
+                            DISCARD
+                        </button>
+                        <button type="submit" disabled={isSubmitting || !formData.transaction_type} className="btn btn-primary" style={{ flex: 1, fontWeight: 'bold' }}>
+                            {isSubmitting ? 'PROCESSING...' : isEditMode ? 'UPDATE RECORD' : 'POST PAYMENT'}
                         </button>
                     </div>
                 </form>

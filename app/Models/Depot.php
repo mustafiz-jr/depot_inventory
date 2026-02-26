@@ -10,12 +10,10 @@ class Depot extends Model
 {
     protected $guarded = [];
 
-
-    public function user(): BelongsTo
+    public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->hasOne(User::class, 'depot_id', 'id');
     }
-
 
     public function customers(): HasMany
     {

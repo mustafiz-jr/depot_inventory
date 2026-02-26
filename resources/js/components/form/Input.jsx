@@ -12,23 +12,31 @@ const Input = ({
     placeholder = "",
     className = "",
     icon: Icon = null,
+    required = false, // Required prop add kora hoyeche logical safety-r jonno
 }) => {
     const [showPassword, setShowPassword] = useState(false);
 
     const inputType = type === "password" && showPassword ? "text" : type;
 
     return (
-        <div className="flex flex-col gap-1 w-full">
+        <div className="form-group" style={{ width: '100%' }}>
             {label && (
-                <label htmlFor={name} className="block text-sm font-black text-slate-500  ">
-                    {label}
+                <label htmlFor={name} className="form-label text-label" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    {label} {required && <span style={{ color: 'var(--danger)' }}>*</span>}
                 </label>
             )}
 
-            <div className="relative group">
+            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 {/* Left Side Icon (Optional) */}
                 {Icon && (
-                    <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400 group-focus-within:text-[#07508f]">
+                    <span style={{
+                        position: 'absolute',
+                        left: '12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        color: 'var(--text-secondary)',
+                        zIndex: 1
+                    }}>
                         <Icon size={16} strokeWidth={2.5} />
                     </span>
                 )}
@@ -42,11 +50,13 @@ const Input = ({
                     onChange={onChange}
                     readOnly={readOnly}
                     disabled={disabled}
-                    className={`w-full bg-[#F8F9FA] border border-[#E9ECEF] py-2.5 text-sm outline-none focus:border-[#07508f] focus:bg-white transition-all rounded-sm
-                        ${Icon ? "pl-10" : "pl-3"} 
-                        ${type === "password" ? "pr-10" : "pr-3"}
-                        ${className}
-                    `}
+                    required={required}
+                    className={`form-control ${className}`}
+                    style={{
+                        paddingLeft: Icon ? "38px" : "12px",
+                        paddingRight: type === "password" ? "38px" : "12px",
+                        // Logic thik rekhe padding adjust kora hoyeche jeno iconer upore text na chore
+                    }}
                 />
 
                 {/* Password Toggle Button */}
@@ -54,7 +64,17 @@ const Input = ({
                     <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-[#07508f] transition-colors"
+                        style={{
+                            position: 'absolute',
+                            right: '12px',
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            color: 'var(--text-secondary)',
+                            padding: 0
+                        }}
                     >
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>

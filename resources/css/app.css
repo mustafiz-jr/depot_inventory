@@ -1,0 +1,423 @@
+:root {
+    --primary: #567C8D;
+    --primary-light: #7A9FB0;
+    --primary-dark: #2F4156;
+
+    --accent: #C8D9E6;
+    --accent-soft: #F5EFEB;
+
+    --bg-main: #F4F7F9;
+    --bg-card: #FFFFFF;
+    --bg-sidebar: #2F4156;
+
+    --text-primary: #2F4156;
+    --text-secondary: #567C8D;
+    --text-light: #FFFFFF;
+
+    --success: #22C55E;
+    --warning: #F59E0B;
+    --danger: #EF4444;
+    --info: #C8D9E6;
+
+    --border: #D1DBE5;
+}
+
+
+.header {
+    background-color: var(--accent);
+    color: var(--text-primary);
+    border-bottom: 2px solid var(--accent-soft);
+    padding: 1rem 2rem;
+}
+
+.sidebar {
+    background-color: var(--primary);
+    color: var(--text-light);
+}
+
+.sidebar-group {
+    background-color: rgba(0, 0, 0, 0.2);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+}
+
+.sidebar-group-bg {
+    background-color: #4b7385;
+}
+
+.sidebar-item {
+    color: var(--text-light);
+    text-decoration: none;
+    transition: all 0.2s ease-in-out;
+}
+
+.sidebar-item:hover {
+    background-color: var(--primary);
+    color: white;
+    transform: scale(1.01);
+}
+
+.sidebar-item.active {
+    background-color: var(--primary-dark);
+    font-weight: 600;
+}
+
+.logout-btn {
+    color: var(--primary-dark);
+    padding: 15px 20px;
+    transition: 0.3s;
+}
+
+.logout-btn:hover {
+    color: var(--danger);
+}
+
+/* ============================= */
+/* UI CARD SYSTEM */
+/* ============================= */
+
+.ui-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+}
+
+.ui-card-header {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 1rem;
+}
+
+.ui-card-soft {
+    background: var(--accent-soft);
+    border: 1px solid var(--border);
+}
+
+
+/* ============================= */
+/* BUTTON SYSTEM */
+/* ============================= */
+
+.btn {
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+/* Primary Button */
+.btn-primary {
+    background: var(--primary);
+    color: var(--text-light);
+}
+
+.btn-primary:hover {
+    background: var(--primary-dark);
+}
+
+/* Edit Button */
+.btn-edit {
+    background: var(--info);
+    color: var(--primary-dark);
+}
+
+.btn-edit:hover {
+    background: var(--primary-light);
+    color: white;
+}
+
+/* Delete Button */
+.btn-delete {
+    background: var(--danger);
+    color: white;
+}
+
+.btn-delete:hover {
+    opacity: 0.85;
+}
+
+/* Confirm Button */
+.btn-confirm {
+    background: var(--success);
+    color: white;
+}
+
+.btn-confirm:hover {
+    opacity: 0.9;
+}
+
+/* Warning Button */
+.btn-warning {
+    background: var(--warning);
+    color: white;
+}
+
+
+
+/* ============================= */
+/* GLOBAL TABLE SYSTEM */
+/* ============================= */
+
+.ui-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--bg-card);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.ui-table thead {
+    background: var(--primary);
+    color: var(--text-light);
+}
+
+.ui-table th,
+.ui-table td {
+    padding: 12px 14px;
+    text-align: left;
+    font-size: 0.85rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.ui-table tbody tr:hover {
+    background: var(--accent-soft);
+}
+
+.ui-table-striped tbody tr:nth-child(even) {
+    background: var(--bg-main);
+}
+
+/* Ledger Specific */
+.table-ledger td.credit {
+    color: var(--danger);
+    font-weight: 600;
+}
+
+.table-ledger td.debit {
+    color: var(--success);
+    font-weight: 600;
+}
+
+/* Compact version */
+.ui-table-sm th,
+.ui-table-sm td {
+    padding: 8px 10px;
+    font-size: 0.8rem;
+}
+
+
+
+/* ============================= */
+/* FORM SYSTEM */
+/* ============================= */
+
+.form-group {
+    margin-bottom: 1rem;
+}
+
+.form-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+}
+
+.form-control {
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: white;
+    font-size: 0.85rem;
+    transition: border 0.2s ease;
+}
+
+.form-control:focus {
+    border-color: var(--primary);
+    outline: none;
+}
+
+.form-error {
+    font-size: 0.75rem;
+    color: var(--danger);
+    margin-top: 4px;
+}
+
+
+
+
+
+/* ============================= */
+/* DASHBOARD WIDGETS */
+/* ============================= */
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.5rem;
+}
+
+.widget-card {
+    background: var(--bg-card);
+    padding: 1.5rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.widget-title {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+}
+
+.widget-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+}
+
+.chart-card {
+    background: var(--bg-card);
+    padding: 1.5rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+}
+
+
+/* ============================= */
+/* PAGE SECTION LAYOUT */
+/* ============================= */
+
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+}
+
+.page-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.page-section {
+    background: var(--bg-card);
+    padding: 1.5rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-bottom: 1.5rem;
+}
+
+
+
+/* ============================= */
+/* SWEET ALERT THEME */
+/* ============================= */
+
+.swal-card {
+    border-radius: 12px !important;
+    font-family: inherit;
+}
+
+.swal-title {
+    color: var(--primary-dark) !important;
+    font-size: 1.1rem !important;
+}
+
+.swal-confirm {
+    background: var(--primary) !important;
+}
+
+.swal-cancel {
+    background: var(--danger) !important;
+}
+
+
+
+/* ============================= */
+/* TYPOGRAPHY SYSTEM */
+/* ============================= */
+
+/* Main Page Title */
+.text-title {
+    font-size: 1.5rem;
+    /* 24px */
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.3;
+}
+
+/* Section Title */
+.text-heading {
+    font-size: 1.25rem;
+    /* 20px */
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.4;
+}
+
+/* Card Title */
+.text-subtitle {
+    font-size: 1rem;
+    /* 16px */
+    font-weight: 600;
+    color: var(--text-secondary);
+    line-height: 1.4;
+}
+
+/* Normal Body Text */
+.text-body {
+    font-size: 0.9rem;
+    /* 14px */
+    font-weight: 400;
+    color: var(--text-primary);
+    line-height: 1.6;
+}
+
+/* Small Text */
+.text-small {
+    font-size: 0.8rem;
+    /* 13px */
+    color: var(--text-secondary);
+}
+
+/* Muted Text */
+.text-muted {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    opacity: 0.8;
+}
+
+/* Table Header Text */
+.text-table-head {
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+/* Widget Big Number */
+.text-metric {
+    font-size: 1.75rem;
+    /* 28px */
+    font-weight: 700;
+    color: var(--primary-dark);
+}
+
+/* Label Text (form label) */
+.text-label {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}

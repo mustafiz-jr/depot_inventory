@@ -51,9 +51,9 @@ class User extends Authenticatable
     }
 
 
-    public function depot(): BelongsTo
+    public function depot()
     {
-        return $this->belongsTo(Depot::class);
+        return $this->belongsTo(Depot::class, 'depot_id');
     }
 
     public function role(): BelongsTo

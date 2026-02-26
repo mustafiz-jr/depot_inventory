@@ -39,7 +39,6 @@ const CustomerForm = () => {
         if (id) {
             try {
                 const response = await axios.get(`/api/customer-show/${id}`);
-
                 const customerData = response.data.data;
 
                 setFormData({
@@ -51,7 +50,12 @@ const CustomerForm = () => {
                     address: customerData.address || ''
                 });
             } catch (error) {
-                Swal.fire('Error!', 'Could not load customer data.', 'error');
+                Swal.fire({
+                    title: 'Error!',
+                    text: 'Could not load customer data.',
+                    icon: 'error',
+                    customClass: { popup: 'swal-card' }
+                });
                 navigate('/customer-list');
             }
         }
@@ -77,38 +81,45 @@ const CustomerForm = () => {
         e.preventDefault();
 
         if (userRole === 'super-admin' && !formData.depot_id) {
-            return Swal.fire('Error!', 'Please select a depot.', 'warning');
+            return Swal.fire({
+                title: 'Required!',
+                text: 'Please select an assigned depot.',
+                icon: 'warning',
+                confirmButtonColor: 'var(--primary)'
+            });
         }
 
         const result = await Swal.fire({
-            title: id ? 'Update Customer Record?' : 'Confirm Registration?',
-            text: "Please verify all entity details before saving.",
+            title: id ? 'Update Registry?' : 'Confirm Registration?',
+            text: "Verify all entity details before proceeding.",
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, Confirm!'
+            confirmButtonText: 'Yes, Confirm!',
+            customClass: {
+                popup: 'swal-card',
+                confirmButton: 'btn btn-confirm',
+                cancelButton: 'btn btn-delete'
+            }
         });
 
         if (result.isConfirmed) {
             setLoading(true);
             try {
                 const dataToSubmit = { ...formData };
-
                 if (userRole !== 'super-admin') {
                     dataToSubmit.depot_id = userDepotId;
                 }
 
                 if (id) {
                     await axios.put(`/api/customer-update/${id}`, dataToSubmit);
-                    Swal.fire('Updated!', 'Customer registry modified successfully.', 'success');
+                    Swal.fire('Updated!', 'Registry modified successfully.', 'success');
                 } else {
                     await axios.post('/api/customer-store', dataToSubmit);
                     Swal.fire('Saved!', 'New customer enrollment completed.', 'success');
                 }
                 navigate('/customer-list');
             } catch (error) {
-                const errorMsg = error.response?.data?.message || 'Protocol failure during data storage.';
+                const errorMsg = error.response?.data?.message || 'Storage protocol failure.';
                 Swal.fire('Error!', errorMsg, 'error');
             } finally {
                 setLoading(false);
@@ -117,124 +128,143 @@ const CustomerForm = () => {
     };
 
     return (
-        <div className="bg-[#F8F9FA] p-4 text-slate-800">
-            <div className="mx-auto space-y-4">
+        <div className="bg-[var(--bg-main)] min-h-full p-4 animate-in fade-in duration-500">
+            <div className=" mx-auto space-y-6">
+
                 {/* Header Section */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <button
                         type="button"
                         onClick={() => navigate('/customer-list')}
-                        className="text-sm text-[#07508f] font-bold mb-6 flex items-center gap-1 hover:underline"
+                        className="group text-body font-semibold text-[var(--primary)] flex items-center gap-2 hover:text-[var(--primary-dark)] transition-colors"
                     >
-                        <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
-                        Back to customers
+                        <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
+                        Back to Registry
                     </button>
-                    <h2 className="text-2xl font-bold text-slate-900 text-right ">
-                        {id ? 'Modify Customer Registry' : 'New Customer Registry'}
+                    <h2 className="text-title text-right uppercase tracking-tight">
+                        {id ? 'Modify Customer Record' : 'New Customer Registration'}
                     </h2>
                 </div>
 
-                {/* Main Card */}
-                <div className="bg-white border border-[#E9ECEF] rounded-sm shadow-sm overflow-hidden">
-                    <div className="p-3 border-b border-[#E9ECEF] bg-[#FBFBFB]">
-                        <p className="text-xs  font-bold text-slate-500 ">Primary Entity details</p>
+                {/* Main Form Card */}
+                <div className="">
+                    <div className="flex items-center gap-2 mb-6 pb-4 border-b border-[var(--border)]">
+                        <div className="w-1 h-6 bg-[var(--primary)] rounded-full"></div>
+                        <h3 className="text-subtitle uppercase tracking-wider">Primary Entity Details</h3>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="p-6 space-y-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                    <form onSubmit={handleSubmit} className="space-y-8">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
 
-                            {/* Depot Selection - Super Admin Only */}
+                            {/* Depot Selection */}
                             {userRole === 'super-admin' && (
-                                <div className="flex flex-col col-span-2 gap-1 border-b pb-4">
-                                    <label className="text-sm font-black text-slate-500 mb-2 flex items-center gap-2">
-                                        <Building2 size={16} className="text-[#07508f]" /> Assigned Depot *
+                                <div className="col-span-2 ui-card-soft p-4 rounded-lg border-dashed border-2">
+                                    <label className="text-label mb-2 flex items-center gap-2">
+                                        <Building2 size={16} className="text-[var(--primary)]" /> ASSIGNED DEPOT *
                                     </label>
                                     <select
                                         name="depot_id"
                                         required
                                         value={formData.depot_id}
                                         onChange={handleChange}
-                                        className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none transition-all text-sm bg-[#F8F9FA] focus:border-[#07508f] focus:bg-white appearance-none cursor-pointer"
+                                        className="form-control font-semibold text-[var(--primary-dark)]"
                                     >
-                                        <option value="">Select Customer Depot</option>
+                                        <option value="">-- SELECT TARGET DEPOT --</option>
                                         {depots.map(depot => (
-                                            <option key={depot.id} value={depot.id}>{depot.name}</option>
+                                            <option key={depot.id} value={depot.id}>{depot.name.toUpperCase()}</option>
                                         ))}
                                     </select>
                                 </div>
                             )}
 
-                            {/* Organization Name */}
-                            <Input
-                                label={<span><Building2 size={16} className="inline mr-1 text-[#07508f]" /> Organization Name *</span>}
-                                name="organization_name"
-                                value={formData.organization_name}
-                                onChange={handleChange}
-                                placeholder="Legal Entity Name"
-                                required
-                            />
+                            {/* Input Fields using Typography Classes */}
+                            <div className="space-y-1">
+                                <label className="text-label flex items-center gap-2">
+                                    <Building2 size={16} className="text-[var(--primary)]" /> ORGANIZATION NAME *
+                                </label>
+                                <input
+                                    name="organization_name"
+                                    value={formData.organization_name}
+                                    onChange={handleChange}
+                                    placeholder="Legal Business Name"
+                                    className="form-control"
+                                    required
+                                />
+                            </div>
 
-                            {/* Owner/Lead Stakeholder */}
-                            <Input
-                                label={<span><User size={16} className="inline mr-1 text-[#07508f]" />Owner Name *</span>}
-                                name="owner_name"
-                                value={formData.owner_name}
-                                onChange={handleChange}
-                                placeholder="Owner / Representative Name"
-                                required
-                            />
+                            <div className="space-y-1">
+                                <label className="text-label flex items-center gap-2">
+                                    <User size={16} className="text-[var(--primary)]" /> OWNER / REPRESENTATIVE *
+                                </label>
+                                <input
+                                    name="owner_name"
+                                    value={formData.owner_name}
+                                    onChange={handleChange}
+                                    placeholder="Full Name"
+                                    className="form-control"
+                                    required
+                                />
+                            </div>
 
-                            {/* Email Address */}
-                            <Input
-                                label={<span><Mail size={16} className="inline mr-1 text-[#07508f]" /> Official Email</span>}
-                                name="email"
-                                type="email"
-                                value={formData.email}
-                                onChange={handleChange}
-                                placeholder="billing@company.com"
-                            />
+                            <div className="space-y-1">
+                                <label className="text-label flex items-center gap-2">
+                                    <Mail size={16} className="text-[var(--primary)]" /> OFFICIAL EMAIL
+                                </label>
+                                <input
+                                    type="email"
+                                    name="email"
+                                    value={formData.email}
+                                    onChange={handleChange}
+                                    placeholder="contact@business.com"
+                                    className="form-control"
+                                />
+                            </div>
 
-                            {/* Phone Number */}
-                            <Input
-                                label={<span><Phone size={16} className="inline mr-1 text-[#07508f]" /> Contact Phone</span>}
-                                name="phone"
-                                value={formData.phone}
-                                onChange={handleChange}
-                                placeholder="+880 1XXX-XXXXXX"
-                            />
+                            <div className="space-y-1">
+                                <label className="text-label flex items-center gap-2">
+                                    <Phone size={16} className="text-[var(--primary)]" /> CONTACT NUMBER
+                                </label>
+                                <input
+                                    name="phone"
+                                    value={formData.phone}
+                                    onChange={handleChange}
+                                    placeholder="+880 1XXX-XXXXXX"
+                                    className="form-control"
+                                />
+                            </div>
                         </div>
 
-                        {/* Registered Office Address */}
-                        <div className="space-y-2 mt-4">
-                            <label className="text-sm font-black text-slate-500 mb-2 flex items-center gap-2 ">
-                                <MapPin size={16} className="text-[#07508f]" /> Organization Address
+                        {/* Address Field */}
+                        <div className="space-y-2 pt-4">
+                            <label className="text-label flex items-center gap-2 uppercase">
+                                <MapPin size={16} className="text-[var(--primary)]" /> Registered Office Address
                             </label>
                             <textarea
                                 name="address"
                                 rows="3"
                                 value={formData.address}
                                 onChange={handleChange}
-                                className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none resize-none focus:border-[#07508f] focus:bg-white transition-all text-sm"
-                                placeholder="Street, Area, City and Postal Code"
+                                className="form-control resize-none min-h-[100px]"
+                                placeholder="Street, Area, City and Postal Code..."
                             ></textarea>
                         </div>
 
-                        {/* Form Actions */}
-                        <div className="flex flex-col sm:flex-row gap-4 pt-8 border-t border-[#E9ECEF]">
+                        {/* Action Buttons */}
+                        <div className="flex flex-col sm:flex-row gap-4 pt-6 border-t border-[var(--border)]">
                             <button
                                 type="button"
                                 onClick={() => navigate('/customer-list')}
-                                className="px-4 py-3 border border-[#E9ECEF] rounded-sm hover:bg-slate-50 text-sm font-bold transition-all flex items-center justify-center gap-2 flex-1 "
+                                className="btn btn-edit flex-1 flex items-center justify-center gap-2 py-3"
                             >
-                                <XCircle size={18} /> Discard Protocol
+                                <XCircle size={18} /> DISCARD CHANGES
                             </button>
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="px-4 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#064073] text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2 flex-1 "
+                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3 shadow-lg hover:scale-[1.02] transition-transform disabled:opacity-50"
                             >
                                 <Save size={18} />
-                                {loading ? 'Processing...' : (id ? 'Update Registry' : 'Confirm Registration')}
+                                {loading ? 'PROCESSING...' : (id ? 'UPDATE REGISTRY' : 'FINALIZE REGISTRATION')}
                             </button>
                         </div>
                     </form>

@@ -22,11 +22,9 @@ return new class extends Migration
             $table->decimal('quantity', 10, 2)->default(0.00);
             $table->decimal('free_quantity', 10, 2)->default(0.00);
             $table->decimal('unit_price', 10, 2)->default(0.00);
-            $table->decimal('discount_percent', 5, 2)->default(0.00);
             $table->decimal('discount_amount', 10, 2)->default(0.00);
             $table->decimal('net_unit_price', 10, 2)->default(0.00);
             $table->decimal('total_price', 10, 2)->default(0.00);
-            $table->string('note')->nullable();
             $table->timestamps();
         });
     }

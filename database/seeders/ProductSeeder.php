@@ -8,9 +8,6 @@ use Illuminate\Support\Str;
 
 class ProductSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $bdFoodItems = [
@@ -24,24 +21,22 @@ class ProductSeeder extends Seeder
         $depots = DB::table('depots')->get();
 
         foreach ($depots as $depot) {
-
-            $suppliers = DB::table('suppliers')
-                ->where('depot_id', $depot->id)
-                ->get();
+            $suppliers = DB::table('suppliers')->where('depot_id', $depot->id)->get();
 
             foreach ($suppliers as $supplier) {
-
                 foreach ($bdFoodItems as $index => $item) {
 
                     $pcsPerCarton = $item['pcs_per_carton'];
+
                     $buyPriceBig = $item['base_price'] + rand(100, 300);
                     $buyPriceSmall = $buyPriceBig / $pcsPerCarton;
 
                     $salePriceBig = $buyPriceBig + 150;
                     $salePriceSmall = $salePriceBig / $pcsPerCarton;
 
-                    $bigUnitStock = rand(10, 50);
-                    $smallUnitStock = $bigUnitStock * $pcsPerCarton;
+                    // Stock set to 0
+                    $bigUnitStock = 0;
+                    $totalStockInPcs = 0;
 
                     $productCode = 'BD-' . $depot->id . $supplier->id . ($index + 1) . strtoupper(Str::random(3));
 
@@ -50,22 +45,14 @@ class ProductSeeder extends Seeder
                         'supplier_id'           => $supplier->id,
                         'name'                  => "BD Food " . $item['name'],
                         'code'                  => $productCode,
-
-                        // Unit Names
                         'big_unit_name'         => 'Carton',
                         'small_unit_name'       => 'Pcs',
-
-                        'big_unit_quantity'     => 1.00,
-                        'small_unit_quantity'   => $pcsPerCarton,
-
-                        'big_unit_stock'        => $bigUnitStock,
-                        'small_unit_stock'      => $smallUnitStock,
-
+                        'pcs_per_carton'        => $pcsPerCarton,
+                        'stock_in_pcs'          => $totalStockInPcs,
                         'buy_price_big_unit'    => $buyPriceBig,
-                        'buy_price_small_unit'  => number_format($buyPriceSmall, 2, '.', ''),
+                        'buy_price_small_unit'  => round($buyPriceSmall, 2),
                         'sale_price_big_unit'   => $salePriceBig,
-                        'sale_price_small_unit' => number_format($salePriceSmall, 2, '.', ''),
-
+                        'sale_price_small_unit' => round($salePriceSmall, 2),
                         'created_at'            => now(),
                         'updated_at'            => now(),
                     ]);
