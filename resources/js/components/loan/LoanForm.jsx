@@ -122,7 +122,7 @@ const LoanForm = () => {
                     confirmButtonColor: "var(--primary)",
                 });
             } finally {
-                setSubmitting(false);
+                setSubmitting(false);   
             }
         }
     };
