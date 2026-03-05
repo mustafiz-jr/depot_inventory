@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Save, XCircle, Building2, User, Mail, Phone, MapPin } from 'lucide-react';
+import { ArrowLeft, Save, Building2, User, Mail, Phone, MapPin } from 'lucide-react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { useNavigate, useParams } from 'react-router-dom';
-import Input from '../form/Input';
+import Input from '../form/Input'; // Apnar provide kora Input component
 
 const CustomerForm = () => {
     const navigate = useNavigate();
@@ -27,7 +27,7 @@ const CustomerForm = () => {
     const fetchDepots = useCallback(async () => {
         if (userRole === 'super-admin') {
             try {
-                const response = await axios.get('/api/depots');
+                const response = await axios.get('/api/depot-list');
                 setDepots(response.data);
             } catch (error) {
                 console.error("Depot fetch error:", error);
@@ -129,7 +129,7 @@ const CustomerForm = () => {
 
     return (
         <div className="bg-[var(--bg-main)] min-h-full p-4 animate-in fade-in duration-500">
-            <div className=" mx-auto space-y-6">
+            <div className="mx-auto space-y-4">
 
                 {/* Header Section */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -147,18 +147,19 @@ const CustomerForm = () => {
                 </div>
 
                 {/* Main Form Card */}
-                <div className="">
-                    <div className="flex items-center gap-2 mb-6 pb-4 border-b border-[var(--border)]">
+                <div className="space-y-6">
+                    <div className="flex items-center gap-2 mb-2 pb-4 border-b border-[var(--border)]">
                         <div className="w-1 h-6 bg-[var(--primary)] rounded-full"></div>
                         <h3 className="text-subtitle uppercase tracking-wider">Primary Entity Details</h3>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="space-y-8">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
+                    <form onSubmit={handleSubmit} className="space-y-6">
+                        {/* Grid Container: 1 Col on Mobile, 2 Col on MD+ */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
 
-                            {/* Depot Selection */}
+                            {/* Depot Selection - full width in the grid */}
                             {userRole === 'super-admin' && (
-                                <div className="col-span-2 ui-card-soft p-4 rounded-lg border-dashed border-2">
+                                <div className="col-span-1 md:col-span-2 ui-card-soft p-4 rounded-lg border-dashed border-2">
                                     <label className="text-label mb-2 flex items-center gap-2">
                                         <Building2 size={16} className="text-[var(--primary)]" /> ASSIGNED DEPOT *
                                     </label>
@@ -177,76 +178,63 @@ const CustomerForm = () => {
                                 </div>
                             )}
 
-                            {/* Input Fields using Typography Classes */}
-                            <div className="space-y-1">
-                                <label className="text-label flex items-center gap-2">
-                                    <Building2 size={16} className="text-[var(--primary)]" /> ORGANIZATION NAME *
-                                </label>
-                                <input
-                                    name="organization_name"
-                                    value={formData.organization_name}
-                                    onChange={handleChange}
-                                    placeholder="Legal Business Name"
-                                    className="form-control"
-                                    required
-                                />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label className="text-label flex items-center gap-2">
-                                    <User size={16} className="text-[var(--primary)]" /> OWNER / REPRESENTATIVE *
-                                </label>
-                                <input
-                                    name="owner_name"
-                                    value={formData.owner_name}
-                                    onChange={handleChange}
-                                    placeholder="Full Name"
-                                    className="form-control"
-                                    required
-                                />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label className="text-label flex items-center gap-2">
-                                    <Mail size={16} className="text-[var(--primary)]" /> OFFICIAL EMAIL
-                                </label>
-                                <input
-                                    type="email"
-                                    name="email"
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                    placeholder="contact@business.com"
-                                    className="form-control"
-                                />
-                            </div>
-
-                            <div className="space-y-1">
-                                <label className="text-label flex items-center gap-2">
-                                    <Phone size={16} className="text-[var(--primary)]" /> CONTACT NUMBER
-                                </label>
-                                <input
-                                    name="phone"
-                                    value={formData.phone}
-                                    onChange={handleChange}
-                                    placeholder="+880 1XXX-XXXXXX"
-                                    className="form-control"
-                                />
-                            </div>
-                        </div>
-
-                        {/* Address Field */}
-                        <div className="space-y-2 pt-4">
-                            <label className="text-label flex items-center gap-2 uppercase">
-                                <MapPin size={16} className="text-[var(--primary)]" /> Registered Office Address
-                            </label>
-                            <textarea
-                                name="address"
-                                rows="3"
-                                value={formData.address}
+                            {/* Organization Name */}
+                            <Input
+                                label="ORGANIZATION NAME"
+                                name="organization_name"
+                                value={formData.organization_name}
                                 onChange={handleChange}
-                                className="form-control resize-none min-h-[100px]"
-                                placeholder="Street, Area, City and Postal Code..."
-                            ></textarea>
+                                placeholder="Legal Business Name"
+                                icon={Building2}
+                                required
+                            />
+
+                            {/* Owner Name */}
+                            <Input
+                                label="OWNER / REPRESENTATIVE"
+                                name="owner_name"
+                                value={formData.owner_name}
+                                onChange={handleChange}
+                                placeholder="Full Name"
+                                icon={User}
+                                required
+                            />
+
+                            {/* Email */}
+                            <Input
+                                type="email"
+                                label="OFFICIAL EMAIL"
+                                name="email"
+                                value={formData.email}
+                                onChange={handleChange}
+                                placeholder="contact@business.com"
+                                icon={Mail}
+                            />
+
+                            {/* Phone */}
+                            <Input
+                                label="CONTACT NUMBER"
+                                name="phone"
+                                value={formData.phone}
+                                onChange={handleChange}
+                                placeholder="+880 1XXX-XXXXXX"
+                                icon={Phone}
+                            />
+
+                            {/* Address Field - Full width in the grid */}
+                            <div className="col-span-1 md:col-span-2 space-y-2">
+                                <label className="text-label flex items-center gap-2 uppercase">
+                                    <MapPin size={16} className="text-[var(--primary)]" /> Registered Office Address
+                                </label>
+                                <textarea
+                                    name="address"
+                                    rows="3"
+                                    value={formData.address}
+                                    onChange={handleChange}
+                                    className="form-control resize-none min-h-[100px]"
+                                    placeholder="Street, Area, City and Postal Code..."
+                                ></textarea>
+                            </div>
                         </div>
 
                         {/* Action Buttons */}
@@ -254,17 +242,17 @@ const CustomerForm = () => {
                             <button
                                 type="button"
                                 onClick={() => navigate('/customer-list')}
-                                className="btn btn-edit flex-1 flex items-center justify-center gap-2 py-3"
+                                className="btn btn-delete border-red-500 border"
                             >
-                                <XCircle size={18} /> DISCARD CHANGES
+                                Discard
                             </button>
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3 shadow-lg hover:scale-[1.02] transition-transform disabled:opacity-50"
+                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3 "
                             >
                                 <Save size={18} />
-                                {loading ? 'PROCESSING...' : (id ? 'UPDATE REGISTRY' : 'FINALIZE REGISTRATION')}
+                                {loading ? 'PROCESSING...' : (id ? 'Update Customer Registry' : 'Save Customer')}
                             </button>
                         </div>
                     </form>

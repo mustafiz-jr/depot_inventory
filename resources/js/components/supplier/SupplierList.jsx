@@ -10,7 +10,6 @@ const SupplierList = () => {
     const [suppliers, setSuppliers] = useState([]);
     const [depots, setDepots] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
-
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedDepot, setSelectedDepot] = useState("all");
     const [loading, setLoading] = useState(true);
@@ -24,7 +23,7 @@ const SupplierList = () => {
         try {
             const [supplierRes, depotRes] = await Promise.all([
                 axios.get('/api/supplier-list'),
-                axios.get('/api/depots')
+                axios.get('/api/depot-list')
             ]);
             setSuppliers(Array.isArray(supplierRes.data) ? supplierRes.data : []);
             setDepots(Array.isArray(depotRes.data) ? depotRes.data : []);
@@ -55,7 +54,6 @@ const SupplierList = () => {
                 (item.phone || "").includes(searchTerm);
 
             const matchesDepot = selectedDepot === "all" || item.depot_id?.toString() === selectedDepot;
-
             return matchesSearch && matchesDepot;
         });
     }, [suppliers, searchTerm, selectedDepot]);
@@ -72,11 +70,9 @@ const SupplierList = () => {
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: 'Yes, delete it!',
-            customClass: {
-                popup: 'swal-card',
-                confirmButton: 'btn btn-delete',
-                cancelButton: 'btn btn-edit'
-            }
+            confirmButtonColor: 'var(--danger)',
+            cancelButtonColor: 'var(--primary)',
+            customClass: { popup: 'swal-card' }
         }).then(async (result) => {
             if (result.isConfirmed) {
                 try {
@@ -93,22 +89,21 @@ const SupplierList = () => {
     const columns = [
         {
             header: "SL",
-            width: '60px',
+            width: '50px',
             align: 'text-center',
-            render: (_, index) => <span className="text-small font-bold">{(currentPage - 1) * itemsPerPage + index + 1}</span>
+            render: (_, index) => <span className="text-[11px] font-bold text-[var(--text-secondary)]">{(currentPage - 1) * itemsPerPage + index + 1}</span>
         },
         {
             header: "SUPPLY PARTNER",
-            width: "35%",
             render: (row) => (
-                <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 bg-[var(--accent-soft)] flex items-center justify-center text-[var(--primary)] rounded-lg shrink-0 border border-[var(--border)]">
-                        <Truck size={18} />
+                <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 bg-[var(--accent-soft)] flex items-center justify-center text-[var(--primary)] rounded shrink-0 border border-[var(--border)]">
+                        <Truck size={14} />
                     </div>
                     <div>
-                        <div className="text-body font-bold text-[var(--primary-dark)]">{row.company_name}</div>
-                        <div className="text-small flex items-center gap-1.5 text-[var(--text-secondary)]">
-                            <User size={12} className="text-[var(--primary-light)]" /> {row.agent_name}
+                        <div className="text-[13px] font-bold text-[var(--primary-dark)] leading-tight">{row.company_name}</div>
+                        <div className="text-[11px] flex items-center gap-1 text-[var(--text-secondary)]">
+                            <User size={10} className="text-[var(--primary-light)]" /> {row.agent_name}
                         </div>
                     </div>
                 </div>
@@ -116,31 +111,29 @@ const SupplierList = () => {
         },
         {
             header: "CONTACT INFO",
-            width: "25%",
             render: (row) => (
-                <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-body font-medium">
-                        <Phone size={14} className="text-[var(--primary)]" /> {row.phone || 'N/A'}
+                <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-primary)]">
+                        <Phone size={12} className="text-[var(--primary)]" /> {row.phone || 'N/A'}
                     </div>
-                    <div className="flex items-center gap-2 text-muted text-xs">
-                        <Mail size={14} /> {row.email || 'N/A'}
+                    <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                        <Mail size={12} /> {row.email || 'N/A'}
                     </div>
                 </div>
             )
         },
         {
             header: "LOCATION & DEPOT",
-            width: "30%",
             render: (row) => (
                 <div className="space-y-1">
-                    <div className="text-body flex items-start gap-1.5">
-                        <MapPin size={14} className="shrink-0 mt-0.5 text-[var(--danger)] opacity-70" />
-                        <span className="line-clamp-1 italic">{row.address || 'No Address Provided'}</span>
+                    <div className="text-[12px] flex items-start gap-1">
+                        <MapPin size={12} className="shrink-0 mt-0.5 text-[var(--danger)] opacity-60" />
+                        <span className="line-clamp-1 italic text-[var(--text-secondary)]">{row.address || 'N/A'}</span>
                     </div>
                     {userRole === 'super-admin' && (
-                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[10px] font-bold text-[var(--primary-dark)] uppercase border border-[var(--border)]">
-                            <Building2 size={10} /> {row.depot?.name || 'Central'}
-                        </div>
+                        <span className="inline-block px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[9px] font-bold text-[var(--primary-dark)] uppercase border border-[var(--border)]">
+                            {row.depot?.name || 'Central'}
+                        </span>
                     )}
                 </div>
             )
@@ -148,43 +141,43 @@ const SupplierList = () => {
     ];
 
     return (
-        <div className="p-6 bg-[var(--bg-main)] min-h-screen">
-            <div className="max-w-[1600px] mx-auto space-y-6">
+        <div className="p-3 md:p-5 bg-[var(--bg-main)] min-h-screen">
+            <div className="mx-auto space-y-4">
 
-                {/* Header */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                {/* Header Section: Single column on mobile, Two columns on MD+ */}
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
                     <div>
-                        <h2 className="text-title uppercase tracking-tight">Suppliers Ledger</h2>
-                        <p className="text-small font-medium text-[var(--text-secondary)]">
-                            Managing <span className="text-[var(--primary-dark)] font-bold">{filteredSuppliers.length}</span> verified supply chain partners
+                        <h2 className="text-lg font-black text-[var(--primary-dark)] uppercase tracking-tight leading-none">Suppliers List</h2>
+                        <p className="text-[11px] font-semibold text-[var(--text-secondary)] mt-1">
+                            TOTAL: <span className="text-[var(--primary)] font-bold">{filteredSuppliers.length}</span> PARTNERS
                         </p>
                     </div>
                     <button
                         onClick={() => navigate('/supplier-create')}
-                        className="btn btn-primary flex items-center justify-center gap-2 py-2.5 px-6 shadow-md active:scale-95 transition-transform"
+                        className="btn btn-primary flex items-center justify-center gap-2 py-2 text-xs"
                     >
-                        <Plus size={20} /> <span className="tracking-wide">REGISTER NEW SUPPLIER</span>
+                        <Plus size={16} /> REGISTER SUPPLIER
                     </button>
                 </div>
 
-                {/* Filter Section */}
-                <div className="flex flex-col md:flex-row gap-4 py-4 shadow-sm border-dashed">
-                    <div className="flex-1 flex items-center gap-3 px-4 form-control bg-[var(--bg-main)] border-none ring-1 ring-[var(--border)] focus-within:ring-2 focus-within:ring-[var(--primary)] transition-all">
-                        <Search className="text-[var(--text-secondary)]" size={18} />
+                {/* Filter Section: Single column on mobile, Two columns on MD+ */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-[var(--border)] focus-within:border-[var(--primary)] transition-all">
+                        <Search className="text-[var(--text-secondary)]" size={16} />
                         <input
                             type="text"
-                            placeholder="Search by company, agent, contact details..."
-                            className="w-full bg-transparent outline-none text-body"
+                            placeholder="Search partners..."
+                            className="w-full bg-transparent outline-none text-[13px]"
                             value={searchTerm}
                             onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                         />
                     </div>
 
                     {userRole === 'super-admin' && (
-                        <div className="w-full md:w-72 flex items-center gap-2 px-4 form-control bg-[var(--bg-main)] border-none ring-1 ring-[var(--border)]">
-                            <Building2 className="text-[var(--primary)] shrink-0" size={18} />
+                        <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-[var(--border)]">
+                            <Building2 className="text-[var(--primary)] shrink-0" size={16} />
                             <select
-                                className="w-full py-2 outline-none text-body bg-transparent font-semibold cursor-pointer"
+                                className="w-full bg-transparent outline-none text-[13px] font-semibold cursor-pointer"
                                 value={selectedDepot}
                                 onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
                             >
@@ -197,8 +190,8 @@ const SupplierList = () => {
                     )}
                 </div>
 
-                {/* Table Section */}
-                <div className="p-0 overflow-hidden border-[var(--border)]">
+                {/* Table Section: Full Width */}
+                <div className=" overflow-hidden">
                     <Table
                         columns={columns}
                         data={paginatedData}

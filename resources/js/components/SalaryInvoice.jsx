@@ -57,7 +57,7 @@ const SalaryInvoice = () => {
     const { salary, employee } = invoiceData;
 
     return (
-        <div className="min-h-screen flex flex-col items-center p-0 sm:p-10">
+        <div className="flex flex-col items-center p-0 sm:p-10">
             <style dangerouslySetInnerHTML={{
                 __html: `
                 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');

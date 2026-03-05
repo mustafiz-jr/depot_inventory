@@ -111,18 +111,18 @@ const ProductList = () => {
         {
             header: "Code",
             width: '10%',
-            render: (p) => <span className="text-muted font-mono">{p.code}</span>
+            render: (p) => <span className="text-muted text-[10px]">{p.code}</span>
         },
         {
             header: "Product & Supplier",
             width: isSuperAdmin ? '30%' : '40%',
             render: (p) => (
                 <div>
-                    <div className="text-subtitle !text-[var(--primary-dark)] leading-tight">
-                        {p.name} <span className='text-small opacity-60'>({p.pcs_per_carton}/Ctn)</span>
+                    <div className="!text-[var(--primary-dark)] font-bold">
+                        {p.name}
                     </div>
-                    <div className="text-small flex items-center gap-1 mt-1">
-                        <span className="opacity-70">Supplier:</span> <span className="font-semibold text-[var(--primary)]">{p.supplier?.company_name}</span>
+                    <div className="text-[10px] flex items-center gap-1 mt-1">
+                        <span className="opacity-70">({p.pcs_per_carton}/Ctn)</span> <span className="font-semibold text-[var(--primary)]">{p.supplier?.company_name}</span>
                     </div>
                 </div>
             )
@@ -131,8 +131,8 @@ const ProductList = () => {
             header: "Depot",
             width: '15%',
             render: (p) => (
-                <span className="text-body font-semibold flex items-center gap-1 text-[var(--text-secondary)]">
-                    <Building2 size={14} /> {p.depot?.name || 'N/A'}
+                <span className="text-body font-semibold flex gap-1 text-[var(--text-secondary)]">
+                    {p.depot?.name || 'N/A'}
                 </span>
             )
         }] : []),
@@ -141,7 +141,7 @@ const ProductList = () => {
             width: '20%',
             align: "text-right",
             render: (p) => (
-                <div className="flex flex-col items-end">
+                <div className="flex flex-col">
                     <div className="text-body font-bold text-[var(--primary-dark)]">
                         Sale: {p.sale_price_big_unit} / {p.sale_price_small_unit}
                     </div>
@@ -175,11 +175,11 @@ const ProductList = () => {
     ];
 
     return (
-        <div className="bg-[var(--bg-main)] min-h-screen p-4">
+        <div className="bg-[var(--bg-main)] p-4">
             <div className="mx-auto space-y-4">
 
                 {/* PAGE HEADER */}
-                <div className="page-header p-4 rounded-lg ">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4 ">
                     <div className="flex items-center gap-3">
                         <div className="p-2  rounded-lg text-[var(--primary)]">
                             <Package size={28} />

@@ -20,55 +20,56 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
-    Route::get('/depots', [GeneralController::class, 'getDepots']);
-    Route::get('/depot-show/{id}', [GeneralController::class, 'depot_show']);
-    Route::post('/depot-store', [GeneralController::class, 'depot_store']);
-    Route::put('/depot-update/{id}', [GeneralController::class, 'depot_update']);
-    Route::delete('/depot-delete/{id}', [GeneralController::class, 'depot_destroy']);
+    //User Routes
+    Route::get('/user-list', [UserController::class, 'userList']);
+    Route::get('/user-show/{id}', [UserController::class, 'userShow']);
+    Route::post('/user-store', [UserController::class, 'userStore']);
+    Route::put('/user-update/{id}', [UserController::class, 'userUpdate']);
+    Route::delete('/user-delete/{id}', [UserController::class, 'userDestroy']);
 
-    //User routes
-    Route::get('/user-list', [UserController::class, 'index']);
-    Route::get('/user-show/{id}', [UserController::class, 'show']);
-    Route::post('/user-store', [UserController::class, 'store']);
-    Route::put('/user-update/{id}', [UserController::class, 'update']);
-    Route::delete('/user-delete/{id}', [UserController::class, 'destroy']);
+    // Depot Routes
+    Route::get('/depot-list', [GeneralController::class, 'depotList']);
+    Route::get('/depot-show/{id}', [GeneralController::class, 'depotShow']);
+    Route::post('/depot-store', [GeneralController::class, 'depotStore']);
+    Route::put('/depot-update/{id}', [GeneralController::class, 'depotUpdate']);
+    Route::delete('/depot-delete/{id}', [GeneralController::class, 'depotDestroy']);
+
 
 
     // Loan Management Routes
-    Route::get('/loan-list', [LoanController::class, 'index']);
-    Route::post('/loan-store', [LoanController::class, 'store']);
-    Route::get('/loan-show/{id}', [LoanController::class, 'show']);
-    Route::put('/loan-update/{id}', [LoanController::class, 'update']);
-    Route::delete('/loan-delete/{id}', [LoanController::class, 'destroy']);
-    Route::get('/loan-ledger/{id}', [LoanController::class, 'individualLedger']);
+    Route::get('/loan-list', [LoanController::class, 'loanList']);
+    Route::post('/loan-store', [LoanController::class, 'loanStore']);
+    Route::get('/loan-show/{id}', [LoanController::class, 'loanShow']);
+    Route::put('/loan-update/{id}', [LoanController::class, 'loanUpdate']);
+    Route::delete('/loan-delete/{id}', [LoanController::class, 'loanDestroy']);
+    Route::get('/loan-ledger-show', [LoanController::class, 'ledgerShow']);
     Route::post('/loan-payment-store', [LoanController::class, 'storePayment']);
     Route::post('/loan-payment-update/{id}', [LoanController::class, 'updatePayment']);
     Route::delete('/loan-payment-delete/{id}', [LoanController::class, 'destroyPayment']);
     Route::get('/loan-payment-details/{id}', [LoanController::class, 'showPaymentDetails']);
     Route::get('/loan-payment-invoice/{id}', [LoanController::class, 'paymentInvoice']);
-    Route::get('/loan-current-balance/{id}', [LoanController::class, 'getLoanBalance']);
-
-
+    Route::get('/loan-current-balance/{id}', [LoanController::class, 'currentLoanBalance']);
 
 
 
     // Product Routes
     Route::get('/product-list', [ProductController::class, 'index']);
-    Route::get('/products/{id}', [ProductController::class, 'show']);
+    Route::get('/product-show/{id}', [ProductController::class, 'show']);
     Route::post('/product-store', [ProductController::class, 'store']);
     Route::post('/product-update/{id}', [ProductController::class, 'update']);
     Route::delete('/product-delete/{id}', [ProductController::class, 'destroy']);
-    Route::get('/suppliers-list', [ProductController::class, 'getSuppliers']);
     Route::get('/reports/product-stock', [ProductController::class, 'getProductReport']);
     Route::get('/reports/product-price', [ProductController::class, 'priceReport']);
+
+
     // Employee Routes
     Route::get('/employee-list', [EmployeeController::class, 'index']);
     Route::post('/employee-store', [EmployeeController::class, 'store']);
     Route::get('/employee-show/{id}', [EmployeeController::class, 'show']);
     Route::put('/employee-update/{id}', [EmployeeController::class, 'update']);
     Route::delete('/employee-delete/{id}', [EmployeeController::class, 'destroy']);
-    Route::get('/ledgerEmployee', [EmployeeController::class, 'ledgerEmployee']);
-    Route::get('/employee-ledger', [EmployeeController::class, 'ledger']);
+    Route::get('/employee-list-ledger', [EmployeeController::class, 'employeeListLedger']);
+    Route::get('/employee-ledger-show', [EmployeeController::class, 'ledgerShow']);
     Route::post('/employee-salary-pay', [EmployeeController::class, 'paySalary']);
     Route::post('/employee-salary-update/{id}', [EmployeeController::class, 'updateSalary']);
     Route::delete('/employee-ledger-delete/{id}', [EmployeeController::class, 'destroyLedger']);
@@ -117,11 +118,20 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
 
-    // purchase routes
+    // Purchase flow
     Route::get('purchase-create', [PurchaseController::class, 'purchaseCreate']);
     Route::post('/purchase-store', [PurchaseController::class, 'store']);
-    Route::match(['get', 'post'], 'purchase-invoice/{id}', [PurchaseController::class, 'invoice']);
+
+    Route::get('/purchase-invoice-data/{id}', [PurchaseController::class, 'invoiceData']);
+
+    Route::get('/purchase-invoice-pdf/{invoice_no}', [PurchaseController::class, 'downloadPdf']);
+
+    Route::get('/purchase-invoice-view/{id}', [PurchaseController::class, 'invoice']);
 
 
+
+
+
+    Route::get('/checkStatus', [AuthController::class, 'checkStatus']);
     Route::post('/logout', [AuthController::class, 'logout']);
 });

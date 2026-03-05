@@ -34,7 +34,7 @@ const ProductReportSelection = () => {
             try {
                 const config = getAuthConfig();
                 if (userRole === 'super-admin' && depots.length === 0) {
-                    const depotRes = await axios.get('/api/depots', config);
+                    const depotRes = await axios.get('/api/depot-list', config);
                     setDepots(depotRes.data);
                 }
                 const supplierRes = await axios.get(`/api/supplier-list?depot_id=${selectedDepot}`, config);
@@ -62,22 +62,22 @@ const ProductReportSelection = () => {
     };
 
     return (
-        <div className="mx-auto space-y-4 p-4 animate-in fade-in duration-500">
+        <div className="mx-auto space-y-4 p-4 animate-in fade-in duration-500 bg-[#F4F7F9] min-h-screen">
 
             {/* Header & Global Selection Section */}
-            <div className="bg-white p-6 rounded-sm shadow-sm space-y-4">
-                <div className='flex items-center gap-2 border-b pb-3'>
-                    <TrendingUp className="text-[#07508f]" strokeWidth={3} size={22} />
-                    <h1 className='text-[#07508f] text-xl font-black'>Product Report Control Panel</h1>
+            <div className="bg-white p-6 rounded-lg border border-[#D1DBE5] shadow-sm space-y-4">
+                <div className='flex items-center gap-2 border-b border-[#D1DBE5] pb-3'>
+                    <TrendingUp className="text-[#567C8D]" strokeWidth={3} size={22} />
+                    <h1 className='text-[#2F4156] text-xl font-black uppercase tracking-tight'>Product Report Control Panel</h1>
                 </div>
 
-                <div className="flex md:flex-col gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Depot Selection (Super Admin Only) */}
                     {userRole === 'super-admin' && (
                         <div className="flex flex-col space-y-1.5">
-                            <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider">Select Depot *</label>
+                            <label className="text-[11px] font-black text-[#567C8D] uppercase tracking-wider">Select Depot *</label>
                             <select
-                                className="border border-gray-300 p-3 text-sm focus:ring-2 focus:ring-blue-500 rounded-sm outline-none bg-slate-50 font-semibold"
+                                className="border border-[#D1DBE5] p-3 text-sm focus:ring-2 focus:ring-[#567C8D] rounded-md outline-none bg-[#F4F7F9] font-bold text-[#2F4156]"
                                 value={selectedDepot}
                                 onChange={(e) => setSelectedDepot(e.target.value)}
                             >
@@ -89,11 +89,11 @@ const ProductReportSelection = () => {
 
                     {/* Common Supplier Selection */}
                     <div className="flex flex-col space-y-1.5">
-                        <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-2">
-                            <UserCircle size={14} className="text-[#07508f]" /> Select Supplier
+                        <label className="text-[11px] font-black text-[#567C8D] uppercase tracking-wider flex items-center gap-2">
+                            <UserCircle size={14} className="text-[#567C8D]" /> Select Supplier
                         </label>
                         <select
-                            className="border border-gray-300 p-3 text-sm focus:ring-2 focus:ring-blue-500 rounded-sm outline-none bg-slate-50 font-semibold"
+                            className="border border-[#D1DBE5] p-3 text-sm focus:ring-2 focus:ring-[#567C8D] rounded-md outline-none bg-[#F4F7F9] font-bold text-[#2F4156]"
                             value={selectedSupplier}
                             onChange={(e) => setSelectedSupplier(e.target.value)}
                         >
@@ -112,19 +112,19 @@ const ProductReportSelection = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                 {/* Left Side: Product Stock List */}
-                <div className="bg-white p-6 rounded-sm border shadow-sm flex flex-col justify-between">
+                <div className="bg-white p-6 rounded-lg border border-[#D1DBE5] shadow-sm flex flex-col justify-between">
                     <div>
-                        <div className="flex items-center gap-2 mb-4 border-l-4 border-[#07508f] pl-3">
-                            <Package className="text-[#07508f]" size={20} />
-                            <h2 className='text-lg font-bold text-slate-800'>Product Stock Reports</h2>
+                        <div className="flex items-center gap-2 mb-4 border-l-4 border-[#567C8D] pl-3">
+                            <Package className="text-[#567C8D]" size={20} />
+                            <h2 className='text-lg font-bold text-[#2F4156]'>Product Stock Reports</h2>
                         </div>
 
                         <div className="space-y-1.5 mb-6">
-                            <label className="text-[11px] font-black text-slate-500 flex items-center gap-2 tracking-wider">
-                                <FileText size={14} className="text-[#07508f]" /> SELECT STOCK REPORT TYPE
+                            <label className="text-[11px] font-black text-[#567C8D] flex items-center gap-2 tracking-wider">
+                                <FileText size={14} className="text-[#567C8D]" /> SELECT STOCK REPORT TYPE
                             </label>
                             <select
-                                className="w-full p-3 bg-slate-50 border border-slate-200 text-sm font-bold rounded-sm outline-none focus:border-[#07508f] transition-all"
+                                className="w-full p-3 bg-[#F4F7F9] border border-[#D1DBE5] text-sm font-bold rounded-md outline-none focus:border-[#567C8D] transition-all text-[#2F4156]"
                                 value={selectedStockReport}
                                 onChange={(e) => setSelectedStockReport(e.target.value)}
                             >
@@ -141,9 +141,9 @@ const ProductReportSelection = () => {
                     <button
                         onClick={() => handleViewReport(selectedStockReport, false)}
                         disabled={!selectedStockReport}
-                        className={`w-full py-3 rounded-sm font-black flex justify-center items-center gap-2 transition-all ${selectedStockReport
-                            ? 'bg-[#07508f] text-white hover:bg-[#053a69] shadow-md active:scale-95'
-                            : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
+                        className={`w-full py-3 rounded-md font-black flex justify-center items-center gap-2 transition-all ${selectedStockReport
+                            ? 'bg-[#567C8D] text-white hover:bg-[#2F4156] shadow-md active:scale-95'
+                            : 'bg-[#F4F7F9] text-[#D1DBE5] cursor-not-allowed border border-[#D1DBE5]'
                             }`}
                     >
                         VIEW STOCK REPORT <ArrowRight size={16} strokeWidth={3} />
@@ -151,19 +151,19 @@ const ProductReportSelection = () => {
                 </div>
 
                 {/* Right Side: Product Price List */}
-                <div className="bg-white p-6 rounded-sm border shadow-sm flex flex-col justify-between">
+                <div className="bg-white p-6 rounded-lg border border-[#D1DBE5] shadow-sm flex flex-col justify-between">
                     <div>
-                        <div className="flex items-center gap-2 mb-4 border-l-4 border-emerald-600 pl-3">
-                            <Tag className="text-emerald-600" size={20} />
-                            <h2 className='text-lg font-bold text-slate-800'>Product Price Reports</h2>
+                        <div className="flex items-center gap-2 mb-4 border-l-4 border-[#7A9FB0] pl-3">
+                            <Tag className="text-[#7A9FB0]" size={20} />
+                            <h2 className='text-lg font-bold text-[#2F4156]'>Product Price Reports</h2>
                         </div>
 
                         <div className="space-y-1.5 mb-6">
-                            <label className="text-[11px] font-black text-slate-500 flex items-center gap-2 tracking-wider">
-                                <FileText size={14} className="text-emerald-600" /> SELECT PRICE REPORT TYPE
+                            <label className="text-[11px] font-black text-[#567C8D] flex items-center gap-2 tracking-wider">
+                                <FileText size={14} className="text-[#7A9FB0]" /> SELECT PRICE REPORT TYPE
                             </label>
                             <select
-                                className="w-full p-3 bg-slate-50 border border-slate-200 text-sm font-bold rounded-sm outline-none focus:border-emerald-600 transition-all"
+                                className="w-full p-3 bg-[#F4F7F9] border border-[#D1DBE5] text-sm font-bold rounded-md outline-none focus:border-[#7A9FB0] transition-all text-[#2F4156]"
                                 value={selectedPriceReport}
                                 onChange={(e) => setSelectedPriceReport(e.target.value)}
                             >
@@ -178,15 +178,14 @@ const ProductReportSelection = () => {
                     <button
                         onClick={() => handleViewReport(selectedPriceReport, true)}
                         disabled={!selectedPriceReport}
-                        className={`w-full py-3 rounded-sm font-black flex justify-center items-center gap-2 transition-all ${selectedPriceReport
-                            ? 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-md active:scale-95'
-                            : 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
+                        className={`w-full py-3 rounded-md font-black flex justify-center items-center gap-2 transition-all ${selectedPriceReport
+                            ? 'bg-[#7A9FB0] text-white hover:bg-[#567C8D] shadow-md active:scale-95'
+                            : 'bg-[#F4F7F9] text-[#D1DBE5] cursor-not-allowed border border-[#D1DBE5]'
                             }`}
                     >
                         VIEW PRICE REPORT <ArrowRight size={16} strokeWidth={3} />
                     </button>
                 </div>
-
             </div>
         </div>
     );

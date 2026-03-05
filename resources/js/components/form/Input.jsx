@@ -35,7 +35,6 @@ const Input = ({
                         display: 'flex',
                         alignItems: 'center',
                         color: 'var(--text-secondary)',
-                        zIndex: 1
                     }}>
                         <Icon size={16} strokeWidth={2.5} />
                     </span>
@@ -55,7 +54,7 @@ const Input = ({
                     style={{
                         paddingLeft: Icon ? "38px" : "12px",
                         paddingRight: type === "password" ? "38px" : "12px",
-                        // Logic thik rekhe padding adjust kora hoyeche jeno iconer upore text na chore
+
                     }}
                 />
 

@@ -32,7 +32,6 @@ const LoanLedgerSelect = ({ selectedDepot }) => {
                     data = data.filter(loan => loan.depot_id === parseInt(selectedDepot));
                 }
 
-
                 const options = data.map(loan => ({
                     value: loan.id,
                     label: `${loan.lender_name} - Ref: ${loan.loan_reference_no}`,
@@ -63,31 +62,31 @@ const LoanLedgerSelect = ({ selectedDepot }) => {
                 icon: 'warning',
                 title: 'Missing Information',
                 text: 'Please select a loan and choose both start and end dates.',
-                confirmButtonColor: '#07508f',
+                confirmButtonColor: 'var(--primary)',
             });
             return;
         }
 
-        let url = `/loan-ledger/${filter.id}?start_date=${filter.startDate}&end_date=${filter.endDate}`;
+        let url = `/ledger?type=loan&id=${filter.id}?start_date=${filter.startDate}&end_date=${filter.endDate}`;
         navigate(url);
     };
 
     return (
-        <div ref={ref} className="bg-slate-50 border p-4 rounded-lg h-full shadow-sm">
+        <div ref={ref} className="ui-card p-4 rounded-lg h-full">
             <div className="flex justify-between items-center mb-4">
-                <h2 className="font-black flex items-center gap-2 text-gray-700">
-                    <Landmark size={18} className="text-blue-600" /> Loan Ledger
+                <h2 className="text-subtitle flex items-center gap-2">
+                    <Landmark size={18} className="text-[var(--primary)]" /> Loan Ledger
                 </h2>
                 <button
                     onClick={viewLedger}
-                    className="flex items-center justify-center gap-1 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-1.5 rounded-sm font-black text-sm transition-all"
+                    className="btn btn-primary"
                 >
                     View Ledger
                 </button>
             </div>
 
             <div className="relative mb-3">
-                <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">Search Loan / Lender</label>
+                <label className="text-label uppercase block mb-1">Search Loan / Lender</label>
 
                 <Select
                     options={loans}
@@ -96,32 +95,48 @@ const LoanLedgerSelect = ({ selectedDepot }) => {
                     isLoading={isFetching}
                     placeholder="Search by name or reference..."
                     isClearable
-                    className="text-sm font-medium"
+                    className="text-body"
                     theme={(theme) => ({
                         ...theme,
+                        borderRadius: 6,
                         colors: {
                             ...theme.colors,
-                            primary: '#07508f',
+                            primary: 'var(--primary)',
                         },
                     })}
+                    styles={{
+                        control: (base) => ({
+                            ...base,
+                            borderColor: 'var(--border)',
+                            fontSize: '0.85rem',
+                            boxShadow: 'none',
+                            '&:hover': {
+                                borderColor: 'var(--primary-light)'
+                            }
+                        }),
+                    }}
                 />
             </div>
 
             <div className="grid grid-cols-2 gap-4 mt-2">
-                <Input
-                    label="From Date"
-                    type="date"
-                    className="bg-white border-gray-200"
-                    value={filter.startDate}
-                    onChange={e => setFilter({ ...filter, startDate: e.target.value })}
-                />
-                <Input
-                    label="End Date"
-                    type="date"
-                    className="bg-white border-gray-200"
-                    value={filter.endDate}
-                    onChange={e => setFilter({ ...filter, endDate: e.target.value })}
-                />
+                <div>
+                    <label className="text-label block mb-1">From Date</label>
+                    <input
+                        className="form-control"
+                        type="date"
+                        value={filter.startDate}
+                        onChange={e => setFilter({ ...filter, startDate: e.target.value })}
+                    />
+                </div>
+                <div>
+                    <label className="text-label block mb-1">End Date</label>
+                    <input
+                        className="form-control"
+                        type="date"
+                        value={filter.endDate}
+                        onChange={e => setFilter({ ...filter, endDate: e.target.value })}
+                    />
+                </div>
             </div>
         </div>
     );

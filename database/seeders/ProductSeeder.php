@@ -18,37 +18,39 @@ class ProductSeeder extends Seeder
             ['name' => 'Turmeric Powder 200g', 'pcs_per_carton' => 50, 'base_price' => 2500],
         ];
 
-        $depots = DB::table('depots')->get();
 
-        foreach ($depots as $depot) {
-            $suppliers = DB::table('suppliers')->where('depot_id', $depot->id)->get();
+        $depot = DB::table('depots')->first();
 
-            foreach ($suppliers as $supplier) {
-                foreach ($bdFoodItems as $index => $item) {
+        if ($depot) {
+
+            $supplier = DB::table('suppliers')->where('depot_id', $depot->id)->first();
+
+            if ($supplier) {
+
+                for ($i = 1; $i <= 50; $i++) {
+
+
+                    $itemIndex = ($i - 1) % count($bdFoodItems);
+                    $item = $bdFoodItems[$itemIndex];
 
                     $pcsPerCarton = $item['pcs_per_carton'];
-
                     $buyPriceBig = $item['base_price'] + rand(100, 300);
                     $buyPriceSmall = $buyPriceBig / $pcsPerCarton;
 
                     $salePriceBig = $buyPriceBig + 150;
                     $salePriceSmall = $salePriceBig / $pcsPerCarton;
 
-                    // Stock set to 0
-                    $bigUnitStock = 0;
-                    $totalStockInPcs = 0;
-
-                    $productCode = 'BD-' . $depot->id . $supplier->id . ($index + 1) . strtoupper(Str::random(3));
+                    $productCode = 'BD-' . $depot->id . $supplier->id . $i . strtoupper(Str::random(3));
 
                     DB::table('products')->insert([
                         'depot_id'              => $depot->id,
                         'supplier_id'           => $supplier->id,
-                        'name'                  => "BD Food " . $item['name'],
+                        'name'                  => "BD Food " . $item['name'] . " - " . $i,
                         'code'                  => $productCode,
                         'big_unit_name'         => 'Carton',
                         'small_unit_name'       => 'Pcs',
                         'pcs_per_carton'        => $pcsPerCarton,
-                        'stock_in_pcs'          => $totalStockInPcs,
+                        'stock_in_pcs'          => 0,
                         'buy_price_big_unit'    => $buyPriceBig,
                         'buy_price_small_unit'  => round($buyPriceSmall, 2),
                         'sale_price_big_unit'   => $salePriceBig,

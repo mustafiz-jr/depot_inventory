@@ -9,7 +9,7 @@ const EmployeeList = () => {
     const navigate = useNavigate();
     const [employees, setEmployees] = useState([]);
     const [depots, setDepots] = useState([]);
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchTerm, setSearchTerm] = useState('');
     const [selectedDepot, setSelectedDepot] = useState('all');
     const [currentPage, setCurrentPage] = useState(1);
     const [loading, setLoading] = useState(true);
@@ -27,7 +27,7 @@ const EmployeeList = () => {
         try {
             const [empRes, depotRes] = await Promise.all([
                 axios.get('/api/employee-list'),
-                isSuperAdmin ? axios.get('/api/depots') : Promise.resolve({ data: [] })
+                isSuperAdmin ? axios.get('/api/depot-list') : Promise.resolve({ data: [] })
             ]);
 
             setEmployees(empRes.data || []);
@@ -69,8 +69,8 @@ const EmployeeList = () => {
     };
 
     const filteredEmployees = employees.filter(e => {
-        const matchesSearch = (e.name?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
-            (e.designation?.toLowerCase() || "").includes(searchQuery.toLowerCase());
+        const matchesSearch = (e.name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+            (e.designation?.toLowerCase() || "").includes(searchTerm.toLowerCase());
         const matchesDepot = selectedDepot === 'all' || parseInt(e.depot_id) === parseInt(selectedDepot);
         return matchesSearch && matchesDepot;
     });
@@ -92,8 +92,10 @@ const EmployeeList = () => {
             width: "25%",
             render: (emp) => (
                 <div className="flex flex-col">
-                    <span className="text-body font-semibold">{emp.name}</span>
-                    <span className="text-small opacity-70">{emp.phone}</span>
+                    <span className="font-semibold">{emp.name}</span>
+                    <div>
+                        <span className="text-small opacity-70">{emp.phone}</span> | <span className='text-small opacity-70'>{emp.email}</span>
+                    </div>
                 </div>
             )
         },
@@ -135,11 +137,11 @@ const EmployeeList = () => {
     ];
 
     return (
-        <div className="bg-[var(--bg-main)] min-h-screen p-6">
+        <div className="bg-[var(--bg-main)] p-6">
             <div className=" mx-auto space-y-6">
 
                 {/* PAGE HEADER */}
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
                     <div>
                         <h2 className="text-title flex items-center gap-2">
                             <Users size={28} className="text-[var(--primary)]" /> Employee Registry
@@ -155,27 +157,29 @@ const EmployeeList = () => {
                 </div>
 
                 {/* FILTERS CARD */}
-                <div className="flex flex-col md:flex-row gap-4 py-4">
-                    <div className="relative flex-1">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" size={18} />
+                <div className="flex flex-col md:flex-row gap-4 mb-6">
+                    <div className="flex-1 flex items-center gap-3 px-4 border border-[var(--border)] rounded-lg bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)] transition-all">
+                        <Search className="text-secondary" size={18} />
                         <input
                             type="text"
-                            placeholder="Search by name or designation..."
-                            value={searchQuery}
-                            onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-                            className="form-control pl-10"
+                            placeholder="Search by name, Designation..."
+                            className="w-full py-2.5 outline-none text-body bg-transparent"
+                            value={searchTerm}
+                            onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                         />
                     </div>
-                    {isSuperAdmin && (
-                        <div className="md:w-64">
+
+                    {userRole === 'super-admin' && (
+                        <div className="w-full md:w-72 flex items-center gap-3 px-4 border border-[var(--border)] rounded-lg bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)]">
+                            <Building2 className="text-primary shrink-0" size={18} />
                             <select
+                                className="w-full py-2.5 outline-none text-body bg-transparent font-semibold cursor-pointer"
                                 value={selectedDepot}
                                 onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
-                                className="form-control font-semibold"
                             >
-                                <option value="all">All Depots</option>
+                                <option value="all">ALL DEPOTS</option>
                                 {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id}>{depot.name.toUpperCase()}</option>
+                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.toUpperCase()}</option>
                                 ))}
                             </select>
                         </div>

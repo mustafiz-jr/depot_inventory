@@ -30,7 +30,7 @@ const LedgerSelect = () => {
 
     useEffect(() => {
         if (userRole === 'super-admin') {
-            axios.get('/api/depots')
+            axios.get('/api/depot-list')
                 .then(res => setDepots(res.data))
                 .catch(err => {
                     console.error("Error fetching depots:", err);
@@ -38,7 +38,7 @@ const LedgerSelect = () => {
                         icon: 'error',
                         title: 'Oops...',
                         text: 'Failed to load depots. Please try again later.',
-                        confirmButtonColor: '#3085d6',
+                        confirmButtonColor: 'var(--primary)',
                     });
                 });
         } else {
@@ -65,11 +65,11 @@ const LedgerSelect = () => {
             setCustomers(res.data);
         } catch (err) {
             console.error("Error fetching customers:", err);
-            // SweetAlert Error
             Swal.fire({
                 icon: 'error',
                 title: 'Connection Error',
                 text: 'Could not fetch customer data.',
+                confirmButtonColor: 'var(--primary)',
             });
         }
     };
@@ -90,7 +90,7 @@ const LedgerSelect = () => {
                 icon: 'warning',
                 title: 'Required Fields',
                 text: 'Please select a customer and both start/end dates before proceeding.',
-                confirmButtonColor: '#07508f',
+                confirmButtonColor: 'var(--primary)',
             });
             return;
         }
@@ -103,17 +103,17 @@ const LedgerSelect = () => {
     };
 
     return (
-        <div className="p-4">
-            <div className="flex justify-between items-center mb-3 p-2">
-                <h1 className="font-black text-xl text-gray-800">Ledger Reports</h1>
+        <div className="p-4 bg-[var(--bg-main)] min-h-screen">
+            <div className="flex justify-between items-center mb-6 p-2 border-b border-[var(--border)]">
+                <h1 className="text-title">Ledger Reports</h1>
 
                 {userRole === 'super-admin' && (
-                    <div className="flex flex-col">
-                        <label className="text-xs font-bold text-gray-500 mb-1">Select Depot *</label>
+                    <div className="flex flex-col min-w-[200px]">
+                        <label className="form-label">Select Depot *</label>
                         <select
                             value={selectedDepot}
                             onChange={e => setSelectedDepot(e.target.value)}
-                            className="border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
+                            className="form-control"
                         >
                             <option value="">-- Choose Depot --</option>
                             {depots.map(d => (
@@ -123,17 +123,18 @@ const LedgerSelect = () => {
                     </div>
                 )}
             </div>
-            <div className='grid grid-cols-1 md:grid-cols-2 gap-5'>
-                <div>
+
+            <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
+                <div className="">
                     <CustomerLedgerSelect selectedDepot={selectedDepot} />
                 </div>
-                <div>
+                <div className="">
                     <SupplierLedgerSelect selectedDepot={selectedDepot} />
                 </div>
-                <div>
+                <div className="">
                     <EmployeeLedgerSelect selectedDepot={selectedDepot} />
                 </div>
-                <div>
+                <div className="">
                     <LoanLedgerSelect selectedDepot={selectedDepot} />
                 </div>
             </div>

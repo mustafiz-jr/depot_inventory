@@ -28,7 +28,10 @@ class Purchase extends Model
     {
         return $this->hasMany(PurchaseItem::class);
     }
-
+    public function supplier_ledgers(): HasMany
+    {
+        return $this->hasMany(SupplierLedger::class, 'supplier_id', 'supplier_id');
+    }
     public function returns(): HasMany
     {
         return $this->hasMany(PurchaseReturn::class);

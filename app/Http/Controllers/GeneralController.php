@@ -12,14 +12,14 @@ use Illuminate\Support\Str;
 
 class GeneralController extends Controller
 {
-    public function getDepots()
+    public function depotList()
     {
         return response()->json(Depot::with('user:id,depot_id,email,status')->orderBy('id', 'desc')->get());
     }
 
-
-    public function depot_store(Request $request)
+    public function depotStore(Request $request)
     {
+
         $generatedUsername = Str::lower(str_replace(' ', '_', $request->name));
 
         $request->merge(['username' => $generatedUsername]);
@@ -56,12 +56,12 @@ class GeneralController extends Controller
         });
     }
 
-    public function depot_show($id)
+    public function depotShow($id)
     {
         return response()->json(Depot::with('user')->findOrFail($id));
     }
 
-    public function depot_update(Request $request, $id)
+    public function depotUpdate(Request $request, $id)
     {
         $depot = Depot::findOrFail($id);
         $user = User::where('depot_id', $id)->first();
@@ -91,7 +91,7 @@ class GeneralController extends Controller
         return response()->json(['message' => 'Updated successfully']);
     }
 
-    public function depot_destroy($id)
+    public function depotDestroy($id)
     {
         try {
             $depot = Depot::findOrFail($id);

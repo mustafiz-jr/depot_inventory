@@ -4,6 +4,7 @@ import { ArrowLeft, Trash2, PlusCircle, Save, ShoppingCart } from 'lucide-react'
 import axios from "axios";
 import Swal from 'sweetalert2';
 import Select from 'react-select';
+import Table from '../table/Table';
 
 const PurchaseCreate = () => {
     const location = useLocation();
@@ -17,7 +18,7 @@ const PurchaseCreate = () => {
     const [items, setItems] = useState([]);
     const [users, setUsers] = useState([]);
     const [formData, setFormData] = useState({
-        date: new Date().toISOString().split('T')[0],
+        date: new Date().toISOString().split('T'),
         invoice_no: "",
         discount_percent: 0,
         discount_amount: 0,
@@ -110,7 +111,6 @@ const PurchaseCreate = () => {
         setItems(newItems);
     };
 
-
     const subtotal = items.reduce(
         (acc, item) =>
             acc + ((parseFloat(item.carton_price) - parseFloat(item.carton_discount)) * parseFloat(item.carton_qty)),
@@ -127,19 +127,15 @@ const PurchaseCreate = () => {
         }));
     }, [formData.discount_percent, subtotal]);
 
-
     const prevBalance = parseFloat(supplierData?.current_balance ?? 0);
-
-
     const balanceColor = prevBalance < 0 ? "text-red-600" : "text-green-600";
-
-
-
     const discountAmount = parseFloat(formData.discount_amount) || 0;
-
-
     const afterDiscount = subtotal - discountAmount;
 
+    const downloadInvoicePDF = (invoiceNo) => {
+        const pdfUrl = `${axios.defaults.baseURL || window.location.origin}/api/purchase-invoice-pdf/${invoiceNo}`;
+        window.open(pdfUrl, '_blank');
+    };
 
     const handleSave = async () => {
         if (items.length === 0) {
@@ -151,8 +147,8 @@ const PurchaseCreate = () => {
             text: "Are you sure you want to confirm this purchase?",
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
+            confirmButtonColor: '#567C8D',
+            cancelButtonColor: '#EF4444',
             confirmButtonText: 'Yes, Confirm',
             cancelButtonText: 'Cancel'
         });
@@ -184,11 +180,26 @@ const PurchaseCreate = () => {
 
         try {
             await axios.get('/sanctum/csrf-cookie');
-            await axios.post('/api/purchase-store', purchasePayload);
+            const response = await axios.post('/api/purchase-store', purchasePayload);
 
-            Swal.fire('Success', 'Purchase confirmed successfully!', 'success');
-            navigate('/purchase-supplier-select');
+            if (response.data.status === 'success') {
+                const invoiceNo = response.data.invoice_no;
 
+
+                Swal.fire({
+                    title: 'Success!',
+                    text: 'Purchase confirmed successfully.',
+                    icon: 'success',
+                    confirmButtonColor: '#567C8D',
+                    confirmButtonText: 'OK'
+                }).then(() => {
+
+                    downloadInvoicePDF(invoiceNo);
+
+
+                    navigate(`/purchase-invoice-view/${invoiceNo}`);
+                });
+            }
         } catch (error) {
             Swal.fire('Error', error.response?.data?.message || 'Failed to save.', 'error');
         } finally {
@@ -196,15 +207,14 @@ const PurchaseCreate = () => {
         }
     };
 
-
     const handleCancel = () => {
         Swal.fire({
             title: 'Are you sure?',
             text: "This will clear all items and reset the form!",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
+            confirmButtonColor: '#567C8D',
+            cancelButtonColor: '#EF4444',
             confirmButtonText: 'Yes, cancel it!'
         }).then((result) => {
             if (result.isConfirmed) {
@@ -213,7 +223,7 @@ const PurchaseCreate = () => {
                 setProducts([]);
                 setSelectedProduct(null);
                 setFormData({
-                    date: new Date().toISOString().split('T')[0],
+                    date: new Date().toISOString().split('T'),
                     invoice_no: "",
                     discount_percent: 0,
                     discount_amount: 0,
@@ -222,22 +232,107 @@ const PurchaseCreate = () => {
                     approved_by: "",
                     note: ""
                 });
-
                 navigate(-1);
             }
         });
     };
 
-    if (!supplierId) return <div className="p-10 text-center text-[#07508f] font-bold">Please select a supplier first.</div>;
+    const columns = [
+        { header: "SL", key: "sl", align: "text-center", width: "50px" },
+        { header: "Product", key: "name", align: "text-left font-bold" },
+        {
+            header: "Ctn Qty",
+            render: (row, index) => (
+                <input
+                    type="text"
+                    className="w-full border-b text-center font-bold outline-none focus:border-b-[#567C8D] py-1 bg-transparent"
+                    value={row.carton_qty}
+                    onChange={e => updateItem(index, 'carton_qty', e.target.value)}
+                />
+            )
+        },
+        {
+            header: "Pcs Qty",
+            render: (row, index) => (
+                <input
+                    type="text"
+                    className="w-full border-b text-center font-bold outline-none focus:border-b-[#567C8D] py-1 bg-transparent"
+                    value={row.piece_qty}
+                    onChange={e => updateItem(index, 'piece_qty', e.target.value)}
+                />
+            )
+        },
+        {
+            header: "Bonus(Pcs)",
+            render: (row, index) => (
+                <input
+                    type="text"
+                    className="w-full border-b text-center font-bold outline-none focus:border-b-[#567C8D] py-1 bg-transparent"
+                    value={row.bonus_piece}
+                    onChange={e => updateItem(index, 'bonus_piece', e.target.value)}
+                />
+            )
+        },
+        {
+            header: "Ctn/Price",
+            render: (row, index) => (
+                <input
+                    type="text"
+                    className="w-full border-b text-center font-bold outline-none focus:border-b-[#567C8D] py-1 bg-transparent"
+                    value={row.carton_price}
+                    onChange={e => updateItem(index, 'carton_price', e.target.value)}
+                />
+            )
+        },
+        {
+            header: "Pcs/Price",
+            render: (row, index) => (
+                <input
+                    type="text"
+                    className="w-full border-b text-center font-bold outline-none focus:border-b-[#567C8D] py-1 bg-transparent"
+                    value={row.piece_price.toFixed(2)}
+                    onChange={e => updateItem(index, 'piece_price', e.target.value)}
+                />
+            )
+        },
+        {
+            header: "Ctn Disc",
+            render: (row, index) => (
+                <input
+                    type="text"
+                    className="w-full border-b text-center font-bold outline-none focus:border-b-[#567C8D] py-1 bg-transparent"
+                    value={row.carton_discount}
+                    onChange={e => updateItem(index, 'carton_discount', e.target.value)}
+                />
+            )
+        },
+        {
+            header: "Total",
+            align: "text-right font-black",
+            render: (row) => `${((row.carton_price - row.carton_discount) * row.carton_qty).toFixed(2)}/-`
+        },
+        {
+            header: "X",
+            align: "text-center",
+            render: (_, index) => (
+                <Trash2
+                    size={16}
+                    className="mx-auto text-[#EF4444] cursor-pointer"
+                    onClick={() => setItems(items.filter((_, i) => i !== index))}
+                />
+            )
+        }
+    ];
 
+    if (!supplierId) return <div className="p-10 text-center text-[#567C8D] font-bold">Please select a supplier first.</div>;
 
     return (
-        <div className="min-h-screen text-black">
-            <div className="p-4 flex justify-between items-center border-b border-black/10">
-                <button onClick={handleCancel} className="text-sm text-[#07508f] flex items-center gap-1 hover:underline">
+        <div className="text-[#2F4156] bg-[#F4F7F9]">
+            <div className="p-4 flex justify-between items-center border-b border-[#D1DBE5] bg-white">
+                <button onClick={handleCancel} className="text-sm text-[#567C8D] flex items-center gap-1 hover:text-[#2F4156] font-semibold">
                     <ArrowLeft size={20} />Cancel Purchase
                 </button>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 text-[#2F4156]">
                     <ShoppingCart size={20} />
                     <h1 className="text-sm font-bold tracking-widest uppercase">Purchase Order Management</h1>
                 </div>
@@ -245,125 +340,101 @@ const PurchaseCreate = () => {
 
             <div className="p-3 mx-auto">
                 {/* Supplier Info */}
-                <div className="p-2 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-                    <div className="flex flex-col border-l-2 border-[#07508f] pl-3">
-                        <span className="text-[10px] uppercase font-bold text-slate-400">Supplier</span>
-                        <p className="text-sm font-bold text-black">{supplierData?.company_name || 'N/A'}</p>
+                <div className="p-4 mb-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 bg-white rounded-lg border border-[#D1DBE5]">
+                    <div className="flex flex-col border-l-2 border-[#567C8D] pl-3">
+                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">Supplier</span>
+                        <p className="text-sm font-bold text-[#2F4156]">{supplierData?.company_name || 'N/A'}</p>
                     </div>
-                    <div className="flex flex-col border-l-2 border-slate-200 pl-3">
-                        <span className="text-[10px] uppercase font-bold text-slate-400">Phone</span>
-                        <p className="text-sm font-bold text-black">{supplierData?.phone || 'N/A'}</p>
+                    <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
+                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">Phone</span>
+                        <p className="text-sm font-bold text-[#2F4156]">{supplierData?.phone || 'N/A'}</p>
                     </div>
-                    <div className="flex flex-col border-l-2 border-slate-200 pl-3">
-                        <span className="text-[10px] uppercase font-bold text-slate-400">Address</span>
-                        <p className="text-sm font-medium text-slate-600 truncate">{supplierData?.address || 'N/A'}</p>
+                    <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
+                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">Address</span>
+                        <p className="text-sm font-medium text-[#567C8D] truncate">{supplierData?.address || 'N/A'}</p>
                     </div>
-                    <div className="flex flex-col border-l-2 border-slate-200 pl-3">
-                        <span className="text-[10px] uppercase font-bold text-slate-400">Ledger Balance</span>
+                    <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
+                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">Ledger Balance</span>
                         <p className={`text-sm font-bold ${balanceColor}`}>
                             BDT {prevBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                         </p>
                     </div>
-                    <div className="flex flex-col border-l-2 border-slate-200 pl-3">
-                        <span className="text-[10px] uppercase font-bold text-slate-400">Invoice No</span>
-                        <p className="text-sm font-bold text-[#07508f]">{formData.invoice_no}</p>
+                    <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
+                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">Invoice No</span>
+                        <p className="text-sm font-bold text-[#567C8D]">{formData.invoice_no}</p>
                     </div>
                 </div>
 
                 {/* Product Search */}
-                <div className="flex flex-col md:flex-row gap-3 mb-2">
+                <div className="flex flex-col md:flex-row gap-2 mb-3">
                     <div className="flex-1">
-                        <Select options={products} value={selectedProduct} onChange={setSelectedProduct} placeholder="Search Product..." className="border-0 text-sm" isClearable />
+                        <Select options={products} value={selectedProduct} onChange={setSelectedProduct} placeholder="Search Product..." className="text-sm" isClearable />
                     </div>
-                    <button onClick={addItem} disabled={!selectedProduct} className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2 rounded-md font-black text-sm transition-all shadow-sm disabled:bg-slate-400">
+                    <button onClick={addItem} disabled={!selectedProduct} className="flex items-center justify-center gap-2 btn btn-primary">
                         <PlusCircle size={14} /> Add to Cart
                     </button>
                 </div>
 
-                {/* Table */}
-                <div className="border-x border-b border-slate-200 overflow-hidden mb-6 rounded">
-                    <table className="w-full text-left">
-                        <thead>
-                            <tr className="bg-slate-100 border-b border-slate-300 text-xs text-slate-600 font-bold">
-                                <th className="p-3 text-center">SL</th>
-                                <th className="p-3">Product</th>
-                                <th className="p-3 text-center">Ctn Qty</th>
-                                <th className="p-3 text-center">Pcs Qty</th>
-                                <th className="p-3 text-center">Bonus(Pcs)</th>
-                                <th className="p-3 text-center">Ctn/Price</th>
-                                <th className="p-3 text-center">Pcs/Price</th>
-                                <th className="p-3 text-center">Ctn Disc</th>
-                                <th className="p-3 text-right">Total</th>
-                                <th className="p-3 text-center">X</th>
-                            </tr>
-                        </thead>
-                        <tbody className="text-xs">
-                            {items.map((item, index) => (
-                                <tr key={index} className="border-b border-slate-300 hover:bg-slate-50">
-                                    <td className="p-3 text-center">{index + 1}</td>
-                                    <td className="p-3 font-bold w-[20%]">{item.name}</td>
-                                    <td className="p-3"><input type="text" className="w-full border-b text-center font-bold outline-none focus:border-b-slate-500 py-1" value={item.carton_qty} onChange={e => updateItem(index, 'carton_qty', e.target.value)} /></td>
-                                    <td className="p-3"><input type="text" className="w-full border-b text-center font-bold outline-none focus:border-b-slate-500 py-1" value={item.piece_qty} onChange={e => updateItem(index, 'piece_qty', e.target.value)} /></td>
-                                    <td className="p-3"><input type="text" className="w-full border-b text-center font-bold outline-none focus:border-b-slate-500 py-1" value={item.bonus_piece} onChange={e => updateItem(index, 'bonus_piece', e.target.value)} /></td>
-                                    <td className="p-3"><input type="text" className="w-full border-b text-center font-bold outline-none focus:border-b-slate-500 py-1" value={item.carton_price} onChange={e => updateItem(index, 'carton_price', e.target.value)} /></td>
-                                    <td className="p-3"><input type="text" className="w-full border-b text-center font-bold outline-none focus:border-b-slate-500 py-1" value={item.piece_price.toFixed(2)} onChange={e => updateItem(index, 'piece_price', e.target.value)} /></td>
-                                    <td className="p-3"><input type="text" className="w-full border-b text-center font-bold outline-none focus:border-b-slate-500 py-1" value={item.carton_discount} onChange={e => updateItem(index, 'carton_discount', e.target.value)} /></td>
-                                    <td className="p-3 text-right font-black">{((item.carton_price - item.carton_discount) * item.carton_qty).toFixed(2)}/-</td>
-                                    <td className="p-3 text-center text-red-500 cursor-pointer" onClick={() => setItems(items.filter((_, i) => i !== index))}><Trash2 size={16} className="mx-auto" /></td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                {/* Table Section */}
+                <div className="mb-3 rounded-lg overflow-hidden border border-[#D1DBE5]">
+                    <Table
+                        columns={columns}
+                        data={items}
+                        loading={loading}
+                        totalItems={items.length}
+                        itemsPerPage={100}
+                    />
                 </div>
 
                 {/* Footer Calculations */}
-                <div className="flex flex-col md:flex-row justify-between gap-3 mt-4">
-                    <div className="w-full md:w-1/2 space-y-2 p-3 bg-white border border-slate-300 rounded-sm">
+                <div className="flex flex-col md:flex-row justify-between gap-4 mt-2">
+                    <div className="w-full md:w-1/2 space-y-3 p-4 bg-white border border-[#D1DBE5] rounded-lg">
                         <div className="flex flex-col gap-1">
-                            <label className="text-[10px] font-bold uppercase text-slate-500">Purchase Date</label>
-                            <input type="date" className="p-1 border border-slate-300 rounded text-sm outline-none focus:border-[#07508f]" value={formData.date} onChange={(e) => setFormData({ ...formData, date: e.target.value })} />
+                            <label className="text-[10px] font-bold uppercase text-[#567C8D]">Purchase Date</label>
+                            <input type="date" required className="p-2 border border-[#D1DBE5] rounded text-sm outline-none focus:border-[#567C8D]" value={formData.date} onChange={(e) => setFormData({ ...formData, date: e.target.value })} />
                         </div>
 
                         <div className="flex flex-col gap-1">
-                            <label className="text-[10px] font-bold uppercase text-slate-500">Approved By</label>
+                            <label className="text-[10px] font-bold uppercase text-[#567C8D]">Approved By</label>
                             <Select options={users} value={users.find(u => u.value === formData.approved_by)} onChange={(opt) => setFormData({ ...formData, approved_by: opt.value })} placeholder="Select User" className="text-sm" />
                         </div>
 
-                        <div className="flex justify-between items-center text-sm border-b border-slate-200 pb-2">
-                            <span className="text-slate-600 font-medium">Previous Balance:</span>
+                        <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] pb-2">
+                            <span className="text-[#567C8D] font-medium">Previous Balance:</span>
                             <span className={`font-bold ${balanceColor}`}>
                                 {prevBalance.toFixed(2)}
                             </span>
                         </div>
 
-                        <div className="flex justify-between items-center text-sm border-b border-slate-200 pb-2">
-                            <span className="text-slate-600 font-semibold">Current Invoice:</span>
-                            <span className="font-bold">{subtotal.toFixed(2)}</span>
+                        <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] pb-2">
+                            <span className="text-[#567C8D] font-semibold">Current Invoice:</span>
+                            <span className="font-bold text-[#2F4156]">{subtotal.toFixed(2)}</span>
                         </div>
 
-                        <div className="space-y-3 py-2 border-b border-slate-200">
+                        <div className="grid grid-cols-2 gap-3 py-2 border-b border-[#D1DBE5]">
                             <div className="flex flex-col gap-1">
-                                <label className="text-[10px] font-bold text-slate-400 uppercase">Discount %</label>
-                                <input type="text" className="p-1 border border-slate-200 rounded outline-none font-bold text-sm bg-slate-50" value={formData.discount_percent} onChange={(e) => setFormData({ ...formData, discount_percent: e.target.value })} />
+                                <label className="text-[10px] font-bold text-[#567C8D] uppercase">Discount %</label>
+                                <input type="text" className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-sm bg-[#F4F7F9]" value={formData.discount_percent} onChange={(e) => setFormData({ ...formData, discount_percent: e.target.value })} />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-[10px] font-bold text-slate-400 uppercase">Discount Amount</label>
-                                <input type="text" className="p-1 border border-slate-200 rounded outline-none font-bold text-sm bg-slate-50" value={formData.discount_amount} onChange={(e) => setFormData({ ...formData, discount_amount: e.target.value })} />
+                                <label className="text-[10px] font-bold text-[#567C8D] uppercase">Discount Amount</label>
+                                <input type="text" className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-sm bg-[#F4F7F9]" value={formData.discount_amount} onChange={(e) => setFormData({ ...formData, discount_amount: e.target.value })} />
                             </div>
                         </div>
 
-                        <div className="flex justify-between items-center py-1">
-                            <span className="text-sm font-bold uppercase">Payable Amount:</span>
-                            <span className="text-md font-black">{afterDiscount.toFixed(2)}/-</span>
+                        <div className="flex justify-between items-center py-2">
+                            <span className="text-sm font-bold uppercase text-[#2F4156]">Payable Amount:</span>
+                            <span className="text-lg font-black text-[#2F4156]">{afterDiscount.toFixed(2)}/-</span>
                         </div>
 
-                        <button onClick={handleSave} disabled={loading} className=" flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm transition-all shadow-sm">
+                        <button onClick={handleSave} disabled={loading} className="w-full btn btn-primary flex items-center justify-center gap-2 py-3">
                             <Save size={18} /> {loading ? "Saving..." : "Confirm Purchase"}
                         </button>
                     </div>
-                    <div className="w-full">
-                        <label className="text-sm font-bold text-slate-500">Note / Remarks</label>
-                        <textarea rows="8" className="w-full p-3 border text-sm outline-none" placeholder="Enter details..." value={formData.note} onChange={(e) => setFormData({ ...formData, note: e.target.value })}></textarea>
+
+                    <div className="w-full md:w-1/2">
+                        <label className="text-sm font-bold text-[#567C8D] mb-2 block">Note / Remarks</label>
+                        <textarea rows="10" className="w-full p-4 border border-[#D1DBE5] rounded-lg text-sm outline-none focus:border-[#567C8D] bg-white" placeholder="Enter details..." value={formData.note} onChange={(e) => setFormData({ ...formData, note: e.target.value })}></textarea>
                     </div>
                 </div>
             </div>

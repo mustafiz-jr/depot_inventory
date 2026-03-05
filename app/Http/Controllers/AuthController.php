@@ -15,15 +15,12 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
-        $credentials['status'] = 1;
+        if (Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'status' => 1], $request->remember)) {
 
-        if (Auth::attempt($credentials, $request->remember)) {
             $request->session()->regenerate();
-
             $user = Auth::user()->load('role', 'depot');
 
             $allowedRoles = ['super-admin', 'admin', 'manager'];
-
             $userRole = $user->role->slug ?? $user->role->name ?? '';
 
             $redirectUrl = in_array($userRole, $allowedRoles) ? '/dashboard' : '/login';
@@ -36,9 +33,30 @@ class AuthController extends Controller
         }
 
         throw ValidationException::withMessages([
-            'email' => ['The provided credentials do not match our records or the account is inactive.'],
+            'email' => ['The provided credentials do not match or your account is inactive.'],
         ]);
     }
+
+
+    public function checkStatus(Request $request)
+    {
+        $user = $request->user();
+
+
+        if (!$user || $user->status != 1) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return response()->json([
+                'active' => false,
+                'message' => 'Account deactivated'
+            ], 401);
+        }
+
+        return response()->json(['active' => true]);
+    }
+
 
     public function logout(Request $request)
     {

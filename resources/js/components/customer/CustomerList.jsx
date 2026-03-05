@@ -24,7 +24,7 @@ const CustomerList = () => {
         try {
             const [customerRes, depotRes] = await Promise.all([
                 axios.get('/api/customer-list'),
-                axios.get('/api/depots')
+                axios.get('/api/depot-list')
             ]);
             setCustomers(customerRes.data || []);
             setDepots(depotRes.data || []);
@@ -59,7 +59,7 @@ const CustomerList = () => {
                         <Building2 size={16} />
                     </div>
                     <div>
-                        <div className="text-subtitle leading-none mb-1 uppercase tracking-tight">
+                        <div className=" mb-1 uppercase tracking-tight">
                             {row.organization_name}
                         </div>
                         <div className="text-small font-medium">
@@ -136,9 +136,9 @@ const CustomerList = () => {
     );
 
     return (
-        <div className="space-y-4 flex flex-col h-full animate-in fade-in duration-500">
+        <div className="space-y-4 flex flex-col animate-in fade-in duration-500">
             {/* Header Area */}
-            <div className="page-header p-6 rounded-xl">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
                 <div>
                     <h2 className="text-title">Customer Registry</h2>
                     <p className="text-small font-bold text-secondary mt-1">
@@ -147,7 +147,7 @@ const CustomerList = () => {
                 </div>
                 <button
                     onClick={() => navigate('/customer-create')}
-                    className="btn btn-primary flex items-center gap-2 shadow-md hover:scale-105 transition-transform"
+                    className="btn btn-primary flex justify-center gap-2"
                 >
                     <Plus size={18} strokeWidth={3} /> REGISTER NEW CUSTOMER
                 </button>

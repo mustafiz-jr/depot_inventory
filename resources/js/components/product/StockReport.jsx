@@ -141,18 +141,18 @@ const StockReport = () => {
     const handlePrint = () => window.print();
 
     return (
-        <div className="min-h-screen print:bg-white print-container">
+        <div className="print:bg-white print-container">
             {/* Control Bar */}
             <div className="mx-auto flex justify-between items-center p-4 print:hidden">
                 <button
                     onClick={() => navigate(-1)}
-                    className="text-sm text-[#07508f] flex items-center gap-1 hover:underline font-bold"
+                    className="text-sm text-[#567C8D] flex items-center gap-1 hover:underline font-bold"
                 >
                     <ChevronLeft size={16} /> BACK
                 </button>
                 <button
                     onClick={handlePrint}
-                    className="flex items-center gap-2 bg-[#07508f] text-white px-4 py-2 rounded-sm text-xs font-bold shadow-md"
+                    className="flex items-center gap-2 btn btn-primary px-4 py-2 rounded-sm text-xs font-bold shadow-md"
                 >
                     <Printer size={16} /> PRINT REPORT
                 </button>
@@ -165,7 +165,7 @@ const StockReport = () => {
 
                 <div className="text-center mb-8">
                     <h1 className='text-2xl mb-2'>{localStorage.getItem('depot_name')}</h1>
-                    <h1 className="text-[#07508f] text-xl font-black border-b-4 border-[#07508f] inline-block pb-1 ">
+                    <h1 className="text-[#567C8D] text-xl font-black border-b-4 border-[#567C8D] inline-block pb-1 ">
                         {headerInfo.depot?.name || 'PRICE REPORT'}
                     </h1>
                     <p className="text-[14px] font-bold mt-2 tracking-[0.3em] text-slate-600">
@@ -186,7 +186,7 @@ const StockReport = () => {
                         <p className="text-xs font-medium">{new Date().toLocaleString()}</p>
                     </div>
                 </div>
-                <div className="border border-slate-300 rounded-sm print:overflow-visible">
+                <div className="print:overflow-visible">
                     <Table
                         columns={getColumns()}
                         data={reportData}

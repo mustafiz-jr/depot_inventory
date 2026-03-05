@@ -28,7 +28,7 @@ const EmployeeForm = ({ initialData }) => {
 
     useEffect(() => {
         if (userRole === 'super-admin') {
-            axios.get('/api/depots')
+            axios.get('/api/depot-list')
                 .then(res => setDepots(res.data))
                 .catch(err => console.error("Depot fetch error:", err));
         }
@@ -111,8 +111,8 @@ const EmployeeForm = ({ initialData }) => {
     };
 
     return (
-        <div className="bg-[var(--bg-main)] min-h-screen p-6">
-            <div className="mx-auto space-y-6">
+        <div className="bg-[var(--bg-main)] p-6">
+            <div className="mx-auto space-y-2">
 
                 {/* BREADCRUMB / BACK */}
                 <div className="flex justify-between items-center">
@@ -133,8 +133,8 @@ const EmployeeForm = ({ initialData }) => {
                         <p className="text-small">Please ensure all mandatory fields (*) are accurately filled.</p>
                     </div>
 
-                    <form onSubmit={handleDirectSubmit} className="space-y-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <form onSubmit={handleDirectSubmit} className="space-y-2">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 
                             {/* Depot Selection (Super Admin Only) */}
                             {userRole === 'super-admin' && (
@@ -205,16 +205,17 @@ const EmployeeForm = ({ initialData }) => {
                             <button
                                 type="button"
                                 onClick={() => navigate('/employee-list')}
-                                className="btn btn-edit flex-1 flex items-center justify-center gap-2 py-3"
+                                className="btn btn-delete border-red-500 border"
+
                             >
-                                <XCircle size={18} /> CANCEL
+                                Discard
                             </button>
                             <button
                                 type="submit"
                                 disabled={loading}
                                 className={`btn btn-primary flex-1 flex items-center justify-center gap-2 py-3 shadow-md ${loading ? 'opacity-50' : ''}`}
                             >
-                                <Save size={18} /> {loading ? 'PROCESSING...' : (id ? 'UPDATE RECORD' : 'CONFIRM ONBOARDING')}
+                                <Save size={18} /> {loading ? 'PROCESSING...' : (id ? 'Update Employee Record' : 'Save Employee')}
                             </button>
                         </div>
                     </form>

@@ -5,6 +5,7 @@ import { Lock, Mail, LogIn, ShieldCheck } from "lucide-react";
 import axios from "axios";
 import Swal from "sweetalert2";
 import Input from "./components/form/Input";
+import '../css/app.css';
 
 axios.defaults.withCredentials = true;
 axios.defaults.baseURL = "http://depot_inventory.test";
@@ -21,8 +22,8 @@ const Login = () => {
         try {
             await axios.get('/sanctum/csrf-cookie');
             const response = await axios.post('/api/login', {
-                email: email,
-                password: password
+                email,
+                password
             });
 
             if (response.data.status === 'success') {
@@ -30,12 +31,12 @@ const Login = () => {
                 const roleNameRaw = user.role?.name || "";
                 const formattedRole = roleNameRaw.toLowerCase().replace(/\s+/g, '-');
 
-                // Set Local Storage
                 localStorage.setItem('user_name', user.name);
                 localStorage.setItem('user_email', user.email);
                 localStorage.setItem('user_role', formattedRole);
                 localStorage.setItem('role_name', roleNameRaw);
                 localStorage.setItem('role_id', user.role_id);
+
                 if (user.depot) {
                     localStorage.setItem('depot_id', user.depot.id);
                     localStorage.setItem('depot_name', user.depot.name);
@@ -48,8 +49,11 @@ const Login = () => {
                     text: `Welcome back, ${user.name}!`,
                     timer: 1500,
                     showConfirmButton: false,
-                    background: '#fff',
-                    iconColor: '#07508f'
+                    customClass: {
+                        popup: 'swal-card',
+                        title: 'swal-title',
+                        confirmButton: 'swal-confirm'
+                    }
                 }).then(() => {
                     window.location.href = response.data.redirect;
                 });
@@ -59,8 +63,11 @@ const Login = () => {
                 icon: 'error',
                 title: 'Login Failed',
                 text: error.response?.data?.message || "Invalid credentials or account inactive.",
-                confirmButtonColor: '#07508f',
-                background: '#fff'
+                customClass: {
+                    popup: 'swal-card',
+                    title: 'swal-title',
+                    confirmButton: 'swal-confirm'
+                }
             });
         } finally {
             setLoading(false);
@@ -68,28 +75,33 @@ const Login = () => {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F9FAFB] p-2 md:p-4">
-            {/* Main Container: No Shadow, Flat Border */}
-            <div className="w-full max-w-[450px] md:max-w-[500px] bg-white rounded-sm border border-gray-200 overflow-hidden shadow-none">
+        <div className="flex items-center justify-center p-2 md:p-4"
+            style={{ background: "var(--bg-main)" }}>
 
-                {/* Header Section */}
-                <div className="bg-[#07508f] p-6 md:p-8 text-white text-center relative overflow-hidden">
+            <div className="w-full max-w-[450px] md:max-w-[500px] ui-card">
+
+                {/* Header */}
+                <div className="p-6 md:p-8 text-center relative overflow-hidden"
+                    style={{ background: "var(--primary)", color: "var(--text-light)" }}>
+
                     <div className="relative z-10">
-                        <h2 className="text-2xl md:text-3xl font-black  tracking-tighter">Admin Portal</h2>
-                        <p className="text-[10px] md:text-xs opacity-80 tracking-[0.2em] mt-1 font-light ">
+                        <h2 className="text-title" style={{ color: "var(--text-light)" }}>
+                            Admin Portal
+                        </h2>
+                        <p className="text-small" style={{ color: "var(--accent)" }}>
                             Secure Protocol Authorization
                         </p>
                     </div>
+
                     <div className="absolute -bottom-4 -right-4 opacity-10">
                         <ShieldCheck size={120} strokeWidth={1} />
                     </div>
                 </div>
 
-                {/* Form Section */}
+                {/* Form */}
                 <div className="p-3 md:p-6">
                     <form className="space-y-2" onSubmit={handleLogin}>
 
-                        {/* Email Field Using Reusable Input */}
                         <Input
                             label="Email Address"
                             type="email"
@@ -100,7 +112,6 @@ const Login = () => {
                             icon={Mail}
                         />
 
-                        {/* Password Field Using Reusable Input (Toggle logic built-in) */}
                         <Input
                             label="Password"
                             type="password"
@@ -111,17 +122,17 @@ const Login = () => {
                             icon={Lock}
                         />
 
-                        {/* Submit Button */}
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full bg-[#07508f] hover:bg-[#053a69] text-white py-3 md:py-3.5 mt-4 flex items-center justify-center gap-3 transition-all active:scale-[0.98] group rounded-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                            className="w-full btn btn-primary mt-4 flex items-center justify-center gap-3 active:scale-[0.98] disabled:opacity-70"
                         >
-                            <span className="text-xs md:text-sm font-black tracking-[0.2em] ">
+                            <span className="text-small" style={{ color: "var(--text-light)" }}>
                                 {loading ? "Authorizing..." : "Login"}
                             </span>
                             <LogIn size={18} className={loading ? 'animate-pulse' : ''} />
                         </button>
+
                     </form>
                 </div>
             </div>
@@ -131,7 +142,7 @@ const Login = () => {
 
 export default Login;
 
-// Root rendering logic
+// Root
 const rootElement = document.getElementById("login");
 if (rootElement) {
     ReactDOM.createRoot(rootElement).render(

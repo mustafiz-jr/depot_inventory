@@ -22,7 +22,6 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
 
     const ref = useRef(null);
 
-
     const fetchCustomers = async (depotId = null) => {
         setIsFetching(true);
         try {
@@ -30,7 +29,6 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
             const res = await axios.get('/api/ledgerCustomer', config);
 
             if (Array.isArray(res.data)) {
-
                 const options = res.data.map(cust => ({
                     value: cust.id,
                     label: `${cust.organization_name} (${cust.owner_name})`,
@@ -52,7 +50,6 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
     };
 
     useEffect(() => {
-
         setSelectedOption(null);
         setFilter(prev => ({ ...prev, id: '' }));
 
@@ -67,7 +64,6 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
         }
     }, [selectedDepot, userRole]);
 
-
     const handleSelectChange = (option) => {
         setSelectedOption(option);
         setFilter({ ...filter, id: option ? option.value : '' });
@@ -79,34 +75,34 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
                 icon: 'warning',
                 title: 'Incomplete Selection',
                 text: 'Please select a customer and choose both start and end dates.',
-                confirmButtonColor: '#07508f',
+                confirmButtonColor: 'var(--primary)',
             });
             return;
         }
 
-        let url = `/customer-ledger-show?customer_id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}`;
+        let url = `/ledger?type=customer&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}&depot_id=${selectedDepot}`;
         if (userRole === 'super-admin') {
-            url += `&depot_id=${selectedDepot}`;
+            url += `& depot_id=${selectedDepot}`;
         }
         navigate(url);
     };
 
     return (
-        <div ref={ref} className="bg-slate-50 border p-4 rounded-lg shadow-sm">
+        <div ref={ref} className="ui-card p-4 rounded-lg">
             <div className="flex justify-between items-center mb-4">
-                <h2 className="font-black flex items-center gap-2 text-gray-700">
-                    <Users size={18} className="text-blue-600" /> Customer Ledger
+                <h2 className="text-subtitle flex items-center gap-2">
+                    <Users size={18} className="text-[var(--primary)]" /> Customer Ledger
                 </h2>
                 <button
                     onClick={viewLedger}
-                    className="flex items-center justify-center gap-1 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-1.5 rounded-sm font-black text-sm transition-all"
+                    className="btn btn-primary"
                 >
                     View Ledger
                 </button>
             </div>
 
             <div className="relative mb-3">
-                <label className="text-[10px] font-bold text-gray-400 uppercase block mb-1">Customer Search</label>
+                <label className="text-label uppercase block mb-1">Customer Search</label>
 
                 <Select
                     options={customers}
@@ -116,33 +112,44 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
                     placeholder="Search Organization or Owner..."
                     isClearable
                     isSearchable
-                    className="text-sm font-medium"
-
+                    className="text-body"
                     theme={(theme) => ({
                         ...theme,
+                        borderRadius: 6,
                         colors: {
                             ...theme.colors,
-                            primary: '#07508f',
+                            primary: 'var(--primary)',
                         },
                     })}
+                    styles={{
+                        control: (base) => ({
+                            ...base,
+                            borderColor: 'var(--border)',
+                            fontSize: '0.85rem',
+                        }),
+                    }}
                 />
             </div>
 
             <div className="grid grid-cols-2 gap-4 mt-2">
-                <Input
-                    label="From Date"
-                    className="bg-white border-gray-200"
-                    type="date"
-                    value={filter.startDate}
-                    onChange={e => setFilter({ ...filter, startDate: e.target.value })}
-                />
-                <Input
-                    label="End Date"
-                    type="date"
-                    className="bg-white border-gray-200"
-                    value={filter.endDate}
-                    onChange={e => setFilter({ ...filter, endDate: e.target.value })}
-                />
+                <div>
+                    <label className="text-label block mb-1">From Date</label>
+                    <input
+                        className="form-control"
+                        type="date"
+                        value={filter.startDate}
+                        onChange={e => setFilter({ ...filter, startDate: e.target.value })}
+                    />
+                </div>
+                <div>
+                    <label className="text-label block mb-1">End Date</label>
+                    <input
+                        className="form-control"
+                        type="date"
+                        value={filter.endDate}
+                        onChange={e => setFilter({ ...filter, endDate: e.target.value })}
+                    />
+                </div>
             </div>
         </div>
     );

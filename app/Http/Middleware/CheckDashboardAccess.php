@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\Auth;
 
 class CheckDashboardAccess
 {
-    /**
-     * Handle an incoming request.
-     */
     public function handle(Request $request, Closure $next): Response
     {
         if (!Auth::check()) {
@@ -22,12 +19,25 @@ class CheckDashboardAccess
         }
 
         $user = Auth::user();
-        $allowedRoles = ['super-admin', 'admin', 'manager'];
 
-        if (!in_array($user->role, $allowedRoles)) {
+        if ($user->status != 1) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Account deactivated. Contact admin.'], 403);
+            }
+            return redirect('/login')->with('error', 'Your account has been deactivated.');
+        }
+
+        $allowedRoles = ['super-admin', 'admin', 'manager'];
+        $userRole = $user->role->slug ?? $user->role->name ?? '';
+
+        if (!in_array($userRole, $allowedRoles)) {
             if ($request->is('dashboard*') || $request->is('api/dashboard*')) {
                 if ($request->expectsJson()) {
-                    return response()->json(['message' => 'Access Denied! Insufficient Permissions.'], 403);
+                    return response()->json(['message' => 'Access Denied!'], 403);
                 }
                 return redirect('/login')->with('error', 'Access Denied!');
             }

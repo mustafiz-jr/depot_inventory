@@ -179,147 +179,194 @@ const CustomerCollection = () => {
 
     return (
         <div className="container-fluid">
-            {/* Page Header Area */}
-            <div className="page-header">
+
+            {/* Page Header */}
+            <div className="page-header mb-4">
                 <div>
-                    <button onClick={() => navigate('/customer-list')} className="logout-btn" style={{ padding: 0, display: 'flex', alignItems: 'center', gap: '5px', fontSize: '13px', fontWeight: 'bold' }}>
+                    <button
+                        onClick={() => navigate('/customer-list')}
+                        className="logout-btn flex items-center gap-1 text-sm font-bold"
+                        style={{ padding: 0 }}
+                    >
                         <ArrowLeft size={14} /> Back to Customer List
                     </button>
-                    <h1 className="text-title" style={{ marginTop: '5px' }}>
+
+                    <h1 className="text-title mt-1">
                         {isEditMode ? 'Edit Customer Posting' : 'Customer Ledger Posting'}
                     </h1>
                 </div>
             </div>
 
-            <div className="">
-                {/* Entry Type & Balance Section */}
-                <div className="" style={{ padding: '1rem', borderRadius: '', marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <div className="form-group" style={{ minWidth: '300px', marginBottom: 0 }}>
-                        <label className="text-label" style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                            <CheckCircle2 size={14} /> ENTRY TYPE
+            {/* Entry Type + Balance */}
+            <div className="flex flex-col lg:flex-row justify-between gap-4 mb-5">
+
+                <div className="form-group min-w-[250px] mb-0">
+                    <label className="text-label flex items-center gap-2 mb-1">
+                        <CheckCircle2 size={14} /> ENTRY TYPE
+                    </label>
+
+                    <select
+                        required
+                        className="form-control font-bold"
+                        style={{ border: !formData.transaction_type ? '1px solid var(--danger)' : '' }}
+                        value={formData.transaction_type}
+                        onChange={(e) => setFormData({ ...formData, transaction_type: e.target.value })}
+                    >
+                        <option value="">-- CHOOSE ENTRY TYPE --</option>
+                        <option value="payment">CUSTOMER COLLECTION</option>
+                        <option value="adjustment">LEDGER ADJUSTMENT</option>
+                    </select>
+                </div>
+
+                {/* Balance */}
+                <div className="text-left lg:text-right">
+                    <span className="text-small font-bold uppercase">Present Balance</span>
+
+                    <div className="mt-1">
+                        {isBalanceLoading ? (
+                            <span className="text-muted font-bold">Checking...</span>
+                        ) : presentBalance !== null ? (
+                            <>
+                                <h2
+                                    className="text-metric m-0"
+                                    style={{ color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)' }}
+                                >
+                                    {Math.abs(presentBalance).toLocaleString()} <span className="text-sm">TK</span>
+                                </h2>
+
+                                <span
+                                    className="text-[10px] font-bold px-2 py-[2px] rounded-full inline-block mt-1"
+                                    style={{
+                                        background: presentBalance > 0 ? '#FEE2E2' : '#DCFCE7',
+                                        color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)'
+                                    }}
+                                >
+                                    {presentBalance > 0 ? 'DUE / RECEIVABLE' : 'ADVANCE / BALANCE'}
+                                </span>
+                            </>
+                        ) : (
+                            <h2 className="text-metric text-gray-300 m-0">0.00</h2>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {/* FORM */}
+            <form onSubmit={handleSubmit}>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+                    {/* Customer Select Full Width */}
+                    <div className="lg:col-span-2 form-group">
+                        <label className="text-label flex items-center gap-2 mb-1">
+                            <User size={14} /> SEARCH & SELECT CUSTOMER
                         </label>
+
+                        <Select
+                            options={customers}
+                            value={customers.find(c => c.value === formData.customer_id)}
+                            onChange={handleCustomerChange}
+                            isLoading={isLoading}
+                            placeholder="Type Organization or Owner Name..."
+                            isClearable
+                            theme={(theme) => ({
+                                ...theme,
+                                colors: { ...theme.colors, primary: 'var(--primary)' },
+                            })}
+                        />
+                    </div>
+
+                    <Input
+                        label="TRANSACTION DATE"
+                        name="payment_date"
+                        type="date"
+                        icon={Calendar}
+                        value={formData.payment_date}
+                        onChange={handleChange}
+                        required
+                    />
+
+                    <div className="form-group">
+                        <label className="text-label flex items-center gap-2 mb-1">
+                            <Building2 size={14} /> PAYMENT METHOD
+                        </label>
+
                         <select
-                            required
+                            name="payment_method"
                             className="form-control"
-                            style={{ fontWeight: 'bold', border: !formData.transaction_type ? '1px solid var(--danger)' : '' }}
-                            value={formData.transaction_type}
-                            onChange={(e) => setFormData({ ...formData, transaction_type: e.target.value })}
+                            value={formData.payment_method}
+                            onChange={handleChange}
                         >
-                            <option value="">-- CHOOSE ENTRY TYPE --</option>
-                            <option value="payment">CUSTOMER COLLECTION</option>
-                            <option value="adjustment">LEDGER ADJUSTMENT</option>
+                            {formData.transaction_type === 'payment' ? (
+                                <>
+                                    <option value="cash">Hand Cash</option>
+                                    <option value="bank">Bank Payment</option>
+                                    <option value="check">Cheque Clearance</option>
+                                </>
+                            ) : (
+                                <option value="other">Manual Correction</option>
+                            )}
                         </select>
                     </div>
 
-                    <div style={{ textAlign: 'right' }}>
-                        <span className="text-small" style={{ fontWeight: 'bold', textTransform: 'uppercase' }}>Present Balance</span>
-                        <div style={{ marginTop: '5px' }}>
-                            {isBalanceLoading ? (
-                                <span className="text-muted" style={{ fontWeight: 'bold' }}>Checking...</span>
-                            ) : presentBalance !== null ? (
-                                <div>
-                                    <h2 className="text-metric" style={{ color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)', margin: 0 }}>
-                                        {Math.abs(presentBalance).toLocaleString()} <span style={{ fontSize: '14px' }}>TK</span>
-                                    </h2>
-                                    <span className="text-small" style={{
-                                        padding: '2px 8px',
-                                        borderRadius: '12px',
-                                        background: presentBalance > 0 ? '#FEE2E2' : '#DCFCE7',
-                                        color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)',
-                                        fontWeight: 'bold',
-                                        fontSize: '10px'
-                                    }}>
-                                        {presentBalance > 0 ? 'DUE / RECEIVABLE' : 'ADVANCE / BALANCE'}
-                                    </span>
-                                </div>
-                            ) : (
-                                <h2 className="text-metric" style={{ color: '#ccc' }}>0.00</h2>
-                            )}
-                        </div>
+                    <Input
+                        label="AMOUNT (BDT)"
+                        name="amount"
+                        placeholder="0.00"
+                        icon={DollarSign}
+                        value={formatCurrency(formData.amount)}
+                        onChange={handleChange}
+                        required
+                    />
+
+                    <div className="form-group flex items-center">
+                        <p className="text-muted italic font-semibold text-[var(--primary)]">
+                            {formData.amount && numberToWords(formData.amount)}
+                        </p>
+                    </div>
+
+                    <div className="lg:col-span-2 form-group">
+                        <label className="text-label flex items-center gap-2 mb-1">
+                            <FileText size={14} /> REMARKS / NOTE
+                        </label>
+
+                        <textarea
+                            rows="3"
+                            name="note"
+                            className="form-control"
+                            value={formData.note}
+                            onChange={handleChange}
+                            placeholder="Enter any specific details here..."
+                        />
                     </div>
                 </div>
 
-                {/* Main Form Body */}
-                <form onSubmit={handleSubmit}>
-                    <div className="dashboard-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
-                        <div className="form-group" style={{ gridColumn: 'span 2' }}>
-                            <label className="text-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <User size={14} /> SEARCH & SELECT CUSTOMER
-                            </label>
-                            <Select
-                                options={customers}
-                                value={customers.find(c => c.value === formData.customer_id)}
-                                onChange={handleCustomerChange}
-                                isLoading={isLoading}
-                                placeholder="Type Organization or Owner Name..."
-                                isClearable
-                                theme={(theme) => ({
-                                    ...theme,
-                                    colors: { ...theme.colors, primary: 'var(--primary)' },
-                                })}
-                            />
-                        </div>
+                {/* Footer Buttons */}
+                <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t mt-5">
 
-                        <Input
-                            label="TRANSACTION DATE"
-                            name="payment_date"
-                            type="date"
-                            icon={Calendar}
-                            value={formData.payment_date}
-                            onChange={handleChange}
-                            required
-                        />
+                    <button
+                        type="button"
+                        onClick={() => navigate('/customer-list')}
+                        className="btn btn-delete border-red-500 border"
+                    >
+                        Discard
+                    </button>
 
-                        <div className="form-group">
-                            <label className="text-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <Building2 size={14} /> PAYMENT METHOD
-                            </label>
-                            <select name="payment_method" className="form-control" value={formData.payment_method} onChange={handleChange}>
-                                {formData.transaction_type === 'payment' ? (
-                                    <>
-                                        <option value="cash">Hand Cash</option>
-                                        <option value="bank">Bank Payment</option>
-                                        <option value="check">Cheque Clearance</option>
-                                    </>
-                                ) : <option value="other">Manual Correction</option>}
-                            </select>
-                        </div>
+                    <button
+                        type="submit"
+                        disabled={isSubmitting || !formData.transaction_type}
+                        className="btn btn-primary flex-1"
+                    >
+                        {isSubmitting
+                            ? 'Processing...'
+                            : isEditMode
+                                ? 'Update Collection'
+                                : 'Save Collection'}
+                    </button>
 
-                        <Input
-                            label="AMOUNT (BDT)"
-                            name="amount"
-                            placeholder="0.00"
-                            icon={DollarSign}
-                            value={formatCurrency(formData.amount)}
-                            onChange={handleChange}
-                            required
-                            className=" " // Custom size apply korar jonno
-                        />
+                </div>
 
-                        <div className="form-group" style={{ display: 'flex', alignItems: 'center' }}>
-                            <p className="text-muted" style={{ fontStyle: 'italic', fontWeight: '600', color: 'var(--primary)' }}>
-                                {formData.amount && ` ${numberToWords(formData.amount)}`}
-                            </p>
-                        </div>
-
-                        <div className="form-group" style={{ gridColumn: 'span 2' }}>
-                            <label className="text-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <FileText size={14} /> REMARKS / NOTE
-                            </label>
-                            <textarea rows="3" name="note" className="form-control" value={formData.note} onChange={handleChange} placeholder="Enter any specific details here..."></textarea>
-                        </div>
-                    </div>
-
-                    <div style={{ display: 'flex', gap: '15px', paddingTop: '20px', borderTop: '1px solid var(--border)', marginTop: '20px' }}>
-                        <button type="button" onClick={() => navigate('/customer-list')} className="btn" style={{ background: '#eee', color: '#666', minWidth: '150px' }}>
-                            DISCARD
-                        </button>
-                        <button type="submit" disabled={isSubmitting || !formData.transaction_type} className="btn btn-primary" style={{ flex: 1 }}>
-                            {isSubmitting ? 'Processing...' : isEditMode ? 'UPDATE RECORD' : 'POST PAYMENT'}
-                        </button>
-                    </div>
-                </form>
-            </div>
+            </form>
         </div>
     );
 };

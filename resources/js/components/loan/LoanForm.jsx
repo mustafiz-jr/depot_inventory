@@ -41,7 +41,7 @@ const LoanForm = () => {
 
     const fetchDepots = async () => {
         try {
-            const res = await axios.get('/api/depots');
+            const res = await axios.get('/api/depot-list');
             const depotData = Array.isArray(res.data) ? res.data : (res.data.data || []);
             setDepots(depotData);
         } catch (err) {
@@ -122,16 +122,16 @@ const LoanForm = () => {
                     confirmButtonColor: "var(--primary)",
                 });
             } finally {
-                setSubmitting(false);   
+                setSubmitting(false);
             }
         }
     };
 
     return (
-        <div className="min-h-screen p-4 bg-[var(--bg-main)] flex flex-col items-center">
+        <div className="p-4 bg-[var(--bg-main)] flex flex-col items-center">
             <div className="w-full">
                 {/* Header Section */}
-                <div className="flex flex-col mb-6">
+                <div className="flex flex-col mb-2">
                     <button
                         onClick={() => navigate('/loan-list')}
                         className="text-sm font-bold mb-4 flex items-center gap-1 hover:opacity-80 self-start transition-all"
@@ -151,11 +151,11 @@ const LoanForm = () => {
                 </div>
 
                 {/* Form Card */}
-                <div className="bg-white border border-[var(--border)] rounded-lg overflow-hidden shadow-sm">
-                    <form onSubmit={handleSubmit} className="p-4 md:p-8 space-y-8">
+                <div className="">
+                    <form onSubmit={handleSubmit} className="p-2 md:p-4 space-y-2">
 
                         {/* Section 1: Entity & Location */}
-                        <section className="space-y-4">
+                        <section className="space-y-2">
                             <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
                                 <Building2 size={20} />
                                 <h2 className="text-sm font-black uppercase tracking-wider">Entity & Location</h2>
@@ -182,7 +182,7 @@ const LoanForm = () => {
                         </section>
 
                         {/* Section 2: Financial Terms */}
-                        <section className="space-y-4">
+                        <section className="space-y-2">
                             <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
                                 <Calculator size={20} />
                                 <h2 className="text-sm font-black uppercase tracking-wider">Financial Terms</h2>
@@ -212,7 +212,7 @@ const LoanForm = () => {
                         </section>
 
                         {/* Section 3: Timeline */}
-                        <section className="space-y-4">
+                        <section className="space-y-2">
                             <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
                                 <Calendar size={20} />
                                 <h2 className="text-sm font-black uppercase tracking-wider">Timeline & Tenure</h2>
@@ -236,7 +236,7 @@ const LoanForm = () => {
                         </section>
 
                         {/* Section 4: Notes */}
-                        <section className="space-y-4">
+                        <section className="space-y-2">
                             <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
                                 <FileText size={20} />
                                 <h2 className="text-sm font-black uppercase tracking-wider">Additional Information</h2>
@@ -259,16 +259,17 @@ const LoanForm = () => {
                             <button
                                 type="button"
                                 onClick={() => navigate('/loan-list')}
-                                className="btn flex-1 py-4 border "
+                                className="btn btn-delete border-red-500 border"
+
                             >
                                 Discard
                             </button>
                             <button
                                 type="submit"
                                 disabled={submitting}
-                                className="btn btn-primary flex-1 py-4 uppercase tracking-widest font-bold disabled:bg-slate-300"
+                                className="btn btn-primary flex-1 py-4  tracking-widest font-bold disabled:bg-slate-300"
                             >
-                                {submitting ? 'Processing...' : id ? 'Update Loan' : 'Save Loan Record'}
+                                {submitting ? 'Processing...' : id ? 'Update Loan' : 'Save Loan '}
                             </button>
                         </div>
                     </form>

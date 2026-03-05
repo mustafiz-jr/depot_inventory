@@ -105,7 +105,7 @@ class EmployeeController extends Controller
     }
 
 
-    public function ledgerEmployee(Request $request)
+    public function employeeListLedger(Request $request)
     {
         $user = auth()->user();
         $query = Employee::query();
@@ -269,7 +269,7 @@ class EmployeeController extends Controller
         }
     }
 
-    public function ledger(Request $request)
+    public function ledgerShow(Request $request)
     {
         $request->validate([
             'employee_id' => 'required|exists:employees,id',

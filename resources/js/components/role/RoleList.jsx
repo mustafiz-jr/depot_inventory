@@ -34,19 +34,19 @@ const RoleList = () => {
     const columns = [
         {
             header: "SL",
-            width: '5%',
+            width: '45px',
             align: 'text-center',
-            render: (_, index) => <span className="font-bold text-slate-400">{index}</span>
+            render: (_, index) => <span className="text-muted font-bold text-[10px]">{(currentPage - 1) * itemsPerPage + index + 1}</span>
         },
         {
             header: "Role Name",
             width: "30%",
             render: (row) => (
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-slate-100 text-[#07508f] rounded-sm">
-                        <ShieldCheck size={16} />
+                <div className="flex items-center gap-2">
+                    <div className="p-1.5 bg-[var(--accent-soft)] text-[var(--primary)] rounded-sm shrink-0">
+                        <ShieldCheck size={14} />
                     </div>
-                    <div className="font-black text-xs text-slate-800 ">
+                    <div className="text-[11px] font-black text-[var(--text-primary)] uppercase truncate">
                         {row.name}
                     </div>
                 </div>
@@ -54,38 +54,37 @@ const RoleList = () => {
         },
         {
             header: "Description",
-            width: "40%",
+            width: "50%",
             render: (row) => (
-                <div className="text-[11px] text-slate-500 font-medium">
+                <div className="text-[10px] text-[var(--text-secondary)] font-medium">
                     {row.description || 'No description provided'}
                 </div>
             )
         },
         {
             header: "Status",
-            width: "10%",
+
+            align: 'text-center',
             render: (row) => (
-                <span className={`px-2 py-1 rounded-full text-[10px] font-black   ${row.is_active ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'
-                    }`}>
+                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${row.is_active ? 'bg-[var(--success)] text-white' : 'bg-[var(--danger)] text-white'}`}>
                     {row.is_active ? 'Active' : 'Inactive'}
                 </span>
             )
         }
     ];
 
-    const handleEdit = (row) => {
-        navigate(`/role-update/${row.id}`);
-    };
+    const handleEdit = (row) => navigate(`/role-update/${row.id}`);
 
     const handleDelete = async (id) => {
         Swal.fire({
-            title: 'Are you sure?',
-            text: "This role will be permanently removed!",
+            title: 'Delete Role?',
+            text: "This action cannot be undone!",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, Delete'
+            confirmButtonColor: 'var(--primary)',
+            cancelButtonColor: 'var(--danger)',
+            confirmButtonText: 'Yes, Delete',
+            customClass: { popup: 'swal-card', title: 'swal-title' }
         }).then(async (result) => {
             if (result.isConfirmed) {
                 try {
@@ -99,7 +98,6 @@ const RoleList = () => {
         });
     };
 
-    // Simple Filter by Name
     const filteredRoles = roles.filter(r =>
         r.name.toLowerCase().includes(searchTerm.toLowerCase())
     );
@@ -110,37 +108,48 @@ const RoleList = () => {
     );
 
     return (
-        <div className="space-y-3 flex flex-col h-full">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 shadow-sm border border-slate-100">
-                <div>
-                    <h2 className="text-xl font-black text-slate-900 ">Role Management</h2>
-                    <p className="text-[10px] mt-1 text-slate-400 font-bold  ">Total Roles: {filteredRoles.length}</p>
+        <div className="flex flex-col bg-[var(--bg-main)]">
+            {/* Header & Filter Area: Desktop-e 2 Column layout */}
+            <div className="p-3">
+                <div className="grid grid-cols-1 lg:grid-cols-1 gap-3 items-center">
+                    {/* Title & Add Button Logic */}
+                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
+                        <div>
+                            <h2 className="text-title text-base leading-none">Role Management</h2>
+                            <p className="text-small mt-1 font-bold uppercase tracking-wider">
+                                Total: {filteredRoles.length} Roles
+                            </p>
+                        </div>
+                        {/* Mobile view create button */}
+                        <div>
+
+                            <button
+                                onClick={() => navigate('/role-create')}
+                                className="btn btn-primary flex items-center gap-1"
+                            >
+                                <Plus size={14} strokeWidth={3} /> Add New Role
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Filter & Desktop Create Button */}
+                    <div className="flex flex-col md:flex-row gap-2 justify-end">
+                        <div className="flex items-center gap-2 px-2 border border-[var(--border)] rounded-sm focus-within:border-[var(--primary)] transition-all bg-white w-full">
+                            <Search className="text-[var(--text-secondary)]" size={14} />
+                            <input
+                                type="text"
+                                placeholder="Search roles..."
+                                className="w-full py-1.5 outline-none text-xs bg-transparent text-[var(--text-primary)]"
+                                value={searchTerm}
+                                onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                            />
+                        </div>
+                    </div>
                 </div>
-                <button
-                    onClick={() => navigate('/role-create')}
-                    className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
-                >
-                    <Plus size={16} strokeWidth={3} /> Add New Role
-                </button>
             </div>
 
-            {/* Search */}
-            <div className="bg-white p-3 rounded-sm border border-slate-200 shadow-sm shrink-0">
-                <div className="flex items-center gap-3 px-3 border border-slate-200 rounded-sm focus-within:border-[#07508f] transition-all max-w-md">
-                    <Search className="text-slate-400" size={18} />
-                    <input
-                        type="text"
-                        placeholder="Search roles..."
-                        className="w-full py-2 outline-none text-sm bg-transparent"
-                        value={searchTerm}
-                        onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                    />
-                </div>
-            </div>
-
-            {/* Table */}
-            <div className="flex-1 min-h-[400px]">
+            {/* Table Area */}
+            <div className="">
                 <Table
                     columns={columns}
                     data={paginatedData}

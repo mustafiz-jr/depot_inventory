@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Save, XCircle, Truck, User, Mail, Phone, MapPin, Building2 } from 'lucide-react';
+import { ArrowLeft, Save, Truck, User, Mail, Phone, MapPin, Building2 } from 'lucide-react';
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { useNavigate, useParams } from 'react-router-dom';
-import Input from '../form/Input';
+import Input from '../form/Input'; // Apnar provide kora Input component
 
 const SupplierForm = () => {
     const navigate = useNavigate();
@@ -27,7 +27,7 @@ const SupplierForm = () => {
     const fetchDepots = useCallback(async () => {
         if (userRole === 'super-admin') {
             try {
-                const response = await axios.get('/api/depots');
+                const response = await axios.get('/api/depot-list');
                 setDepots(response.data);
             } catch (error) {
                 console.error("Depot fetch error:", error);
@@ -120,8 +120,8 @@ const SupplierForm = () => {
     };
 
     return (
-        <div className="bg-[var(--bg-main)] min-h-screen p-6">
-            <div className="mx-auto space-y-6">
+        <div className="bg-[var(--bg-main)] p-4 sm:p-6 animate-in fade-in duration-500">
+            <div className="mx-auto space-y-4">
 
                 {/* Header Section */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -137,110 +137,94 @@ const SupplierForm = () => {
                     </h2>
                 </div>
 
-                {/* Main Card */}
-                <div className="ui-card shadow-sm border-[var(--border)]">
-                    <div className="pb-4 mb-6 border-b border-[var(--border)]">
-                        <p className="text-table-head text-[var(--text-secondary)]">Partner Identification</p>
+                {/* Main Section */}
+                <div className="space-y-6">
+                    <div className="pb-4 mb-2 border-b border-[var(--border)]">
+                        <p className="text-table-head text-[var(--text-secondary)] uppercase tracking-widest text-xs">Partner Identification</p>
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                        {/* Responsive Grid: 1 column on mobile, 2 columns on md screen */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
 
-                            {/* Depot Selection */}
+                            {/* Depot Selection - Full width in the grid */}
                             {userRole === 'super-admin' && (
-                                <div className="form-group col-span-2">
-                                    <label className="form-label flex items-center gap-2">
-                                        <Building2 size={16} className="text-[var(--primary)]" /> Assigned Depot
+                                <div className="col-span-1 md:col-span-2 ui-card-soft p-4 rounded-lg border-dashed border-2">
+                                    <label className="text-label mb-2 flex items-center gap-2">
+                                        <Building2 size={16} className="text-[var(--primary)]" /> ASSIGNED DEPOT *
                                     </label>
                                     <select
                                         name="depot_id"
                                         required
                                         value={formData.depot_id}
                                         onChange={handleChange}
-                                        className="form-control"
+                                        className="form-control font-semibold text-[var(--primary-dark)]"
                                     >
-                                        <option value="">Select Supplier Depot</option>
+                                        <option value="">-- SELECT TARGET DEPOT --</option>
                                         {depots.map(depot => (
-                                            <option key={depot.id} value={depot.id}>{depot.name}</option>
+                                            <option key={depot.id} value={depot.id}>{depot.name.toUpperCase()}</option>
                                         ))}
                                     </select>
                                 </div>
                             )}
 
                             {/* Company Name */}
-                            <div className="form-group">
-                                <label className="form-label flex items-center gap-2">
-                                    <Truck size={16} className="text-[var(--primary)]" /> Company Name
-                                </label>
-                                <input
-                                    className="form-control"
-                                    name="company_name"
-                                    value={formData.company_name}
-                                    onChange={handleChange}
-                                    placeholder="Enter legal entity name"
-                                    required
-                                />
-                            </div>
+                            <Input
+                                label="COMPANY NAME"
+                                name="company_name"
+                                value={formData.company_name}
+                                onChange={handleChange}
+                                placeholder="Enter legal entity name"
+                                icon={Truck}
+                                required
+                            />
 
                             {/* Agent Name */}
-                            <div className="form-group">
-                                <label className="form-label flex items-center gap-2">
-                                    <User size={16} className="text-[var(--primary)]" /> Contact Agent Name
-                                </label>
-                                <input
-                                    className="form-control"
-                                    name="agent_name"
-                                    value={formData.agent_name}
-                                    onChange={handleChange}
-                                    placeholder="Full name of representative"
-                                    required
-                                />
-                            </div>
+                            <Input
+                                label="CONTACT AGENT NAME"
+                                name="agent_name"
+                                value={formData.agent_name}
+                                onChange={handleChange}
+                                placeholder="Full name of representative"
+                                icon={User}
+                                required
+                            />
 
                             {/* Email */}
-                            <div className="form-group">
-                                <label className="form-label flex items-center gap-2">
-                                    <Mail size={16} className="text-[var(--primary)]" /> Email Address
-                                </label>
-                                <input
-                                    type="email"
-                                    className="form-control"
-                                    name="email"
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                    placeholder="primary@company.com"
-                                />
-                            </div>
+                            <Input
+                                type="email"
+                                label="EMAIL ADDRESS"
+                                name="email"
+                                value={formData.email}
+                                onChange={handleChange}
+                                placeholder="primary@company.com"
+                                icon={Mail}
+                            />
 
                             {/* Phone */}
-                            <div className="form-group">
-                                <label className="form-label flex items-center gap-2">
-                                    <Phone size={16} className="text-[var(--primary)]" /> Phone Number
-                                </label>
-                                <input
-                                    className="form-control"
-                                    name="phone"
-                                    value={formData.phone}
-                                    onChange={handleChange}
-                                    placeholder="01XXXXXXXXX"
-                                />
-                            </div>
-                        </div>
-
-                        {/* Address Field */}
-                        <div className="form-group pt-2">
-                            <label className="form-label flex items-center gap-2">
-                                <MapPin size={16} className="text-[var(--primary)]" /> Office Address
-                            </label>
-                            <textarea
-                                name="address"
-                                rows="3"
-                                value={formData.address}
+                            <Input
+                                label="PHONE NUMBER"
+                                name="phone"
+                                value={formData.phone}
                                 onChange={handleChange}
-                                className="form-control resize-none"
-                                placeholder="Plot number, street, city, and postal code"
-                            ></textarea>
-                            <p className="text-small mt-1 italic text-slate-400">Provide full registered office details.</p>
+                                placeholder="01XXXXXXXXX"
+                                icon={Phone}
+                            />
+
+                            {/* Address Field - Full width in the grid */}
+                            <div className="col-span-1 md:col-span-2 space-y-2">
+                                <label className="text-label flex items-center gap-2 uppercase">
+                                    <MapPin size={16} className="text-[var(--primary)]" /> Office Address
+                                </label>
+                                <textarea
+                                    name="address"
+                                    rows="3"
+                                    value={formData.address}
+                                    onChange={handleChange}
+                                    className="form-control resize-none min-h-[100px]"
+                                    placeholder="Plot number, street, city, and postal code"
+                                ></textarea>
+                            </div>
                         </div>
 
                         {/* Form Actions */}
@@ -248,17 +232,17 @@ const SupplierForm = () => {
                             <button
                                 type="button"
                                 onClick={() => navigate('/supplier-list')}
-                                className="btn btn-edit flex-1 flex items-center justify-center gap-2"
+                                className="btn btn-delete border-red-500 border"
                             >
-                                <XCircle size={18} /> Discard Entries
+                                Discard
                             </button>
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 shadow-md"
+                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3 shadow-lg hover:scale-[1.01] transition-transform disabled:opacity-50"
                             >
                                 <Save size={18} />
-                                {loading ? 'Processing...' : (id ? 'Update Supplier Records' : 'Save Supplier Profile')}
+                                {loading ? 'Processing...' : (id ? 'Update Supplier Record' : 'Save Supplier')}
                             </button>
                         </div>
                     </form>

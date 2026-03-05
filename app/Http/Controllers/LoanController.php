@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 class LoanController extends Controller
 {
 
-    public function index()
+    public function loanList()
     {
         $user = auth()->user();
         $roleName = strtolower(trim($user->role ?? ''));
@@ -28,7 +28,7 @@ class LoanController extends Controller
     }
 
 
-    public function store(Request $request)
+    public function loanStore(Request $request)
     {
         $user = auth()->user();
 
@@ -89,13 +89,13 @@ class LoanController extends Controller
         });
     }
 
-    public function show($id)
+    public function loanShow($id)
     {
         return response()->json(Loan::findOrFail($id));
     }
 
 
-    public function update(Request $request, $id)
+    public function loanUpdate(Request $request, $id)
     {
         $loan = Loan::findOrFail($id);
         $user = auth()->user();
@@ -132,12 +132,11 @@ class LoanController extends Controller
     }
 
 
-    public function destroy($id)
+    public function loanDestroy($id)
     {
         Loan::findOrFail($id)->delete();
         return response()->json(['message' => 'Loan deleted successfully!']);
     }
-
 
     public function storePayment(Request $request)
     {
@@ -274,7 +273,7 @@ class LoanController extends Controller
     }
 
 
-    public function individualLedger(Request $request, $id)
+    public function ledgerShow(Request $request, $id)
     {
         $request->validate([
             'start_date' => 'nullable|date',
@@ -308,7 +307,7 @@ class LoanController extends Controller
     }
 
 
-    public function getLoanBalance($id)
+    public function currentLoanBalance($id)
     {
         $loan = Loan::select('current_balance_due', 'loan_reference_no')->findOrFail($id);
         return response()->json([

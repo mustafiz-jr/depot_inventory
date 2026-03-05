@@ -10,6 +10,7 @@ use App\Models\SupplierLedger;
 use App\Models\SupplierPayment;
 use App\Models\User;
 use Exception;
+use Illuminate\Container\Attributes\Log;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Spatie\LaravelPdf\Facades\Pdf;
@@ -190,12 +191,12 @@ class PurchaseController extends Controller
                 'balance' => $balanceAfterPurchase,
             ]);
 
-
             DB::commit();
 
             return response()->json([
                 'status'  => 'success',
-                'message' => 'Purchase successfully recorded!'
+                'message' => 'Purchase successfully recorded!',
+                'invoice_no' => $request->invoice_no
             ], 200);
         } catch (\Exception $e) {
 
@@ -209,39 +210,42 @@ class PurchaseController extends Controller
     }
 
 
-    public function invoice($id, Request $request)
+    public function invoiceData($id)
     {
-        $purchase = Purchase::with(['supplier', 'depot', 'items.product'])->where('invoice_no', $id)->firstOrFail();
+        $purchase = Purchase::with(['supplier', 'depot', 'items.product', 'supplier.ledgers'])
+            ->where('invoice_no', $id)
+            ->firstOrFail();
 
-        if ($request->isMethod('post') && $request->has('html')) {
-            return Pdf::html($request->html)
-                ->setPaper('a4')
-                ->download("Invoice-{$id}.pdf");
-        }
-
-        $prevBalance = SupplierLedger::where('supplier_id', $purchase->supplier_id)
-            ->where('id', '<', $purchase->id)
-            ->orderBy('id', 'desc')
-            ->value('balance') ?? 0.00;
-
-        $data = [
+        return response()->json([
             'invoice_no' => $purchase->invoice_no,
             'date' => \Carbon\Carbon::parse($purchase->date)->format('d-m-Y'),
             'subtotal_amount' => $purchase->subtotal_amount,
             'discount_amount' => $purchase->discount_amount,
             'total_amount' => $purchase->total_amount,
-            'prev_balance' => $prevBalance,
             'supplier' => $purchase->supplier,
             'depot' => $purchase->depot,
             'items' => $purchase->items
-        ];
+        ]);
+    }
 
-        if ($request->isMethod('post') && $request->has('html')) {
-            return Pdf::html($request->html)
-                ->setPaper('a4', 'portrait')
-                ->stream("Invoice-{$purchase->invoice_no}.pdf");
+
+    public function downloadPdf($invoice_no)
+    {
+        try {
+            $purchase = Purchase::with(['supplier', 'depot', 'items.product'])
+                ->where('invoice_no', $invoice_no)
+                ->firstOrFail();
+
+            return Pdf::view('pdf.purchase_invoice', compact('purchase'))
+                ->format('a4')
+                ->withBrowsershot(function ($browsershot) {
+                    $browsershot->noSandbox();
+                })
+                ->name("purchase_invoice_{$invoice_no}.pdf")
+                ->inline();
+        } catch (\Exception $e) {
+            \Log::error("PDF Error: " . $e->getMessage());
+            return response()->json(['error' => 'PDF generation failed: ' . $e->getMessage()], 500);
         }
-
-        return response()->json($data);
     }
 }

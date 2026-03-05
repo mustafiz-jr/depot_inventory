@@ -147,122 +147,213 @@ const EmployeePayment = () => {
     };
 
     return (
-        <div className="container mx-auto p-4 animate-in slide-in-from-bottom-4 duration-500">
-            {/* Page Header */}
-            <div className="page-header">
+        <div className="container mx-auto px-3 sm:px-4 lg:px-6 py-4">
+
+            {/* Header */}
+            <div className="page-header mb-4">
                 <div>
-                    <button onClick={() => navigate('/employee-portal')} className="logout-btn flex items-center gap-1 font-bold text-sm p-0 mb-2">
-                        <ArrowLeft size={16} strokeWidth={2.5} /> BACK TO LIST
+                    <button
+                        onClick={() => navigate('/employee-portal')}
+                        className="logout-btn flex items-center gap-1 font-bold text-xs mb-1"
+                    >
+                        <ArrowLeft size={15} strokeWidth={2.5} /> BACK TO LIST
                     </button>
+
                     <h1 className="text-title">
                         {isEditMode ? 'Edit Salary Record' : 'Employee Salary Posting'}
                     </h1>
                 </div>
             </div>
 
-            <div className="">
-                {/* Balance Summary Bar */}
-                <div className=" p-4 rounded-lg mb-6 flex flex-col md:flex-row justify-between items-center gap-4">
-                    <div className="w-full md:w-1/2">
-                        <label className="text-label flex items-center gap-2 mb-2">
-                            <CheckCircle2 size={14} className="text-primary" /> PAYMENT TYPE
+            {/* Payment Type + Balance */}
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 mb-4 p-3 rounded-lg">
+
+                <div className="w-full lg:w-1/2">
+                    <label className="text-label flex items-center gap-2 mb-1">
+                        <CheckCircle2 size={14} /> PAYMENT TYPE
+                    </label>
+
+                    <select
+                        required
+                        name="payment_type"
+                        className="form-control font-bold"
+                        value={formData.payment_type}
+                        onChange={handleChange}
+                    >
+                        <option value="">SELECT TYPE</option>
+                        <option value="salary pay">SALARY</option>
+                        <option value="advance">ADVANCE PAYMENT</option>
+                        <option value="bonus">BONUS</option>
+                    </select>
+                </div>
+
+                <div className="text-left lg:text-right w-full lg:w-auto">
+                    <span className="text-small font-semibold uppercase">
+                        {currentBalance < 0 ? "Advance Taken" : "Payable Balance"}
+                    </span>
+
+                    <h2 className={`text-metric mt-1 ${currentBalance < 0 ? 'text-red-600' : ''}`}>
+                        {Math.abs(currentBalance).toLocaleString()}
+                        <span className="text-sm"> TK</span>
+                    </h2>
+                </div>
+            </div>
+
+            <form onSubmit={handleSubmit}>
+
+                {/* Responsive Grid */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+                    {/* Employee Select */}
+                    <div className="lg:col-span-2">
+                        <label className="text-label flex items-center gap-2 mb-1">
+                            <User size={14} /> SEARCH & SELECT EMPLOYEE
                         </label>
+
+                        <Select
+                            options={employees.map(emp => ({
+                                value: emp.id,
+                                label: `${emp.name} (${emp.email || emp.phone || 'No Contact'})`
+                            }))}
+                            value={employees.map(emp => ({
+                                value: emp.id,
+                                label: `${emp.name} (${emp.email || emp.phone || 'No Contact'})`
+                            })).find(e => e.value === formData.employee_id)}
+                            onChange={handleEmployeeChange}
+                            isClearable
+                            isLoading={isLoading}
+                            placeholder="Type name, email or phone..."
+                            theme={(theme) => ({
+                                ...theme,
+                                colors: { ...theme.colors, primary: 'var(--primary)' }
+                            })}
+                        />
+                    </div>
+
+                    <Input
+                        label="SALARY MONTH"
+                        name="month"
+                        type="month"
+                        icon={Calendar}
+                        value={formData.month}
+                        onChange={handleChange}
+                        required
+                    />
+
+                    <Input
+                        label="PAYMENT DATE"
+                        name="payment_date"
+                        type="date"
+                        icon={Calendar}
+                        value={formData.payment_date}
+                        onChange={handleChange}
+                        required
+                    />
+
+                    <Input
+                        label="BASE SALARY"
+                        name="base_salary"
+                        type="text"
+                        icon={DollarSign}
+                        value={formData.base_salary}
+                        onChange={handleChange}
+                        required
+                    />
+
+                    <Input
+                        label="BONUS"
+                        name="bonus"
+                        type="text"
+                        icon={DollarSign}
+                        value={formData.bonus}
+                        onChange={handleChange}
+                    />
+
+                    <Input
+                        label="DEDUCTION"
+                        name="deduction"
+                        type="text"
+                        icon={Hash}
+                        value={formData.deduction}
+                        onChange={handleChange}
+                    />
+
+                    <div>
+                        <label className="text-label flex items-center gap-2 mb-1">
+                            <CheckCircle2 size={14} /> PAYMENT STATUS
+                        </label>
+
                         <select
-                            required
-                            name="payment_type"
+                            name="status"
                             className="form-control font-bold"
-                            value={formData.payment_type}
+                            value={formData.status}
                             onChange={handleChange}
                         >
-                            <option value="">SELECT TYPE</option>
-                            <option value="salary pay">SALARY</option>
-                            <option value="advance">ADVANCE PAYMENT</option>
-                            <option value="bonus">BONUS</option>
+                            <option value="pending">PENDING</option>
+                            <option value="paid">PAID</option>
                         </select>
                     </div>
-                    <div className="text-right">
-                        <span className="text-small font-semibold uppercase tracking-wider">
-                            {currentBalance < 0 ? "Advance Taken" : "Payable Balance"}
-                        </span>
-                        <h2 className={`text-metric ${currentBalance < 0 ? 'text-red-600' : ''}`}>
-                            {Math.abs(currentBalance).toLocaleString()} <span className="text-sm">TK</span>
-                        </h2>
+
+                    {/* Net Salary Box */}
+                    <div
+                        className="lg:col-span-2 p-3 rounded border-l-4"
+                        style={{ borderColor: 'var(--success)' }}
+                    >
+                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
+                            <span className="text-subtitle">
+                                NET PAYABLE AMOUNT
+                            </span>
+
+                            <span
+                                className="text-heading"
+                                style={{ color: 'var(--primary-dark)' }}
+                            >
+                                {parseFloat(formData.net_salary).toLocaleString()} TK
+                            </span>
+                        </div>
+                    </div>
+
+                    {/* Note */}
+                    <div className="lg:col-span-2">
+                        <label className="text-label flex items-center gap-2 mb-1">
+                            <FileText size={14} /> REMARKS / NOTE
+                        </label>
+
+                        <textarea
+                            rows="2"
+                            name="note"
+                            className="form-control"
+                            value={formData.note}
+                            onChange={handleChange}
+                            placeholder="Add payment reference or notes..."
+                        ></textarea>
                     </div>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Buttons */}
+                <div className="flex flex-col sm:flex-row gap-3 pt-4 mt-4 border-t">
 
-                        {/* Employee Select */}
-                        <div className="md:col-span-2">
-                            <label className="text-label flex items-center gap-2 mb-1">
-                                <User size={14} /> SEARCH & SELECT EMPLOYEE
-                            </label>
-                            <Select
-                                options={employees.map(emp => ({
-                                    value: emp.id,
-                                    label: `${emp.name} (${emp.email || emp.phone || 'No Contact'})`
-                                }))}
-                                value={employees.map(emp => ({
-                                    value: emp.id,
-                                    label: `${emp.name} (${emp.email || emp.phone || 'No Contact'})`
-                                })).find(e => e.value === formData.employee_id)}
-                                onChange={handleEmployeeChange}
-                                isClearable
-                                isLoading={isLoading}
-                                placeholder="Type name, email or phone..."
-                                className="text-sm font-medium"
-                                theme={(theme) => ({
-                                    ...theme,
-                                    colors: { ...theme.colors, primary: 'var(--primary)' },
-                                })}
-                            />
-                        </div>
+                    <button
+                        type="button"
+                        onClick={() => navigate('/employee-portal')}
+                        className="btn btn-delete border-red-500 border"
+                    >
+                        Discard
+                    </button>
 
-                        <Input label="SALARY MONTH" name="month" type="month" icon={Calendar} value={formData.month} onChange={handleChange} required />
-                        <Input label="PAYMENT DATE" name="payment_date" type="date" icon={Calendar} value={formData.payment_date} onChange={handleChange} required />
-                        <Input label="BASE SALARY" name="base_salary" type="text" icon={DollarSign} value={formData.base_salary} onChange={handleChange} required />
-                        <Input label="BONUS" name="bonus" type="text" icon={DollarSign} value={formData.bonus} onChange={handleChange} />
-                        <Input label="DEDUCTION" name="deduction" type="text" icon={Hash} value={formData.deduction} onChange={handleChange} />
-
-                        <div>
-                            <label className="text-label flex items-center gap-2 mb-1">
-                                <CheckCircle2 size={14} /> PAYMENT STATUS
-                            </label>
-                            <select name="status" className="form-control font-bold" value={formData.status} onChange={handleChange}>
-                                <option value="pending">PENDING</option>
-                                <option value="paid">PAID</option>
-                            </select>
-                        </div>
-
-                        {/* Net Salary Display Box */}
-                        <div className="md:col-span-2  p-4 rounded border-l-4" style={{ borderColor: 'var(--success)' }}>
-                            <div className="flex justify-between items-center">
-                                <span className="text-subtitle">NET PAYABLE AMOUNT (THIS TRANSACTION)</span>
-                                <span className="text-heading" style={{ color: 'var(--primary-dark)' }}>
-                                    {parseFloat(formData.net_salary).toLocaleString()} TK
-                                </span>
-                            </div>
-                        </div>
-
-                        <div className="md:col-span-2">
-                            <label className="text-label flex items-center gap-2 mb-1">
-                                <FileText size={14} /> REMARKS / NOTE
-                            </label>
-                            <textarea rows="2" name="note" className="form-control" value={formData.note} onChange={handleChange} placeholder="Add payment reference or notes..."></textarea>
-                        </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-4 pt-4 border-t border-gray-100">
-                        <button type="button" onClick={() => navigate('/employee-portal')} className="btn px-10" style={{ backgroundColor: '#F3F4F6', color: 'var(--danger)', fontWeight: '700' }}>
-                            DISCARD
-                        </button>
-                        <button type="submit" disabled={isSubmitting} className="btn btn-primary flex-1 font-bold">
-                            {isSubmitting ? 'PROCESSING...' : isEditMode ? 'UPDATE SALARY' : 'PAY SALARY NOW'}
-                        </button>
-                    </div>
-                </form>
-            </div>
+                    <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="btn btn-primary w-full font-bold"
+                    >
+                        {isSubmitting
+                            ? 'PROCESSING...'
+                            : isEditMode
+                                ? 'Update Salary'
+                                : 'Pay Salary'}
+                    </button>
+                </div>
+            </form>
         </div>
     );
 };

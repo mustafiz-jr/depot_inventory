@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import ReactDOM from "react-dom/client";
 import axios from "axios";
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate } from "react-router-dom";
+import { useIdleTimer } from 'react-idle-timer';
 import {
     LogOut, Users2Icon, Users, ShoppingBag, Settings,
     CreditCard, BarChart3, ChevronRight, UserCheck,
@@ -34,21 +35,18 @@ import ProductForm from './components/product/ProductForm';
 import EmployeeForm from "./components/employee/EmployeeForm";
 import SupplierForm from "./components/supplier/SupplierForm";
 import LedgerSelect from "./components/report/LedgerSelect";
-import CustomerLedger from "./components/report/CustomerLedger";
-import SupplierLedger from "./components/report/SupplierLedger";
 import EmployeePayment from "./components/employee/EmployeePayment";
-import EmployeeLedger from "./components/report/EmployeeLedger";
 import SalaryInvoice from "./components/SalaryInvoice";
-import LoanLedger from "./components/report/LoanLedger";
+import UniversalLedger from "./components/report/UniversalLedger";
 import ProductReportSelection from "./components/product/ProductReportSelection";
 import StockReport from "./components/product/StockReport";
 import PriceReport from "./components/product/PriceReport";
 import SupplierSelect from "./components/purchase/SupplierSelect";
 import PurchaseCreate from "./components/purchase/PurchaseCreate";
 import SalesPurchaseReport from "./components/report/SalesPurchaseReport";
-import SalePurchaseInvoice from "./components/SalePurchaseInvoice";
 import Sale from "./components/sale/Sale";
 import NotificationButton from "./NotificationButton";
+
 
 const handleLogout = async () => {
     try {
@@ -59,11 +57,25 @@ const handleLogout = async () => {
         }
     } catch (error) {
         console.error("Logout failed", error);
+        localStorage.clear();
         window.location.href = "/login";
     }
 };
 
-const userName = localStorage.getItem("user_name") || "Nirmal Kumar P";
+axios.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+            localStorage.clear();
+            const message = error.response.data.message || "Session expired or Account deactivated.";
+            alert(message);
+            window.location.href = "/login";
+        }
+        return Promise.reject(error);
+    }
+);
+
+const userName = localStorage.getItem("user_name") || "Mustafizur Rahman";
 const userRole = localStorage.getItem("user_role") || "Admin";
 const userEmail = localStorage.getItem('user_email') || "nirmalcnm10@gmail.com";
 const depotName = localStorage.getItem('depot_name') || "Inventory Management";
@@ -114,12 +126,45 @@ const sidebarGroups = [
     }
 ].filter(Boolean);
 
-
 const App = () => {
     const location = useLocation();
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [openGroups, setOpenGroups] = useState({ Setup: false, Accounting: false, Analytics: false });
     const [loading, setLoading] = useState(false);
+
+
+    const onIdle = () => {
+        console.log('User is idle. Initiating auto logout...');
+        handleLogout();
+    };
+
+    useIdleTimer({
+        onIdle,
+        timeout: 1000 * 60 * 120,
+        throttle: 500,
+        crossTab: true
+    });
+
+    useEffect(() => {
+        const checkUserStatus = async () => {
+            try {
+                const response = await axios.get('/api/checkStatus');
+                if (response.data.active === false) {
+                    console.log("Account deactivated, logging out...");
+                    handleLogout();
+                }
+            } catch (error) {
+                console.log("User status check failed, logging out...");
+                localStorage.clear();
+                window.location.href = "/login";
+            }
+        };
+
+        const statusInterval = setInterval(checkUserStatus, 60000);
+
+        return () => clearInterval(statusInterval);
+    }, []);
+
 
     useEffect(() => {
         setLoading(true);
@@ -138,80 +183,61 @@ const App = () => {
         }
     };
 
-
-
     return (
         <div className="h-screen flex flex-col overflow-hidden antialiased">
             <div className="flex flex-1 relative overflow-hidden">
-                {/* Sidebar using Navy Variable */}
                 <aside
-                    className={`print:hidden sidebar transition-all duration-300 ease-in-out border-r border-white/5 absolute inset-y-0 left-0 z-50 lg:relative lg:translate-x-0 
-                    ${isSidebarOpen ? "w-60" : "w-20"} ${!isSidebarOpen ? "flex items-center flex-col" : ""}`}
+                    className={`
+                        print:hidden sidebar transition-all duration-300 ease-in-out border-r border-white/5 overflow-hidden
+                        fixed md:relative inset-y-0 left-0
+                        ${isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+                        z-40 md:z-10
+                        ${isSidebarOpen ? "w-[40%] sm:w-[60%] md:w-60" : "w-[75%] sm:w-[60%] md:w-20"}
+                    `}
                 >
-                    {/* Sidebar Profile */}
-                    <div className={`p-4 border-b items-center flex ${isSidebarOpen ? " flex-row" : "flex-col-reverse "} gap-2 border-white/10  transition-all duration-300 ${!isSidebarOpen && 'px-2 text-center'}`}>
+                    <div className={`p-3 border-b border-white/10 flex items-center gap-2 ${isSidebarOpen ? "flex-row" : "flex-col"}`}>
                         {isSidebarOpen ? (
                             <div className="transition-opacity duration-300">
-                                <h4 className="font-bold text-xs truncate text-white">{userName}</h4>
-                                <p className="text-[10px] truncate text-white/60">{userEmail}</p>
+                                <h4 className="font-bold text-[11px] md:text-xs truncate text-white">{userName}</h4>
+                                <p className="text-[9px] md:text-[10px] truncate text-white/60">{userEmail}</p>
                             </div>
                         ) : (
-                            <div className="w-8 h-8 rounded-full mx-auto flex items-center justify-center bg-teal-600/30 text-white text-xs font-bold border border-white/20">
+                            <div className="w-7 h-7 rounded-full flex items-center justify-center bg-teal-600/30 text-white text-xs font-bold border border-white/20">
                                 {userName.charAt(0)}
                             </div>
                         )}
-                        <button
-                            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                            className="p-2 rounded-lg transition-colors hover:text-[#F5EFEB] active:scale-95"
-                            style={{ color: 'var(--text-primary)' }}
-                        >
-                            <Menu size={22} className="text-[#C8D9E6]" />
+                        <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="hidden md:block p-2 rounded-lg active:scale-95">
+                            <Menu size={22} className="text-[var(--accent)]" />
                         </button>
                     </div>
 
-                    <nav className="py-4 overflow-x-hidden ">
-                        {/* Dashboard Link */}
-                        <Link
-                            to="/dashboard"
-                            className={`w-full flex items-center gap-3 p-3 rounded text-sm transition-all sidebar-item mb-1 
-                            ${isSidebarOpen ? 'p-2' : 'justify-center'} 
-                            ${currentPathId === 'dashboard' ? "active" : ""}`}
-                        >
-                            <LayoutDashboard size={22} strokeWidth={2} />
-                            {isSidebarOpen && <span className="font-medium">Dashboard</span>}
+                    <nav className="py-3">
+                        <Link to="/dashboard" className={`flex items-center gap-2 py-2 ${isSidebarOpen ? "px-3 text-[12px] md:text-sm" : "justify-center"} sidebar-item ${currentPathId === "dashboard" ? "active" : ""}`}>
+                            <LayoutDashboard size={20} />
+                            {isSidebarOpen && <span>Dashboard</span>}
                         </Link>
 
                         {sidebarGroups.map((group, idx) => (
-                            <div key={idx} className="mb-1">
-                                {/* Group Header Button */}
+                            <div key={idx} className="mt-1">
                                 <button
                                     onClick={() => handleGroupClick(group.title)}
-                                    title={!isSidebarOpen ? group.title : ""}
-                                    className={`w-full sidebar-item py-2 flex items-center text-sm transition-colors group
-                                    ${isSidebarOpen ? 'px-2 justify-between' : 'justify-center'}
-                                    ${currentPathId.includes(group.title.toLowerCase()) ? 'active' : ''}`}
+                                    className={`w-full flex items-center py-2 ${isSidebarOpen ? "px-3 justify-between text-[12px] md:text-sm" : "justify-center"} sidebar-item`}
                                 >
-                                    <span className="flex items-center justify-between gap-3">
-                                        <div className="flex gap-2">
-                                            <group.icon size={22} strokeWidth={2} className="opacity-90" />
-                                            {isSidebarOpen && <span className="font-medium">{group.title}</span>}
-                                        </div>
-                                        {isSidebarOpen && (
-                                            <ChevronRight size={14} strokeWidth={2.5} className={`transition-transform duration-300 ${openGroups[group.title] ? "rotate-90" : ""}`} />
-                                        )}
-                                    </span>
+                                    <div className="flex items-center gap-2">
+                                        <group.icon size={20} />
+                                        {isSidebarOpen && <span>{group.title}</span>}
+                                    </div>
+                                    {isSidebarOpen && (
+                                        <ChevronRight size={14} className={`transition-transform duration-300 ${openGroups[group.title] ? "rotate-90" : ""}`} />
+                                    )}
                                 </button>
-
-                                {/* Group Items */}
                                 {isSidebarOpen && openGroups[group.title] && (
-                                    <div className="sidebar-group-bg py-2 transition-all">
+                                    <div className="sidebar-group-bg py-1">
                                         {group.items.map((item) => (
-
                                             <Link
                                                 key={item.id}
                                                 to={`/${item.id}`}
-                                                className={`w-full flex flex-2 items-center gap-3 pl-3 pr-3 py-2 text-[13px] transition-all sidebar-item
-                                                ${currentPathId === item.id ? "active font-bold" : ""}`}
+                                                className={`flex items-center gap-2 py-1.5 px-4 text-[11px] md:text-[13px] sidebar-item ${currentPathId === item.id ? "active font-bold" : ""}`}
                                             >
                                                 <item.icon size={14} />
                                                 <span className="truncate">{item.name}</span>
@@ -224,53 +250,51 @@ const App = () => {
                     </nav>
                 </aside>
 
-                {/* Main Content Wrapper */}
                 <div className="flex-1 flex flex-col min-w-0 transition-all duration-300 main-bg">
-
-                    {/* Header */}
-                    <header className="print:hidden h-16 flex justify-between items-center px-6 header z-40">
+                    <header className="print:hidden h-14 sm:h-16 flex justify-between items-center px-3 sm:px-6 header z-40">
+                        <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="md:hidden p-2 rounded-lg active:scale-95">
+                            <Menu size={22} className="text-[var(--text-primary)]" />
+                        </button>
                         <div className="flex items-center gap-4">
-                            <Link to={'/dashboard'} className="text-xl font-bold hidden md:block" style={{ color: 'var(--text-primary)' }}>{depotName}</Link>
+                            <div className="md:hidden text-sm sm:text-base font-semibold text-[var(--text-primary)]">
+                                {new Date().toLocaleTimeString()}
+                            </div>
+                            <Link to="/dashboard" className="hidden md:block text-lg lg:text-xl font-bold text-[var(--text-primary)]">
+                                {depotName}
+                            </Link>
                         </div>
 
-                        <div className="flex items-center gap-4">
-                            <div className="flex items-center gap-3 border-l pl-4 ml-2 border-slate-300">
-                                <NotificationButton />
-                                <div className="flex items-center gap-2 ml-2">
-                                    <div className="text-right hidden sm:block">
-                                        <p className="text-xs font-bold leading-none capitalize" style={{ color: 'var(--text-primary)' }}>{userRole}</p>
+                        <div className="flex items-center gap-2 sm:gap-4">
+                            <div className="flex items-center gap-2 sm:gap-3 border-l pl-3 sm:pl-4 ml-2 border-slate-300">
+                                <div className="hidden md:block">
+                                    <NotificationButton />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <div className="hidden sm:block text-right">
+                                        <p className="text-xs font-bold leading-none capitalize text-[var(--text-primary)]">{userRole}</p>
                                         <p className="text-[10px] text-slate-500">Welcome back!</p>
                                     </div>
-                                    <div className="">
-                                        <button
-                                            onClick={handleLogout}
-                                            className="logout-btn flex items-center justify-center"
-                                        >
-                                            <LogOut size={22} />
-                                        </button>
-                                    </div>
+                                    <button onClick={handleLogout} className="logout-btn flex items-center justify-center">
+                                        <LogOut size={20} className="sm:w-5 sm:h-5" />
+                                    </button>
                                 </div>
                             </div>
                         </div>
                     </header>
 
-                    {/* Main Section */}
                     <main className="flex-1 overflow-y-auto p-6 relative" style={{ background: "var(--bg-main)" }}>
                         {loading && (
                             <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/60 backdrop-blur-sm">
                                 <BeatLoader color="#567C8D" size={15} margin={2} />
                             </div>
                         )}
-
                         <div className="max-w-[1600px] mx-auto">
                             <Routes>
                                 <Route path="/" element={<Navigate to="/dashboard" />} />
                                 <Route path="/dashboard" element={<Dashboard />} />
-
                                 {sidebarGroups.flatMap(group => group.items.map(item => (
                                     <Route key={item.id} path={`/${item.id}`} element={item.component} />
                                 )))}
-
                                 <Route path="/depot-create" element={<DepotForm />} />
                                 <Route path="/depot-update/:id" element={<DepotForm />} />
                                 <Route path="/loan-create" element={<LoanForm />} />
@@ -287,20 +311,15 @@ const App = () => {
                                 <Route path="/role-update/:id" element={<RoleForm />} />
                                 <Route path="/user-create" element={<UserForm />} />
                                 <Route path="/user-update/:id" element={<UserForm />} />
-                                <Route path="/customer-ledger-show" element={<CustomerLedger />} />
-                                <Route path="/ledger/:id" element={<CustomerLedger />} />
+                                <Route path="/ledger" element={<UniversalLedger />} />
                                 <Route path="/edit-customer-collection/:id" element={<CustomerCollection />} />
-                                <Route path="/supplier-ledger-show" element={<SupplierLedger />} />
                                 <Route path="/edit-supplier-payment/:id" element={<SupplierPayment />} />
-                                <Route path="/employee-ledger-show" element={<EmployeeLedger />} />
                                 <Route path="/employee-salary-edit/:id" element={<EmployeePayment />} />
                                 <Route path="/employee-salary-invoice/:id" element={<SalaryInvoice />} />
                                 <Route path="/loan-payment-edit/:id" element={<LoanPayment />} />
                                 <Route path="/product-reports-view" element={<StockReport />} />
                                 <Route path="/product-price-report-view" element={<PriceReport />} />
-                                <Route path="/loan-ledger/:id" element={<LoanLedger />} />
                                 <Route path="/purchase-create" element={<PurchaseCreate />} />
-                                <Route path="/purchase-invoice/:id" element={<SalePurchaseInvoice />} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>
                                     <div className="text-sm">Page Not Found</div>
@@ -309,11 +328,8 @@ const App = () => {
                         </div>
                     </main>
 
-                    {/* Footer */}
                     <footer className=" h-10 px-6 shrink-0 bg-white border-t flex items-center justify-between">
-                        <div className="flex gap-4 text-[10px] text-slate-400 uppercase tracking-widest">
-
-                        </div>
+                        <div className="flex gap-4 text-[10px] text-slate-400 uppercase tracking-widest"></div>
                         <p className="text-[11px] text-slate-500 font-medium">Developed by <strong className="text-[#567C8D] hover:underline cursor-pointer transition-colors">Torvex</strong> &copy; 2026</p>
                     </footer>
                 </div>
@@ -322,7 +338,6 @@ const App = () => {
     );
 };
 
-// Rendering
 const rootElement = document.getElementById("app");
 if (rootElement) {
     ReactDOM.createRoot(rootElement).render(

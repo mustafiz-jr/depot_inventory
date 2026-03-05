@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\Validator;
 
 class UserController extends Controller
 {
-    public function index()
+    public function userList()
     {
         $users = User::with(['role', 'depot'])->latest()->get();
         return response()->json($users, 200);
     }
 
-    public function store(Request $request)
+    public function userStore(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'name'     => 'required|string|max:255',
@@ -49,7 +49,7 @@ class UserController extends Controller
         ], 201);
     }
 
-    public function show($id)
+    public function userShow($id)
     {
         $user = User::with(['role', 'depot'])->find($id);
 
@@ -63,7 +63,7 @@ class UserController extends Controller
         ], 200);
     }
 
-    public function update(Request $request, $id)
+    public function userUpdate(Request $request, $id)
     {
         $user = User::find($id);
 
@@ -108,7 +108,7 @@ class UserController extends Controller
         ], 200);
     }
 
-    public function destroy($id)
+    public function userDestroy($id)
     {
         $user = User::find($id);
 

@@ -10,12 +10,12 @@ const LoanList = () => {
     const [loans, setLoans] = useState([]);
     const [depots, setDepots] = useState([]);
 
-    // Filter States
+
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedDepot, setSelectedDepot] = useState("all");
     const [selectedStatus, setSelectedStatus] = useState("all");
 
-    // Pagination States
+
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
 
@@ -32,7 +32,7 @@ const LoanList = () => {
         try {
             const [loanRes, depotRes] = await Promise.all([
                 axios.get('/api/loan-list'),
-                isSuperAdmin ? axios.get('/api/depots') : Promise.resolve({ data: [] })
+                isSuperAdmin ? axios.get('/api/depot-list') : Promise.resolve({ data: [] })
             ]);
 
             setLoans(Array.isArray(loanRes.data) ? loanRes.data : []);
@@ -49,7 +49,7 @@ const LoanList = () => {
 
     const fetchDepots = async () => {
         try {
-            const response = await axios.get('/api/depots');
+            const response = await axios.get('/api/depot-list');
             setDepots(Array.isArray(response.data) ? response.data : []);
         } catch (error) {
             console.error("Depot fetch error:", error);
@@ -80,7 +80,7 @@ const LoanList = () => {
         }
     };
 
-    // --- Filtering Logic ---
+
     const filteredLoans = loans.filter((loan) => {
         const matchesSearch =
             loan.lender_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -104,20 +104,20 @@ const LoanList = () => {
             header: "SL",
             width: '5%',
             align: 'text-center',
-            render: (_, index) => <span className="text-slate-500 font-medium">{index + 1}</span>
+            render: (_, index) => <span className="font-medium">{index + 1}</span>
         },
         {
             header: "Loan Identity",
             width: '22%',
             render: (row) => (
                 <div className="flex flex-col leading-tight">
-                    <span className="text-[10px] font-bold text-[#07508f] tracking-wider uppercase mb-0.5">
+                    <span className="text-[10px]">
                         {row.loan_reference_no}
                     </span>
-                    <span className="font-bold text-slate-800 text-[14px]">
+                    <span className="text-[14px]">
                         {row.lender_name}
                     </span>
-                    <span className="text-slate-500 text-xs italic truncate max-w-[180px]">
+                    <span className="text-[10px]">
                         {row.lender_email || 'No Email Provided'}
                     </span>
                 </div>
@@ -128,13 +128,13 @@ const LoanList = () => {
             width: '20%',
             render: (row) => (
                 <div className="flex flex-col text-xs space-y-1">
-                    <div className="flex justify-between border-b border-slate-100 pb-0.5">
-                        <span className="text-slate-400 text-[10px] uppercase">Principal:</span>
-                        <span className="font-bold text-slate-700">৳{Number(row.principal_amount).toLocaleString()}</span>
+                    <div className="flex border-b border-slate-100 gap-1 pb-0.5">
+                        <span className="text-[10px] uppercase">Principal:</span>
+                        <span className="">{Number(row.principal_amount).toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between pt-0.5">
-                        <span className="text-slate-400 text-[10px] uppercase">Payable:</span>
-                        <span className="font-bold text-[#07508f]">৳{Number(row.total_amount_payable).toLocaleString()}</span>
+                    <div className="flex gap-1 pt-0.5">
+                        <span className="text-[10px] uppercase">Payable:</span>
+                        <span className="">{Number(row.total_amount_payable).toLocaleString()}</span>
                     </div>
                     <div className="text-[10px] text-right text-slate-400 italic">
                         {row.annual_interest_rate}% ({row.interest_type})
@@ -147,16 +147,16 @@ const LoanList = () => {
             width: '18%',
             render: (row) => (
                 <div className="flex flex-col text-xs space-y-1">
-                    <div className="flex justify-between text-green-600">
+                    <div className="flex">
                         <span className="text-[10px] uppercase">Paid:</span>
-                        <span className="font-bold">৳{Number(row.total_paid_amount).toLocaleString()}</span>
+                        <span className="font-bold">{Number(row.total_paid_amount).toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between text-red-600 border-b border-slate-100 pb-0.5">
+                    <div className="flex border-b border-slate-100 pb-0.5">
                         <span className="text-[10px] uppercase">Due:</span>
-                        <span className="font-bold">৳{Number(row.current_balance_due).toLocaleString()}</span>
+                        <span className="font-bold">{Number(row.current_balance_due).toLocaleString()}</span>
                     </div>
                     <div className="text-[10px] text-slate-500 font-medium">
-                        Inst: ৳{Number(row.installment_value).toLocaleString()} / {row.repayment_schedule}
+                        Inst: {Number(row.installment_value).toLocaleString()} / {row.repayment_schedule}
                     </div>
                 </div>
             )
@@ -212,7 +212,7 @@ const LoanList = () => {
     return (
         <div className=" flex flex-col p-2 ">
             <div className="mx-auto w-full flex flex-col space-y-2">
-                <div className="flex p-2 justify-between items-center">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
                     <h1 className='text-2xl font-semibold text-slate-800'>Loan Registry</h1>
                     <button
                         onClick={() => navigate('/loan-create')}

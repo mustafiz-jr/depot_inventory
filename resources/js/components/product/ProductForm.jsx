@@ -49,7 +49,7 @@ const ProductForm = () => {
 
     const fetchDepots = async () => {
         try {
-            const res = await axios.get('/api/depots');
+            const res = await axios.get('/api/depot-list');
             const options = (res.data || []).map(d => ({ value: String(d.id), label: d.name }));
             setDepots(options);
         } catch (error) { console.error("Error fetching depots", error); }
@@ -154,8 +154,8 @@ const ProductForm = () => {
     };
 
     return (
-        <div className="min-h-screen p-4 flex justify-center">
-            <div className="w-full space-y-4">
+        <div className="p-4 flex justify-center">
+            <div className="w-full space-y-2">
 
                 {/* BACK BUTTON */}
                 <button
@@ -166,7 +166,7 @@ const ProductForm = () => {
                 </button>
 
                 {/* FORM CARD */}
-                <form onSubmit={handleSubmit} className=" space-y-6">
+                <form onSubmit={handleSubmit} className=" space-y-2">
                     <div className="flex items-center gap-3 border-b  pb-4">
                         <div className="p-2 bg-[var(--accent-soft)] rounded-lg text-[var(--primary)]">
                             <Database size={24} />
@@ -218,7 +218,7 @@ const ProductForm = () => {
                     </div>
 
                     {/* PRICING SECTION */}
-                    <div className="space-y-4 border-t border-[var(--border)] pt-4">
+                    <div className="space-y-2 border-t border-[var(--border)] pt-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <Input label={`Buy Price (${formData.big_unit_name})`} name="buy_price_big_unit" type="text" inputMode="decimal" value={formData.buy_price_big_unit} onChange={handleChange} />
                             <Input label={`Buy Price (${formData.small_unit_name})`} name="buy_price_small_unit" type="text" inputMode="decimal" value={formData.buy_price_small_unit} onChange={handleChange} />
@@ -258,15 +258,15 @@ const ProductForm = () => {
                         <button
                             type="button"
                             onClick={() => navigate(-1)}
-                            className="btn btn-delete "
+                            className="btn btn-delete border-red-500 border"
                         >
-                            DISCARD
+                            Discard
                         </button>
                         <button
                             disabled={loading}
                             className="btn btn-primary flex-1 !py-3 text-sm shadow-md disabled:opacity-50"
                         >
-                            {loading ? 'Processing...' : (id ? 'UPDATE PRODUCT' : 'SAVE PRODUCT')}
+                            {loading ? 'Processing...' : (id ? 'Update Product' : 'Save Product')}
                         </button>
                     </div>
                 </form>

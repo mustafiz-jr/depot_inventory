@@ -9,6 +9,7 @@ const UserList = () => {
     const navigate = useNavigate();
     const [searchTerm, setSearchTerm] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
+    const [loading, setLoading] = useState(true);
     const itemsPerPage = 10;
 
     const userRole = localStorage.getItem('user_role');
@@ -23,7 +24,7 @@ const UserList = () => {
         try {
             const [userRes, depotRes] = await Promise.all([
                 axios.get('/api/user-list'),
-                axios.get('/api/depots')
+                axios.get('/api/depot-list')
             ]);
             setUsers(userRes.data || []);
             setDepots(depotRes.data || []);
@@ -45,87 +46,83 @@ const UserList = () => {
     const columns = [
         {
             header: "SL",
-            width: '5%',
+            width: '45px',
             align: 'text-center',
-            render: (_, index) => <span className="font-bold text-slate-400">{(currentPage - 1) * itemsPerPage + index + 1}</span>
+            render: (_, index) => <span className="font-bold text-muted text-[10px]">{(currentPage - 1) * itemsPerPage + index + 1}</span>
         },
         {
             header: "User Identity",
-            width: "30%",
+            width: "35%",
             render: (row) => (
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-slate-100 text-[#07508f] rounded-sm">
-                        <UserCircle size={18} />
+                <div className="flex items-center gap-2">
+                    <div className="p-1.5 bg-[var(--accent-soft)] text-[var(--primary)] rounded-sm shrink-0">
+                        <UserCircle size={15} />
                     </div>
-                    <div>
-                        <div className="font-black text-xs text-slate-800 leading-none mb-1 tracking-tight">
+                    <div className="truncate">
+                        <div className="font-black text-[11px] text-[var(--text-primary)] leading-tight truncate">
                             {row.name}
                         </div>
-                        <div className="flex items-center gap-1 text-[11px] text-slate-500 font-medium lowercase">
-                            <Mail size={10} /> {row.email}
+                        <div className="flex items-center gap-1 text-[10px] text-[var(--text-secondary)] font-medium lowercase truncate">
+                            <Mail size={9} /> {row.email}
                         </div>
                     </div>
                 </div>
             )
         },
         {
-            header: userRole == 'super-admin' ? "Role & Depot" : 'Role',
-            width: "25%",
+            header: userRole === 'super-admin' ? "Role & Depot" : 'Role',
+            width: "35%",
             render: (row) => (
-                <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-2">
-                        <div className="p-1 bg-blue-50 text-blue-600 rounded">
-                            <ShieldCheck size={14} />
-                        </div>
-                        <span className="text-[11px] font-black text-slate-700">
+                <div className="flex flex-col">
+                    <div className="flex items-center gap-1">
+                        <ShieldCheck size={10} className="text-[var(--primary)]" />
+                        <span className="text-[10px] font-black text-[var(--text-primary)] uppercase">
                             {row.role?.name || 'No Role'}
                         </span>
                     </div>
-
-                    {userRole == 'super-admin' ?
-                        <div className="flex items-center gap-2 p-1">
-                            <Building2 size={13} className="text-slate-400" />
-                            <span className="text-[11px] font-bold text-slate-500">
+                    {userRole === 'super-admin' && (
+                        <div className="flex items-center gap-1">
+                            <Building2 size={10} className="text-[var(--text-secondary)]" />
+                            <span className="text-[10px] font-bold text-[var(--text-secondary)] truncate">
                                 {row.depot?.name || 'Global Access'}
                             </span>
                         </div>
-                        : ''}
+                    )}
                 </div>
             )
         },
         {
-            header: "Account Status",
-            width: "15%",
+            header: "Status",
+            width: "80px",
+            align: 'text-center',
             render: (row) => (
-                <span className={`px-2 py-1 rounded-full text-[10px] font-black  ${row.status == 1 ? 'bg-emerald-100 text-emerald-600' : 'bg-red-100 text-red-600'}`}>
-                    {row.status == 1 ? 'Active' : 'Locked'}
+                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${row.status == 1 ? 'bg-[var(--success)] text-white' : 'bg-[var(--danger)] text-white'}`}>
+                    {row.status == 1 ? 'ACTIVE' : 'LOCKED'}
                 </span>
             )
         }
     ];
 
-    const [loading, setLoading] = useState(true);
-    const handleEdit = (row) => {
-        navigate(`/user-update/${row.id}`);
-    };
+    const handleEdit = (row) => navigate(`/user-update/${row.id}`);
 
     const handleDelete = async (id) => {
         Swal.fire({
-            title: 'Terminate User Access?',
-            text: "This user will no longer be able to login!",
+            title: 'Terminate User?',
+            text: "Access will be removed immediately!",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, Delete User'
+            confirmButtonColor: 'var(--primary)',
+            cancelButtonColor: 'var(--danger)',
+            confirmButtonText: 'Yes, Delete',
+            customClass: { popup: 'swal-card', title: 'swal-title' }
         }).then(async (result) => {
             if (result.isConfirmed) {
                 try {
                     await axios.delete(`/api/user-delete/${id}`);
                     setUsers(users.filter(u => u.id !== id));
-                    Swal.fire('Deleted!', 'User record has been purged.', 'success');
+                    Swal.fire('Deleted!', 'User record purged.', 'success');
                 } catch (error) {
-                    Swal.fire('Error!', 'Failed to terminate user account.', 'error');
+                    Swal.fire('Error!', 'Failed to terminate account.', 'error');
                 }
             }
         });
@@ -134,69 +131,67 @@ const UserList = () => {
     const filteredUsers = users.filter(u => {
         const matchesSearch = (u.name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
             (u.email?.toLowerCase() || "").includes(searchTerm.toLowerCase());
-
         const matchesDepot = selectedDepot === "" || selectedDepot === "all" || String(u.depot_id) === String(selectedDepot);
-
         return matchesSearch && matchesDepot;
     });
 
-    const paginatedData = filteredUsers.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
-    );
+    const paginatedData = filteredUsers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
     return (
-        <div className="space-y-3 flex flex-col h-full">
+        <div className="flex flex-col h-full">
             {/* Header Area */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 ">
-                <div>
-                    <h2 className="text-xl font-black text-slate-900 tracking-tight">
-                        User Management
-                    </h2>
-                    <p className="text-xs mt-1 text-slate-400 font-bold ">
-                        Total System Users: {filteredUsers.length}
-                    </p>
-                </div>
-                <button
-                    onClick={() => navigate('/user-create')}
-                    className="flex items-center justify-center gap-2 bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm  transition-all shadow-sm"
-                >
-                    <Plus size={16} strokeWidth={3} /> Create New User
-                </button>
-            </div>
-
-            {/* Filter & Search Bar */}
-            <div className="flex flex-col md:flex-row gap-3 ">
-                <div className="flex-1 flex items-center gap-3 px-3 border border-slate-200 rounded-sm focus-within:border-[#07508f] transition-all">
-                    <Search className="text-slate-400" size={18} />
-                    <input
-                        type="text"
-                        placeholder="Search by company, agent, email or phone..."
-                        className="w-full py-2 outline-none text-sm bg-white"
-                        value={searchTerm}
-                        onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-                    />
-                </div>
-
-                {userRole === 'super-admin' && (
-                    <div className="w-full md:w-64 flex items-center gap-2 px-3 border border-slate-200 rounded-sm bg-slate-50 focus-within:border-[#07508f] transition-all">
-                        <Building2 className="text-[#07508f] shrink-0" size={18} />
-                        <select
-                            className="w-full py-2 outline-none text-sm bg-transparent font-medium cursor-pointer"
-                            value={selectedDepot}
-                            onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
-                        >
-                            <option value="all">All Depots</option>
-                            {depots.map(depot => (
-                                <option key={depot.id} value={depot.id.toString()}>{depot.name}</option>
-                            ))}
-                        </select>
+            <div className="p-3 ">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4">
+                    <div>
+                        <h2 className="text-title text-base leading-none">User Management</h2>
+                        <p className="text-small mt-1 font-bold uppercase tracking-wider">
+                            Total: {filteredUsers.length} Users
+                        </p>
                     </div>
-                )}
+
+                    <div className="flex justify-end items-center gap-2">
+                        <button
+                            onClick={() => navigate('/user-create')}
+                            className="btn btn-primary flex items-center gap-2 text-xs font-black shadow-sm"
+                        >
+                            <Plus size={14} strokeWidth={3} /> CREATE NEW USER
+                        </button>
+                    </div>
+                </div>
+
+                {/* Filter Section: 2 Column for Desktop, 1 for Mobile */}
+                <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="flex items-center gap-2 px-2 border border-[var(--border)] rounded-sm focus-within:border-[var(--primary)] transition-all bg-white">
+                        <Search className="text-[var(--text-secondary)]" size={14} />
+                        <input
+                            type="text"
+                            placeholder="Search users..."
+                            className="w-full py-1.5 outline-none text-xs bg-transparent text-[var(--text-primary)]"
+                            value={searchTerm}
+                            onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
+                        />
+                    </div>
+
+                    {userRole === 'super-admin' && (
+                        <div className="flex items-center gap-2 px-2 border border-[var(--border)] rounded-sm bg-white focus-within:border-[var(--primary)]">
+                            <Building2 className="text-[var(--primary)]" size={14} />
+                            <select
+                                className="w-full py-1.5 outline-none text-xs bg-transparent font-bold cursor-pointer text-[var(--text-primary)]"
+                                value={selectedDepot}
+                                onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
+                            >
+                                <option value="all">ALL DEPOTS</option>
+                                {depots.map(depot => (
+                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.toUpperCase()}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+                </div>
             </div>
 
-            {/* Table Component */}
-            <div className="flex-1 min-h-[400px]">
+            {/* Table Area */}
+            <div className="flex-1 p-2">
                 <Table
                     columns={columns}
                     data={paginatedData}

@@ -57,15 +57,18 @@ const SupplierSelect = ({ onNext }) => {
     };
 
     return (
-        <div className="p-4 bg-white rounded-md">
-            <div className='flex items-center gap-2 border-b pb-3'>
-                <h1 className='text-[#07508f] text-xl font-black'>Product Purchase</h1>
+        <div className="ui-card">
+            {/* Header */}
+            <div className="border-b pb-3 mb-4">
+                <h1 className="text-title">Product Purchase</h1>
             </div>
 
-            <div className="grid grid-cols-1 mt-6 lg:grid-cols-2 gap-4">
-                <div className="w-full space-y-1 lg:col-span-2 relative">
-                    <label className="text-sm font-black text-slate-500 flex items-center gap-2 mb-2">
-                        <UserCircle size={14} strokeWidth={3} className="text-[#07508f]" />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+                {/* Supplier Select */}
+                <div className="lg:col-span-2 form-group">
+                    <label className="text-label flex items-center gap-2 mb-2">
+                        <UserCircle size={16} strokeWidth={2.5} />
                         Search & Select Supplier
                     </label>
 
@@ -77,27 +80,29 @@ const SupplierSelect = ({ onNext }) => {
                         placeholder="Type Company Name or Agent Name..."
                         isClearable
                         isSearchable
-                        className="text-sm font-medium"
+                        className="text-body"
                         theme={(theme) => ({
                             ...theme,
                             colors: {
                                 ...theme.colors,
-                                primary: '#07508f',
+                                primary: 'var(--primary)',
                             },
                         })}
                     />
                 </div>
 
+                {/* Button */}
                 <div className="lg:col-span-2 mt-4">
                     <button
                         type="button"
                         onClick={handleProceed}
                         disabled={!selectedOption}
-                        className='bg-[#07508f] hover:bg-[#064073] text-white px-4 py-2.5 rounded-sm font-black text-sm transition-all shadow-sm disabled:bg-slate-300 '
+                        className="btn btn-primary disabled:opacity-50"
                     >
                         Go to Next Step
                     </button>
                 </div>
+
             </div>
         </div>
     );

@@ -52,7 +52,6 @@ const DepotForm = () => {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-
         if (name === 'name') {
             const generatedUsername = value
                 .toLowerCase()
@@ -74,14 +73,13 @@ const DepotForm = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-
         const result = await Swal.fire({
             title: id ? 'Update Depot?' : 'Register Depot?',
-            text: id ? "Updates will affect login credentials for this depot." : "This will create a new depot and an admin user account.",
+            text: id ? "Updates will affect login credentials." : "This will create a new depot account.",
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
+            confirmButtonColor: 'var(--primary)',
+            cancelButtonColor: 'var(--danger)',
             confirmButtonText: 'Yes, Proceed'
         });
 
@@ -90,10 +88,10 @@ const DepotForm = () => {
             try {
                 if (id) {
                     await axios.put(`/api/depot-update/${id}`, formData);
-                    Swal.fire('Success!', 'Depot registry updated.', 'success');
+                    Swal.fire('Success!', 'Depot updated.', 'success');
                 } else {
                     await axios.post('/api/depot-store', formData);
-                    Swal.fire('Created!', 'New Depot and Admin account established.', 'success');
+                    Swal.fire('Created!', 'New Depot established.', 'success');
                 }
                 navigate('/depot-management');
             } catch (error) {
@@ -106,122 +104,131 @@ const DepotForm = () => {
     };
 
     return (
-        <div className="bg-[#F8F9FA] p-4 text-slate-800">
-            <div className="mx-auto space-y-4">
+        <div className="bg-[#F4F7F9] p-2 md:p-4">
+            <div className=" mx-auto space-y-2">
                 {/* Header Section */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <button
                         type="button"
                         onClick={() => navigate('/depot-management')}
-                        className="text-sm text-[#07508f] font-bold mb-6 flex items-center gap-1 hover:underline"
+                        className="text-xs font-bold flex items-center gap-1 hover:opacity-80 transition-all"
+                        style={{ color: 'var(--primary)' }}
                     >
-                        <ArrowLeft size={18} /> Back to Depots
+                        <ArrowLeft size={16} /> BACK TO LIST
                     </button>
-                    <h2 className="text-2xl font-bold text-slate-900">
+                    <h2 className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
                         {id ? 'Modify Depot' : 'Register New Depot'}
                     </h2>
                 </div>
 
-                <div className="bg-white border border-[#E9ECEF] rounded-sm shadow-sm overflow-hidden">
-                    <div className="p-3 border-b border-[#E9ECEF] bg-[#FBFBFB] flex items-center gap-2">
-                        <ShieldCheck size={16} className="text-[#07508f]" />
-                        <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Depot & Administrative Account Details</p>
+                <div className=" overflow-hidden" style={{ borderColor: 'var(--border)' }}>
+                    {/* Sub-header */}
+                    <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: 'var(--bg-main)', borderColor: 'var(--border)' }}>
+                        <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
+                        <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                            Depot & Administrative Account Details
+                        </p>
                     </div>
 
-                    <form onSubmit={handleSubmit} className="p-6 space-y-8">
-                        {/* Section 1: Depot Identity */}
-                        <div className="space-y-4">
-                            <h3 className="text-sm font-black text-[#07508f] border-l-4 border-[#07508f] pl-2">Entity Information</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                    <form onSubmit={handleSubmit} className="p-4 md:p-6 space-y-2">
+                        {/* Section 1: Entity Information */}
+                        <div className="space-y-2">
+                            <h3 className="text-xs font-bold border-l-4 pl-2 uppercase tracking-wide" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
+                                Entity Information
+                            </h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <Input
-                                    label={<span><Building2 size={16} className="inline mr-1 text-[#07508f]" /> Depot Name *</span>}
+                                    label={<span className="text-label"><Building2 size={14} className="inline mr-1" /> Depot Name *</span>}
                                     name="name"
                                     value={formData.name}
                                     onChange={handleChange}
-                                    placeholder="e.g., Dhaka Central Depot"
                                     required
+                                    className="form-control"
                                 />
                                 <Input
-                                    label={<span><ShieldCheck size={16} className="inline mr-1 text-[#07508f]" /> System Username *</span>}
+                                    label={<span className="text-label"><ShieldCheck size={14} className="inline mr-1" /> System Username *</span>}
                                     name="username"
                                     value={formData.username}
                                     onChange={handleChange}
-                                    placeholder="e.g., daka_01"
                                     required
+                                    className="form-control"
                                 />
                                 <Input
-                                    label={<span><User size={16} className="inline mr-1 text-[#07508f]" /> Owner Name *</span>}
+                                    label={<span className="text-label"><User size={14} className="inline mr-1" /> Owner Name *</span>}
                                     name="owner_name"
                                     value={formData.owner_name}
                                     onChange={handleChange}
-                                    placeholder="Enter full name"
                                     required
+                                    className="form-control"
                                 />
                                 <Input
-                                    label={<span><Phone size={16} className="inline mr-1 text-[#07508f]" /> Contact Phone *</span>}
+                                    label={<span className="text-label"><Phone size={14} className="inline mr-1" /> Contact Phone *</span>}
                                     name="phone"
                                     value={formData.phone}
                                     onChange={handleChange}
-                                    placeholder="+880"
                                     required
+                                    className="form-control"
                                 />
                             </div>
-                            <div className="flex flex-col gap-2">
-                                <label className="text-sm font-black text-slate-500 flex items-center gap-2">
-                                    <MapPin size={16} className="text-[#07508f]" /> Physical Address
+                            <div className="form-group">
+                                <label className="text-label flex items-center gap-1 mb-1">
+                                    <MapPin size={14} /> Physical Address
                                 </label>
                                 <textarea
                                     name="address"
                                     rows="2"
                                     value={formData.address}
                                     onChange={handleChange}
-                                    className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none resize-none focus:border-[#07508f] focus:bg-white transition-all text-sm"
+                                    className="form-control resize-none"
                                     placeholder="Complete street address"
                                 ></textarea>
                             </div>
                         </div>
 
-                        {/* Section 2: Login Credentials */}
-                        <div className="space-y-4 bg-slate-50 p-4 rounded-sm border border-slate-200">
-                            <h3 className="text-sm font-black text-[#07508f] border-l-4 border-[#07508f] pl-2">Admin Account Credentials</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                        {/* Section 2: Credentials */}
+                        <div className="p-4 rounded-md border" style={{ backgroundColor: 'var(--bg-main)', borderColor: 'var(--border)' }}>
+                            <h3 className="text-xs font-bold border-l-4 pl-2 uppercase tracking-wide mb-4" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
+                                Account Credentials
+                            </h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <Input
-                                    label={<span><Mail size={16} className="inline mr-1 text-[#07508f]" /> Login Email *</span>}
+                                    label={<span className="text-label"><Mail size={14} className="inline mr-1" /> Login Email *</span>}
                                     name="email"
                                     type="email"
                                     value={formData.email}
                                     onChange={handleChange}
-                                    placeholder="."
                                     required
+                                    className="form-control"
                                 />
                                 <Input
-                                    label={<span><Lock size={16} className="inline mr-1 text-[#07508f]" /> {id ? 'Reset Password (Optional)' : 'Initial Password *'}</span>}
+                                    label={<span className="text-label"><Lock size={14} className="inline mr-1" /> {id ? 'Reset Password' : 'Password *'}</span>}
                                     name="password"
                                     type="password"
                                     value={formData.password}
                                     onChange={handleChange}
-                                    placeholder={id ? "••••••••" : "Minimum 6 characters"}
                                     required={!id}
+                                    placeholder={id ? "Leave blank to keep current" : "Min 6 chars"}
+                                    className="form-control"
                                 />
                             </div>
                         </div>
 
                         {/* Form Actions */}
-                        <div className="flex flex-col sm:flex-row gap-4 pt-4">
+                        <div className="flex flex-col md:flex-row gap-3 pt-2">
                             <button
                                 type="button"
                                 onClick={() => navigate('/depot-management')}
-                                className="px-4 py-3 border border-[#E9ECEF] rounded-sm hover:bg-slate-50 text-sm font-bold transition-all flex items-center justify-center gap-2 flex-1"
+                                className="btn btn-delete border-red-500 border"
                             >
-                                <XCircle size={18} /> Discard Changes
+                                Discard
                             </button>
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="px-4 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#064073] text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2 flex-1"
+                                className="btn btn-primary flex-1 flex items-center justify-center gap-2"
                             >
                                 <Save size={18} />
-                                {loading ? 'Processing...' : (id ? 'Update Depot Details' : 'Finalize Registration')}
+                                {loading ? 'Processing...' : (id ? 'Update Depot' : 'Register Depot')}
                             </button>
                         </div>
                     </form>

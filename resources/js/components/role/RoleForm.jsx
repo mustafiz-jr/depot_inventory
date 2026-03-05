@@ -52,9 +52,12 @@ const RoleForm = () => {
             text: "Please ensure role permissions are correctly intended.",
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, Confirm!'
+            customClass: {
+                popup: 'swal-card',
+                title: 'swal-title',
+                confirmButton: 'swal-confirm',
+                cancelButton: 'swal-cancel'
+            }
         });
 
         if (result.isConfirmed) {
@@ -78,35 +81,44 @@ const RoleForm = () => {
     };
 
     return (
-        <div className="bg-[#F8F9FA] min-h-screen p-4 text-slate-800">
-            <div className="mx-auto space-y-2">
-                {/* Header Section */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="" style={{ background: "var(--bg-main)" }}>
+            <div className="space-y-2">
+
+                {/* Header */}
+                <div className="flex justify-between items-center">
                     <button
                         type="button"
                         onClick={() => navigate('/role-permissions')}
-                        className="flex items-center gap-2 hover:text-[#07508f] text-sm transition-colors group"
+                        className="text-small flex items-center gap-1"
+                        style={{ color: "var(--primary)" }}
                     >
-                        <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform" />
+                        <ArrowLeft size={16} />
                         Back to roles
                     </button>
-                    <h2 className="text-2xl font-bold text-slate-900 text-right ">
+
+                    <h2 className="text-heading text-right">
                         {id ? 'Modify Security Role' : 'Define New Access Role'}
                     </h2>
                 </div>
 
-                {/* Main Card */}
-                <div className="bg-white border border-[#E9ECEF] rounded-sm shadow-sm overflow-hidden">
-                    <div className="p-3 border-b border-[#E9ECEF] bg-[#FBFBFB]">
-                        <p className="text-xs  font-bold text-slate-500 ">Role Metadata & Authority</p>
+                {/* Card */}
+                <div className="">
+                    <div className="ui-card-header text-subtitle">
+                        Role Metadata & Authority
                     </div>
 
-                    <form onSubmit={handleSubmit} className="p-6 space-y-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                    <form onSubmit={handleSubmit} className="space-y-2">
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                             {/* Role Name */}
                             <Input
-                                label={<span><ShieldCheck size={16} className="inline mr-1 text-[#07508f]" /> Role Name *</span>}
+                                label={
+                                    <span className="text-label">
+                                        <ShieldCheck size={14} className="inline mr-1" />
+                                        Role Name *
+                                    </span>
+                                }
                                 name="name"
                                 value={formData.name}
                                 onChange={handleChange}
@@ -114,58 +126,64 @@ const RoleForm = () => {
                                 required
                             />
 
-                            {/* Status Selection */}
-                            <div className="flex flex-col gap-1">
-                                <label className="text-sm font-black text-slate-500 mb-2 flex items-center gap-2">
-                                    <ToggleLeft size={16} className="text-[#07508f]" /> System Status
+                            {/* Status */}
+                            <div className="form-group">
+                                <label className="text-label flex items-center gap-1">
+                                    <ToggleLeft size={14} />
+                                    System Status
                                 </label>
                                 <select
                                     name="is_active"
                                     value={formData.is_active}
                                     onChange={handleChange}
-                                    className="w-full px-4 py-3 border border-[#E9ECEF] rounded-sm outline-none transition-all text-sm bg-[#F8F9FA] focus:border-[#07508f] focus:bg-white appearance-none cursor-pointer font-medium"
+                                    className="form-control"
                                 >
                                     <option value={1}>Authorized (Active)</option>
                                     <option value={0}>Deactivated (Inactive)</option>
                                 </select>
                             </div>
+
                         </div>
 
-                        {/* Role Description */}
-                        <div className="space-y-2">
-                            <label className="text-sm font-black text-slate-500 mb-2 flex items-center gap-2 ">
-                                <AlignLeft size={16} className="text-[#07508f]" /> Role Description
+                        {/* Description */}
+                        <div className="form-group">
+                            <label className="text-label flex items-center gap-1">
+                                <AlignLeft size={14} />
+                                Role Description
                             </label>
                             <textarea
                                 name="description"
                                 rows="4"
                                 value={formData.description}
                                 onChange={handleChange}
-                                className="w-full px-4 py-3 bg-[#F8F9FA] border border-[#E9ECEF] rounded-sm outline-none resize-none focus:border-[#07508f] focus:bg-white transition-all text-sm"
+                                className="form-control resize-none"
                                 placeholder="Describe the responsibilities and scope of this role..."
-                            ></textarea>
+                            />
                         </div>
 
-                        {/* Form Actions */}
-                        <div className="flex flex-col sm:flex-row gap-4 pt-8 border-t border-[#E9ECEF]">
+                        {/* Actions */}
+                        <div className="flex flex-col sm:flex-row gap-3 pt-6 border-t border-[var(--border)]">
                             <button
                                 type="button"
                                 onClick={() => navigate('/role-permissions')}
-                                className="px-4 py-3 border border-[#E9ECEF] rounded-sm hover:bg-slate-50 text-sm font-bold transition-all flex items-center justify-center gap-2 flex-1 "
+                                className="btn btn-delete border-red-500 border"
                             >
-                                <XCircle size={18} /> Discard Changes
+                                Discard
                             </button>
+
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="px-4 py-3 bg-[#07508f] text-white rounded-sm hover:bg-[#064073] text-sm font-bold transition-all shadow-sm flex items-center justify-center gap-2 flex-1 "
+                                className="btn btn-primary w-full font-bold flex justify-center items-center gap-2"
                             >
-                                <Save size={18} />
-                                {loading ? 'Processing...' : (id ? 'Update Registry' : 'Confirm Definition')}
+                                <Save size={16} />
+                                {loading ? 'Processing...' : (id ? 'Update Registry' : 'Save Role')}
                             </button>
                         </div>
+
                     </form>
                 </div>
+
             </div>
         </div>
     );
