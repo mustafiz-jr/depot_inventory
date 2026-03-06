@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Search, Building2, Filter } from 'lucide-react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
+
 import Table from '../table/Table';
 
 const LoanList = () => {
@@ -41,6 +42,7 @@ const LoanList = () => {
             }
         } catch (error) {
             console.error("Fetch error:", error);
+            SweetAlert.error("Error", "Failed to load loan data.");
             setLoans([]);
         } finally {
             setLoading(false);
@@ -59,23 +61,22 @@ const LoanList = () => {
     const [loading, setLoading] = useState(true);
 
     const handleDelete = async (id) => {
-        const result = await Swal.fire({
-            title: 'Are you sure to delete the Loan?',
-            text: "You won't be able to revert this!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#07508f',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, delete it!'
-        });
+        const result = await SweetAlert.confirm(
+            'Delete Loan?',
+            "This action cannot be undone. Are you sure you want to proceed?"
+        );
 
         if (result.isConfirmed) {
             try {
-                await axios.delete(`/api/loan-delete/${id}`);
+                console.log(`Attempting to delete ID: ${id}`);
+                const response = await axios.delete(`/api/loan-delete/${id}`);
+                console.log("Response:", response.data);
+
                 setLoans(loans.filter(loan => loan.id !== id));
-                Swal.fire('Deleted!', 'Record has been deleted.', 'success');
+                SweetAlert.success('Deleted!', 'The loan record has been removed.');
             } catch (error) {
-                Swal.fire('Error!', 'Failed to delete record.', 'error');
+                console.error("Delete Error details:", error.response || error);
+                SweetAlert.error('Error!', error.response?.data?.message || 'Failed to delete.');
             }
         }
     };

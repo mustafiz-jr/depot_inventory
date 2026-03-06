@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Building2, Calculator, Calendar, FileText } from 'lucide-react';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import Input from '../form/Input';
 
 const LoanForm = () => {
@@ -61,12 +61,7 @@ const LoanForm = () => {
                 disbursement_date: formattedDate
             });
         } catch (err) {
-            Swal.fire({
-                icon: "error",
-                title: "Oops...",
-                text: "Could not fetch loan details!",
-                confirmButtonColor: "var(--primary)",
-            });
+            SweetAlert.error("Oops...", "Could not fetch loan details!");
             navigate('/loan-list');
         }
     };
@@ -86,19 +81,15 @@ const LoanForm = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (isSuperAdmin && !formData.depot_id) {
-            Swal.fire('Error', 'Please select a depot.', 'error');
+            SweetAlert.error('Error', 'Please select a depot.');
             return;
         }
 
-        const result = await Swal.fire({
-            title: id ? "Update Record?" : "Save New Loan?",
-            text: id ? "Are you sure you want to update this record?" : "Do you want to authenticate this new loan?",
-            icon: "question",
-            showCancelButton: true,
-            confirmButtonColor: "var(--primary)",
-            cancelButtonColor: "var(--danger)",
-            confirmButtonText: id ? "Yes, Update" : "Yes, Save it!",
-        });
+
+        const result = await SweetAlert.confirm(
+            id ? "Update Record?" : "Save New Loan?",
+            id ? "Are you sure you want to update this record?" : "Do you want to authenticate this new loan?"
+        );
 
         if (result.isConfirmed) {
             setSubmitting(true);
@@ -107,20 +98,18 @@ const LoanForm = () => {
                 const method = id ? 'put' : 'post';
                 await axios[method](url, formData);
 
-                await Swal.fire({
-                    icon: 'success',
-                    title: id ? 'Updated Successfully!' : 'Created Successfully!',
-                    timer: 2000,
-                    showConfirmButton: false
-                });
+
+                SweetAlert.success(
+                    id ? 'Updated Successfully!' : 'Created Successfully!',
+                    ''
+                );
                 navigate('/loan-list');
             } catch (error) {
-                Swal.fire({
-                    icon: "error",
-                    title: "Action Failed",
-                    text: error.response?.data?.message || "Something went wrong.",
-                    confirmButtonColor: "var(--primary)",
-                });
+
+                SweetAlert.error(
+                    "Action Failed",
+                    error.response?.data?.message || "Something went wrong."
+                );
             } finally {
                 setSubmitting(false);
             }

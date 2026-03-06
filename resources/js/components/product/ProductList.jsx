@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Building2, Package, Search, X } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 
 const ProductList = () => {
@@ -40,27 +40,22 @@ const ProductList = () => {
     };
 
     const handleDelete = async (id) => {
-        const result = await Swal.fire({
-            title: 'Are you sure?',
-            text: "You won't be able to revert this!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, delete it!',
-            customClass: {
-                popup: 'swal-card',
-                title: 'swal-title',
-                confirmButton: 'btn btn-delete',
-                cancelButton: 'btn btn-edit'
-            }
-        });
+
+        const result = await SweetAlert.confirm(
+            'Are you sure?',
+            "You won't be able to revert this item!"
+        );
 
         if (result.isConfirmed) {
             try {
                 await axios.delete(`/api/product-delete/${id}`);
                 setProducts(products.filter(p => p.id !== id));
-                Swal.fire({ title: 'Deleted!', icon: 'success', customClass: { popup: 'swal-card' } });
+
+
+                SweetAlert.success('Deleted!', 'Product has been removed.');
             } catch (err) {
-                Swal.fire({ title: 'Error!', text: 'Delete failed.', icon: 'error', customClass: { popup: 'swal-card' } });
+
+                SweetAlert.error('Error!', 'Failed to delete product.');
             }
         }
     };

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Building2 } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 
 const CustomerList = () => {
@@ -92,35 +92,24 @@ const CustomerList = () => {
     };
 
     const handleDelete = async (id) => {
-        Swal.fire({
-            title: 'Purge Customer Record?',
-            text: "This action cannot be undone!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Delete',
-            customClass: {
-                popup: 'swal-card',
-                title: 'swal-title',
-                confirmButton: 'btn btn-delete',
-                cancelButton: 'btn btn-primary'
+
+        const result = await SweetAlert.confirm(
+            'Delete Customer Record?',
+            'This action cannot be undone!'
+        );
+
+        if (result.isConfirmed) {
+            try {
+                await axios.delete(`/api/customer-delete/${id}`);
+                setCustomers(customers.filter(c => c.id !== id));
+
+
+                SweetAlert.success('Deleted!', 'Record removed successfully.');
+            } catch (error) {
+
+                SweetAlert.error('ERROR!', 'Deletation failed.');
             }
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                try {
-                    await axios.delete(`/api/customer-delete/${id}`);
-                    setCustomers(customers.filter(c => c.id !== id));
-                    Swal.fire({
-                        title: 'PURGED!',
-                        text: 'Record removed successfully.',
-                        icon: 'success',
-                        timer: 1500,
-                        showConfirmButton: false
-                    });
-                } catch (error) {
-                    Swal.fire('ERROR!', 'Purge failed.', 'error');
-                }
-            }
-        });
+        }
     };
 
     const filteredCustomers = customers.filter(c => {

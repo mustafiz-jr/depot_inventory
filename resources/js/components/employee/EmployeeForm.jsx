@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, XCircle } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import Input from '../form/Input';
 
 const EmployeeForm = ({ initialData }) => {
@@ -62,23 +62,24 @@ const EmployeeForm = ({ initialData }) => {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
+
     const handleDirectSubmit = async (e) => {
         e.preventDefault();
-        Swal.fire({
-            title: 'Are you sure?',
-            text: id ? "Update this record?" : "Save this new employee?",
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: id ? 'Yes, Update' : 'Yes, Save',
-            customClass: {
-                popup: 'swal-card',
-                title: 'swal-title',
-                confirmButton: 'btn btn-primary',
-                cancelButton: 'btn btn-edit'
-            }
-        }).then((result) => {
-            if (result.isConfirmed) submitData();
-        });
+
+        if (userRole === 'super-admin' && !formData.depot_id) {
+            SweetAlert.error('Warning!', 'Please select an assigned depot.');
+            return;
+        }
+
+
+        const result = await SweetAlert.confirm(
+            id ? 'Update Record?' : 'Save Employee?',
+            "Ensure all personnel details are accurate."
+        );
+
+        if (result.isConfirmed) {
+            submitData();
+        }
     };
 
     const submitData = async () => {
@@ -92,19 +93,13 @@ const EmployeeForm = ({ initialData }) => {
                 : await axios.post('/api/employee-store', finalData);
 
             if (response.status === 200 || response.status === 201) {
-                Swal.fire({
-                    title: 'Success!',
-                    text: id ? 'Record updated.' : 'Employee added.',
-                    icon: 'success',
-                    timer: 1500,
-                    showConfirmButton: false,
-                    customClass: { popup: 'swal-card' }
-                });
+
+                SweetAlert.success('Success!', id ? 'Record updated.' : 'Employee added.');
                 setTimeout(() => navigate('/employee-list'), 1500);
             }
         } catch (error) {
             const errorMsg = error.response?.data?.message || "Something went wrong!";
-            Swal.fire({ title: 'Error', text: errorMsg, icon: 'error', customClass: { popup: 'swal-card' } });
+            SweetAlert.error('Error!', errorMsg);
         } finally {
             setLoading(false);
         }

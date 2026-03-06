@@ -68,31 +68,20 @@ const SupplierForm = () => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
+
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+
         if (userRole === 'super-admin' && !formData.depot_id) {
-            return Swal.fire({
-                title: 'Error!',
-                text: 'Please select a depot.',
-                icon: 'warning',
-                customClass: { popup: 'swal-card' }
-            });
+            SweetAlert.error('Attention!', 'Please select an assigned depot.');
+            return;
         }
 
-        const result = await Swal.fire({
-            title: id ? 'Update Supplier?' : 'Save New Supplier?',
-            text: "Please confirm the details are correct.",
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Save it!',
-            customClass: {
-                popup: 'swal-card',
-                title: 'swal-title',
-                confirmButton: 'btn btn-confirm',
-                cancelButton: 'btn btn-delete'
-            }
-        });
+        const result = await SweetAlert.confirm(
+            id ? 'Update Supplier?' : 'Save New Supplier?',
+            "Please confirm the details are correct."
+        );
 
         if (result.isConfirmed) {
             setLoading(true);
@@ -104,15 +93,15 @@ const SupplierForm = () => {
 
                 if (id) {
                     await axios.put(`/api/supplier-update/${id}`, dataToSubmit);
-                    Swal.fire({ title: 'Updated!', text: 'Supplier record updated.', icon: 'success', customClass: { popup: 'swal-card' } });
+                    SweetAlert.success('Updated!', 'Supplier record updated successfully.');
                 } else {
                     await axios.post('/api/supplier-store', dataToSubmit);
-                    Swal.fire({ title: 'Saved!', text: 'Supplier registered.', icon: 'success', customClass: { popup: 'swal-card' } });
+                    SweetAlert.success('Saved!', 'Supplier registered successfully.');
                 }
                 navigate('/supplier-list');
             } catch (error) {
                 const errorMsg = error.response?.data?.message || 'Something went wrong.';
-                Swal.fire({ title: 'Error!', text: errorMsg, icon: 'error', customClass: { popup: 'swal-card' } });
+                SweetAlert.error('Error!', errorMsg);
             } finally {
                 setLoading(false);
             }

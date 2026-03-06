@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Building2, Users } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 
 const EmployeeList = () => {
@@ -42,30 +42,25 @@ const EmployeeList = () => {
         }
     };
 
-    const handleDelete = (id) => {
-        Swal.fire({
-            title: 'Are you sure?',
-            text: "Employee record will be removed permanently.",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, delete it!',
-            customClass: {
-                popup: 'swal-card',
-                title: 'swal-title',
-                confirmButton: 'btn btn-delete',
-                cancelButton: 'btn btn-edit'
+    const handleDelete = async (id) => {
+
+        const result = await SweetAlert.confirm(
+            'Are you sure?',
+            'Employee record will be removed permanently.'
+        );
+
+        if (result.isConfirmed) {
+            try {
+                await axios.delete(`/api/employee-delete/${id}`);
+                setEmployees(employees.filter(e => e.id !== id));
+
+
+                SweetAlert.success('Deleted!', 'Employee record has been removed.');
+            } catch (err) {
+
+                SweetAlert.error('Error!', 'Failed to delete employee record.');
             }
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                try {
-                    await axios.delete(`/api/employee-delete/${id}`);
-                    setEmployees(employees.filter(e => e.id !== id));
-                    Swal.fire({ title: 'Deleted!', icon: 'success', customClass: { popup: 'swal-card' } });
-                } catch (err) {
-                    Swal.fire({ title: 'Error!', text: 'Failed to delete.', icon: 'error', customClass: { popup: 'swal-card' } });
-                }
-            }
-        });
+        }
     };
 
     const filteredEmployees = employees.filter(e => {

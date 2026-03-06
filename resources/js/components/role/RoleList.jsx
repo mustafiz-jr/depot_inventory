@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, ShieldCheck } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 
 const RoleList = () => {
@@ -76,26 +76,24 @@ const RoleList = () => {
     const handleEdit = (row) => navigate(`/role-update/${row.id}`);
 
     const handleDelete = async (id) => {
-        Swal.fire({
-            title: 'Delete Role?',
-            text: "This action cannot be undone!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: 'var(--primary)',
-            cancelButtonColor: 'var(--danger)',
-            confirmButtonText: 'Yes, Delete',
-            customClass: { popup: 'swal-card', title: 'swal-title' }
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                try {
-                    await axios.delete(`/api/role-delete/${id}`);
-                    setRoles(roles.filter(r => r.id !== id));
-                    Swal.fire('Deleted!', 'Role has been removed.', 'success');
-                } catch (error) {
-                    Swal.fire('Error!', 'Failed to delete role.', 'error');
-                }
+
+        const result = await SweetAlert.confirm(
+            'Delete Role?',
+            'This action cannot be undone!'
+        );
+
+        if (result.isConfirmed) {
+            try {
+                await axios.delete(`/api/role-delete/${id}`);
+                setRoles(roles.filter(r => r.id !== id));
+
+
+                SweetAlert.success('Deleted!', 'Role has been removed.');
+            } catch (error) {
+
+                SweetAlert.error('Error!', 'Failed to delete role.');
             }
-        });
+        }
     };
 
     const filteredRoles = roles.filter(r =>

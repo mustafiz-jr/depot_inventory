@@ -54,7 +54,7 @@ const UserForm = () => {
                     status: userData.status
                 });
             } catch {
-                Swal.fire('Error!', 'Could not load user data.', 'error');
+                SweetAlert.error('Error!', 'Could not load user data.');
                 navigate('/user-management');
             }
         }
@@ -77,52 +77,44 @@ const UserForm = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+
         if (currentUserRole === 'super-admin' && !formData.depot_id) {
-            return Swal.fire('Error!', 'Please assign a depot.', 'warning');
+            SweetAlert.error('Error!', 'Please assign a depot.');
+            return;
         }
 
         if (!formData.role_id) {
-            return Swal.fire('Error!', 'Select a role.', 'warning');
+            SweetAlert.error('Error!', 'Select a role.');
+            return;
         }
 
-        const result = await Swal.fire({
-            title: id ? 'Update User Record?' : 'Confirm Registration?',
-            text: "Verify all details before saving.",
-            icon: 'question',
-            showCancelButton: true,
-            customClass: {
-                popup: 'swal-card',
-                title: 'swal-title',
-                confirmButton: 'swal-confirm',
-                cancelButton: 'swal-cancel'
-            }
-        });
+        const result = await SweetAlert.confirm(
+            id ? 'Update User Record?' : 'Confirm Registration?',
+            "Verify all details before saving."
+        );
 
         if (result.isConfirmed) {
             setLoading(true);
             try {
                 const dataToSubmit = { ...formData };
-
                 if (currentUserRole !== 'super-admin') {
                     dataToSubmit.depot_id = currentUserDepotId;
                 }
-
                 if (id && !dataToSubmit.password) {
                     delete dataToSubmit.password;
                 }
 
                 if (id) {
                     await axios.put(`/api/user-update/${id}`, dataToSubmit);
-                    Swal.fire('Updated!', 'User modified.', 'success');
+                    SweetAlert.success('Updated!', 'User modified successfully.');
                 } else {
                     await axios.post('/api/user-store', dataToSubmit);
-                    Swal.fire('Created!', 'User registered.', 'success');
+                    SweetAlert.success('Created!', 'User registered successfully.');
                 }
-
                 navigate('/user-management');
             } catch (error) {
                 const errorMsg = error.response?.data?.message || 'Failed to save user.';
-                Swal.fire('Error!', errorMsg, 'error');
+                SweetAlert.error('Error!', errorMsg);
             } finally {
                 setLoading(false);
             }

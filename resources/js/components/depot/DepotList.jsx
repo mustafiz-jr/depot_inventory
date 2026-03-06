@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Building2, MapPin, Phone, User, Hash } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 
 const DepotList = () => {
@@ -94,31 +94,25 @@ const DepotList = () => {
     };
 
     const handleDelete = async (id) => {
-        Swal.fire({
-            title: 'Delete Depot?',
-            text: "This will remove all associated records!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Delete',
-            customClass: {
-                popup: 'swal-card',
-                title: 'swal-title',
-                confirmButton: 'swal-confirm',
-                cancelButton: 'swal-cancel'
-            }
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                try {
-                    await axios.delete(`/api/depot-delete/${id}`);
-                    setDepots(depots.filter(d => d.id !== id));
-                    Swal.fire('Deleted!', 'Depot removed.', 'success');
-                } catch {
-                    Swal.fire('Error!', 'Failed to delete depot.', 'error');
-                }
-            }
-        });
-    };
 
+        const result = await SweetAlert.confirm(
+            'Delete Depot?',
+            'This will remove all associated records!'
+        );
+
+        if (result.isConfirmed) {
+            try {
+                await axios.delete(`/api/depot-delete/${id}`);
+                setDepots(depots.filter(d => d.id !== id));
+
+
+                SweetAlert.success('Deleted!', 'Depot removed.');
+            } catch (error) {
+
+                SweetAlert.error('Error!', 'Failed to delete depot.');
+            }
+        }
+    };
     const filteredDepots = depots.filter(d =>
         (d.name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
         (d.username?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||

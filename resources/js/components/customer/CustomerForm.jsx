@@ -3,7 +3,7 @@ import { ArrowLeft, Save, Building2, User, Mail, Phone, MapPin } from 'lucide-re
 import axios from 'axios';
 import Swal from 'sweetalert2';
 import { useNavigate, useParams } from 'react-router-dom';
-import Input from '../form/Input'; // Apnar provide kora Input component
+import Input from '../form/Input';
 
 const CustomerForm = () => {
     const navigate = useNavigate();
@@ -77,30 +77,19 @@ const CustomerForm = () => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
+
     const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (userRole === 'super-admin' && !formData.depot_id) {
-            return Swal.fire({
-                title: 'Required!',
-                text: 'Please select an assigned depot.',
-                icon: 'warning',
-                confirmButtonColor: 'var(--primary)'
-            });
+            SweetAlert.error('Attention!', 'Please select an assigned depot before saving.');
+            return;
         }
 
-        const result = await Swal.fire({
-            title: id ? 'Update Registry?' : 'Confirm Registration?',
-            text: "Verify all entity details before proceeding.",
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Confirm!',
-            customClass: {
-                popup: 'swal-card',
-                confirmButton: 'btn btn-confirm',
-                cancelButton: 'btn btn-delete'
-            }
-        });
+        const result = await SweetAlert.confirm(
+            id ? 'Update Registry?' : 'Confirm Registration?',
+            "Verify all entity details before proceeding."
+        );
 
         if (result.isConfirmed) {
             setLoading(true);
@@ -112,15 +101,15 @@ const CustomerForm = () => {
 
                 if (id) {
                     await axios.put(`/api/customer-update/${id}`, dataToSubmit);
-                    Swal.fire('Updated!', 'Registry modified successfully.', 'success');
+                    SweetAlert.success('Updated!', 'Registry modified successfully.');
                 } else {
                     await axios.post('/api/customer-store', dataToSubmit);
-                    Swal.fire('Saved!', 'New customer enrollment completed.', 'success');
+                    SweetAlert.success('Saved!', 'New customer enrollment completed.');
                 }
                 navigate('/customer-list');
             } catch (error) {
                 const errorMsg = error.response?.data?.message || 'Storage protocol failure.';
-                Swal.fire('Error!', errorMsg, 'error');
+                SweetAlert.error('Error!', errorMsg);
             } finally {
                 setLoading(false);
             }

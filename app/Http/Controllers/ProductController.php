@@ -281,7 +281,7 @@ class ProductController extends Controller
 
         switch ($reportType) {
             case 'low-stock':
-                $query->where('stock_in_pcs', '<=', 10);
+                $query->whereBetween('stock_in_pcs', [1, 24]);
                 break;
             case 'stock-summary':
                 $query->where('stock_in_pcs', '>', 1);
@@ -291,6 +291,9 @@ class ProductController extends Controller
                 break;
             case 'non-moving':
                 $query->where('updated_at', '<', now()->subDays(30));
+                break;
+            case 'stock-price-list':
+                $query->where('stock_in_pcs', '>', 1);
                 break;
         }
 

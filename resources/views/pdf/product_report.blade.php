@@ -197,7 +197,6 @@
             </thead>
 
             <tbody>
-
                 @foreach ($products as $i => $row)
                     @php
                         $totalPcs += $row->stock_in_pcs;
@@ -206,48 +205,42 @@
                         $totalSaleValue += $row->stock_in_pcs * $row->sale_price_small_unit;
                     @endphp
                     <tr>
-
                         <td class="center">{{ $i + 1 }}</td>
 
                         <td>
-
-                            <div class="bold">{{ $row->name }}</div>
+                            <div class="bold">{{ $row->name }}--({{ (int) $row->pcs_per_carton }}/Ctn)</div>
                         </td>
 
                         @if ($reportType == 'buy-price' || $reportType == 'combined-price')
-                            <td class="right" style="display: flex; flex-direction: column; gap:2px;">
-                                <span>Pcs:{{ $row->buy_price_big_unit }}/-</span>
-                                <span>Ctn:{{ $row->buy_price_small_unit }}/-</span>
+                            <td class="right">
+                                <div>Ctn:{{ number_format($row->buy_price_big_unit, 2) }}/-</div>
+                                <div class="small">Pcs:{{ number_format($row->buy_price_small_unit, 2) }}/-</div>
                             </td>
                         @endif
 
                         @if ($reportType == 'sale-price' || $reportType == 'combined-price')
-                            <td class="right" style="display: flex; flex-direction: column; gap:2px;">
-                                <span>Ctn:{{ $row->sale_price_big_unit }}/-</span>
-                                <span>Pcs:{{ $row->sale_price_small_unit }}/-</span>
+                            {{-- Removed display:flex here to ensure visibility --}}
+                            <td class="right">
+                                <div>Ctn:{{ number_format($row->sale_price_big_unit, 2) }}/-</div>
+                                <div class="small">Pcs:{{ number_format($row->sale_price_small_unit, 2) }}/-</div>
                             </td>
                         @endif
 
                         @if (str_contains($reportType, 'stock'))
-                            <td class="right" style="display: flex; flex-direction: column; gap:2px;">
-                                <span>{{ $row->stock_in_pcs / $row->pcs_per_carton }}Ctn</span>
-                                <span>
-                                    {{ $row->stock_in_pcs }}Pcs
-                                </span>
+                            <td class="right">
+                                <div>{{ (int) ($row->stock_in_pcs / $row->pcs_per_carton) }} Ctn</div>
+                                <div class="small">{{ $row->stock_in_pcs }} Pcs</div>
                             </td>
                         @endif
 
                         @if ($reportType == 'stock-price-list')
                             <td class="right">
-                                <span>{{ $row->stock_in_pcs * $row->buy_price_small_unit }}/-</span>
-                            </td>
+                                {{ number_format($row->stock_in_pcs * $row->buy_price_small_unit, 2) }}/-</td>
                             <td class="right">
-                                <span>{{ $row->stock_in_pcs * $row->sale_price_small_unit }}/-</span>
-                            </td>
+                                {{ number_format($row->stock_in_pcs * $row->sale_price_small_unit, 2) }}/-</td>
                         @endif
                     </tr>
                 @endforeach
-
             </tbody>
             <tr style="font-weight:bold;background:#f1f5f9;">
                 <td colspan="2" class="right">TOTAL</td>
