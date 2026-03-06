@@ -75,7 +75,7 @@ const Login = () => {
     };
 
     return (
-        <div className="flex items-center justify-center p-2 md:p-4"
+        <div className="flex items-center justify-center min-h-screen max-h-screen p-2 md:p-4"
             style={{ background: "var(--bg-main)" }}>
 
             <div className="w-full max-w-[450px] md:max-w-[500px] ui-card">

@@ -12,7 +12,7 @@ use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
-use App\Models\Employee;
+
 
 Route::post('/login', [AuthController::class, 'login']);
 
@@ -20,6 +20,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
+
     //User Routes
     Route::get('/user-list', [UserController::class, 'userList']);
     Route::get('/user-show/{id}', [UserController::class, 'userShow']);
@@ -33,8 +34,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/depot-store', [GeneralController::class, 'depotStore']);
     Route::put('/depot-update/{id}', [GeneralController::class, 'depotUpdate']);
     Route::delete('/depot-delete/{id}', [GeneralController::class, 'depotDestroy']);
-
-
 
     // Loan Management Routes
     Route::get('/loan-list', [LoanController::class, 'loanList']);
@@ -50,17 +49,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/loan-payment-invoice/{id}', [LoanController::class, 'paymentInvoice']);
     Route::get('/loan-current-balance/{id}', [LoanController::class, 'currentLoanBalance']);
 
-
-
     // Product Routes
     Route::get('/product-list', [ProductController::class, 'index']);
     Route::get('/product-show/{id}', [ProductController::class, 'show']);
     Route::post('/product-store', [ProductController::class, 'store']);
     Route::post('/product-update/{id}', [ProductController::class, 'update']);
     Route::delete('/product-delete/{id}', [ProductController::class, 'destroy']);
-    Route::get('/reports/product-stock', [ProductController::class, 'getProductReport']);
-    Route::get('/reports/product-price', [ProductController::class, 'priceReport']);
-
+    Route::get('/reports/product-stock', [ProductController::class, 'getProducStockReport']);
+    Route::get('/reports/product-price', [ProductController::class, 'getProductPriceReport']);
+    Route::get('/reports/product-pdf', [ProductController::class, 'productPdf']);
 
     // Employee Routes
     Route::get('/employee-list', [EmployeeController::class, 'index']);
@@ -92,7 +89,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/supplier-adjustment-update/{id}', [SupplierController::class, 'updateAdjustment']);
     Route::delete('/supplier-ledger-delete/{id}', [SupplierController::class, 'destroyLedger']);
 
-
     // Customer Routes
     Route::get('/customer-list', [CustomerController::class, 'index']);
     Route::post('/customer-store', [CustomerController::class, 'store']);
@@ -116,20 +112,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/role-update/{id}', [RoleController::class, 'update']);
     Route::delete('/role-delete/{id}', [RoleController::class, 'destroy']);
 
-
-
     // Purchase flow
     Route::get('purchase-create', [PurchaseController::class, 'purchaseCreate']);
     Route::post('/purchase-store', [PurchaseController::class, 'store']);
-
     Route::get('/purchase-invoice-data/{id}', [PurchaseController::class, 'invoiceData']);
-
     Route::get('/purchase-invoice-pdf/{invoice_no}', [PurchaseController::class, 'downloadPdf']);
-
     Route::get('/purchase-invoice-view/{id}', [PurchaseController::class, 'invoice']);
-
-
-
 
 
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);

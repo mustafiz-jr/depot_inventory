@@ -39,8 +39,6 @@ import EmployeePayment from "./components/employee/EmployeePayment";
 import SalaryInvoice from "./components/SalaryInvoice";
 import UniversalLedger from "./components/report/UniversalLedger";
 import ProductReportSelection from "./components/product/ProductReportSelection";
-import StockReport from "./components/product/StockReport";
-import PriceReport from "./components/product/PriceReport";
 import SupplierSelect from "./components/purchase/SupplierSelect";
 import PurchaseCreate from "./components/purchase/PurchaseCreate";
 import SalesPurchaseReport from "./components/report/SalesPurchaseReport";
@@ -317,8 +315,6 @@ const App = () => {
                                 <Route path="/employee-salary-edit/:id" element={<EmployeePayment />} />
                                 <Route path="/employee-salary-invoice/:id" element={<SalaryInvoice />} />
                                 <Route path="/loan-payment-edit/:id" element={<LoanPayment />} />
-                                <Route path="/product-reports-view" element={<StockReport />} />
-                                <Route path="/product-price-report-view" element={<PriceReport />} />
                                 <Route path="/purchase-create" element={<PurchaseCreate />} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>

@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\Depot;
 use Illuminate\Http\Request;
+use Spatie\LaravelPdf\Facades\Pdf;
 
 class ProductController extends Controller
 {
@@ -95,7 +96,6 @@ class ProductController extends Controller
         ], 201);
     }
 
-
     public function update(Request $request, $id)
     {
         $user = auth()->user();
@@ -153,7 +153,6 @@ class ProductController extends Controller
         ], 200);
     }
 
-
     public function show($id)
     {
         try {
@@ -190,10 +189,7 @@ class ProductController extends Controller
         return response()->json(['message' => 'Product deleted successfully']);
     }
 
-
-
-
-    public function getProductReport(Request $request)
+    public function getProducStockReport(Request $request)
     {
         $depotId = $request->depotId;
         $supplierId = $request->supplierId;
@@ -236,7 +232,7 @@ class ProductController extends Controller
     }
 
 
-    public function priceReport(Request $request)
+    public function getProductPriceReport(Request $request)
     {
         $query = Product::query();
 
@@ -269,5 +265,50 @@ class ProductController extends Controller
             'depot' => Depot::find($request->depotId),
             'supplier' => Supplier::find($request->supplierId),
         ]);
+    }
+
+
+    public function productPdf(Request $request)
+    {
+        $depotId = $request->depot;
+        $supplierId = $request->supplier;
+        $reportType = $request->type ?? 'combined-price';
+
+        $query = Product::query();
+
+        $query->when($depotId, fn($q) => $q->where('depot_id', $depotId))
+            ->when($supplierId, fn($q) => $q->where('supplier_id', $supplierId));
+
+        switch ($reportType) {
+            case 'low-stock':
+                $query->where('stock_in_pcs', '<=', 10);
+                break;
+            case 'stock-summary':
+                $query->where('stock_in_pcs', '>', 1);
+                break;
+            case 'out-of-stock':
+                $query->where('stock_in_pcs', '<=', 0);
+                break;
+            case 'non-moving':
+                $query->where('updated_at', '<', now()->subDays(30));
+                break;
+        }
+
+        $products = $query->get();
+
+        $depot = Depot::find($depotId);
+        $supplier = Supplier::find($supplierId);
+
+        $data = [
+            'products'   => $products,
+            'reportType' => $reportType,
+            'supplier'   => $supplier,
+            'depot'      => $depot
+        ];
+
+        return Pdf::view('pdf.product_report', $data)
+            ->format('A4')
+            ->margins(10, 10, 10, 10)
+            ->name("report-{$reportType}.pdf");
     }
 }
