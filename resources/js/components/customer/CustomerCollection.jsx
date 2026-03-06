@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import {
     DollarSign, Calendar, FileText, User,
     ArrowLeft, CheckCircle2, Building2
@@ -125,22 +125,19 @@ const CustomerCollection = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+
         if (!formData.customer_id) {
-            Swal.fire({ icon: 'warning', title: 'Select Customer' });
+            SweetAlert.error('Select Customer', 'Please select a customer first.');
             return;
         }
 
-        const result = await Swal.fire({
-            title: isEditMode ? 'Update Entry?' : 'Are you sure?',
-            text: `Confirming a ${formData.transaction_type} of BDT ${formData.amount}`,
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonClass: 'swal-confirm',
-            cancelButtonClass: 'swal-cancel',
-            confirmButtonText: isEditMode ? 'Yes, Update' : 'Yes, Confirm!'
-        });
+        const result = await SweetAlert.confirm(
+            isEditMode ? 'Update Entry?' : 'Are you sure?',
+            `Confirming a ${formData.transaction_type} of BDT ${formData.amount}`
+        );
 
         if (!result.isConfirmed) return;
+
         setIsSubmitting(true);
 
         let endpoint = '';
@@ -156,22 +153,15 @@ const CustomerCollection = () => {
 
         try {
             const response = await axios.post(endpoint, formData);
+
             if (response.data.status === 'success') {
-                await Swal.fire({
-                    icon: 'success',
-                    title: 'Successful!',
-                    text: response.data.message,
-                    timer: 2000,
-                    showConfirmButton: false
-                });
+
+                SweetAlert.success('Successful!', response.data.message);
                 navigate('/customer-list');
             }
         } catch (error) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Failed',
-                text: error.response?.data?.message || "Error occurred."
-            });
+
+            SweetAlert.error('Failed', error.response?.data?.message || "Error occurred.");
         } finally {
             setIsSubmitting(false);
         }

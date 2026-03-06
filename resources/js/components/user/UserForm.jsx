@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { ArrowLeft, Save, XCircle, Building2, User, Mail, Lock, ShieldCheck, Power } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import { useNavigate, useParams } from 'react-router-dom';
 import Input from '../form/Input';
 

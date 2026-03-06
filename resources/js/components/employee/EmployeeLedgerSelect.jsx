@@ -2,9 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import axios from 'axios';
 import { Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import Input from "../form/Input";
-import Swal from 'sweetalert2';
 import Select from "react-select";
+import SweetAlert from "../form/SweetAlert";
 
 const EmployeeLedgerSelect = ({ selectedDepot }) => {
     const navigate = useNavigate();
@@ -39,6 +38,7 @@ const EmployeeLedgerSelect = ({ selectedDepot }) => {
             }
         } catch (err) {
             console.error("Error fetching employees:", err);
+            SweetAlert.error('Load Failed', 'Failed to fetch employee data.');
             setEmployees([]);
         } finally {
             setIsFetching(false);
@@ -66,13 +66,9 @@ const EmployeeLedgerSelect = ({ selectedDepot }) => {
     };
 
     const viewLedger = () => {
+        // ভ্যালিডেশন চেক
         if (!filter.id || !filter.startDate || !filter.endDate) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Missing Information',
-                text: 'Please select an employee and choose both start and end dates.',
-                confirmButtonColor: 'var(--primary)',
-            });
+            SweetAlert.error('Missing Information', 'Please select an employee and choose both start and end dates.');
             return;
         }
 
@@ -98,7 +94,6 @@ const EmployeeLedgerSelect = ({ selectedDepot }) => {
 
             <div className="relative mb-3">
                 <label className="text-label uppercase block mb-1">Employee Search</label>
-
                 <Select
                     options={employees}
                     value={selectedOption}
@@ -111,10 +106,7 @@ const EmployeeLedgerSelect = ({ selectedDepot }) => {
                     theme={(theme) => ({
                         ...theme,
                         borderRadius: 6,
-                        colors: {
-                            ...theme.colors,
-                            primary: 'var(--primary)',
-                        },
+                        colors: { ...theme.colors, primary: 'var(--primary)' },
                     })}
                     styles={{
                         control: (base) => ({
@@ -122,9 +114,6 @@ const EmployeeLedgerSelect = ({ selectedDepot }) => {
                             borderColor: 'var(--border)',
                             fontSize: '0.85rem',
                             boxShadow: 'none',
-                            '&:hover': {
-                                borderColor: 'var(--primary-light)'
-                            }
                         }),
                     }}
                 />

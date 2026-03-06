@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Trash2, PlusCircle, Save, ShoppingCart } from 'lucide-react';
 import axios from "axios";
-import Swal from 'sweetalert2';
+import SweetAlert from "../form/SweetAlert";
 import Select from 'react-select';
 import Table from '../table/Table';
 
@@ -138,108 +138,34 @@ const PurchaseCreate = () => {
     };
 
     const handleSave = async () => {
-        if (items.length === 0) {
-            return Swal.fire('Error', 'Cart is empty!', 'error');
-        }
+        if (items.length === 0) return SweetAlert.error('Error', 'Cart is empty!');
+        if (!formData.approved_by) return SweetAlert.error('Validation', 'Please select who approved this.');
 
-        const result = await Swal.fire({
-            title: 'Confirm Purchase?',
-            text: "Are you sure you want to confirm this purchase?",
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#567C8D',
-            cancelButtonColor: '#EF4444',
-            confirmButtonText: 'Yes, Confirm',
-            cancelButtonText: 'Cancel'
-        });
-
+        const result = await SweetAlert.confirm('Confirm Purchase?', 'Are you sure you want to finalize this purchase?');
         if (!result.isConfirmed) return;
 
         setLoading(true);
-
-        const purchasePayload = {
-            depot_id: supplierData?.depot_id,
-            supplier_id: supplierId,
-            invoice_no: formData.invoice_no,
-            date: formData.date,
-            subtotal_amount: subtotal,
-            discount_percent: formData.discount_percent,
-            discount_amount: formData.discount_amount,
-            total_amount: afterDiscount,
-            approved_by_name: formData.approved_by,
-            note: formData.note,
-            items: items.map(item => ({
-                product_id: item.product_id,
-                quantity: item.piece_qty,
-                free_quantity: item.bonus_piece,
-                unit_price: item.piece_price,
-                discount_amount: item.sizing > 0 ? (item.carton_discount / item.sizing) : 0,
-                total_price: (item.carton_price - item.carton_discount) * item.carton_qty,
-            }))
-        };
-
         try {
-            await axios.get('/sanctum/csrf-cookie');
-            const response = await axios.post('/api/purchase-store', purchasePayload);
-
+            const response = await axios.post('/api/purchase-store', { ...formData, items, supplier_id: supplierId, subtotal_amount: subtotal });
             if (response.data.status === 'success') {
-                const invoiceNo = response.data.invoice_no;
-
-
-                Swal.fire({
-                    title: 'Success!',
-                    text: 'Purchase confirmed successfully.',
-                    icon: 'success',
-                    confirmButtonColor: '#567C8D',
-                    confirmButtonText: 'OK'
-                }).then(() => {
-
-                    downloadInvoicePDF(invoiceNo);
-
-
-                    navigate(`/purchase-invoice-view/${invoiceNo}`);
-                });
+                SweetAlert.success('Success!', 'Purchase confirmed successfully.');
+                navigate(`/purchase-invoice-view/${response.data.invoice_no}`);
             }
         } catch (error) {
-            Swal.fire('Error', error.response?.data?.message || 'Failed to save.', 'error');
+            SweetAlert.error('Error', error.response?.data?.message || 'Failed to save.');
         } finally {
             setLoading(false);
         }
     };
 
-    const handleCancel = () => {
-        Swal.fire({
-            title: 'Are you sure?',
-            text: "This will clear all items and reset the form!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#567C8D',
-            cancelButtonColor: '#EF4444',
-            confirmButtonText: 'Yes, cancel it!'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                setItems([]);
-                setSupplierData(null);
-                setProducts([]);
-                setSelectedProduct(null);
-                setFormData({
-                    date: new Date().toISOString().split('T'),
-                    invoice_no: "",
-                    discount_percent: 0,
-                    discount_amount: 0,
-                    paid_amount: 0,
-                    payment_method: 'cash',
-                    approved_by: "",
-                    note: ""
-                });
-                navigate(-1);
-            }
-        });
+    const handleCancel = async () => {
+        const result = await SweetAlert.confirm('Are you sure?', 'This will clear all items!');
+        if (result.isConfirmed) navigate(-1);
     };
 
     const columns = [
-        { header: "SL", key: "sl", align: "text-center", width: "50px" },
-        { header: "Product", key: "name", align: "text-left font-bold" },
+        { header: "SL", key: "sl", align: "text-center", width: "2%" },
+        { header: "Product", key: "name", align: "text-left font-bold", width: "25%" },
         {
             header: "Ctn Qty",
             render: (row, index) => (
@@ -313,6 +239,7 @@ const PurchaseCreate = () => {
         },
         {
             header: "X",
+            width: "2%",
             align: "text-center",
             render: (_, index) => (
                 <Trash2

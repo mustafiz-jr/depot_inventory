@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { ArrowLeft, Save, Truck, User, Mail, Phone, MapPin, Building2 } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import { useNavigate, useParams } from 'react-router-dom';
-import Input from '../form/Input'; // Apnar provide kora Input component
+import Input from '../form/Input';
 
 const SupplierForm = () => {
     const navigate = useNavigate();
@@ -41,12 +41,7 @@ const SupplierForm = () => {
                 const response = await axios.get(`/api/supplier-show/${id}`);
                 setFormData(response.data);
             } catch (error) {
-                Swal.fire({
-                    title: 'Error!',
-                    text: 'Could not load supplier data.',
-                    icon: 'error',
-                    customClass: { popup: 'swal-card', title: 'swal-title', confirmButton: 'btn btn-primary' }
-                });
+                SweetAlert.error('Error!', 'Could not load supplier data.');
                 navigate('/supplier-list');
             }
         }
@@ -72,11 +67,11 @@ const SupplierForm = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-
         if (userRole === 'super-admin' && !formData.depot_id) {
             SweetAlert.error('Attention!', 'Please select an assigned depot.');
             return;
         }
+
 
         const result = await SweetAlert.confirm(
             id ? 'Update Supplier?' : 'Save New Supplier?',
@@ -91,6 +86,7 @@ const SupplierForm = () => {
                     dataToSubmit.depot_id = userDepotId;
                 }
 
+
                 if (id) {
                     await axios.put(`/api/supplier-update/${id}`, dataToSubmit);
                     SweetAlert.success('Updated!', 'Supplier record updated successfully.');
@@ -100,6 +96,7 @@ const SupplierForm = () => {
                 }
                 navigate('/supplier-list');
             } catch (error) {
+
                 const errorMsg = error.response?.data?.message || 'Something went wrong.';
                 SweetAlert.error('Error!', errorMsg);
             } finally {

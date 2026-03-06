@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { ArrowLeft, Save, Building2, User, Mail, Phone, MapPin } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import { useNavigate, useParams } from 'react-router-dom';
 import Input from '../form/Input';
 
@@ -82,9 +82,11 @@ const CustomerForm = () => {
         e.preventDefault();
 
         if (userRole === 'super-admin' && !formData.depot_id) {
+
             SweetAlert.error('Attention!', 'Please select an assigned depot before saving.');
             return;
         }
+
 
         const result = await SweetAlert.confirm(
             id ? 'Update Registry?' : 'Confirm Registration?',
@@ -101,9 +103,11 @@ const CustomerForm = () => {
 
                 if (id) {
                     await axios.put(`/api/customer-update/${id}`, dataToSubmit);
+
                     SweetAlert.success('Updated!', 'Registry modified successfully.');
                 } else {
                     await axios.post('/api/customer-store', dataToSubmit);
+
                     SweetAlert.success('Saved!', 'New customer enrollment completed.');
                 }
                 navigate('/customer-list');
