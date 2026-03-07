@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { Lock, Mail, LogIn, ShieldCheck } from "lucide-react";
 import axios from "axios";
-import Swal from "sweetalert2";
+import SweetAlert from "./components/form/SweetAlert";
 import Input from "./components/form/Input";
 import '../css/app.css';
 
@@ -43,39 +43,26 @@ const Login = () => {
                     localStorage.setItem('owner_name', user.depot.owner_name);
                 }
 
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Access Granted',
-                    text: `Welcome back, ${user.name}!`,
-                    timer: 1500,
-                    showConfirmButton: false,
-                    customClass: {
-                        popup: 'swal-card',
-                        title: 'swal-title',
-                        confirmButton: 'swal-confirm'
-                    }
-                }).then(() => {
+
+                SweetAlert.success('Access Granted', `Welcome back, ${user.name}!`);
+
+                setTimeout(() => {
                     window.location.href = response.data.redirect;
-                });
+                }, 1500);
             }
         } catch (error) {
-            Swal.fire({
-                icon: 'error',
-                title: 'Login Failed',
-                text: error.response?.data?.message || "Invalid credentials or account inactive.",
-                customClass: {
-                    popup: 'swal-card',
-                    title: 'swal-title',
-                    confirmButton: 'swal-confirm'
-                }
-            });
+
+            SweetAlert.error(
+                'Login Failed',
+                error.response?.data?.message || "Invalid credentials or account inactive."
+            );
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="flex items-center justify-center p-2 md:p-4"
+        <div className="flex items-center justify-center min-h-screen max-h-screen p-2 md:p-4"
             style={{ background: "var(--bg-main)" }}>
 
             <div className="w-full max-w-[450px] md:max-w-[500px] ui-card">

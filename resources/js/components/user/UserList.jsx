@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, UserCircle, Building2, ShieldCheck, Mail } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 
 const UserList = () => {
@@ -106,26 +106,24 @@ const UserList = () => {
     const handleEdit = (row) => navigate(`/user-update/${row.id}`);
 
     const handleDelete = async (id) => {
-        Swal.fire({
-            title: 'Terminate User?',
-            text: "Access will be removed immediately!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: 'var(--primary)',
-            cancelButtonColor: 'var(--danger)',
-            confirmButtonText: 'Yes, Delete',
-            customClass: { popup: 'swal-card', title: 'swal-title' }
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                try {
-                    await axios.delete(`/api/user-delete/${id}`);
-                    setUsers(users.filter(u => u.id !== id));
-                    Swal.fire('Deleted!', 'User record purged.', 'success');
-                } catch (error) {
-                    Swal.fire('Error!', 'Failed to terminate account.', 'error');
-                }
+
+        const result = await SweetAlert.confirm(
+            'Delete User?',
+            'Access will be removed immediately!'
+        );
+
+        if (result.isConfirmed) {
+            try {
+                await axios.delete(`/api/user-delete/${id}`);
+                setUsers(users.filter(u => u.id !== id));
+
+
+                SweetAlert.success('Deleted!', 'User record purged.');
+            } catch (error) {
+
+                SweetAlert.error('Error!', 'Failed to Delete account.');
             }
-        });
+        }
     };
 
     const filteredUsers = users.filter(u => {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { ArrowLeft, Save, XCircle, ShieldCheck, AlignLeft, ToggleLeft } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import { useNavigate, useParams } from 'react-router-dom';
 import Input from '../form/Input';
 
@@ -29,7 +29,7 @@ const RoleForm = () => {
                     is_active: roleData.is_active ?? 1
                 });
             } catch (error) {
-                Swal.fire('Error!', 'Could not load role data.', 'error');
+                SweetAlert.error('Error!', 'Could not load role data.');
                 navigate('/role-permissions');
             }
         }
@@ -47,33 +47,26 @@ const RoleForm = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        const result = await Swal.fire({
-            title: id ? 'Update Security Role?' : 'Define New Role?',
-            text: "Please ensure role permissions are correctly intended.",
-            icon: 'question',
-            showCancelButton: true,
-            customClass: {
-                popup: 'swal-card',
-                title: 'swal-title',
-                confirmButton: 'swal-confirm',
-                cancelButton: 'swal-cancel'
-            }
-        });
+
+        const result = await SweetAlert.confirm(
+            id ? 'Update Security Role?' : 'Define New Role?',
+            "Please ensure role permissions are correctly intended."
+        );
 
         if (result.isConfirmed) {
             setLoading(true);
             try {
                 if (id) {
                     await axios.put(`/api/role-update/${id}`, formData);
-                    Swal.fire('Updated!', 'Security role modified successfully.', 'success');
+                    SweetAlert.success('Updated!', 'Security role modified successfully.');
                 } else {
                     await axios.post('/api/role-store', formData);
-                    Swal.fire('Saved!', 'New role definition completed.', 'success');
+                    SweetAlert.success('Saved!', 'New role definition completed.');
                 }
                 navigate('/role-permissions');
             } catch (error) {
                 const errorMsg = error.response?.data?.message || 'Protocol failure during role storage.';
-                Swal.fire('Error!', errorMsg, 'error');
+                SweetAlert.error('Error!', errorMsg);
             } finally {
                 setLoading(false);
             }

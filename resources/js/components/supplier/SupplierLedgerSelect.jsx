@@ -2,9 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import axios from 'axios';
 import { Truck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import Input from "../form/Input";
-import Swal from 'sweetalert2';
 import Select from "react-select";
+import SweetAlert from "../form/SweetAlert"; // আপনার ইউটিলিটি ফাইল
 
 const SupplierLedgerSelect = ({ selectedDepot }) => {
     const navigate = useNavigate();
@@ -40,6 +39,7 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
             }
         } catch (err) {
             console.error("Error fetching suppliers:", err);
+            SweetAlert.error('Error', 'Failed to fetch supplier data.');
             setSuppliers([]);
         } finally {
             setIsFetching(false);
@@ -67,13 +67,9 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
     };
 
     const viewLedger = () => {
+        // ভ্যালিডেশন চেক
         if (!filter.id || !filter.startDate || !filter.endDate) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Missing Information',
-                text: 'Please select a supplier and choose both start and end dates.',
-                confirmButtonColor: 'var(--primary)',
-            });
+            SweetAlert.error('Missing Information', 'Please select a supplier and choose both start and end dates.');
             return;
         }
 
@@ -98,7 +94,6 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
 
             <div className="relative mb-3">
                 <label className="text-label uppercase block mb-1">Supplier Search</label>
-
                 <Select
                     options={suppliers}
                     value={selectedOption}
@@ -111,10 +106,7 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
                     theme={(theme) => ({
                         ...theme,
                         borderRadius: 6,
-                        colors: {
-                            ...theme.colors,
-                            primary: 'var(--primary)',
-                        },
+                        colors: { ...theme.colors, primary: 'var(--primary)' },
                     })}
                     styles={{
                         control: (base) => ({
@@ -122,9 +114,6 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
                             borderColor: 'var(--border)',
                             fontSize: '0.85rem',
                             boxShadow: 'none',
-                            '&:hover': {
-                                borderColor: 'var(--primary-light)'
-                            }
                         }),
                     }}
                 />

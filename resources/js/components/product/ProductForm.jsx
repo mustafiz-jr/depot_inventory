@@ -3,9 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Database } from 'lucide-react';
 import Select from 'react-select';
 import axios from 'axios';
-import Swal from 'sweetalert2';
-import Input from '../form/Input';
 
+import Input from '../form/Input';
+import SweetAlert from '../form/SweetAlert';
 const ProductForm = () => {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -74,7 +74,8 @@ const ProductForm = () => {
             });
             fetchSuppliers(p.depot_id);
         } catch (error) {
-            Swal.fire({ title: 'Error', text: 'Product data fetch problem', icon: 'error', customClass: { popup: 'swal-card' } });
+            SweetAlert.error('Error!', 'Could not load product information.');
+            navigate('/product-inventory');
         } finally {
             setLoading(false);
         }
@@ -112,30 +113,25 @@ const ProductForm = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        const result = await Swal.fire({
-            title: 'Confirm Save?',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: id ? "Yes, Update" : "Yes, Save it!",
-            cancelButtonText: "Cancel",
-            customClass: {
-                popup: 'swal-card',
-                title: 'swal-title',
-                confirmButton: 'btn btn-primary',
-                cancelButton: 'btn btn-delete'
-            }
-        });
+
+        const result = await SweetAlert.confirm(
+            'Confirm Save?',
+            id ? "Are you sure you want to update this product details?" : "Are you sure you want to save this new product into inventory?"
+        );
 
         if (result.isConfirmed) {
             setLoading(true);
             try {
                 const url = id ? `/api/product-update/${id}` : `/api/product-store`;
                 await axios.post(url, formData);
-                Swal.fire({ title: 'Success', text: 'Inventory updated', icon: 'success', customClass: { popup: 'swal-card' } });
+                SweetAlert.success('Success!', 'Inventory record saved successfully.');
                 navigate('/product-inventory');
             } catch (error) {
-                Swal.fire({ title: 'Error', text: 'Check required fields.', icon: 'error', customClass: { popup: 'swal-card' } });
-            } finally { setLoading(false); }
+                const errorMsg = error.response?.data?.message || 'Failed to save product. Please check required fields.';
+                SweetAlert.error('Error!', errorMsg);
+            } finally {
+                setLoading(false);
+            }
         }
     };
 

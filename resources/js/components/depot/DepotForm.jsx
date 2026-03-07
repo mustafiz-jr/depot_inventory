@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, XCircle, Building2, User, Mail, Phone, MapPin, Lock, ShieldCheck } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import Input from '../form/Input';
 
 const DepotForm = () => {
@@ -38,7 +38,7 @@ const DepotForm = () => {
                     role_id: data.user?.role_id || 2,
                 });
             } catch (error) {
-                Swal.fire('Error!', 'Failed to retrieve depot details.', 'error');
+                SweetAlert.error('Error!', 'Failed to retrieve depot details.');
                 navigate('/depot-management');
             } finally {
                 setLoading(false);
@@ -73,30 +73,26 @@ const DepotForm = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        const result = await Swal.fire({
-            title: id ? 'Update Depot?' : 'Register Depot?',
-            text: id ? "Updates will affect login credentials." : "This will create a new depot account.",
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: 'var(--primary)',
-            cancelButtonColor: 'var(--danger)',
-            confirmButtonText: 'Yes, Proceed'
-        });
+
+        const result = await SweetAlert.confirm(
+            id ? 'Update Depot?' : 'Register Depot?',
+            id ? "Updates will affect login credentials." : "This will create a new depot account."
+        );
 
         if (result.isConfirmed) {
             setLoading(true);
             try {
                 if (id) {
                     await axios.put(`/api/depot-update/${id}`, formData);
-                    Swal.fire('Success!', 'Depot updated.', 'success');
+                    SweetAlert.success('Success!', 'Depot updated successfully.');
                 } else {
                     await axios.post('/api/depot-store', formData);
-                    Swal.fire('Created!', 'New Depot established.', 'success');
+                    SweetAlert.success('Created!', 'New Depot established successfully.');
                 }
                 navigate('/depot-management');
             } catch (error) {
                 const errorMsg = error.response?.data?.message || 'Transaction failed.';
-                Swal.fire('Error!', errorMsg, 'error');
+                SweetAlert.error('Error!', errorMsg);
             } finally {
                 setLoading(false);
             }

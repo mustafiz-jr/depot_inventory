@@ -2,9 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import axios from 'axios';
 import { Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import Input from "../form/Input";
-import Swal from 'sweetalert2';
 import Select from "react-select";
+import SweetAlert from "../form/SweetAlert"; // আপনার ইউটিলিটি ফাইল ইমপোর্ট করুন
 
 const CustomerLedgerSelect = ({ selectedDepot }) => {
     const navigate = useNavigate();
@@ -19,8 +18,6 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
         startDate: '',
         endDate: '',
     });
-
-    const ref = useRef(null);
 
     const fetchCustomers = async (depotId = null) => {
         setIsFetching(true);
@@ -37,13 +34,8 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
             }
         } catch (err) {
             console.error("Error fetching customers:", err);
-            Swal.fire({
-                icon: 'error',
-                title: 'Load Failed',
-                text: 'Failed to fetch customer data.',
-                timer: 2000,
-                showConfirmButton: false
-            });
+            // SweetAlert এরর মেসেজ
+            SweetAlert.error('Load Failed', 'Failed to fetch customer data.');
         } finally {
             setIsFetching(false);
         }
@@ -70,25 +62,21 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
     };
 
     const viewLedger = () => {
+        // ভ্যালিডেশন চেক
         if (!filter.id || !filter.startDate || !filter.endDate) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Incomplete Selection',
-                text: 'Please select a customer and choose both start and end dates.',
-                confirmButtonColor: 'var(--primary)',
-            });
+            SweetAlert.error('Incomplete Selection', 'Please select a customer and choose both start and end dates.');
             return;
         }
 
         let url = `/ledger?type=customer&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}&depot_id=${selectedDepot}`;
         if (userRole === 'super-admin') {
-            url += `& depot_id=${selectedDepot}`;
+            url += `&depot_id=${selectedDepot}`;
         }
         navigate(url);
     };
 
     return (
-        <div ref={ref} className="ui-card p-4 rounded-lg">
+        <div className="ui-card p-4 rounded-lg">
             <div className="flex justify-between items-center mb-4">
                 <h2 className="text-subtitle flex items-center gap-2">
                     <Users size={18} className="text-[var(--primary)]" /> Customer Ledger
@@ -103,7 +91,6 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
 
             <div className="relative mb-3">
                 <label className="text-label uppercase block mb-1">Customer Search</label>
-
                 <Select
                     options={customers}
                     value={selectedOption}
@@ -116,18 +103,8 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
                     theme={(theme) => ({
                         ...theme,
                         borderRadius: 6,
-                        colors: {
-                            ...theme.colors,
-                            primary: 'var(--primary)',
-                        },
+                        colors: { ...theme.colors, primary: 'var(--primary)' },
                     })}
-                    styles={{
-                        control: (base) => ({
-                            ...base,
-                            borderColor: 'var(--border)',
-                            fontSize: '0.85rem',
-                        }),
-                    }}
                 />
             </div>
 

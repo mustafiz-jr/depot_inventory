@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Plus, Search, Truck, User, Phone, Mail, MapPin, Building2 } from 'lucide-react';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import { useNavigate } from 'react-router-dom';
 import Table from '../table/Table';
 
@@ -63,29 +63,26 @@ const SupplierList = () => {
         currentPage * itemsPerPage
     );
 
-    const handleDelete = (id) => {
-        Swal.fire({
-            title: 'Delete Supplier?',
-            text: "This action cannot be undone!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, delete it!',
-            confirmButtonColor: 'var(--danger)',
-            cancelButtonColor: 'var(--primary)',
-            customClass: { popup: 'swal-card' }
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                try {
-                    await axios.delete(`/api/supplier-delete/${id}`);
-                    setSuppliers(prev => prev.filter(s => s.id !== id));
-                    Swal.fire('Deleted!', '', 'success');
-                } catch (error) {
-                    Swal.fire('Error!', 'Failed to delete.', 'error');
-                }
-            }
-        });
-    };
+    const handleDelete = async (id) => {
 
+        const result = await SweetAlert.confirm(
+            'Delete Supplier?',
+            'This action cannot be undone!'
+        );
+
+        if (result.isConfirmed) {
+            try {
+                await axios.delete(`/api/supplier-delete/${id}`);
+                setSuppliers(prev => prev.filter(s => s.id !== id));
+
+
+                SweetAlert.success('Deleted!', 'Supplier has been removed.');
+            } catch (error) {
+
+                SweetAlert.error('Error!', 'Failed to delete supplier.');
+            }
+        }
+    };
     const columns = [
         {
             header: "SL",
