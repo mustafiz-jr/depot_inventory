@@ -21,6 +21,7 @@ const LoanLedgerSelect = ({ selectedDepot }) => {
 
     const ref = useRef(null);
 
+
     const fetchLoans = async () => {
         setIsFetching(true);
         try {
