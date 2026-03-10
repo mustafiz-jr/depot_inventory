@@ -53,8 +53,8 @@ class PurchaseController extends Controller
                 $supplier = Supplier::where('id', $selectedSupplierId)->where('depot_id', $depotId)->first();
                 if ($supplier) {
                     $ledger = SupplierLedger::where('supplier_id', $selectedSupplierId)->where('depot_id', $depotId);
-
                     $supplier->current_balance = $ledger->sum('credit') - $ledger->sum('debit');
+
 
                     $data['selected_supplier'] = $supplier;
                     $data['products'] = Product::where('depot_id', $depotId)
@@ -149,7 +149,7 @@ class PurchaseController extends Controller
             return response()->json([
                 'status'     => 'success',
                 'message'    => 'Purchase successfully recorded!',
-                'invoice_no' => $invoiceNo
+                'invoice_no' => $invoiceNo,
             ]);
         } catch (Exception $e) {
             DB::rollBack();
@@ -176,7 +176,8 @@ class PurchaseController extends Controller
             'total_amount' => $purchase->total_amount,
             'supplier' => $purchase->supplier,
             'depot' => $purchase->depot,
-            'items' => $purchase->items
+            'items' => $purchase->items,
+            'prevBalance' => $purchase->prevBalance,
         ]);
     }
 
