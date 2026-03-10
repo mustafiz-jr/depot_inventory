@@ -173,121 +173,125 @@
 </head>
 
 <body>
-    <div class="corner-design"></div>
+    <div style="min-height: 81vh;">
 
-    <div class="watermark">
-        {{ $purchase->depot->name ?? 'WAREHOUSE' }}
-    </div>
+        <div class="corner-design"></div>
 
-    <div class="primary" style="border-bottom:2px solid; width:80%; margin:10px auto 20px auto;">
-        <h1 class="company-name primary">{{ $purchase->depot->name ?? 'Company Name' }}</h1>
-        <p style="text-align: center; color:black">{{ $purchase->depot->address }}</p>
-    </div>
-
-    <div class="header">
-        <div>
-            <p>Invoice No: <strong>{{ $purchase->invoice_no }}</strong></p>
-            <p>Date: {{ \Carbon\Carbon::parse($purchase->date)->format('d-m-Y') }}</p>
+        <div class="watermark">
+            {{ $purchase->depot->name ?? 'WAREHOUSE' }}
         </div>
-        <div style="text-align: right">
-            <h2 class="primary">PURCHASE INVOICE</h2>
-        </div>
-    </div>
 
-    <div style="display: flex; font-size:13px; justify-content: space-between;">
-        <div style="width: 50%">
-            <p><strong>Supplier:</strong> {{ $purchase->supplier->company_name }}
-                ({{ $purchase->supplier->agent_name }})</p>
-            <p><strong>Address:</strong> {{ $purchase->supplier->address }}</p>
+        <div class="primary" style="border-bottom:2px solid; width:80%; margin:10px auto 20px auto;">
+            <h1 class="company-name primary">{{ $purchase->depot->name ?? 'Company Name' }}</h1>
+            <p style="text-align: center; color:black">{{ $purchase->depot->address }}</p>
         </div>
-        <div style="width: 50%; text-align: right;">
-            <p><strong>Email:</strong> {{ $purchase->supplier->email }}</p>
-            <p><strong>Phone:</strong> {{ $purchase->supplier->phone }}</p>
-        </div>
-    </div>
 
-    <table>
-        <thead style="background-color: #f3f4f6;margin-top: 10px;">
-            <tr>
-                <th>SL</th>
-                <th class="text-left">Product</th>
-                <th>Pcs</th>
-                <th>Ctn</th>
-                <th>Bonus <br> Pcs</th>
-                <th>Ctn <br> Rate</th>
-                <th>Pcs <br> Rate</th>
-                <th>Total</th>
-            </tr>
-        </thead>
-        <tbody>
-            @php
-                $totalQty = 0;
-                $totalCtn = 0;
-                $totalBonus = 0;
-            @endphp
-            @foreach ($purchase->items as $index => $item)
+        <div class="header">
+            <div>
+                <p>Invoice No: <strong>{{ $purchase->invoice_no }}</strong></p>
+                <p>Date: {{ \Carbon\Carbon::parse($purchase->date)->format('d-m-Y') }}</p>
+            </div>
+            <div style="text-align: right">
+                <h2 class="primary">PURCHASE INVOICE</h2>
+            </div>
+        </div>
+
+        <div style="display: flex; font-size:13px; justify-content: space-between;">
+            <div style="width: 50%">
+                <p><strong>Supplier:</strong> {{ $purchase->supplier->company_name }}
+                    ({{ $purchase->supplier->agent_name }})</p>
+                <p><strong>Address:</strong> {{ $purchase->supplier->address }}</p>
+            </div>
+            <div style="width: 50%; text-align: right;">
+                <p><strong>Email:</strong> {{ $purchase->supplier->email }}</p>
+                <p><strong>Phone:</strong> {{ $purchase->supplier->phone }}</p>
+            </div>
+        </div>
+
+        <table>
+            <thead style="background-color: #f3f4f6;margin-top: 10px;">
+                <tr>
+                    <th>SL</th>
+                    <th class="text-left">Product</th>
+                    <th>Pcs</th>
+                    <th>Ctn</th>
+                    <th>Bonus <br> Pcs</th>
+                    <th>Ctn <br> Rate</th>
+                    <th>Pcs <br> Rate</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
                 @php
-                    $totalQty += $item->quantity;
-                    $totalCtn += $item->quantity / ($item->product->pcs_per_carton ?: 1);
-                    $totalBonus += $item->bonus_piece;
+                    $totalQty = 0;
+                    $totalCtn = 0;
+                    $totalBonus = 0;
                 @endphp
-                <tr>
-                    <td>{{ $index + 1 }}</td>
-                    <td class="text-left">{{ $item->product->name }}</td>
-                    <td>{{ number_format($item->quantity, 2) }}</td>
-                    <td>{{ number_format($item->quantity / ($item->product->pcs_per_carton ?: 1), 2) }}</td>
-                    <td>{{ number_format($item->bonus_piece) }}</td>
-                    <td>{{ number_format($item->unit_price * $item->product->pcs_per_carton, 2) }}</td>
-                    <td>{{ number_format($item->unit_price, 2) }}</td>
-                    <td>{{ number_format($item->total_price, 2) }}</td>
-                </tr>
-            @endforeach
+                @foreach ($purchase->items as $index => $item)
+                    @php
+                        $totalQty += $item->quantity;
+                        $totalCtn += $item->quantity / ($item->product->pcs_per_carton ?: 1);
+                        $totalBonus += $item->bonus_piece;
+                    @endphp
+                    <tr>
+                        <td>{{ $index + 1 }}</td>
+                        <td class="text-left">{{ $item->product->name }}</td>
+                        <td>{{ number_format($item->quantity, 2) }}</td>
+                        <td>{{ number_format($item->quantity / ($item->product->pcs_per_carton ?: 1), 2) }}</td>
+                        <td>{{ number_format($item->bonus_piece) }}</td>
+                        <td>{{ number_format($item->unit_price * $item->product->pcs_per_carton, 2) }}</td>
+                        <td>{{ number_format($item->unit_price, 2) }}</td>
+                        <td>{{ number_format($item->total_price, 2) }}</td>
+                    </tr>
+                @endforeach
 
-            <tr style="font-weight: bold; background-color: #f9fafb;">
-                <td></td>
-                <td class="text-left">TOTAL</td>
-                <td>{{ number_format($totalQty, 2) }}</td>
-                <td>{{ number_format($totalCtn, 2) }}</td>
-                <td>{{ number_format($totalBonus) }}</td>
-                <td colspan="2"></td>
-                <td>{{ number_format($purchase->subtotal_amount, 2) }}</td>
-            </tr>
+                <tr style="font-weight: bold;">
+                    <td></td>
+                    <td class="text-left">TOTAL</td>
+                    <td>{{ number_format($totalQty, 2) }}</td>
+                    <td>{{ number_format($totalCtn, 2) }}</td>
+                    <td>{{ number_format($totalBonus) }}</td>
+                    <td colspan="2"></td>
+                    <td>{{ number_format($purchase->subtotal_amount, 2) }}</td>
+                </tr>
 
-            <tr>
-                <td colspan="5" style="border: none;"></td>
-                <td colspan="2" style="text-align: right; border:none; font-weight: bold;">Subtotal:</td>
-                <td style="font-weight: bold; border:none;">{{ number_format($purchase->subtotal_amount, 2) }}</td>
-            </tr>
-            <tr>
-                <td colspan="5" style="border: none;"></td>
-                <td colspan="2" style="text-align: right; border:none; font-weight: bold;">Discount:</td>
-                <td style="font-weight: bold; border:none;">{{ number_format($purchase->discount_amount, 2) }}</td>
-            </tr>
-            <tr style="background-color: #eee; font-weight: bold;">
-                <td colspan="5" style="border: none; background-color: white;"></td>
-                <td colspan="2" style="text-align: right; border:none; text-transform: uppercase;">Total Amount:</td>
-                <td style="border:none;">{{ number_format($purchase->total_amount, 2) }}</td>
-            </tr>
-        </tbody>
-    </table>
+                <tr>
+                    <td colspan="5" style="border: none;"></td>
+                    <td colspan="2" style="text-align: right; border:none; font-weight: bold;">Subtotal:</td>
+                    <td style="font-weight: bold; border:none;">{{ number_format($purchase->subtotal_amount, 2) }}</td>
+                </tr>
+                <tr>
+                    <td colspan="5" style="border: none;"></td>
+                    <td colspan="2" style="text-align: right; border:none; font-weight: bold;">Discount:</td>
+                    <td style="font-weight: bold; border:none;">{{ number_format($purchase->discount_amount, 2) }}</td>
+                </tr>
+                <tr style="font-weight: bold;">
+                    <td colspan="5" style="border: none;"></td>
+                    <td colspan="2" style="text-align: right; border:none; text-transform: uppercase;">Total Amount:
+                    </td>
+                    <td style="border:none;">{{ number_format($purchase->total_amount, 2) }}</td>
+                </tr>
+            </tbody>
+        </table>
 
-    <div style="margin-top: 20px;">
-        <p style="font-size: 14px" class="primary"><strong>Note: </strong>{{ $purchase->note }}</p>
-        <div style="width:40%; margin-top: 10px;">
-            <table style="font-size: 11px;">
-                <tr>
-                    <td>Previous Balance</td>
-                    <td style="font-weight: bold;">{{ number_format($previousBalance, 2) }}</td>
-                </tr>
-                <tr>
-                    <td>Invoice Amount</td>
-                    <td style="font-weight: bold;">{{ number_format($purchase->total_amount, 2) }}</td>
-                </tr>
-                <tr>
-                    <td class="text-left">Net Outstanding</td>
-                    <td style="font-weight: bold;">{{ number_format($invoiceLedger->balance ?? 0, 2) }}</td>
-                </tr>
-            </table>
+        <div style="margin-top: 20px;">
+            <p style="font-size: 14px" class="primary"><strong>Note: </strong>{{ $purchase->note }}</p>
+            <div style="width:40%; margin-top: 10px;">
+                <table style="font-size: 11px;">
+                    <tr>
+                        <td>Previous Balance</td>
+                        <td style="font-weight: bold;">{{ number_format($previousBalance, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td>Invoice Amount</td>
+                        <td style="font-weight: bold;">{{ number_format($purchase->total_amount, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-left">Net Outstanding</td>
+                        <td style="font-weight: bold;">{{ number_format($invoiceLedger->balance ?? 0, 2) }}</td>
+                    </tr>
+                </table>
+            </div>
         </div>
     </div>
 

@@ -14,6 +14,7 @@
 
         .wrapper {
             width: 100%;
+            min-height: 90vh;
         }
 
         .header {
@@ -116,8 +117,6 @@
 
             <h1>{{ auth()->user()->depot->name }}</h1>
 
-            <h2>{{ $depot->name ?? 'DEPOT REPORT' }}</h2>
-
             <p>{{ strtoupper($reportType) }}</p>
 
         </div>
@@ -163,8 +162,6 @@
             </tr>
 
         </table>
-
-
 
         <table class="report">
 
@@ -274,19 +271,19 @@
 
 
 
-        <div class="footer">
 
-            <div>
-                Total Products: {{ count($products) }}
-            </div>
+    </div>
+    <div class="footer">
 
-            <div class="signature">
+        <div>
+            Total Products: {{ count($products) }}
+        </div>
 
-                <div class="signature-line"></div>
+        <div class="signature">
 
-                Authorized Signature
+            <div class="signature-line"></div>
 
-            </div>
+            Authorized Signature
 
         </div>
 
