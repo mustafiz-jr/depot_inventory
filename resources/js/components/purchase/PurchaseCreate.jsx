@@ -195,8 +195,8 @@ const PurchaseCreate = () => {
     const balanceColor = prevBalance < 0 ? "text-red-600" : "text-green-600";
     const discountAmount = parseFloat(formData.discount_amount) || 0;
     const afterDiscount = subtotal - discountAmount;
-    const outstanding = prevBalance + afterDiscount;
-
+    const outstanding = prevBalance - afterDiscount;
+    console.log(prevBalance);
     const handleSave = async () => {
         if (!formData.date)
             return SweetAlert.error("Validation", "Purchase date is required.");
@@ -632,10 +632,14 @@ const PurchaseCreate = () => {
                         </div>
 
                         <div className="flex justify-between items-center py-1 border-t-2 pt-2 mb-2">
-                            <span className="text-sm font-bold uppercase text-red-600">
+                            <span
+                                className={`text-sm font-bold uppercase ${balanceColor}`}
+                            >
                                 Total Outstanding:
                             </span>
-                            <span className="text-xl font-black text-red-600">
+                            <span
+                                className={`text-xl font-black ${balanceColor}`}
+                            >
                                 {outstanding.toFixed(2)}/-
                             </span>
                         </div>

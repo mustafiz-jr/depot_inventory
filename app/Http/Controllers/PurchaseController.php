@@ -28,35 +28,49 @@ class PurchaseController extends Controller
 
             $selectedSupplierId = $request->query('supplier_id');
 
+
             $users = User::where('depot_id', $depotId)
                 ->select('id', 'name')
                 ->orderBy('name', 'asc')
                 ->get();
 
+
             $datePart = date('dmy');
-            $lastInvoice = Purchase::where('invoice_no', 'like', $datePart . '%')
-                ->orderBy('invoice_no', 'desc')
+            $lastInvoice = Purchase::where('depot_id', $depotId)
+                ->where('invoice_no', 'like', $datePart . '%')
+                ->orderBy('id', 'desc')
                 ->first();
 
             $serialNumber = $lastInvoice ? (intval(substr($lastInvoice->invoice_no, -4)) + 1) : 1;
             $invoiceNo = $datePart . str_pad($serialNumber, 4, '0', STR_PAD_LEFT);
 
             $data = [
-                'current_user' => ['id' => $currentUser->id, 'name' => $currentUser->name],
-                'users' => $users,
-                'invoice_no' => $invoiceNo,
+                'current_user'      => ['id' => $currentUser->id, 'name' => $currentUser->name],
+                'users'             => $users,
+                'invoice_no'        => $invoiceNo,
                 'selected_supplier' => null,
-                'products' => []
+                'products'          => []
             ];
 
-            if ($selectedSupplierId) {
-                $supplier = Supplier::where('id', $selectedSupplierId)->where('depot_id', $depotId)->first();
-                if ($supplier) {
-                    $ledger = SupplierLedger::where('supplier_id', $selectedSupplierId)->where('depot_id', $depotId);
-                    $supplier->current_balance = $ledger->sum('credit') - $ledger->sum('debit');
 
+            if ($selectedSupplierId) {
+                $supplier = Supplier::where('id', $selectedSupplierId)
+                    ->where('depot_id', $depotId)
+                    ->first();
+
+                if ($supplier) {
+
+                    $lastLedgerEntry = SupplierLedger::where('supplier_id', $selectedSupplierId)
+                        ->where('depot_id', $depotId)
+                        ->latest('id')
+                        ->first();
+
+
+                    $supplier->current_balance = $lastLedgerEntry ? $lastLedgerEntry->balance : 0.00;
 
                     $data['selected_supplier'] = $supplier;
+
+
                     $data['products'] = Product::where('depot_id', $depotId)
                         ->where('supplier_id', $selectedSupplierId)
                         ->select('id', 'name', 'code', 'pcs_per_carton', 'buy_price_big_unit')
@@ -65,7 +79,7 @@ class PurchaseController extends Controller
             }
 
             return response()->json(['status' => 'success', 'data' => $data]);
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
