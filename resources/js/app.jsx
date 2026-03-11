@@ -39,11 +39,12 @@ import EmployeePayment from "./components/employee/EmployeePayment";
 import SalaryInvoice from "./components/SalaryInvoice";
 import UniversalLedger from "./components/report/UniversalLedger";
 import ProductReportSelection from "./components/product/ProductReportSelection";
-import SupplierSelect from "./components/purchase/SupplierSelect";
+import Purchase from "./components/purchase/Purchase";
 import PurchaseCreate from "./components/purchase/PurchaseCreate";
 import SalesPurchaseReport from "./components/report/SalesPurchaseReport";
 import Sale from "./components/sale/Sale";
 import NotificationButton from "./NotificationButton";
+import PurchaseReturn from "./components/purchase/PurchaseReturn";
 
 
 const handleLogout = async () => {
@@ -93,8 +94,8 @@ const sidebarGroups = [
         title: "Sales & Purchase",
         icon: LucideShoppingBag,
         items: [
-            { id: 'purchase-supplier-select', name: 'Purchase', icon: ShoppingBag, component: <SupplierSelect /> },
-            { id: 'purchase-return', name: 'Purchase Return', icon: RotateCcw, component: <p className="p-10 font-black">Purchase Return Page</p> },
+            { id: 'purchase-supplier-select', name: 'Purchase', icon: ShoppingBag, component: <Purchase /> },
+            { id: 'purchase-return', name: 'Purchase Return', icon: RotateCcw, component: <PurchaseReturn /> },
             { id: 'sales-invoice', name: 'Sale', icon: BadgeDollarSign, component: <Sale /> },
             { id: 'sales-return', name: 'Sales Return', icon: Undo2, component: <p className="p-10 font-black">Sales Return Page</p> },
         ]
@@ -280,7 +281,7 @@ const App = () => {
                         </div>
                     </header>
 
-                    <main className="flex-1 overflow-y-auto p-6 relative" style={{ background: "var(--bg-main)" }}>
+                    <main className="flex-1 overflow-y-auto p-2 relative" style={{ background: "var(--bg-main)" }}>
                         {loading && (
                             <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/60 backdrop-blur-sm">
                                 <BeatLoader color="#567C8D" size={15} margin={2} />
@@ -316,6 +317,7 @@ const App = () => {
                                 <Route path="/employee-salary-invoice/:id" element={<SalaryInvoice />} />
                                 <Route path="/loan-payment-edit/:id" element={<LoanPayment />} />
                                 <Route path="/purchase-create" element={<PurchaseCreate />} />
+                                <Route path="/purchase-return" element={<PurchaseReturn />} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>
                                     <div className="text-sm">Page Not Found</div>

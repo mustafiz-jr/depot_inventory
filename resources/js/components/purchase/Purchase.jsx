@@ -3,7 +3,7 @@ import { UserCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Select from 'react-select';
 
-const SupplierSelect = ({ onNext }) => {
+const Purchase = ({ onNext }) => {
     const navigate = useNavigate();
 
     const [suppliers, setSuppliers] = useState([]);
@@ -57,7 +57,7 @@ const SupplierSelect = ({ onNext }) => {
     };
 
     return (
-        <div className="ui-card">
+        <div className="p-4">
             {/* Header */}
             <div className="border-b pb-3 mb-4">
                 <h1 className="text-title">Product Purchase</h1>
@@ -108,4 +108,4 @@ const SupplierSelect = ({ onNext }) => {
     );
 };
 
-export default SupplierSelect;
+export default Purchase;

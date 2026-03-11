@@ -132,7 +132,6 @@ class SupplierController extends Controller
                     'approved_at'      => now(),
                 ]);
 
-
                 $prevBalance = SupplierLedger::where('supplier_id', $supplierId)
                     ->orderBy('id', 'desc')
                     ->value('balance') ?? 0;

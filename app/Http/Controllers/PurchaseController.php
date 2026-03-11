@@ -65,7 +65,6 @@ class PurchaseController extends Controller
                         ->latest('id')
                         ->first();
 
-
                     $supplier->current_balance = $lastLedgerEntry ? $lastLedgerEntry->balance : 0.00;
 
                     $data['selected_supplier'] = $supplier;
@@ -146,7 +145,7 @@ class PurchaseController extends Controller
 
             $previousBalance = $lastLedger ? (float)$lastLedger->balance : 0;
             $currentPurchaseAmount = (float)$request->total_amount;
-            $newBalance = $previousBalance + $currentPurchaseAmount;
+            $newBalance = $previousBalance - $currentPurchaseAmount;
 
             SupplierLedger::create([
                 'depot_id'     => $request->depot_id,

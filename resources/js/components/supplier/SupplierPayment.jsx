@@ -155,7 +155,7 @@ const SupplierPayment = () => {
             const response = await axios.post(endpoint, formData);
             if (response.data.status === 'success') {
                 await Swal.fire({ icon: 'success', title: 'Successful!', text: response.data.message, timer: 2000, showConfirmButton: false });
-                navigate('/supplier-list');
+                navigate(-1);
             }
         } catch (error) {
             Swal.fire({ icon: 'error', title: 'Failed', text: error.response?.data?.message || "Error occurred." });
@@ -168,7 +168,7 @@ const SupplierPayment = () => {
         <div className="container-fluid px-3 sm:px-4 lg:px-6">
 
             {/* Page Header */}
-            <div className="page-header mb-4">
+            <div className="page-header mb-1">
                 <div>
                     <button
                         onClick={() => navigate('/supplier-list')}
@@ -184,7 +184,7 @@ const SupplierPayment = () => {
             </div>
 
             {/* Entry Type & Balance */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-4 p-4 rounded">
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2 mb-1 p-4 rounded">
 
                 <div className="form-group w-full lg:w-auto">
                     <label className="text-label flex items-center gap-2 mb-2">
@@ -262,7 +262,7 @@ const SupplierPayment = () => {
             <form onSubmit={handleSubmit}>
 
                 {/* Responsive Grid */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
 
                     {/* Supplier Select */}
                     <div className="form-group lg:col-span-2">
@@ -362,7 +362,7 @@ const SupplierPayment = () => {
                 </div>
 
                 {/* Warning */}
-                <div className="ui-card-soft flex items-center gap-2 rounded mt-4 p-3">
+                <div className="ui-card-soft flex items-center gap-2 rounded mt-1 p-3">
                     <AlertCircle size={16} color="var(--primary)" />
                     <span className="text-xs font-semibold text-[var(--danger)]">
                         Verify supplier and amount before posting to ledger.
@@ -370,7 +370,7 @@ const SupplierPayment = () => {
                 </div>
 
                 {/* Buttons */}
-                <div className="flex flex-col sm:flex-row gap-3 pt-4 mt-4 border-t">
+                <div className="flex flex-col sm:flex-row gap-3 pt-4 mt-1 border-t">
 
                     <button
                         type="button"

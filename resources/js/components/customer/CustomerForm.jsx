@@ -129,7 +129,7 @@ const CustomerForm = () => {
                     <button
                         type="button"
                         onClick={() => navigate('/customer-list')}
-                        className="group text-body font-semibold text-[var(--primary)] flex items-center gap-2 hover:text-[var(--primary-dark)] transition-colors"
+                        className="logout-btn flex items-center"
                     >
                         <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
                         Back to Registry

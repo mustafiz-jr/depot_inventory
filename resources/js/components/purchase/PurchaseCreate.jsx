@@ -245,18 +245,17 @@ const PurchaseCreate = () => {
                     "Success!",
                     "Purchase confirmed successfully.",
                 );
+
                 setTimeout(() => {
-                    navigate("/purchases");
-                    window.open(
-                        `/purchase-invoice-pdf/${response.data.invoice_no}`,
-                    );
+                    window.open(`/api/purchase-invoice-pdf/${invoiceNo}`, '_blank');
+                    navigate(-1);
                 }, 1500);
             }
         } catch (error) {
             SweetAlert.error(
                 "Error",
                 error.response?.data?.message ||
-                    "Failed to save purchase order.",
+                "Failed to save purchase order.",
             );
         } finally {
             setLoading(false);
@@ -534,7 +533,7 @@ const PurchaseCreate = () => {
                     <div className="w-full md:w-1/3 space-y-3 p-4 bg-white  shadow-sm">
                         <div className="grid grid-cols-1 gap-4 border-b border-[#D1DBE5] pb-3">
                             <div className="flex flex-col gap-1">
-                                <label className="text-[10px] font-bold uppercase text-[#567C8D]">
+                                <label className="text-xs uppercase text-[#567C8D]">
                                     Purchase Date{" "}
                                     <span className="text-red-500">*</span>
                                 </label>
@@ -552,7 +551,7 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-[10px] font-bold uppercase text-[#567C8D]">
+                                <label className="text-xs  uppercase text-[#567C8D]">
                                     Purchased By{" "}
                                     <span className="text-red-500">*</span>
                                 </label>
@@ -575,31 +574,31 @@ const PurchaseCreate = () => {
                         </div>
 
                         <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] pb-2 pt-1">
-                            <span className="text-[#567C8D] font-medium">
+                            <span className="text-[#567C8D] text-xs">
                                 Previous Ledger Balance:
                             </span>
-                            <span className={`font-bold ${balanceColor}`}>
+                            <span className='text-xs font-bold'>
                                 {prevBalance.toFixed(2)}
                             </span>
                         </div>
 
                         <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] pb-2">
-                            <span className="text-[#567C8D] font-medium">
+                            <span className="text-[#567C8D] text-xs">
                                 Current Invoice Total:
                             </span>
-                            <span className="font-bold text-[#2F4156]">
+                            <span className="font-bold text-xs text-red-600">
                                 {subtotal.toFixed(2)}
                             </span>
                         </div>
 
                         <div className="grid grid-cols-2 gap-3 py-2 border-b border-[#D1DBE5]">
                             <div className="flex flex-col gap-1">
-                                <label className="text-[10px] font-bold text-[#567C8D] uppercase">
+                                <label className="text-xs font-bold text-[#567C8D] uppercase">
                                     Discount %
                                 </label>
                                 <input
                                     type="text"
-                                    className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-sm bg-[#F4F7F9]"
+                                    className="p-2 border border-[#D1DBE5] rounded outline-none text-xs font-bold bg-[#F4F7F9]"
                                     value={formData.discount_percent}
                                     onChange={(e) =>
                                         setFormData({
@@ -610,12 +609,12 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-[10px] font-bold text-[#567C8D] uppercase">
+                                <label className="text-xs font-bold text-[#567C8D] uppercase">
                                     Discount Amount
                                 </label>
                                 <input
                                     type="text"
-                                    className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-sm bg-[#F4F7F9]"
+                                    className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-xs bg-[#F4F7F9]"
                                     value={formData.discount_amount}
                                     onChange={handleDiscountAmountChange}
                                 />
@@ -623,22 +622,22 @@ const PurchaseCreate = () => {
                         </div>
 
                         <div className="flex justify-between items-center py-1">
-                            <span className="text-sm font-bold uppercase text-[#2F4156]">
+                            <span className="text-xs font-bold uppercase text-[#2F4156]">
                                 Net Payable (Invoice):
                             </span>
-                            <span className="text-lg font-black text-[#2F4156]">
+                            <span className="text-xs font-black text-[#2F4156]">
                                 {afterDiscount.toFixed(2)}/-
                             </span>
                         </div>
 
                         <div className="flex justify-between items-center py-1 border-t-2 pt-2 mb-2">
                             <span
-                                className={`text-sm font-bold uppercase ${balanceColor}`}
+                                className={`text-xs font-bold uppercase`}
                             >
                                 Total Outstanding:
                             </span>
                             <span
-                                className={`text-xl font-black ${balanceColor}`}
+                                className={`text-xs font-black`}
                             >
                                 {outstanding.toFixed(2)}/-
                             </span>
