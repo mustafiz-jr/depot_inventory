@@ -168,7 +168,7 @@ const CustomerCollection = () => {
     };
 
     return (
-        <div className="container-fluid">
+        <div className="container-fluid p-4">
 
             {/* Page Header */}
             <div className="page-header mb-4">

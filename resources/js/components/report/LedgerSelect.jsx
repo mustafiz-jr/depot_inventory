@@ -25,7 +25,7 @@ const LedgerSelect = () => {
         }
     }, [userRole]);
     return (
-        <div className="p-4 bg-[var(--bg-main)] min-h-screen">
+        <div className="p-4">
             <div className="flex justify-between items-center mb-6 p-2 border-b border-[var(--border)]">
                 <h1 className="text-title">Ledger Reports</h1>
 
@@ -47,16 +47,16 @@ const LedgerSelect = () => {
             </div>
 
             <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
-                <div className="">
+                <div className="shadow-sm">
                     <CustomerLedgerSelect selectedDepot={selectedDepot} />
                 </div>
-                <div className="">
+                <div className="shadow-sm">
                     <SupplierLedgerSelect selectedDepot={selectedDepot} />
                 </div>
-                <div className="">
+                <div className="shadow-sm">
                     <EmployeeLedgerSelect selectedDepot={selectedDepot} />
                 </div>
-                <div className="">
+                <div className="shadow-sm">
                     <LoanLedgerSelect selectedDepot={selectedDepot} />
                 </div>
             </div>

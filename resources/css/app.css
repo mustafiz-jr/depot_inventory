@@ -1,27 +1,26 @@
 :root {
-    --primary: #567C8D;
-    --primary-light: #7A9FB0;
-    --primary-dark: #2F4156;
+    --primary: #567c8d;
+    --primary-light: #7a9fb0;
+    --primary-dark: #2f4156;
 
-    --accent: #C8D9E6;
-    --accent-soft: #F5EFEB;
+    --accent: #c8d9e6;
+    --accent-soft: #f5efeb;
 
-    --bg-main: #F4F7F9;
-    --bg-card: #FFFFFF;
-    --bg-sidebar: #2F4156;
+    --bg-main: #f4f7f9;
+    --bg-card: #ffffff;
+    --bg-sidebar: #2f4156;
 
-    --text-primary: #2F4156;
-    --text-secondary: #567C8D;
-    --text-light: #FFFFFF;
+    --text-primary: #2f4156;
+    --text-secondary: #567c8d;
+    --text-light: #ffffff;
 
-    --success: #22C55E;
-    --warning: #F59E0B;
-    --danger: #EF4444;
-    --info: #C8D9E6;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --info: #c8d9e6;
 
-    --border: #D1DBE5;
+    --border: #d1dbe5;
 }
-
 
 .header {
     background-color: var(--accent);
@@ -96,7 +95,6 @@
     border: 1px solid var(--border);
 }
 
-
 /* ============================= */
 /* BUTTON SYSTEM */
 /* ============================= */
@@ -159,8 +157,6 @@
     color: white;
 }
 
-
-
 /* ============================= */
 /* GLOBAL TABLE SYSTEM */
 /* ============================= */
@@ -169,7 +165,6 @@
     width: 100%;
     border-collapse: collapse;
     background: var(--bg-card);
-    border-radius: 8px;
     overflow: hidden;
 }
 
@@ -180,7 +175,7 @@
 
 .ui-table th,
 .ui-table td {
-    padding: 12px 14px;
+    padding: 2px;
     text-align: left;
     font-size: 0.85rem;
     border-bottom: 1px solid var(--border);
@@ -208,11 +203,9 @@
 /* Compact version */
 .ui-table-sm th,
 .ui-table-sm td {
-    padding: 8px 10px;
+    padding: 3px;
     font-size: 0.8rem;
 }
-
-
 
 /* ============================= */
 /* FORM SYSTEM */
@@ -251,10 +244,6 @@
     margin-top: 4px;
 }
 
-
-
-
-
 /* ============================= */
 /* DASHBOARD WIDGETS */
 /* ============================= */
@@ -264,7 +253,7 @@
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 1.5rem;
 }
-
+    
 .widget-card {
     background: var(--bg-card);
     padding: 1.5rem;
@@ -292,7 +281,6 @@
     border: 1px solid var(--border);
 }
 
-
 /* ============================= */
 /* PAGE SECTION LAYOUT */
 /* ============================= */
@@ -318,8 +306,6 @@
     margin-bottom: 1.5rem;
 }
 
-
-
 /* ============================= */
 /* SWEET ALERT THEME */
 /* ============================= */
@@ -341,8 +327,6 @@
 .swal-cancel {
     background: var(--danger) !important;
 }
-
-
 
 /* ============================= */
 /* TYPOGRAPHY SYSTEM */
