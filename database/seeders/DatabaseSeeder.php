@@ -3,8 +3,10 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use Database\Seeders\PurchaseSeeder as SeedersPurchaseSeeder;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Database\Seeders\PurchaseSeeder;
 
 class DatabaseSeeder extends Seeder
 {
@@ -25,6 +27,7 @@ class DatabaseSeeder extends Seeder
                 ProductSeeder::class,
                 LoanSeeder::class,
                 EmployeeSeeder::class,
+                PurchaseSeeder::class,
             ]
         );
     }
