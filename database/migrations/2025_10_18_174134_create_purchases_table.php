@@ -24,6 +24,7 @@ return new class extends Migration
             $table->decimal('paid_amount', 10, 2)->default(0.00);
             $table->decimal('due_amount', 10, 2)->default(0.00);
             $table->longText('note')->nullable();
+            $table->string('approved_by')->nullable();
             $table->timestamps();
         });
     }

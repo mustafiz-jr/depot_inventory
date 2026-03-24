@@ -191,7 +191,7 @@ class PurchaseController extends Controller
             'depot' => $purchase->depot,
             'items' => $purchase->items,
             'prevBalance' => $purchase->prevBalance,
-            'approved_by' => $purchase->approved_by
+            'approved_by' => $purchase->approved_by_name
         ]);
     }
 

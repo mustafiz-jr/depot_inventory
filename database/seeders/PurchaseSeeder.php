@@ -33,6 +33,7 @@ class PurchaseSeeder extends Seeder
                 'supplier_id' => $supplier->id,
                 'invoice_no' => $this->generateInvoiceNo(),
                 'date' => now(),
+                'approved_by' => 'Md Roshid'
             ]);
 
             $subtotal = 0;
@@ -73,6 +74,7 @@ class PurchaseSeeder extends Seeder
                 'supplier_id' => $supplier->id,
                 'invoice_no' => $this->generateInvoiceNo(),
                 'date' => now(),
+                'approved_by' => 'Md Zobbar'
             ]);
 
             $subtotal = 0;
