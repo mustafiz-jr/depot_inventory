@@ -11,6 +11,7 @@ import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
 import Select from "react-select";
 import Table from "../table/Table";
+import Input from "../form/Input";
 
 const PurchaseCreate = () => {
     const location = useLocation();
@@ -43,7 +44,7 @@ const PurchaseCreate = () => {
         discount_amount: 0,
         paid_amount: 0,
         payment_method: "cash",
-        approved_by: "",
+        approved_by: null,
         depot_id: depotId,
         note: "",
     });
@@ -76,7 +77,10 @@ const PurchaseCreate = () => {
 
                     setFormData((prev) => ({
                         ...prev,
-                        approved_by: data.current_user.name,
+                        approved_by: {
+                            value: data.current_user.name,
+                            label: data.current_user.name,
+                        },
                     }));
                 })
                 .catch((err) => {
@@ -172,8 +176,10 @@ const PurchaseCreate = () => {
 
     useEffect(() => {
         const percent = parseFloat(formData.discount_percent) || 0;
-        if (percent >= 0) {
+
+        if (percent > 0) {
             const discAmt = (subtotal * percent) / 100;
+
             setFormData((prev) => ({
                 ...prev,
                 discount_amount: discAmt.toFixed(2),
@@ -183,11 +189,11 @@ const PurchaseCreate = () => {
 
     const handleDiscountAmountChange = (e) => {
         const val = parseNumber(e.target.value);
-        const percent = subtotal > 0 ? (val / subtotal) * 100 : 0;
+
         setFormData((prev) => ({
             ...prev,
             discount_amount: val,
-            discount_percent: percent.toFixed(2),
+            discount_percent: "0",
         }));
     };
 
@@ -234,7 +240,7 @@ const PurchaseCreate = () => {
             supplier_id: supplierId,
             subtotal_amount: subtotal,
             total_amount: afterDiscount,
-            approved_by_name: formData.approved_by,
+            approved_by_name: formData.approved_by?.value || "",
             prevBalance: prevBalance,
         };
 
@@ -557,13 +563,11 @@ const PurchaseCreate = () => {
                                 </label>
                                 <Select
                                     options={users}
-                                    value={users.find(
-                                        (u) => u.value === formData.approved_by,
-                                    )}
+                                    value={formData.approved_by}
                                     onChange={(opt) =>
                                         setFormData({
                                             ...formData,
-                                            approved_by: opt?.value || "",
+                                            approved_by: opt,
                                         })
                                     }
                                     placeholder="Select User"
@@ -600,12 +604,15 @@ const PurchaseCreate = () => {
                                     type="text"
                                     className="p-2 border border-[#D1DBE5] rounded outline-none text-xs font-bold bg-[#F4F7F9]"
                                     value={formData.discount_percent}
-                                    onChange={(e) =>
+                                    onChange={(e) => {
+                                        const val = parseNumber(e.target.value);
+
                                         setFormData({
                                             ...formData,
-                                            discount_percent: e.target.value,
-                                        })
-                                    }
+                                            discount_percent: val,
+                                            discount_amount: "0",
+                                        });
+                                    }}
                                 />
                             </div>
                             <div className="flex flex-col gap-1">

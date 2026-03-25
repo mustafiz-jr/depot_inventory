@@ -319,7 +319,7 @@
                                         @endphp
                                         <tr>
                                             <td>{{ $loop->iteration + $pageIndex * 24 }}</td>
-                                            <td class="text-left">{{ $item->product->name }}</td>
+                                            <td style="text-align: left">{{ $item->product->name }}</td>
                                             <td>{{ number_format($item->quantity, 2) }}</td>
                                             <td>{{ number_format($item->quantity / ($item->product->pcs_per_carton ?: 1), 2) }}
                                             </td>

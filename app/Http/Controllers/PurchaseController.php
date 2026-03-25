@@ -118,6 +118,7 @@ class PurchaseController extends Controller
                 'paid_amount'      => 0,
                 'due_amount'       => (float)$request->total_amount,
                 'note'             => $request->note,
+                'approved_by'      => $request->approved_by_name,
             ]);
 
 
@@ -191,7 +192,7 @@ class PurchaseController extends Controller
             'depot' => $purchase->depot,
             'items' => $purchase->items,
             'prevBalance' => $purchase->prevBalance,
-            'approved_by' => $purchase->approved_by_name
+            'approved_by' => $purchase->approved_by
         ]);
     }
 
