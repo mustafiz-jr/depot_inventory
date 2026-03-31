@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
+use App\Models\PurchaseReturn;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
 use App\Models\User;
@@ -212,6 +213,169 @@ class PurchaseController extends Controller
                 ->inline();
         } catch (Exception $e) {
             Log::error("PDF Error: " . $e->getMessage());
+            return response()->json(['error' => 'PDF generation failed.'], 500);
+        }
+    }
+
+
+
+    public function purchaseReturnCreate(Request $request)
+    {
+        $supplierId = $request->supplier_id;
+
+        $depotId = $request->depot_id ?? auth()->user()->depot_id;
+
+        $supplier = Supplier::where('id', $supplierId)
+            ->where('depot_id', $depotId)
+            ->firstOrFail();
+
+        $users = User::where('depot_id', $depotId)
+            ->select('id', 'name')
+            ->orderBy('name', 'asc')
+            ->get();
+
+        $products = Product::where('supplier_id', $supplierId)
+            ->where('depot_id', $depotId)
+            ->where('stock_in_pcs', '>', 0)
+            ->get([
+                'id',
+                'name',
+                'code',
+                'stock_in_pcs as stock',
+                'buy_price_big_unit',
+                'buy_price_small_unit',
+                'pcs_per_carton'
+            ]);
+
+
+        $datePart = date('dmy');
+
+
+        $lastReturn = PurchaseReturn::where('depot_id', $depotId)
+            ->where('return_invoice_no', 'like', '%' . $datePart)
+            ->orderBy('id', 'desc')
+            ->first();
+
+
+        $serialNumber = $lastReturn ? (intval(substr($lastReturn->return_invoice_no, 0, 4)) + 1) : 1;
+
+
+        $returnInvoiceNo = str_pad($serialNumber, 4, '0', STR_PAD_LEFT) . $datePart;
+
+
+        $currentLedger = SupplierLedger::where('supplier_id', $supplierId)
+            ->where('depot_id', $depotId)
+            ->latest()
+            ->first();
+
+        $supplier->current_balance = $currentLedger ? $currentLedger->balance : 0;
+
+        return response()->json([
+            'status' => 'success',
+            'data' => [
+                'selected_supplier' => $supplier,
+                'products' => $products,
+                'return_invoice_no' => $returnInvoiceNo,
+                'users' => $users,
+            ]
+        ]);
+    }
+
+    public function returnStore(Request $request)
+    {
+        DB::beginTransaction();
+        try {
+            $depotId = auth()->user()->depot_id;
+
+
+            $purchaseReturn = PurchaseReturn::create([
+                'depot_id' => $depotId,
+                'supplier_id' => $request->supplier_id,
+                'return_invoice_no' => $request->return_invoice_no,
+                'date' => $request->date,
+                'total_amount' => $request->total_amount,
+                'note' => $request->note,
+                'returned_by' => $request->returned_by,
+            ]);
+
+            foreach ($request->items as $item) {
+
+
+                $purchaseReturn->items()->create([
+                    'purchase_return_id' => $purchaseReturn->id,
+                    'product_id' => $item['product_id'],
+                    'quantity' => $item['quantity'],
+                    'unit_price' => $item['unit_price'],
+                    'total_price' => $item['total_price'],
+                ]);
+
+
+                $product = Product::lockForUpdate()->find($item['product_id']);
+                if ($product->stock_in_pcs < $item['quantity']) {
+                    throw new Exception("Insufficient stock for product: " . $product->name);
+                }
+                $product->decrement('stock_in_pcs', $item['quantity']);
+            }
+
+
+            $lastLedger = SupplierLedger::where('supplier_id', $request->supplier_id)
+                ->where('depot_id', $depotId)
+                ->latest('id')
+                ->first();
+
+            $currentBalance = $lastLedger ? (float)$lastLedger->balance : 0;
+
+            $newBalance = $currentBalance + (float)$request->total_amount;
+
+            SupplierLedger::create([
+                'depot_id' => $depotId,
+                'supplier_id' => $request->supplier_id,
+                'type' => 'return',
+                'reference_no' => $request->return_invoice_no,
+                'debit' => $request->total_amount,
+                'credit' => 0,
+                'balance' => $newBalance,
+            ]);
+
+            DB::commit();
+            return response()->json(['status' => 'success', 'message' => 'Return processed and stock updated.']);
+        } catch (Exception $e) {
+            DB::rollBack();
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+
+    public function returnInvoiceData($id)
+    {
+        $return = PurchaseReturn::with(['supplier.ledgers', 'depot', 'items.product'])
+            ->where('return_invoice_no', $id)
+            ->firstOrFail();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $return
+        ]);
+    }
+
+
+    public function returnDownloadPdf($invoice_no)
+    {
+        try {
+            $purchaseReturn = PurchaseReturn::with(['supplier', 'depot', 'items.product'])
+                ->where('return_invoice_no', $invoice_no)
+                ->firstOrFail();
+
+
+            return Pdf::view('pdf.purchase_return_invoice', compact('purchaseReturn'))
+                ->format('a4')
+                ->withBrowsershot(function ($browsershot) {
+                    $browsershot->noSandbox();
+                })
+                ->name("purchase_return_{$invoice_no}.pdf")
+                ->inline();
+        } catch (Exception $e) {
+            Log::error("Return PDF Error: " . $e->getMessage());
             return response()->json(['error' => 'PDF generation failed.'], 500);
         }
     }

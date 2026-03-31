@@ -45,7 +45,7 @@ import SalesPurchaseReport from "./components/report/SalesPurchaseReport";
 import Sale from "./components/sale/Sale";
 import NotificationButton from "./NotificationButton";
 import PurchaseReturn from "./components/purchase/PurchaseReturn";
-
+import PurchaseReturnCreate from "./components/purchase/PurchaseReturnCreate";
 
 const handleLogout = async () => {
     try {
@@ -318,6 +318,7 @@ const App = () => {
                                 <Route path="/loan-payment-edit/:id" element={<LoanPayment />} />
                                 <Route path="/purchase-create" element={<PurchaseCreate />} />
                                 <Route path="/purchase-return" element={<PurchaseReturn />} />
+                                <Route path="/purchase-return-create" element={<PurchaseReturnCreate />} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>
                                     <div className="text-sm">Page Not Found</div>

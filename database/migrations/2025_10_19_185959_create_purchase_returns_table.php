@@ -13,12 +13,12 @@ return new class extends Migration
     {
         Schema::create('purchase_returns', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('purchase_id')->constrained('purchases')->cascadeOnDelete();
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
             $table->foreignId('supplier_id')->constrained('suppliers')->cascadeOnDelete();
             $table->string('return_invoice_no')->unique();
             $table->date('date');
             $table->decimal('total_amount', 10, 2)->default(0.00);
+            $table->string('returned_by')->nullable();
             $table->longText('note')->nullable();
             $table->timestamps();
         });

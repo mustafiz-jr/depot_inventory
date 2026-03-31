@@ -119,6 +119,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/purchase-invoice-pdf/{invoice_no}', [PurchaseController::class, 'downloadPdf']);
     Route::get('/purchase-invoice-view/{id}', [PurchaseController::class, 'invoice']);
 
+    // Purchase Return flow
+    Route::get('purchase-return-create', [PurchaseController::class, 'purchaseReturnCreate']);
+    Route::post('/purchase-return-store', [PurchaseController::class, 'returnStore']);
+    Route::get('/purchase-return-invoice-data/{id}', [PurchaseController::class, 'returnInvoiceData']);
+    Route::get('/purchase-return-invoice-pdf/{invoice_no}', [PurchaseController::class, 'returnDownloadPdf']);
+
+
+
+
 
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);
     Route::post('/logout', [AuthController::class, 'logout']);
