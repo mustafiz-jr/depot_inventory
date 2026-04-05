@@ -116,7 +116,7 @@ const ProductList = () => {
                     <div className="!text-[var(--primary-dark)] font-bold">
                         {p.name}
                     </div>
-                    <div className="text-[10px] flex items-center gap-1 mt-1">
+                    <div className="text-xs flex items-center gap-1 mt-1">
                         <span className="opacity-70">({p.pcs_per_carton}/Ctn)</span> <span className="font-semibold text-[var(--primary)]">{p.supplier?.company_name}</span>
                     </div>
                 </div>

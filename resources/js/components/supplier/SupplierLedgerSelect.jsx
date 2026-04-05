@@ -93,7 +93,7 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
             </div>
 
             <div className="relative mb-3">
-                <label className="text-label uppercase block mb-1">Supplier Search</label>
+                <label className="text-label block mb-1">Supplier Search</label>
                 <Select
                     options={suppliers}
                     value={selectedOption}

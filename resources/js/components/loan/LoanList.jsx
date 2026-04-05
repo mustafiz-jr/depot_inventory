@@ -128,16 +128,16 @@ const LoanList = () => {
             header: "Amount Details",
             width: '20%',
             render: (row) => (
-                <div className="flex flex-col text-xs space-y-1">
+                <div className="flex flex-col text-xs  space-y-1">
                     <div className="flex border-b border-slate-100 gap-1 pb-0.5">
-                        <span className="text-[10px] uppercase">Principal:</span>
+                        <span className="text-xs ">Principal:</span>
                         <span className="">{Number(row.principal_amount).toLocaleString()}</span>
                     </div>
                     <div className="flex gap-1 pt-0.5">
-                        <span className="text-[10px] uppercase">Payable:</span>
+                        <span className="text-xs ">Payable:</span>
                         <span className="">{Number(row.total_amount_payable).toLocaleString()}</span>
                     </div>
-                    <div className="text-[10px] text-right text-slate-400 italic">
+                    <div className="text-xs text-right text-slate-400 italic">
                         {row.annual_interest_rate}% ({row.interest_type})
                     </div>
                 </div>
@@ -147,16 +147,16 @@ const LoanList = () => {
             header: "Progress & Due",
             width: '18%',
             render: (row) => (
-                <div className="flex flex-col text-xs space-y-1">
+                <div className="flex flex-col text-xs  space-y-1">
                     <div className="flex">
-                        <span className="text-[10px] uppercase">Paid:</span>
+                        <span className="text-xs ">Paid:</span>
                         <span className="font-bold">{Number(row.total_paid_amount).toLocaleString()}</span>
                     </div>
                     <div className="flex border-b border-slate-100 pb-0.5">
-                        <span className="text-[10px] uppercase">Due:</span>
+                        <span className="text-xs ">Due:</span>
                         <span className="font-bold">{Number(row.current_balance_due).toLocaleString()}</span>
                     </div>
-                    <div className="text-[10px] text-slate-500 font-medium">
+                    <div className="text-xs text-slate-500 font-medium">
                         Inst: {Number(row.installment_value).toLocaleString()} / {row.repayment_schedule}
                     </div>
                 </div>
@@ -167,10 +167,10 @@ const LoanList = () => {
             width: '15%',
             render: (row) => (
                 <div className="flex flex-col leading-tight space-y-1">
-                    <div className="text-slate-700 font-bold text-xs uppercase">
+                    <div className="text-slate-700 font-bold text-xs  ">
                         {row.loan_duration_value} {row.loan_duration_unit}
                     </div>
-                    <div className="flex flex-col text-[10px] text-slate-500">
+                    <div className="flex flex-col text-xs text-slate-500">
                         <span>Start: {row.disbursement_date}</span>
                         <span className="text-slate-400 italic">Maturity: {row.maturity_date || 'N/A'}</span>
                     </div>
@@ -186,7 +186,7 @@ const LoanList = () => {
                     <span className="font-bold text-slate-600 text-[11px] bg-slate-50 px-2 py-0.5 rounded border border-slate-100">
                         {row.depot?.name || 'N/A'}
                     </span>
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow-sm ${row.loan_status === 'running' ? 'bg-blue-100 text-[#07508f]' :
+                    <span className={`px-3 py-1 rounded-full text-xs font-black tracking-widest shadow-sm ${row.loan_status === 'running' ? 'bg-blue-100 text-[#07508f]' :
                         row.loan_status === 'completed' ? 'bg-green-100 text-green-700' :
                             row.loan_status === 'defaulted' ? 'bg-red-100 text-red-700' :
                                 'bg-slate-100 text-slate-600'
@@ -200,7 +200,7 @@ const LoanList = () => {
             width: '10%',
             align: 'text-center',
             render: (row) => (
-                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest shadow-sm ${row.loan_status === 'running' ? 'bg-blue-100 text-[#07508f]' :
+                <span className={`px-3 py-1 rounded-full text-xs font-black tracking-widest shadow-sm ${row.loan_status === 'running' ? 'bg-blue-100 text-[#07508f]' :
                     row.loan_status === 'completed' ? 'bg-green-100 text-green-700' :
                         'bg-slate-100 text-slate-600'
                     }`}>

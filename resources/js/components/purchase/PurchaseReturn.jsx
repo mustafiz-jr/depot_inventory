@@ -76,42 +76,34 @@ export default function PurchaseReturn() {
     return (
         <div className="p-4">
             <div className="grid grid-cols-1 md:grid-cols-1 gap-6">
-
-
-                <div className="p-6 ui-card flex flex-col justify-between h-full bg-white shadow-sm rounded-lg border">
-                    <div>
-                        <div className="flex items-center gap-2 mb-6 border-l-4 border-[#567C8D] pl-3">
-                            <Package className="text-[#567C8D]" size={20} />
-                            <h2 className='text-lg font-bold text-[#2F4156]'>Product Return from Stock</h2>
-                        </div>
-
-                        <div className='mb-4'>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                                Search and select supplier
-                            </label>
-                            <Select
-                                options={suppliers}
-                                isLoading={loading}
-                                onChange={setSelectedSupplier}
-                                placeholder="Type to search supplier..."
-                                className="react-select-container"
-                                classNamePrefix="react-select"
-
-                            />
-                        </div>
+                <h2 className='text-title'>Purchase Return</h2>
+                <div className="border p-5 rounded border-[#d1dbe5]">
+                    <div className="flex items-center gap-2 mb-6 border-l-4 border-[#567C8D] pl-3">
+                        <Package className="text-[#567C8D]" size={20} />
+                        <h2 className='text-lg font-bold text-[#2F4156]'>Product Return from Stock</h2>
                     </div>
 
+                    <div className=''>
+                        <label className="form-label">
+                            Search and select supplier
+                        </label>
+                        <Select
+                            options={suppliers}
+                            isLoading={loading}
+                            onChange={setSelectedSupplier}
+                            placeholder="Type to search supplier..."
+                            className="react-select-container"
+                            classNamePrefix="react-select"
+
+                        />
+                    </div>
                     <button
                         onClick={handleStockReturn}
-                        className="btn btn-primary flex justify-center"
+                        className='btn-primary btn mt-4'
                     >
-                        Go Forward <ArrowRight className="ml-2" size={16} />
+                        Go Forward
                     </button>
                 </div>
-
-
-
-
             </div>
         </div>
     );

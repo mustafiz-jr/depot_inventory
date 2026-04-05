@@ -107,7 +107,7 @@ const DepotForm = () => {
                     <button
                         type="button"
                         onClick={() => navigate('/depot-management')}
-                        className="text-xs font-bold flex items-center gap-1 hover:opacity-80 transition-all"
+                        className="text-xs  font-bold flex items-center gap-1 hover:opacity-80 transition-all"
                         style={{ color: 'var(--primary)' }}
                     >
                         <ArrowLeft size={16} /> BACK TO LIST
@@ -121,7 +121,7 @@ const DepotForm = () => {
                     {/* Sub-header */}
                     <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: 'var(--bg-main)', borderColor: 'var(--border)' }}>
                         <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
-                        <p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                        <p className="text-xs font-bold tracking-wider" style={{ color: 'var(--text-secondary)' }}>
                             Depot & Administrative Account Details
                         </p>
                     </div>
@@ -129,7 +129,7 @@ const DepotForm = () => {
                     <form onSubmit={handleSubmit} className="p-4 md:p-6 space-y-2">
                         {/* Section 1: Entity Information */}
                         <div className="space-y-2">
-                            <h3 className="text-xs font-bold border-l-4 pl-2 uppercase tracking-wide" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
+                            <h3 className="text-xs  font-bold border-l-4 pl-2 tracking-wide" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
                                 Entity Information
                             </h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -183,7 +183,7 @@ const DepotForm = () => {
 
                         {/* Section 2: Credentials */}
                         <div className="p-4 rounded-md border" style={{ backgroundColor: 'var(--bg-main)', borderColor: 'var(--border)' }}>
-                            <h3 className="text-xs font-bold border-l-4 pl-2 uppercase tracking-wide mb-4" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
+                            <h3 className="text-xs  font-bold border-l-4 pl-2 tracking-wide mb-4" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
                                 Account Credentials
                             </h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

@@ -20,6 +20,7 @@ return new class extends Migration
             $table->date('date');
             $table->decimal('total_amount', 10, 2)->default(0.00);
             $table->longText('note')->nullable();
+            $table->string('approved_by');
             $table->timestamps();
         });
     }

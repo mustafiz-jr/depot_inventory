@@ -116,7 +116,7 @@ const CustomerCollection = () => {
         try {
             const words = toWords(num);
             const formattedWords = words.replace(/-/g, ' ');
-            return formattedWords.charAt(0).toUpperCase() + formattedWords.slice(1) + " Taka Only";
+            return formattedWords.charAt(0).to() + formattedWords.slice(1) + " Taka Only";
         } catch (e) {
             console.error("Number conversion error:", e);
             return "";
@@ -210,7 +210,7 @@ const CustomerCollection = () => {
 
                 {/* Balance */}
                 <div className="text-left lg:text-right">
-                    <span className="text-small font-bold uppercase">Present Balance</span>
+                    <span className="text-small font-bold ">Present Balance</span>
 
                     <div className="mt-1">
                         {isBalanceLoading ? (
@@ -225,7 +225,7 @@ const CustomerCollection = () => {
                                 </h2>
 
                                 <span
-                                    className="text-[10px] font-bold px-2 py-[2px] rounded-full inline-block mt-1"
+                                    className="text-xs font-bold px-2 py-[2px] rounded-full inline-block mt-1"
                                     style={{
                                         background: presentBalance > 0 ? '#FEE2E2' : '#DCFCE7',
                                         color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)'

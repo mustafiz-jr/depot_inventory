@@ -128,7 +128,7 @@ const SupplierList = () => {
                         <span className="line-clamp-1 italic text-[var(--text-secondary)]">{row.address || 'N/A'}</span>
                     </div>
                     {userRole === 'super-admin' && (
-                        <span className="inline-block px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[9px] font-bold text-[var(--primary-dark)] uppercase border border-[var(--border)]">
+                        <span className="inline-block px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[9px] font-bold text-[var(--primary-dark)] border border-[var(--border)]">
                             {row.depot?.name || 'Central'}
                         </span>
                     )}
@@ -144,14 +144,14 @@ const SupplierList = () => {
                 {/* Header Section: Single column on mobile, Two columns on MD+ */}
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
                     <div>
-                        <h2 className="text-lg font-black text-[var(--primary-dark)] uppercase tracking-tight leading-none">Suppliers List</h2>
+                        <h2 className="text-lg font-black text-[var(--primary-dark)] tracking-tight leading-none">Suppliers List</h2>
                         <p className="text-[11px] font-semibold text-[var(--text-secondary)] mt-1">
                             TOTAL: <span className="text-[var(--primary)] font-bold">{filteredSuppliers.length}</span> PARTNERS
                         </p>
                     </div>
                     <button
                         onClick={() => navigate('/supplier-create')}
-                        className="btn btn-primary flex items-center justify-center gap-2 py-2 text-xs"
+                        className="btn btn-primary flex items-center justify-center gap-2 py-2 text-xs "
                     >
                         <Plus size={16} /> REGISTER SUPPLIER
                     </button>
@@ -180,7 +180,7 @@ const SupplierList = () => {
                             >
                                 <option value="all">ALL DEPOTS</option>
                                 {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.toUpperCase()}</option>
+                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.to()}</option>
                                 ))}
                             </select>
                         </div>

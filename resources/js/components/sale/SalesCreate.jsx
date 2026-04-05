@@ -247,7 +247,7 @@ const SalesCreate = () => {
                 </button>
                 <div className="flex items-center gap-2">
                     <ShoppingBag size={20} />
-                    <h1 className="text-sm font-bold uppercase tracking-widest">Sales Order Management</h1>
+                    <h1 className="text-sm font-bold tracking-widest">Sales Order Management</h1>
                 </div>
             </div>
 
@@ -255,21 +255,21 @@ const SalesCreate = () => {
                 {/* Customer Info */}
                 <div className="p-4 mb-3 grid grid-cols-1 md:grid-cols-4 gap-4 bg-white rounded-lg border border-[#D1DBE5]">
                     <div className="border-l-2 border-[#567C8D] pl-3">
-                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">Customer</span>
+                        <span className="text-xs font-bold text-[#567C8D]">Customer</span>
                         <p className="text-sm font-bold">{customerData?.organization_name || "N/A"}</p>
                     </div>
                     <div className="border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">Owner</span>
+                        <span className="text-xs font-bold text-[#567C8D]">Owner</span>
                         <p className="text-sm font-bold">{customerData?.owner_name || "N/A"}</p>
                     </div>
                     <div className="border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">Ledger Balance</span>
+                        <span className="text-xs font-bold text-[#567C8D]">Ledger Balance</span>
                         <p className={`text-sm font-bold ${prevBalance > 0 ? 'text-red-600' : 'text-green-600'}`}>
                             BDT {prevBalance.toLocaleString()}
                         </p>
                     </div>
                     <div className="border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">Phone</span>
+                        <span className="text-xs font-bold text-[#567C8D]">Phone</span>
                         <p className="text-sm font-bold">{customerData?.phone || "N/A"}</p>
                     </div>
                 </div>
@@ -286,35 +286,35 @@ const SalesCreate = () => {
                     {selectedProduct && (
                         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 mt-4">
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">Ctn Qty</label>
+                                <label className="text-xs font-bold">Ctn Qty</label>
                                 <input type="text" className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center" value={stagedItem.carton_qty} onChange={(e) => updateStagedItem("carton_qty", e.target.value)} />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">Pcs Qty</label>
+                                <label className="text-xs font-bold">Pcs Qty</label>
                                 <input type="text" className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center" value={stagedItem.piece_qty} onChange={(e) => updateStagedItem("piece_qty", e.target.value)} />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">Price/Ctn</label>
+                                <label className="text-xs font-bold">Price/Ctn</label>
                                 <input type="text" className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center" value={stagedItem.carton_price} onChange={(e) => updateStagedItem("carton_price", e.target.value)} />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">Price/Pcs</label>
+                                <label className="text-xs font-bold">Price/Pcs</label>
                                 <input type="text" className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center" value={stagedItem.piece_price} onChange={(e) => updateStagedItem("piece_price", e.target.value)} />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">Bonus</label>
+                                <label className="text-xs font-bold">Bonus</label>
                                 <input type="text" className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center" value={stagedItem.bonus_piece} onChange={(e) => updateStagedItem("bonus_piece", e.target.value)} />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">Disc/Ctn</label>
+                                <label className="text-xs font-bold">Disc/Ctn</label>
                                 <input type="text" className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center" value={stagedItem.discount_per_ctn} onChange={(e) => updateStagedItem("discount_per_ctn", e.target.value)} />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">Total</label>
+                                <label className="text-xs font-bold">Total</label>
                                 <input type="text" disabled className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center font-bold bg-gray-100" value={stagedItem.total.toFixed(2)} />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">Action</label>
+                                <label className="text-xs font-bold">Action</label>
                                 <button onClick={addItem} className="btn btn-primary flex justify-center gap-2 items-center">
                                     <PlusCircle size={14} /> Add
                                 </button>
@@ -333,44 +333,44 @@ const SalesCreate = () => {
                     <div className="w-full md:w-1/3 space-y-3 p-4 bg-white shadow-sm rounded-lg border border-[#D1DBE5]">
                         <div className="grid grid-cols-1 gap-4 border-b border-[#D1DBE5] pb-3">
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs  text-[#567C8D]">Sale Date <span className="text-red-500">*</span></label>
+                                <label className="text-xs   text-[#567C8D]">Sale Date <span className="text-red-500">*</span></label>
                                 <input type="date" className="p-2 border border-[#D1DBE5] rounded text-sm outline-none" value={formData.date} onChange={(e) => setFormData({ ...formData, date: e.target.value })} />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs text-[#567C8D]">Sales By <span className="text-red-500">*</span></label>
+                                <label className="text-xs  text-[#567C8D]">Sales By <span className="text-red-500">*</span></label>
                                 <Select options={users} value={formData.approved_by} onChange={(opt) => setFormData({ ...formData, approved_by: opt })} className="text-sm" />
                             </div>
                         </div>
 
                         <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] py-2">
-                            <span className="text-[#567C8D] text-xs">Ledger Balance:</span>
-                            <span className='text-xs font-bold'>{prevBalance.toFixed(2)}</span>
+                            <span className="text-[#567C8D] text-xs ">Ledger Balance:</span>
+                            <span className='text-xs  font-bold'>{prevBalance.toFixed(2)}</span>
                         </div>
 
                         <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] py-2">
-                            <span className="text-[#567C8D] text-xs">Subtotal:</span>
-                            <span className="font-bold text-xs">{subtotal.toFixed(2)}</span>
+                            <span className="text-[#567C8D] text-xs ">Subtotal:</span>
+                            <span className="font-bold text-xs ">{subtotal.toFixed(2)}</span>
                         </div>
 
                         <div className="grid grid-cols-2 gap-3 py-2 border-b border-[#D1DBE5]">
                             <div className="flex flex-col gap-1">
-                                <label className="text-[10px] font-bold text-[#567C8D] uppercase">Discount %</label>
-                                <input type="text" className="p-2 border border-[#D1DBE5] rounded outline-none text-xs font-bold bg-[#F4F7F9]" value={formData.discount_percent} onChange={handleDiscountPercentChange} />
+                                <label className="text-xs font-bold text-[#567C8D] ">Discount %</label>
+                                <input type="text" className="p-2 border border-[#D1DBE5] rounded outline-none text-xs  font-bold bg-[#F4F7F9]" value={formData.discount_percent} onChange={handleDiscountPercentChange} />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-[10px] font-bold text-[#567C8D] uppercase">Discount Amt</label>
-                                <input type="text" className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-xs bg-[#F4F7F9]" value={formData.discount_amount} onChange={handleDiscountAmountChange} />
+                                <label className="text-xs font-bold text-[#567C8D] ">Discount Amt</label>
+                                <input type="text" className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-xs  bg-[#F4F7F9]" value={formData.discount_amount} onChange={handleDiscountAmountChange} />
                             </div>
                         </div>
 
                         <div className="flex justify-between items-center py-1">
-                            <span className="text-xs font-bold uppercase text-[#2F4156]">Net Invoice:</span>
-                            <span className="text-xs font-black text-[#2F4156]">{afterDiscount.toFixed(2)}</span>
+                            <span className="text-xs  font-bold text-[#2F4156]">Net Invoice:</span>
+                            <span className="text-xs  font-black text-[#2F4156]">{afterDiscount.toFixed(2)}</span>
                         </div>
 
                         <div className="flex justify-between items-center py-2 border-t-2 mt-1">
-                            <span className="text-xs font-bold uppercase">Total Outstanding:</span>
-                            <span className="text-xs font-black text-red-600">{totalOutstanding.toFixed(2)}</span>
+                            <span className="text-xs  font-bold ">Total Outstanding:</span>
+                            <span className="text-xs  font-black text-red-600">{totalOutstanding.toFixed(2)}</span>
                         </div>
 
                         <button onClick={handleSave} disabled={loading} className="w-full py-3 bg-[#567C8D] text-white rounded font-bold hover:bg-[#2F4156] flex items-center justify-center gap-2">

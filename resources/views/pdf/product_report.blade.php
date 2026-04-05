@@ -25,7 +25,7 @@
         .header h1 {
             font-size: 22px;
             margin: 0;
-            text-transform: uppercase;
+            text-transform: ;
         }
 
         .header h2 {

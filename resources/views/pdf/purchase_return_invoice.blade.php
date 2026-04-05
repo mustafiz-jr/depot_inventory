@@ -70,7 +70,7 @@
             padding-top: 5px;
             font-weight: bold;
             font-size: 11px;
-            text-transform: uppercase;
+            text-transform: ;
             margin: 0 1.6%;
         }
 
@@ -86,7 +86,7 @@
             text-align: center;
             z-index: -1000;
             font-weight: bold;
-            text-transform: uppercase;
+            text-transform: ;
         }
 
         .main-wrapper {
@@ -116,7 +116,7 @@
             font-size: 26px;
             font-weight: bold;
             text-align: center;
-            text-transform: uppercase;
+            text-transform: ;
             margin: 0;
         }
 

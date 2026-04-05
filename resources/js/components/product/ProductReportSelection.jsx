@@ -86,7 +86,7 @@ const ProductReportSelection = () => {
             <div className="ui-card space-y-4">
                 <div className='flex items-center gap-2 ui-card'>
                     <TrendingUp className="text-[#567C8D]" strokeWidth={3} size={22} />
-                    <h1 className='text-[#2F4156] text-xl font-black uppercase'>
+                    <h1 className='text-[#2F4156] text-xl font-black '>
                         Product Report Control Panel
                     </h1>
                 </div>
@@ -94,7 +94,7 @@ const ProductReportSelection = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {userRole === 'super-admin' && (
                         <div className="flex flex-col space-y-1.5">
-                            <label className="text-[11px] font-black text-[#567C8D] uppercase">
+                            <label className="text-[11px] font-black text-[#567C8D] ">
                                 Select Depot
                             </label>
                             <select
@@ -111,7 +111,7 @@ const ProductReportSelection = () => {
                     )}
 
                     <div className="flex flex-col space-y-1.5 ">
-                        <label className="text-[11px] font-black text-[#567C8D] uppercase flex items-center gap-2">
+                        <label className="text-[11px] font-black text-[#567C8D] flex items-center gap-2">
                             <UserCircle size={14} />
                             Select Supplier
                         </label>

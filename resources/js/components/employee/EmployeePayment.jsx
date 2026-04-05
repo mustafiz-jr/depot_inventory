@@ -154,7 +154,7 @@ const EmployeePayment = () => {
                 <div>
                     <button
                         onClick={() => navigate('/employee-portal')}
-                        className="logout-btn flex items-center gap-1 font-bold text-xs mb-1"
+                        className="logout-btn flex items-center gap-1 font-bold text-xs  mb-1"
                     >
                         <ArrowLeft size={15} strokeWidth={2.5} /> BACK TO LIST
                     </button>
@@ -188,7 +188,7 @@ const EmployeePayment = () => {
                 </div>
 
                 <div className="text-left lg:text-right w-full lg:w-auto">
-                    <span className="text-small font-semibold uppercase">
+                    <span className="text-small font-semibold ">
                         {currentBalance < 0 ? "Advance Taken" : "Payable Balance"}
                     </span>
 

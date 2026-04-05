@@ -114,11 +114,11 @@ const SupplierForm = () => {
                     <button
                         type="button"
                         onClick={() => navigate('/supplier-list')}
-                        className="text-[var(--primary)] font-bold flex items-center gap-1 hover:opacity-80 transition-all text-sm uppercase tracking-wider"
+                        className="text-[var(--primary)] font-bold flex items-center gap-1 hover:opacity-80 transition-all text-sm tracking-wider"
                     >
                         <ArrowLeft size={18} /> Back to suppliers
                     </button>
-                    <h2 className="text-title uppercase tracking-tight">
+                    <h2 className="text-title tracking-tight">
                         {id ? 'Update Supplier Profile' : 'Register New Supplier'}
                     </h2>
                 </div>
@@ -126,7 +126,7 @@ const SupplierForm = () => {
                 {/* Main Section */}
                 <div className="space-y-6">
                     <div className="pb-4 mb-2 border-b border-[var(--border)]">
-                        <p className="text-table-head text-[var(--text-secondary)] uppercase tracking-widest text-xs">Partner Identification</p>
+                        <p className="text-table-head text-[var(--text-secondary)] tracking-widest text-xs ">Partner Identification</p>
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-6">
@@ -148,7 +148,7 @@ const SupplierForm = () => {
                                     >
                                         <option value="">-- SELECT TARGET DEPOT --</option>
                                         {depots.map(depot => (
-                                            <option key={depot.id} value={depot.id}>{depot.name.toUpperCase()}</option>
+                                            <option key={depot.id} value={depot.id}>{depot.name.to()}</option>
                                         ))}
                                     </select>
                                 </div>
@@ -199,7 +199,7 @@ const SupplierForm = () => {
 
                             {/* Address Field - Full width in the grid */}
                             <div className="col-span-1 md:col-span-2 space-y-2">
-                                <label className="text-label flex items-center gap-2 uppercase">
+                                <label className="text-label flex items-center gap-2 ">
                                     <MapPin size={16} className="text-[var(--primary)]" /> Office Address
                                 </label>
                                 <textarea

@@ -29,9 +29,9 @@ const SweetAlert = {
             iconColor: colors.warning,
             customClass: {
                 popup: 'rounded-lg border-2 border-[var(--border)] font-[Poppins,sans-serif]',
-                title: 'font-black uppercase text-lg text-[var(--primary-dark)]',
-                confirmButton: 'px-6 py-2 font-bold uppercase text-xs',
-                cancelButton: 'px-6 py-2 font-bold uppercase text-xs'
+                title: 'font-black text-lg text-[var(--primary-dark)]',
+                confirmButton: 'px-6 py-2 font-bold text-xs ',
+                cancelButton: 'px-6 py-2 font-bold text-xs '
             }
         });
     },
@@ -48,7 +48,7 @@ const SweetAlert = {
             color: colors.primaryDark,
             customClass: {
                 popup: 'rounded-xl border-b-4 border-[var(--success)] font-[Poppins,sans-serif]',
-                title: 'font-bold uppercase'
+                title: 'font-bold '
             }
         });
     },
@@ -64,7 +64,7 @@ const SweetAlert = {
             color: colors.primaryDark,
             customClass: {
                 popup: 'rounded-xl border-b-4 border-[var(--danger)] font-[Poppins,sans-serif]',
-                title: 'font-bold uppercase'
+                title: 'font-bold '
             }
         });
     },

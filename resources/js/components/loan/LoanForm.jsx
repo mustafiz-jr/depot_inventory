@@ -133,7 +133,7 @@ const LoanForm = () => {
                         <h1 className="text-2xl md:text-3xl font-bold" style={{ color: 'var(--primary-dark)' }}>
                             {id ? 'Edit Liability Record' : 'New Loan Authentication'}
                         </h1>
-                        <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
+                        <p className="text-xs  mt-2" style={{ color: 'var(--text-secondary)' }}>
                             N.B: Reference number will be auto-generated upon saving.
                         </p>
                     </div>
@@ -147,14 +147,14 @@ const LoanForm = () => {
                         <section className="space-y-2">
                             <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
                                 <Building2 size={20} />
-                                <h2 className="text-sm font-black uppercase tracking-wider">Entity & Location</h2>
+                                <h2 className="text-sm font-black tracking-wider">Entity & Location</h2>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <Input label="Lender Name" name="lender_name" value={formData.lender_name} onChange={handleChange} required />
                                 <Input label="Lender Email (Optional)" name="lender_email" type="email" value={formData.lender_email} onChange={handleChange} />
                                 {isSuperAdmin && (
                                     <div className="md:col-span-2">
-                                        <label className="text-label mb-2 block uppercase text-[10px] font-bold tracking-tight">Select Depot</label>
+                                        <label className="text-label mb-2 block text-xs font-bold tracking-tight">Select Depot</label>
                                         <select
                                             name="depot_id"
                                             required
@@ -174,14 +174,14 @@ const LoanForm = () => {
                         <section className="space-y-2">
                             <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
                                 <Calculator size={20} />
-                                <h2 className="text-sm font-black uppercase tracking-wider">Financial Terms</h2>
+                                <h2 className="text-sm font-black tracking-wider">Financial Terms</h2>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <Input label="Principal Amount" name="principal_amount" inputMode="decimal" value={formData.principal_amount} onChange={handleChange} required />
                                 <Input label="Annual Interest (%)" name="annual_interest_rate" inputMode="decimal" value={formData.annual_interest_rate} onChange={handleChange} required />
 
                                 <div>
-                                    <label className="text-label mb-2 block uppercase text-[10px] font-bold tracking-tight">Interest Method</label>
+                                    <label className="text-label mb-2 block text-xs font-bold tracking-tight">Interest Method</label>
                                     <select name="interest_type" className="form-control h-[45px]" value={formData.interest_type} onChange={handleChange}>
                                         <option value="flat">Flat Rate</option>
                                         <option value="reducing">Reducing Balance</option>
@@ -189,7 +189,7 @@ const LoanForm = () => {
                                 </div>
 
                                 <div>
-                                    <label className="text-label mb-2 block uppercase text-[10px] font-bold tracking-tight">Repayment Cycle</label>
+                                    <label className="text-label mb-2 block text-xs font-bold tracking-tight">Repayment Cycle</label>
                                     <select name="repayment_schedule" className="form-control h-[45px]" value={formData.repayment_schedule} onChange={handleChange}>
                                         <option value="monthly">Monthly</option>
                                         <option value="weekly">Weekly</option>
@@ -204,7 +204,7 @@ const LoanForm = () => {
                         <section className="space-y-2">
                             <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
                                 <Calendar size={20} />
-                                <h2 className="text-sm font-black uppercase tracking-wider">Timeline & Tenure</h2>
+                                <h2 className="text-sm font-black tracking-wider">Timeline & Tenure</h2>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="flex gap-2">
@@ -212,7 +212,7 @@ const LoanForm = () => {
                                         <Input label="Duration" name="loan_duration_value" value={formData.loan_duration_value} onChange={handleChange} required />
                                     </div>
                                     <div className="w-32">
-                                        <label className="text-label mb-2 block uppercase text-[10px] font-bold tracking-tight">Unit</label>
+                                        <label className="text-label mb-2 block text-xs font-bold tracking-tight">Unit</label>
                                         <select name="loan_duration_unit" className="form-control h-[45px]" value={formData.loan_duration_unit} onChange={handleChange}>
                                             <option value="months">Months</option>
                                             <option value="years">Years</option>
@@ -228,10 +228,10 @@ const LoanForm = () => {
                         <section className="space-y-2">
                             <div className="flex items-center gap-2 pb-2 border-b border-[var(--accent-soft)]" style={{ color: 'var(--primary)' }}>
                                 <FileText size={20} />
-                                <h2 className="text-sm font-black uppercase tracking-wider">Additional Information</h2>
+                                <h2 className="text-sm font-black tracking-wider">Additional Information</h2>
                             </div>
                             <div className="grid grid-cols-1">
-                                <label className="text-label mb-2 block uppercase text-[10px] font-bold tracking-tight">Internal Note (Optional)</label>
+                                <label className="text-label mb-2 block text-xs font-bold tracking-tight">Internal Note (Optional)</label>
                                 <textarea
                                     name="internal_note"
                                     rows="3"

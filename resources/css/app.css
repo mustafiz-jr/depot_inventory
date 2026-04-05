@@ -38,7 +38,7 @@
     background-color: rgba(0, 0, 0, 0.2);
     font-size: 0.75rem;
     font-weight: 700;
-    text-transform: uppercase;
+    text-transform: ;
     letter-spacing: 0.1em;
     color: var(--accent);
 }
@@ -253,7 +253,7 @@
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 1.5rem;
 }
-    
+
 .widget-card {
     background: var(--bg-card);
     padding: 1.5rem;
@@ -387,7 +387,7 @@
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.03em;
-    text-transform: uppercase;
+    text-transform: ;
 }
 
 /* Widget Big Number */

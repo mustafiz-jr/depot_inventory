@@ -333,7 +333,7 @@ const PurchaseCreate = () => {
                 </button>
                 <div className="flex items-center gap-2 text-[#2F4156]">
                     <ShoppingCart size={20} />
-                    <h1 className="text-sm font-bold tracking-widest uppercase">
+                    <h1 className="text-sm font-bold tracking-widest ">
                         Purchase Order Management
                     </h1>
                 </div>
@@ -343,7 +343,7 @@ const PurchaseCreate = () => {
                 {/* Supplier Info */}
                 <div className="p-4 mb-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 bg-white rounded-lg border border-[#D1DBE5]">
                     <div className="flex flex-col border-l-2 border-[#567C8D] pl-3">
-                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">
+                        <span className="text-xs font-bold text-[#567C8D]">
                             Supplier
                         </span>
                         <p className="text-sm font-bold text-[#2F4156]">
@@ -351,7 +351,7 @@ const PurchaseCreate = () => {
                         </p>
                     </div>
                     <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">
+                        <span className="text-xs font-bold text-[#567C8D]">
                             Phone
                         </span>
                         <p className="text-sm font-bold text-[#2F4156]">
@@ -359,7 +359,7 @@ const PurchaseCreate = () => {
                         </p>
                     </div>
                     <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">
+                        <span className="text-xs font-bold text-[#567C8D]">
                             Address
                         </span>
                         <p className="text-sm font-medium text-[#567C8D] truncate">
@@ -367,7 +367,7 @@ const PurchaseCreate = () => {
                         </p>
                     </div>
                     <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3 col-span-2">
-                        <span className="text-[10px] uppercase font-bold text-[#567C8D]">
+                        <span className="text-xs font-bold text-[#567C8D]">
                             Ledger Balance
                         </span>
                         <p className={`text-sm font-bold ${balanceColor}`}>
@@ -392,7 +392,7 @@ const PurchaseCreate = () => {
                     {selectedProduct && (
                         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 mt-4 p-3 rounded">
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">
+                                <label className="text-xs font-bold">
                                     Ctn Qty
                                 </label>
                                 <input
@@ -408,7 +408,7 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">
+                                <label className="text-xs font-bold">
                                     Pcs Qty
                                 </label>
                                 <input
@@ -424,7 +424,7 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">
+                                <label className="text-xs font-bold">
                                     Ctn Price
                                 </label>
                                 <input
@@ -440,7 +440,7 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">
+                                <label className="text-xs font-bold">
                                     Pcs Price
                                 </label>
                                 <input
@@ -456,7 +456,7 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">
+                                <label className="text-xs font-bold">
                                     Bonus
                                 </label>
                                 <input
@@ -472,7 +472,7 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold">
+                                <label className="text-xs font-bold">
                                     Disc/Ctn
                                 </label>
                                 <input
@@ -488,7 +488,7 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold ">
+                                <label className="text-xs font-bold ">
                                     Net/Ctn
                                 </label>
                                 <input
@@ -501,7 +501,7 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col">
-                                <label className="text-[10px] font-bold text-[#567C8D]">
+                                <label className="text-xs font-bold text-[#567C8D]">
                                     Total Amount
                                 </label>
                                 <input
@@ -540,7 +540,7 @@ const PurchaseCreate = () => {
                     <div className="w-full md:w-1/3 space-y-3 p-4 bg-white  shadow-sm">
                         <div className="grid grid-cols-1 gap-4 border-b border-[#D1DBE5] pb-3">
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs uppercase text-[#567C8D]">
+                                <label className="text-xs  text-[#567C8D]">
                                     Purchase Date{" "}
                                     <span className="text-red-500">*</span>
                                 </label>
@@ -558,7 +558,7 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs  uppercase text-[#567C8D]">
+                                <label className="text-xs   text-[#567C8D]">
                                     Purchased By{" "}
                                     <span className="text-red-500">*</span>
                                 </label>
@@ -579,31 +579,31 @@ const PurchaseCreate = () => {
                         </div>
 
                         <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] pb-2 pt-1">
-                            <span className="text-[#567C8D] text-xs">
+                            <span className="text-[#567C8D] text-xs ">
                                 Previous Ledger Balance:
                             </span>
-                            <span className='text-xs font-bold'>
+                            <span className='text-xs  font-bold'>
                                 {prevBalance.toFixed(2)}
                             </span>
                         </div>
 
                         <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] pb-2">
-                            <span className="text-[#567C8D] text-xs">
+                            <span className="text-[#567C8D] text-xs ">
                                 Current Invoice Total:
                             </span>
-                            <span className="font-bold text-xs text-red-600">
+                            <span className="font-bold text-xs  text-red-600">
                                 {subtotal.toFixed(2)}
                             </span>
                         </div>
 
                         <div className="grid grid-cols-2 gap-3 py-2 border-b border-[#D1DBE5]">
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs font-bold text-[#567C8D] uppercase">
+                                <label className="text-xs  font-bold text-[#567C8D] ">
                                     Discount %
                                 </label>
                                 <input
                                     type="text"
-                                    className="p-2 border border-[#D1DBE5] rounded outline-none text-xs font-bold bg-[#F4F7F9]"
+                                    className="p-2 border border-[#D1DBE5] rounded outline-none text-xs  font-bold bg-[#F4F7F9]"
                                     value={formData.discount_percent}
                                     onChange={(e) => {
                                         const val = parseNumber(e.target.value);
@@ -617,12 +617,12 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs font-bold text-[#567C8D] uppercase">
+                                <label className="text-xs  font-bold text-[#567C8D] ">
                                     Discount Amount
                                 </label>
                                 <input
                                     type="text"
-                                    className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-xs bg-[#F4F7F9]"
+                                    className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-xs  bg-[#F4F7F9]"
                                     value={formData.discount_amount}
                                     onChange={handleDiscountAmountChange}
                                 />
@@ -630,22 +630,22 @@ const PurchaseCreate = () => {
                         </div>
 
                         <div className="flex justify-between items-center py-1">
-                            <span className="text-xs font-bold uppercase text-[#2F4156]">
+                            <span className="text-xs  font-bold text-[#2F4156]">
                                 Net Payable (Invoice):
                             </span>
-                            <span className="text-xs font-black text-[#2F4156]">
+                            <span className="text-xs  font-black text-[#2F4156]">
                                 {afterDiscount.toFixed(2)}/-
                             </span>
                         </div>
 
                         <div className="flex justify-between items-center py-1 border-t-2 pt-2 mb-2">
                             <span
-                                className={`text-xs font-bold uppercase`}
+                                className={`text-xs  font-bold `}
                             >
                                 Total Outstanding:
                             </span>
                             <span
-                                className={`text-xs font-black`}
+                                className={`text-xs  font-black`}
                             >
                                 {outstanding.toFixed(2)}/-
                             </span>

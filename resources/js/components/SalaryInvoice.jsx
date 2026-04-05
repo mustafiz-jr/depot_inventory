@@ -111,7 +111,7 @@ const SalaryInvoice = () => {
                 <div className="bg-[#eeeff1] px-16 py-5 flex justify-between items-center">
                     <div className="flex items-center gap-4">
                         <div>
-                            <h2 className="text-2xl font-extrabold tracking-widest text-[#1a2e44] uppercase leading-tight">
+                            <h2 className="text-2xl font-extrabold tracking-widest text-[#1a2e44] leading-tight">
                                 {depotName}
                             </h2>
                         </div>
@@ -124,7 +124,7 @@ const SalaryInvoice = () => {
                 {/* 2. Invoice Header Information */}
                 <div className="px-16 pt-10 pb-12 flex justify-between items-start">
                     <div className="space-y-1">
-                        <h3 className="text-lg font-black text-[#1a2e44] uppercase mb-4 tracking-tight">
+                        <h3 className="text-lg font-black text-[#1a2e44] mb-4 tracking-tight">
                             {employee.name}
                         </h3>
                         <p className="text-sm text-slate-600 font-medium">{employee.phone}</p>
@@ -132,7 +132,7 @@ const SalaryInvoice = () => {
                     </div>
 
                     <div className="text-right">
-                        <h1 className="text-4xl font-extrabold uppercase tracking-tighter mb-2" style={{ color: color }}>Invoice</h1>
+                        <h1 className="text-4xl font-extrabold tracking-tighter mb-2" style={{ color: color }}>Invoice</h1>
                         <div className="space-y-1">
                             <p className="text-sm font-bold text-[#1a2e44]">Invoice #{salary.reference_no}</p>
                             <p className="text-sm text-slate-600 font-medium">{new Date(salary.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
@@ -145,9 +145,9 @@ const SalaryInvoice = () => {
                     <table className="w-full text-left">
                         <thead>
                             <tr className="border-t-[1.5px] border-b-[1.5px] border-[#1a2e44]">
-                                <th className="py-3 text-[12px] font-black text-[#1a2e44] uppercase tracking-wider w-[50%]">Description</th>
-                                <th className="py-3 text-center text-[12px] font-black text-[#1a2e44] uppercase tracking-wider">Salary Month</th>
-                                <th className="py-3 text-right text-[12px] font-black text-[#1a2e44] uppercase tracking-wider">Total</th>
+                                <th className="py-3 text-[12px] font-black text-[#1a2e44] tracking-wider w-[50%]">Description</th>
+                                <th className="py-3 text-center text-[12px] font-black text-[#1a2e44] tracking-wider">Salary Month</th>
+                                <th className="py-3 text-right text-[12px] font-black text-[#1a2e44] tracking-wider">Total</th>
                             </tr>
                         </thead>
                         <tbody className="text-[#1a2e44]">
@@ -171,7 +171,7 @@ const SalaryInvoice = () => {
                         </div>
                     </div>
                     <div className="w-64 pt-2 flex justify-between items-center">
-                        <span className="text-lg font-black text-[#1a2e44] uppercase tracking-widest">Total:</span>
+                        <span className="text-lg font-black text-[#1a2e44] tracking-widest">Total:</span>
                         <span className="text-xl font-black text-[#1a2e44]">৳ {Number(salary.net_salary).toLocaleString()}</span>
                     </div>
                 </div>
@@ -182,15 +182,15 @@ const SalaryInvoice = () => {
                     <div className="absolute left-0 bottom-[-12px] w-4 h-48" style={{ background: color }}></div>
 
                     <div className="pl-6 space-y-4">
-                        <h4 className="text-sm font-black text-[#1a2e44] uppercase tracking-widest">Payment Info</h4>
-                        <div className="text-xs space-y-1 font-medium text-slate-600">
+                        <h4 className="text-sm font-black text-[#1a2e44] tracking-widest">Payment Info</h4>
+                        <div className="text-xs  space-y-1 font-medium text-slate-600">
                             <p className="text-[#1a2e44] font-bold">Method: {salary.payment_type}</p>
-                            <p>Status: {salary.status.toUpperCase()}</p>
+                            <p>Status: {salary.status.to()}</p>
                             <p className="italic max-w-xs">{salary.note || "Standard monthly disbursement."}</p>
                         </div>
                     </div>
                     <div className="text-right space-y-1">
-                        <p className="text-xs font-bold text-[#1a2e44] pt-3 border border-t-2 border-black border-0">Authorized By</p>
+                        <p className="text-xs  font-bold text-[#1a2e44] pt-3 border border-t-2 border-black border-0">Authorized By</p>
                     </div>
                 </div>
             </div>
@@ -200,9 +200,9 @@ const SalaryInvoice = () => {
 
 const Row = ({ label, middle, value, isNegative }) => (
     <tr className="border-b border-slate-100">
-        <td className="py-6 text-xs font-medium text-slate-700">{label}</td>
-        <td className="py-6 text-center text-xs font-medium text-slate-700">{middle}</td>
-        <td className="py-6 text-right text-xs font-bold">
+        <td className="py-6 text-xs  font-medium text-slate-700">{label}</td>
+        <td className="py-6 text-center text-xs  font-medium text-slate-700">{middle}</td>
+        <td className="py-6 text-right text-xs  font-bold">
             {isNegative ? `- ৳ ${Number(value).toLocaleString()}` : `৳ ${Number(value).toLocaleString()}`}
         </td>
     </tr>

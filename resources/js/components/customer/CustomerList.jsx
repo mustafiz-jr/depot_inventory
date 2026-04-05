@@ -59,7 +59,7 @@ const CustomerList = () => {
                         <Building2 size={16} />
                     </div>
                     <div>
-                        <div className=" mb-1 uppercase tracking-tight">
+                        <div className=" mb-1 tracking-tight">
                             {row.organization_name}
                         </div>
                         <div className="text-small font-medium">
@@ -166,7 +166,7 @@ const CustomerList = () => {
                             >
                                 <option value="all">ALL DEPOTS</option>
                                 {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.toUpperCase()}</option>
+                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.to()}</option>
                                 ))}
                             </select>
                         </div>

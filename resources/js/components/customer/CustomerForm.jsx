@@ -134,7 +134,7 @@ const CustomerForm = () => {
                         <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
                         Back to Registry
                     </button>
-                    <h2 className="text-title text-right uppercase tracking-tight">
+                    <h2 className="text-title text-right tracking-tight">
                         {id ? 'Modify Customer Record' : 'New Customer Registration'}
                     </h2>
                 </div>
@@ -143,7 +143,7 @@ const CustomerForm = () => {
                 <div className="space-y-6">
                     <div className="flex items-center gap-2 mb-2 pb-4 border-b border-[var(--border)]">
                         <div className="w-1 h-6 bg-[var(--primary)] rounded-full"></div>
-                        <h3 className="text-subtitle uppercase tracking-wider">Primary Entity Details</h3>
+                        <h3 className="text-subtitle tracking-wider">Primary Entity Details</h3>
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-6">
@@ -165,7 +165,7 @@ const CustomerForm = () => {
                                     >
                                         <option value="">-- SELECT TARGET DEPOT --</option>
                                         {depots.map(depot => (
-                                            <option key={depot.id} value={depot.id}>{depot.name.toUpperCase()}</option>
+                                            <option key={depot.id} value={depot.id}>{depot.name.to()}</option>
                                         ))}
                                     </select>
                                 </div>
@@ -216,7 +216,7 @@ const CustomerForm = () => {
 
                             {/* Address Field - Full width in the grid */}
                             <div className="col-span-1 md:col-span-2 space-y-2">
-                                <label className="text-label flex items-center gap-2 uppercase">
+                                <label className="text-label flex items-center gap-2 ">
                                     <MapPin size={16} className="text-[var(--primary)]" /> Registered Office Address
                                 </label>
                                 <textarea

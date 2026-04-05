@@ -116,7 +116,7 @@ const SupplierPayment = () => {
         if (!num || isNaN(num) || num == 0) return "";
         try {
             const words = toWords(num);
-            return words.replace(/-/g, ' ').toUpperCase() + " TAKA ONLY";
+            return words.replace(/-/g, ' ').to() + " TAKA ONLY";
         } catch (e) {
             return "";
         }
@@ -172,7 +172,7 @@ const SupplierPayment = () => {
                 <div>
                     <button
                         onClick={() => navigate('/supplier-list')}
-                        className="logout-btn flex items-center gap-1 text-xs font-bold"
+                        className="logout-btn flex items-center gap-1 text-xs  font-bold"
                     >
                         <ArrowLeft size={14} /> Back to Supplier List
                     </button>
@@ -211,7 +211,7 @@ const SupplierPayment = () => {
                 </div>
 
                 <div className="text-left lg:text-right w-full lg:w-auto">
-                    <span className="text-small font-bold uppercase">
+                    <span className="text-small font-bold ">
                         Current Balance
                     </span>
 
@@ -234,7 +234,7 @@ const SupplierPayment = () => {
                                 </h2>
 
                                 <span
-                                    className="text-[10px] font-bold px-2 py-[2px] rounded-full"
+                                    className="text-xs font-bold px-2 py-[2px] rounded-full"
                                     style={{
                                         background:
                                             presentBalance > 0
@@ -364,7 +364,7 @@ const SupplierPayment = () => {
                 {/* Warning */}
                 <div className="ui-card-soft flex items-center gap-2 rounded mt-1 p-3">
                     <AlertCircle size={16} color="var(--primary)" />
-                    <span className="text-xs font-semibold text-[var(--danger)]">
+                    <span className="text-xs  font-semibold text-[var(--danger)]">
                         Verify supplier and amount before posting to ledger.
                     </span>
                 </div>

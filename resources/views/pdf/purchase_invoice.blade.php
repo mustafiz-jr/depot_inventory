@@ -165,7 +165,7 @@
             padding-top: 5px;
             font-weight: bold;
             font-size: 11px;
-            text-transform: uppercase;
+            text-transform: ;
             margin: 0 1.6%;
         }
 
@@ -181,7 +181,7 @@
             text-align: center;
             z-index: -1000;
             font-weight: bold;
-            text-transform: uppercase;
+            text-transform: ;
         }
 
         .main-wrapper {
@@ -220,7 +220,7 @@
             font-size: 26px;
             font-weight: bold;
             text-align: center;
-            text-transform: uppercase;
+            text-transform: ;
             margin: 0;
         }
 
@@ -373,8 +373,8 @@
             @if ($loop->last)
                 <tr style="font-weight:bold; background: #fafafa;">
                     <td colspan="2" class="text-right">Total:</td>
-                    <td>{{ number_format($tQty, 0) }}</td>
                     <td>{{ number_format($tCtn, 2) }}</td>
+                    <td>{{ number_format($tQty, 0) }}</td>
                     <td>{{ number_format($tBonus, 0) }}</td>
                     <td colspan="2"></td>
                     <td class="text-right">{{ number_format($purchase->subtotal_amount, 2) }}

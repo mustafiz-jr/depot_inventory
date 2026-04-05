@@ -92,7 +92,7 @@ const LoanPayment = () => {
         try {
             const n = parseFloat(num);
             if (isNaN(n) || n <= 0) return "";
-            return toWords(n).toUpperCase() + " TAKA ONLY";
+            return toWords(n).to() + " TAKA ONLY";
         } catch (e) { return ""; }
     };
 
@@ -153,7 +153,7 @@ const LoanPayment = () => {
                 <div>
                     <button
                         onClick={() => navigate('/ledger-report')}
-                        className="logout-btn flex items-center gap-1 font-bold text-xs"
+                        className="logout-btn flex items-center gap-1 font-bold text-xs "
                     >
                         <ArrowLeft size={15} strokeWidth={2.5} /> BACK TO LEDGER
                     </button>
@@ -187,7 +187,7 @@ const LoanPayment = () => {
                 </div>
 
                 <div className="text-left lg:text-right w-full lg:w-auto">
-                    <span className="text-small font-semibold uppercase">
+                    <span className="text-small font-semibold ">
                         Remaining Balance
                     </span>
 
@@ -294,7 +294,7 @@ const LoanPayment = () => {
                         className="p-3 rounded-md border-l-4 flex flex-col justify-center"
                         style={{ borderColor: 'var(--primary)' }}
                     >
-                        <label className="text-label text-xs">
+                        <label className="text-label text-xs ">
                             TOTAL INSTALLMENT
                         </label>
 
@@ -305,7 +305,7 @@ const LoanPayment = () => {
                             {parseFloat(formData.amount).toLocaleString()} TK
                         </span>
 
-                        <p className="text-muted italic text-xs mt-1 border-t pt-1">
+                        <p className="text-muted italic text-xs  mt-1 border-t pt-1">
                             {parseFloat(formData.amount) > 0
                                 ? convertToWords(formData.amount)
                                 : 'Zero Taka'}

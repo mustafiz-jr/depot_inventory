@@ -86,7 +86,7 @@ const LoanLedgerSelect = ({ selectedDepot }) => {
             </div>
 
             <div className="relative mb-3">
-                <label className="text-label uppercase block mb-1">Search Loan / Lender</label>
+                <label className="text-label block mb-1">Search Loan / Lender</label>
                 <Select
                     options={loans}
                     value={selectedLoan}

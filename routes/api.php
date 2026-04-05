@@ -133,6 +133,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/sale-invoice-data/{id}', [SalesController::class, 'invoiceData']);
     Route::get('/sale-invoice-pdf/{invoice_no}', [SalesController::class, 'downloadPdf']);
 
+    // sales return
+    Route::get('sales-return-create', [SalesController::class, 'returnCreate']);
+    Route::post('/sales-return-store', [SalesController::class, 'returnStore']);
+    Route::get('/sales-return-invoice-data/{id}', [SalesController::class, 'returnInvoiceData']);
+    Route::get('/sales-return-invoice-pdf/{invoice_no}', [SalesController::class, 'returnDownloadPdf']);
+
 
 
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);

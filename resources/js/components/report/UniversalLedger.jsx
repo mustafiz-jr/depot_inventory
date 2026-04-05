@@ -156,7 +156,7 @@ const UniversalLedger = () => {
         },
         {
             header: "Ref/Type",
-            render: (row) => <span className="font-semibold uppercase text-xs">{row.reference_no || row.type || '—'}</span>
+            render: (row) => <span className="font-semibold text-xs ">{row.reference_no || row.type || '—'}</span>
         },
         {
             header: "Particulars",
@@ -164,7 +164,7 @@ const UniversalLedger = () => {
                 <div>
                     <div className="font-medium text-body">{row.description || row.note || 'Transaction Entry'}</div>
                     {row.payment_method && (
-                        <div className="text-xs text-muted italic">({row.payment_method})</div>
+                        <div className="text-xs  text-muted italic">({row.payment_method})</div>
                     )}
                 </div>
             )
@@ -196,7 +196,7 @@ const UniversalLedger = () => {
 
             <div id="ledger">
                 <div className="text-center border-b pb-4">
-                    <h1 className="text-xl font-bold uppercase text-primary-dark">{depotName}</h1>
+                    <h1 className="text-xl font-bold text-primary-dark">{depotName}</h1>
                     <p className="text-gray-500 font-medium">{config.title} Statement</p>
                 </div>
 
@@ -216,7 +216,7 @@ const UniversalLedger = () => {
                         <button onClick={() => window.print()} className="btn btn-primary btn-sm mb-2 print:hidden">
                             <Printer size={14} className="mr-1" /> Print
                         </button>
-                        <p className="text-xs font-bold text-primary">Period: {startDate || 'Start'} to {endDate || 'End'}</p>
+                        <p className="text-xs  font-bold text-primary">Period: {startDate || 'Start'} to {endDate || 'End'}</p>
                     </div>
                 </div>
 
@@ -235,15 +235,15 @@ const UniversalLedger = () => {
 
                 <div className="p-4 grid grid-cols-3 gap-4 border-t mt-4 bg-gray-50 rounded-b">
                     <div className="flex flex-col">
-                        <span className="text-xs text-muted uppercase font-bold">Total {config.debitLabel}</span>
+                        <span className="text-xs  text-muted font-bold">Total {config.debitLabel}</span>
                         <span className="text-lg font-bold text-red-600">{formatCurrency(totalDebit)}</span>
                     </div>
                     <div className="flex flex-col">
-                        <span className="text-xs text-muted uppercase font-bold">Total {config.creditLabel}</span>
+                        <span className="text-xs  text-muted font-bold">Total {config.creditLabel}</span>
                         <span className="text-lg font-bold text-green-600">{formatCurrency(totalCredit)}</span>
                     </div>
                     <div className="flex flex-col items-end">
-                        <span className="text-xs text-muted uppercase font-bold">Final Balance</span>
+                        <span className="text-xs  text-muted font-bold">Final Balance</span>
                         <span className="text-xl font-black text-primary-dark">
                             {formatCurrency(rows.length > 0 ? rows[rows.length - 1].balance : openingBalance)}
                         </span>

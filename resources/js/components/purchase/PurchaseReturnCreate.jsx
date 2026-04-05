@@ -137,6 +137,9 @@ const PurchaseReturnCreate = () => {
     const totalReturnAmount = items.reduce((acc, item) => acc + item.total_price, 0);
 
     const handleSave = async () => {
+        if (!formData.returned_by) {
+            return SweetAlert.error("Validation Error", "Please select the authority (Returned By).");
+        }
         if (items.length === 0) return SweetAlert.error("Validation", "Add items first.");
         const result = await SweetAlert.confirm("Confirm?", "Process this return?");
         if (!result.isConfirmed) return;
@@ -181,59 +184,71 @@ const PurchaseReturnCreate = () => {
 
     return (
         <div className="">
-            <div className="p-4 flex justify-between items-center border-b border-[#D1DBE5] bg-white">
-                <button onClick={() => navigate(-1)} className="text-sm text-red-600 flex items-center gap-1 font-semibold">
+            <div className="p-3 flex justify-between items-center ">
+                <button onClick={() => navigate(-1)} className="text-sm text-gray-600 flex items-center gap-1 font-semibold hover:text-red-600">
                     <ArrowLeft size={20} /> Back
                 </button>
-                <div className="flex items-center gap-2 text-red-600">
+                <div className="flex items-center gap-2 text-red-700">
                     <RotateCcw size={20} />
-                    <h1 className="text-sm font-bold tracking-widest uppercase">Purchase Return</h1>
+                    <h1 className="text-sm font-bold tracking-widest ">Purchase Return</h1>
                 </div>
             </div>
 
             <div className="p-3">
                 <div className="p-4 mb-3 grid grid-cols-1 md:grid-cols-4 gap-4 bg-white rounded-lg border border-[#D1DBE5]">
-                    <div className="border-l-2 border-red-600 pl-3">
-                        <span className="text-[10px] uppercase font-bold text-red-600">Supplier</span>
-                        <p className="text-sm font-bold">{supplierData?.company_name || "N/A"}</p>
-                    </div>
-                    <div className="border-l-2 border-red-600 pl-3">
-                        <span className="text-[10px] uppercase font-bold text-red-600">Address</span>
-                        <p className="text-sm font-bold">{supplierData?.address || "N/A"}</p>
+                    <div className="border-l-2 border-[#D1DBE5] pl-3">
+                        <span className="text-xs font-bold text-gray-800">Supplier</span>
+                        <p className="text-sm font-bold text-red-700">{supplierData?.company_name || "N/A"}</p>
                     </div>
                     <div className="border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-[10px] uppercase font-bold text-gray-500">Invoice No</span>
-                        <p className="text-sm font-bold text-red-600">{returnInvoiceNo}</p>
+                        <span className="text-xs font-bold text-gray-800">Address</span>
+                        <p className="text-sm font-bold text-red-700">{supplierData?.address || "N/A"}</p>
                     </div>
                     <div className="border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-[10px] uppercase font-bold text-gray-500">Current Balance</span>
-                        <p className="text-sm font-bold text-red-600">BDT {parseFloat(supplierData?.current_balance || 0).toFixed(2)}</p>
+                        <span className="text-xs font-bold text-gray-800">Invoice No</span>
+                        <p className="text-sm font-bold text-red-700">{returnInvoiceNo}</p>
+                    </div>
+                    <div className="border-l-2 border-[#D1DBE5] pl-3">
+                        <span className="text-xs font-bold text-gray-800">Current Balance</span>
+                        <p className={`text-sm font-bold ${supplierData?.current_balance < 0 ? 'text-red-700' : 'text-green-600'}`}>BDT {parseFloat(supplierData?.current_balance || 0).toFixed(2)}</p>
                     </div>
                 </div>
 
-                <div className="bg-white p-4 mb-3 rounded-lg border border-[#D1DBE5]">
-                    <Select options={products} value={selectedProduct} onChange={handleProductSelect} isClearable placeholder="Search Product..." />
-
+                <div className="p-3">
+                    <label
+                        htmlFor=""
+                        className="form-label "
+                    >Search & Select Product</label>
+                    <Select options={products}
+                        value={selectedProduct}
+                        onChange={handleProductSelect}
+                        isClearable
+                        placeholder="Search product..."
+                        theme={(theme) => ({
+                            ...theme,
+                            colors: { ...theme.colors, primary: '#ed8e8e' },
+                        })}
+                    />
                     {selectedProduct && (
                         <div className="grid grid-cols-2 md:grid-cols-5 items-center justify-center gap-3 mt-4">
                             <Input
                                 label="Ctn Qty"
                                 type="text"
-                                className="!outline-none"
+                                className="outline-none"
                                 value={stagedItem.carton_qty}
                                 onChange={(e) => updateStagedItem("carton_qty", e.target.value)}
                             />
                             <Input
                                 label={`Pcs Qty (Max: ${selectedProduct?.stock})`}
                                 type="text"
-                                className={` !outline-none ${parseNumber(stagedItem.piece_qty) > selectedProduct?.stock ? 'bg-red-50 text-red-600' : ''}`}
+                                className={` outline-none ${parseNumber(stagedItem.piece_qty) > selectedProduct?.stock ? 'bg-red-50 text-red-600' : ''}`}
                                 value={stagedItem.piece_qty}
                                 onChange={(e) => updateStagedItem("piece_qty", e.target.value)}
                             />
                             <Input
                                 label="Pcs Price"
                                 type="text"
-                                className=" !outline-none"
+                                className=" outline-none"
                                 value={stagedItem.piece_price}
                                 onChange={(e) => updateStagedItem("piece_price", e.target.value)}
                             />
@@ -241,10 +256,13 @@ const PurchaseReturnCreate = () => {
                                 label="Total Price"
                                 type="text"
                                 readOnly
-                                className=" !outline-none bg-gray-50 font-bold"
+                                className=" outline-none bg-gray-50 font-bold"
                                 value={stagedItem.total.toFixed(2)}
                             />
-                            <button onClick={addItem} className="btn bg-red-600 text-white hover:bg-red-800 ">Add</button>
+
+                            <button onClick={addItem} className=" bg-red-600 text-white btn rounded font-bold hover:bg-red-700 transition">
+                                Add to Cart
+                            </button>
                         </div>
                     )}
                 </div>
@@ -253,18 +271,18 @@ const PurchaseReturnCreate = () => {
                     <Table columns={columns} data={items} loading={loading} totalItems={items.length} itemsPerPage={100} />
                 </div>
 
-                <div className="flex flex-col md:flex-row gap-4">
-                    <div className="w-full md:w-1/3 p-4 bg-white border border-[#D1DBE5] rounded-lg">
+                <div className="flex flex-col md:flex-row gap-2">
+                    <div className="w-full md:w-1/3 p-4 bg-white border border-[#D1DBE5] rounded">
                         <Input
                             label="Return Date"
                             type="date"
-                            className=" !outline-none"
+                            className=" outline-none"
                             value={formData.date}
                             onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                         />
-                        <div className="flex flex-col gap-1">
-                            <label className="text-xs  uppercase text-[#567C8D]">
-                                Purchased By{" "}
+                        <div className="">
+                            <label className="form-label">
+                                Returned By
                                 <span className="text-red-500">*</span>
                             </label>
                             <Select
@@ -276,22 +294,29 @@ const PurchaseReturnCreate = () => {
                                         returned_by: opt,
                                     })
                                 }
-                                placeholder="Select User"
-                                className="text-sm"
+                                placeholder="Select Authority"
                                 isClearable
                             />
                         </div>
-                        <div className="flex justify-between items-center py-4 border-t mt-4 font-bold">
-                            <span className="text-sm text-gray-500">Total Amount:</span>
-                            <span className="text-xl text-red-600">{totalReturnAmount.toFixed(2)}/-</span>
+                        <div className="flex justify-between items-center py-2 font-bold">
+                            <span className="text-xs  font-bold text-gray-800">Total Amount:</span>
+                            <span className="text-sm text-red-700">{totalReturnAmount.toFixed(2)}/-</span>
                         </div>
-                        <button onClick={handleSave} disabled={loading} className="w-full py-3 bg-red-600 text-white rounded font-bold hover:bg-red-700 flex items-center justify-center gap-2">
-                            <Save size={18} /> {loading ? "Processing..." : "Confirm Return"}
+                        <button
+                            onClick={handleSave}
+                            disabled={loading || items.length === 0}
+                            className=" bg-red-600 text-white btn rounded font-bold hover:bg-red-700 transition flex gap-2 w-full items-center justify-center">
+                            <Save size={20} /> {loading ? "Processing..." : "Submit Return"}
                         </button>
                     </div>
                     <div className="w-full md:w-2/3">
-                        <label className="text-sm font-bold text-gray-600 mb-2 block">Note</label>
-                        <textarea className="w-full p-4 h-32 border outline-none rounded-lg bg-white" placeholder="Return reason..." value={formData.note} onChange={(e) => setFormData({ ...formData, note: e.target.value })}></textarea>
+                        <label className="text-sm form-label">Return Reason / Note</label>
+                        <textarea
+                            className="w-full p-4 outline-none rounded bg-white"
+                            placeholder="Returning reason....."
+                            rows={8}
+                            value={formData.note} onChange={(e) => setFormData({ ...formData, note: e.target.value })}>
+                        </textarea>
                     </div>
                 </div>
             </div>

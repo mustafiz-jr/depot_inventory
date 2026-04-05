@@ -62,7 +62,7 @@ const UserList = () => {
                         <div className="font-black text-[11px] text-[var(--text-primary)] leading-tight truncate">
                             {row.name}
                         </div>
-                        <div className="flex items-center gap-1 text-[10px] text-[var(--text-secondary)] font-medium lowercase truncate">
+                        <div className="flex items-center gap-1 text-xs text-[var(--text-secondary)] font-medium lowercase truncate">
                             <Mail size={9} /> {row.email}
                         </div>
                     </div>
@@ -76,14 +76,14 @@ const UserList = () => {
                 <div className="flex flex-col">
                     <div className="flex items-center gap-1">
                         <ShieldCheck size={10} className="text-[var(--primary)]" />
-                        <span className="text-[10px] font-black text-[var(--text-primary)] uppercase">
+                        <span className="text-xs font-black text-[var(--text-primary)] ">
                             {row.role?.name || 'No Role'}
                         </span>
                     </div>
                     {userRole === 'super-admin' && (
                         <div className="flex items-center gap-1">
                             <Building2 size={10} className="text-[var(--text-secondary)]" />
-                            <span className="text-[10px] font-bold text-[var(--text-secondary)] truncate">
+                            <span className="text-xs font-bold text-[var(--text-secondary)] truncate">
                                 {row.depot?.name || 'Global Access'}
                             </span>
                         </div>
@@ -96,7 +96,7 @@ const UserList = () => {
             width: "80px",
             align: 'text-center',
             render: (row) => (
-                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${row.status == 1 ? 'bg-[var(--success)] text-white' : 'bg-[var(--danger)] text-white'}`}>
+                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${row.status == 1 ? 'bg-[var(--success)] text-white' : 'bg-[var(--danger)] text-white'}`}>
                     {row.status == 1 ? 'ACTIVE' : 'LOCKED'}
                 </span>
             )
@@ -142,7 +142,7 @@ const UserList = () => {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4">
                     <div>
                         <h2 className="text-title text-base leading-none">User Management</h2>
-                        <p className="text-small mt-1 font-bold uppercase tracking-wider">
+                        <p className="text-small mt-1 font-bold tracking-wider">
                             Total: {filteredUsers.length} Users
                         </p>
                     </div>
@@ -150,7 +150,7 @@ const UserList = () => {
                     <div className="flex justify-end items-center gap-2">
                         <button
                             onClick={() => navigate('/user-create')}
-                            className="btn btn-primary flex items-center gap-2 text-xs font-black shadow-sm"
+                            className="btn btn-primary flex items-center gap-2 text-xs  font-black shadow-sm"
                         >
                             <Plus size={14} strokeWidth={3} /> CREATE NEW USER
                         </button>
@@ -164,7 +164,7 @@ const UserList = () => {
                         <input
                             type="text"
                             placeholder="Search users..."
-                            className="w-full py-1.5 outline-none text-xs bg-transparent text-[var(--text-primary)]"
+                            className="w-full py-1.5 outline-none text-xs  bg-transparent text-[var(--text-primary)]"
                             value={searchTerm}
                             onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                         />
@@ -174,13 +174,13 @@ const UserList = () => {
                         <div className="flex items-center gap-2 px-2 border border-[var(--border)] rounded-sm bg-white focus-within:border-[var(--primary)]">
                             <Building2 className="text-[var(--primary)]" size={14} />
                             <select
-                                className="w-full py-1.5 outline-none text-xs bg-transparent font-bold cursor-pointer text-[var(--text-primary)]"
+                                className="w-full py-1.5 outline-none text-xs  bg-transparent font-bold cursor-pointer text-[var(--text-primary)]"
                                 value={selectedDepot}
                                 onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
                             >
                                 <option value="all">ALL DEPOTS</option>
                                 {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.toUpperCase()}</option>
+                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.to()}</option>
                                 ))}
                             </select>
                         </div>

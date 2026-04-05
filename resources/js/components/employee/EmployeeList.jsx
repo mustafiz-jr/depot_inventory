@@ -121,7 +121,7 @@ const EmployeeList = () => {
             width: "10%",
             align: "text-center",
             render: (emp) => (
-                <span className={`text-[10px] uppercase font-bold px-3 py-1 rounded-full border 
+                <span className={`text-xs font-bold px-3 py-1 rounded-full border 
                     ${emp.status === 'active'
                         ? 'bg-emerald-50 text-[var(--success)] border-emerald-200'
                         : 'bg-rose-50 text-[var(--danger)] border-rose-200'}`}>
@@ -174,7 +174,7 @@ const EmployeeList = () => {
                             >
                                 <option value="all">ALL DEPOTS</option>
                                 {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.toUpperCase()}</option>
+                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.to()}</option>
                                 ))}
                             </select>
                         </div>

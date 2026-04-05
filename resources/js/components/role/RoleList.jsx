@@ -46,7 +46,7 @@ const RoleList = () => {
                     <div className="p-1.5 bg-[var(--accent-soft)] text-[var(--primary)] rounded-sm shrink-0">
                         <ShieldCheck size={14} />
                     </div>
-                    <div className="text-[11px] font-black text-[var(--text-primary)] uppercase truncate">
+                    <div className="text-[11px] font-black text-[var(--text-primary)] truncate">
                         {row.name}
                     </div>
                 </div>
@@ -56,7 +56,7 @@ const RoleList = () => {
             header: "Description",
             width: "50%",
             render: (row) => (
-                <div className="text-[10px] text-[var(--text-secondary)] font-medium">
+                <div className="text-xs text-[var(--text-secondary)] font-medium">
                     {row.description || 'No description provided'}
                 </div>
             )
@@ -66,7 +66,7 @@ const RoleList = () => {
 
             align: 'text-center',
             render: (row) => (
-                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${row.is_active ? 'bg-[var(--success)] text-white' : 'bg-[var(--danger)] text-white'}`}>
+                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${row.is_active ? 'bg-[var(--success)] text-white' : 'bg-[var(--danger)] text-white'}`}>
                     {row.is_active ? 'Active' : 'Inactive'}
                 </span>
             )
@@ -114,7 +114,7 @@ const RoleList = () => {
                     <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
                         <div>
                             <h2 className="text-title text-base leading-none">Role Management</h2>
-                            <p className="text-small mt-1 font-bold uppercase tracking-wider">
+                            <p className="text-small mt-1 font-bold tracking-wider">
                                 Total: {filteredRoles.length} Roles
                             </p>
                         </div>
@@ -137,7 +137,7 @@ const RoleList = () => {
                             <input
                                 type="text"
                                 placeholder="Search roles..."
-                                className="w-full py-1.5 outline-none text-xs bg-transparent text-[var(--text-primary)]"
+                                className="w-full py-1.5 outline-none text-xs  bg-transparent text-[var(--text-primary)]"
                                 value={searchTerm}
                                 onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                             />

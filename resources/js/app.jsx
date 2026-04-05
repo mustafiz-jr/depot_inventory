@@ -47,6 +47,8 @@ import NotificationButton from "./NotificationButton";
 import PurchaseReturn from "./components/purchase/PurchaseReturn";
 import PurchaseReturnCreate from "./components/purchase/PurchaseReturnCreate";
 import SalesCreate from "./components/sale/SalesCreate";
+import SalesReturn from "./components/sale/SalesReturn";
+import SalesReturnCreate from "./components/sale/SalesReturnCreate";
 const handleLogout = async () => {
     try {
         const response = await axios.post('/api/logout');
@@ -97,7 +99,9 @@ const sidebarGroups = [
             { id: 'purchase-supplier-select', name: 'Purchase', icon: ShoppingBag, component: <Purchase /> },
             { id: 'purchase-return', name: 'Purchase Return', icon: RotateCcw, component: <PurchaseReturn /> },
             { id: 'sale', name: 'Sale', icon: BadgeDollarSign, component: <Sale /> },
-            { id: 'sales-return', name: 'Sales Return', icon: Undo2, component: <p className="p-10 font-black">Sales Return Page</p> },
+            {
+                id: 'sales-return', name: 'Sales Return', icon: Undo2, component: <SalesReturn />
+            },
         ]
     }] : []),
     {
@@ -197,11 +201,11 @@ const App = () => {
                     <div className={`p-3 border-b border-white/10 flex items-center gap-2 ${isSidebarOpen ? "flex-row" : "flex-col"}`}>
                         {isSidebarOpen ? (
                             <div className="transition-opacity duration-300">
-                                <h4 className="font-bold text-[11px] md:text-xs truncate text-white">{userName}</h4>
-                                <p className="text-[9px] md:text-[10px] truncate text-white/60">{userEmail}</p>
+                                <h4 className="font-bold text-[11px] md:text-xs  truncate text-white">{userName}</h4>
+                                <p className="text-[9px] md:text-xs truncate text-white/60">{userEmail}</p>
                             </div>
                         ) : (
-                            <div className="w-7 h-7 rounded-full flex items-center justify-center bg-teal-600/30 text-white text-xs font-bold border border-white/20">
+                            <div className="w-7 h-7 rounded-full flex items-center justify-center bg-teal-600/30 text-white text-xs  font-bold border border-white/20">
                                 {userName.charAt(0)}
                             </div>
                         )}
@@ -270,8 +274,8 @@ const App = () => {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <div className="hidden sm:block text-right">
-                                        <p className="text-xs font-bold leading-none capitalize text-[var(--text-primary)]">{userRole}</p>
-                                        <p className="text-[10px] text-slate-500">Welcome back!</p>
+                                        <p className="text-xs  font-bold leading-none capitalize text-[var(--text-primary)]">{userRole}</p>
+                                        <p className="text-xs text-slate-500">Welcome back!</p>
                                     </div>
                                     <button onClick={handleLogout} className="logout-btn flex items-center justify-center">
                                         <LogOut size={20} className="sm:w-5 sm:h-5" />
@@ -320,6 +324,7 @@ const App = () => {
                                 <Route path="/purchase-return" element={<PurchaseReturn />} />
                                 <Route path="/purchase-return-create" element={<PurchaseReturnCreate />} />
                                 <Route path="/sale-create" element={<SalesCreate />} />
+                                <Route path="/sales-return-create" element={<SalesReturnCreate />} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>
                                     <div className="text-sm">Page Not Found</div>
@@ -329,7 +334,7 @@ const App = () => {
                     </main>
 
                     <footer className=" h-10 px-6 shrink-0 bg-white border-t flex items-center justify-between">
-                        <div className="flex gap-4 text-[10px] text-slate-400 uppercase tracking-widest"></div>
+                        <div className="flex gap-4 text-xs text-slate-400 tracking-widest"></div>
                         <p className="text-[11px] text-slate-500 font-medium">Developed by <strong className="text-[#567C8D] hover:underline cursor-pointer transition-colors">Torvex</strong> &copy; 2026</p>
                     </footer>
                 </div>
