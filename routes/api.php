@@ -10,6 +10,7 @@ use App\Http\Controllers\LoanController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SalesController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
 
@@ -126,6 +127,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/purchase-return-invoice-pdf/{invoice_no}', [PurchaseController::class, 'returnDownloadPdf']);
 
 
+    // Sale flow
+    Route::get('sale-create', [SalesController::class, 'salesCreate']);
+    Route::post('/sale-store', [SalesController::class, 'store']);
+    Route::get('/sale-invoice-data/{id}', [SalesController::class, 'invoiceData']);
+    Route::get('/sale-invoice-pdf/{invoice_no}', [SalesController::class, 'downloadPdf']);
 
 
 

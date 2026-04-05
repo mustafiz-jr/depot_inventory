@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Sale extends Model
 {
+
+    protected $guarded = [];
+
     public function depot(): BelongsTo
     {
         return $this->belongsTo(Depot::class);

@@ -131,7 +131,7 @@ class PurchaseController extends Controller
                     'free_quantity'   => (float)($item['free_quantity'] ?? 0),
                     'unit_price'      => (float)$item['unit_price'],
                     'discount_amount' => (float)($item['discount_amount'] ?? 0),
-                    'net_unit_price'  => (float)($item['net_unit_price'] ?? 0),
+                    'net_unit_price'  => $item['net_carton_price'],
                     'total_price'     => (float)$item['total_price'],
                 ]);
 
@@ -362,10 +362,9 @@ class PurchaseController extends Controller
     public function returnDownloadPdf($invoice_no)
     {
         try {
-            $purchaseReturn = PurchaseReturn::with(['supplier', 'depot', 'items.product'])
+            $purchaseReturn = PurchaseReturn::with(['supplier.ledgers', 'depot', 'items.product'])
                 ->where('return_invoice_no', $invoice_no)
                 ->firstOrFail();
-
 
             return Pdf::view('pdf.purchase_return_invoice', compact('purchaseReturn'))
                 ->format('a4')

@@ -232,6 +232,7 @@ const PurchaseCreate = () => {
                 quantity: item.piece_qty,
                 free_quantity: item.bonus_piece,
                 unit_price: item.piece_price,
+                net_carton_price: item.net_carton_price,
                 discount_amount:
                     (item.discount_per_ctn / item.sizing) * item.carton_qty,
                 net_unit_price: (item.total / item.piece_qty).toFixed(4),

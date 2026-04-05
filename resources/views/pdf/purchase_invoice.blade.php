@@ -6,6 +6,7 @@
     <title>Purchase Invoice - {{ $purchase->invoice_no }}</title>
 
     @php
+        // ১০০টি গাঢ় (Deep/Dark) কালারের লিস্ট
         $colors = [
             '#0d9488',
             '#1e40af',
@@ -21,46 +22,96 @@
             '#334155',
             '#475569',
             '#64748b',
-            '#94a3b8',
-            '#cbd5e1',
-            '#e2e8f0',
-            '#f1f5f9',
-            '#f8fafc',
-            '#ef4444',
-            '#f97316',
-            '#f59e0b',
-            '#eab308',
-            '#84cc16',
-            '#22c55e',
-            '#10b981',
-            '#14b8a6',
-            '#06b6d4',
-            '#0ea5e9',
-            '#3b82f6',
-            '#6366f1',
-            '#8b5cf6',
-            '#a855f7',
-            '#d946ef',
-            '#ec4899',
-            '#f43f5e',
-            '#4b5563',
-            '#374151',
-            '#1f2937',
-            '#111827',
+            '#1e293b',
+            '#334155',
+            '#020617',
+            '#1c1917',
+            '#44403c',
+            '#451a03',
+            '#78350f',
+            '#713f12',
+            '#3f6212',
+            '#166534',
             '#065f46',
+            '#0f766e',
+            '#0e7490',
+            '#1d4ed8',
+            '#1e40af',
+            '#3730a3',
+            '#5b21b6',
+            '#6d28d9',
+            '#7e22ce',
+            '#86198f',
+            '#9d174d',
+            '#9f1239',
+            '#be123c',
+            '#dc2626',
+            '#b91c1c',
+            '#991b1b',
+            '#7f1d1d',
+            '#7c2d12',
+            '#c2410c',
+            '#9a3412',
+            '#ea580c',
+            '#f97316',
+            '#c2410c',
+            '#854d0e',
+            '#a16207',
+            '#ca8a04',
+            '#422006',
+            '#713f12',
+            '#365314',
+            '#166534',
             '#064e3b',
-            '#047857',
-            '#059669',
-            '#10b981',
-            '#34d399',
-            '#6ee7b7',
-            '#a7f3d0',
-            '#d1fae5',
-            '#ecfdf5',
+            '#134e4a',
+            '#164e63',
+            '#1e3a8a',
+            '#312e81',
+            '#4c1d95',
+            '#581c87',
+            '#701a75',
+            '#831843',
+            '#881337',
+            '#000000',
+            '#171717',
+            '#262626',
+            '#404040',
+            '#525252',
+            '#022c22',
+            '#064e3b',
+            '#042f2e',
+            '#083344',
+            '#172554',
+            '#1e1b4b',
+            '#2e1065',
+            '#4a044e',
+            '#500724',
+            '#450a07',
+            '#431407',
+            '#27272a',
+            '#3f3f46',
+            '#52525b',
+            '#18181b',
+            '#09090b',
+            '#422006',
+            '#541919',
+            '#2d0630',
+            '#062d30',
+            '#192f54',
+            '#2c5419',
+            '#544c19',
+            '#541919',
+            '#195454',
+            '#3e1954',
+            '#54193a',
+            '#19542a',
+            '#333333',
+            '#222222',
+            '#111111',
         ];
 
         $depotId = auth()->user()->depot_id ?? 1;
-        $colorIndex = ($depotId - 1) % 50;
+        $colorIndex = ($depotId - 1) % 100;
         $selectedColor = $colors[$colorIndex];
 
         $invoiceLedger = $purchase->supplier->ledgers->where('reference_no', $purchase->invoice_no)->first();
@@ -68,8 +119,7 @@
             ? (float) $invoiceLedger->balance + (float) $invoiceLedger->credit - (float) $invoiceLedger->debit
             : (float) ($purchase->prevBalance ?? 0);
 
-        $chunks = $purchase->items->chunk(24);
-        $totalChunks = count($chunks);
+        $chunks = $purchase->items->chunk(23);
     @endphp
 
     <style>
@@ -84,6 +134,7 @@
             color: #333;
             margin: 0;
             padding: 0;
+            line-height: 1.4;
         }
 
         .header-fixed {
@@ -104,10 +155,6 @@
             height: 80px;
             z-index: 1000;
             padding: 0 50px;
-        }
-
-        .signature-container {
-            width: 100%;
         }
 
         .signature-box {
@@ -143,7 +190,7 @@
         }
 
         .print-header-space {
-            height: 120px;
+            height: 140px;
         }
 
         .print-footer-space {
@@ -200,18 +247,19 @@
 
         .calculation-section {
             width: 100%;
-            margin-top: 15px;
+            margin-top: 10px;
             clear: both;
         }
 
-        .note-box {
-            width: 55%;
-            float: left;
-        }
-
-        .summary-box {
+        .summary-table {
             width: 40%;
             float: right;
+            border-collapse: collapse;
+        }
+
+        .summary-table td {
+            border: 1px solid #333;
+            padding: 5px;
         }
 
         .clearfix::after {
@@ -219,18 +267,11 @@
             clear: both;
             display: table;
         }
-
-        tr {
-            page-break-inside: avoid;
-        }
     </style>
 </head>
 
 <body>
-
-    <div class="watermark">
-        {{ $purchase->depot->name ?? 'WAREHOUSE' }}
-    </div>
+    <div class="watermark">{{ $purchase->depot->name ?? 'WAREHOUSE' }}</div>
 
     <div class="header-fixed">
         <div class="corner-design"></div>
@@ -256,12 +297,11 @@
                 </td>
             </tr>
         </thead>
-
         <tbody>
             <tr>
                 <td>
                     <div class="content-area">
-                        <table style="width:100%; border:none; margin-bottom: 15px;">
+                        <table style="width:100%; border:none; margin-bottom: 10px;">
                             <tr>
                                 <td style="border:none; text-align:left;">
                                     <p style="margin:2px 0;">Invoice No: <strong>{{ $purchase->invoice_no }}</strong>
@@ -271,16 +311,15 @@
                                 </td>
                                 <td style="border:none; text-align:right;">
                                     <h2 class="primary-color" style="margin:0;">PURCHASE INVOICE</h2>
-                                    <p style="margin:0;"><strong>Approved By:</strong> {{ $purchase->approved_by }}</p>
+                                    <p style="margin:0;"><strong>Purchased By:</strong> {{ auth()->user()->name }}</p>
                                 </td>
                             </tr>
                         </table>
 
-                        <div style="margin-bottom: 15px; border-bottom: 1px dashed #ccc; padding-bottom: 10px;"
+                        <div style="margin-bottom: 10px; border-bottom: 1px dashed #ccc; padding-bottom: 10px;"
                             class="clearfix">
                             <div style="width:60%; float:left;">
-                                <strong>Supplier:</strong> {{ $purchase->supplier->company_name }}
-                                ({{ $purchase->supplier->agent_name }})<br>
+                                <strong>Supplier:</strong> {{ $purchase->supplier->company_name }}<br>
                                 <strong>Address:</strong> {{ $purchase->supplier->address }}
                             </div>
                             <div style="width:35%; float:right; text-align:right;">
@@ -301,12 +340,11 @@
                                     <tr>
                                         <th>SL</th>
                                         <th class="text-left">Product Description</th>
-                                        <th>Pcs</th>
                                         <th>Ctn</th>
+                                        <th>Pcs</th>
                                         <th>Bonus</th>
                                         <th>Ctn Rate</th>
                                         <th>Pcs Rate</th>
-                                        <th>Disc</th>
                                         <th>Total</th>
                                     </tr>
                                 </thead>
@@ -318,85 +356,99 @@
                                             $tBonus += $item->bonus_piece;
                                         @endphp
                                         <tr>
-                                            <td>{{ $loop->iteration + $pageIndex * 24 }}</td>
-                                            <td style="text-align: left">{{ $item->product->name }}</td>
-                                            <td>{{ number_format($item->quantity, 2) }}</td>
+                                            <td>{{ $loop->iteration + $pageIndex * 23 }}</td>
+                                            <td class="text-left" style="text-align: left;">{{ $item->product->name }}
+                                            </td>
                                             <td>{{ number_format($item->quantity / ($item->product->pcs_per_carton ?: 1), 2) }}
-                                            </td>
-                                            <td>{{ number_format($item->bonus_piece) }}</td>
-                                            <td>{{ number_format($item->unit_price * $item->product->pcs_per_carton, 2) }}
-                                            </td>
-                                            <td>{{ number_format($item->unit_price, 2) }}</td>
-                                            <td>{{ number_format($item->discount_amount, 2) }}</td>
-                                            <td>{{ number_format($item->total_price, 2) }}</td>
-                                        </tr>
-                                    @endforeach
-
-
-                                    @if ($loop->last)
-                                        <tr style="font-weight:bold; background: #fafafa;">
-                                            <td colspan="2" class="text-right">Total:</td>
-                                            <td>{{ number_format($tQty, 2) }}</td>
-                                            <td>{{ number_format($tCtn, 2) }}</td>
-                                            <td>{{ number_format($tBonus) }}</td>
-                                            <td colspan="3"></td>
-                                            <td>{{ number_format($purchase->subtotal_amount, 2) }}</td>
-                                        </tr>
-                                    @endif
-                                </tbody>
-                            </table>
-
-
-                            @if ($loop->last)
-                                <div class="calculation-section clearfix">
-                                    <div class="note-box">
-                                        <p class="primary-color" style="margin-top:10px;"><strong>Note:</strong>
-                                            {{ $purchase->note }}</p>
-                                    </div>
-                                    <div class="summary-box">
-                                        <table class="data-table" style="font-size: 11px; margin-top: 0;">
-                                            <tr>
-                                                <td class="text-left">Previous Balance</td>
-                                                <td class="text-right">
-                                                    <strong>{{ number_format($previousBalance, 2) }}</strong>
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td class="text-left">Current Invoice</td>
-                                                <td class="text-right">
-                                                    <strong>{{ number_format($purchase->total_amount, 2) }}</strong>
-                                                </td>
-                                            </tr>
-                                            <tr style="background: #eee;">
-                                                <td class="text-left">Net Outstanding</td>
-                                                <td class="text-right">
-                                                    <strong>{{ number_format($invoiceLedger->balance ?? 0, 2) }}</strong>
-                                                </td>
-                                            </tr>
-                                        </table>
-                                    </div>
-                                </div>
-                            @endif
-
-
-                            @if (!$loop->last)
-                                <div style="page-break-after: always;"></div>
-                            @endif
-                        @endforeach
-                    </div>
+                                            <td>{{ number_format($item->quantity, 0) }}</td>
                 </td>
+                <td>{{ number_format($item->bonus_piece, 0) }}</td>
+                <td>{{ number_format($item->net_unit_price / $item->product->pcs_per_carton, 2) }}
+                </td>
+                <td>{{ number_format($item->net_unit_price, 2) }}</td>
+                <td class="text-right">{{ number_format($item->total_price, 2) }}</td>
             </tr>
+            @endforeach
+
+            @if ($loop->last)
+                <tr style="font-weight:bold; background: #fafafa;">
+                    <td colspan="2" class="text-right">Total:</td>
+                    <td>{{ number_format($tQty, 0) }}</td>
+                    <td>{{ number_format($tCtn, 2) }}</td>
+                    <td>{{ number_format($tBonus, 0) }}</td>
+                    <td colspan="2"></td>
+                    <td class="text-right">{{ number_format($purchase->subtotal_amount, 2) }}
+                    </td>
+                </tr>
+                <tr style="font-weight: bold;">
+                    <td colspan="7" style="text-align: right">Discount
+                        ({{ $purchase->discount_percent }}%):</td>
+                    <td class="text-right">-{{ number_format($purchase->discount_amount, 2) }}
+                    </td>
+                </tr>
+                <tr style="font-weight: bold;">
+                    <td colspan="7" style="text-align: right">Net Payable Amount:</td>
+                    <td class="text-right">{{ number_format($purchase->total_amount, 2) }}</td>
+                </tr>
+            @endif
         </tbody>
-
-        <tfoot>
-            <tr>
-                <td>
-                    <div class="print-footer-space"></div>
-                </td>
-            </tr>
-        </tfoot>
     </table>
 
+    @if ($loop->last)
+        <div class="calculation-section clearfix">
+            <div style="width: 55%; float: left;">
+                <p style="font-size: 11px; margin-top: 10px;" class="primary-color">
+                    <strong>In Words:</strong>
+                    @php
+                        $amountInWords = '';
+                        if (class_exists('NumberFormatter')) {
+                            $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
+                            $amountInWords = $formatter->format($purchase->total_amount);
+                        } else {
+                            $amountInWords = number_format($purchase->total_amount, 2);
+                        }
+                    @endphp
+                    {{ ucwords($amountInWords) }} Taka Only.
+                </p>
+                <p style="margin-top:5px;"><strong>Note:</strong> {{ $purchase->note }}</p>
+            </div>
+            <div style="width: 40%; float: right;">
+                <table class="summary-table" style="width: 100%;">
+                    <tr>
+                        <td class="text-left">Previous Balance</td>
+                        <td class="text-right">{{ number_format($previousBalance, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-left">Current Invoice</td>
+                        <td class="text-right">{{ number_format($purchase->total_amount, 2) }}
+                        </td>
+                    </tr>
+                    <tr style="font-weight: bold;">
+                        <td class="text-left">Net Outstanding</td>
+                        <td class="text-right">
+                            {{ number_format($invoiceLedger->balance ?? 0, 2) }}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    @endif
+
+    @if (!$loop->last)
+        <div style="page-break-after: always;"></div>
+    @endif
+    @endforeach
+    </div>
+    </td>
+    </tr>
+    </tbody>
+    <tfoot>
+        <tr>
+            <td>
+                <div class="print-footer-space"></div>
+            </td>
+        </tr>
+    </tfoot>
+    </table>
 </body>
 
 </html>

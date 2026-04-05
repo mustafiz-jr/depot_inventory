@@ -3,21 +3,25 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>purchaseReturn Invoice - {{ $purchaseReturn->invoice_no }}</title>
+    <title>Purchase Return Invoice - {{ $purchaseReturn->invoice_no }}</title>
 
     @php
-        // Fixed theme color to Red as requested
         $selectedColor = '#b91c1c';
 
         $invoiceLedger = $purchaseReturn->supplier->ledgers
-            ->where('reference_no', $purchaseReturn->invoice_no)
+            ->where('reference_no', $purchaseReturn->return_invoice_no)
             ->first();
-        $previousBalance = $invoiceLedger
-            ? (float) $invoiceLedger->balance + (float) $invoiceLedger->credit - (float) $invoiceLedger->debit
-            : (float) ($purchaseReturn->prevBalance ?? 0);
 
-        $chunks = $purchaseReturn->items->chunk(24);
-        $totalChunks = count($chunks);
+        if ($invoiceLedger) {
+            $currentBalance = (float) $invoiceLedger->balance;
+            $returnAmount = (float) $invoiceLedger->debit;
+            $previousBalance = $currentBalance - $returnAmount;
+        } else {
+            $previousBalance = 0;
+            $currentBalance = 0;
+        }
+
+        $chunks = $purchaseReturn->items->chunk(23);
     @endphp
 
     <style>
@@ -164,6 +168,17 @@
             padding: 6px 8px;
         }
 
+        .summary-table {
+            width: 40%;
+            float: right;
+            border-collapse: collapse;
+        }
+
+        .summary-table td {
+            border: 1px solid #333;
+            padding: 5px;
+        }
+
         .clearfix::after {
             content: "";
             clear: both;
@@ -206,33 +221,30 @@
                 </td>
             </tr>
         </thead>
-
         <tbody>
             <tr>
                 <td>
                     <div class="content-area">
-                        <table style="width:100%; border:none; margin-bottom: 15px;">
+                        <table style="width:100%; border:none; margin-bottom: 10px;">
                             <tr>
                                 <td style="border:none; text-align:left;">
                                     <p style="margin:2px 0;">Invoice No:
-                                        <strong>{{ $purchaseReturn->return_invoice_no }}</strong>
+                                        <strong>{{ $purchaseReturn->invoice_no }}</strong>
                                     </p>
                                     <p style="margin:2px 0;">Date:
                                         {{ \Carbon\Carbon::parse($purchaseReturn->date)->format('d-m-Y') }}</p>
                                 </td>
                                 <td style="border:none; text-align:right;">
                                     <h2 class="primary-color" style="margin:0;">PURCHASE RETURN INVOICE</h2>
-                                    <p style="margin:0;"><strong>Returned By:</strong>
-                                        {{ $purchaseReturn->returned_by }}</p>
+                                    <p style="margin:0;"><strong>Purchased By:</strong> {{ auth()->user()->name }}</p>
                                 </td>
                             </tr>
                         </table>
 
-                        <div style="margin-bottom: 15px; border-bottom: 1px dashed #ccc; padding-bottom: 10px;"
+                        <div style="margin-bottom: 10px; border-bottom: 1px dashed #ccc; padding-bottom: 10px;"
                             class="clearfix">
                             <div style="width:60%; float:left;">
-                                <strong>Supplier:</strong> {{ $purchaseReturn->supplier->company_name }}
-                                ({{ $purchaseReturn->supplier->agent_name }})<br>
+                                <strong>Supplier:</strong> {{ $purchaseReturn->supplier->company_name }}<br>
                                 <strong>Address:</strong> {{ $purchaseReturn->supplier->address }}
                             </div>
                             <div style="width:35%; float:right; text-align:right;">
@@ -253,8 +265,9 @@
                                     <tr>
                                         <th>SL</th>
                                         <th class="text-left">Product Description</th>
-                                        <th>Pcs</th>
                                         <th>Ctn</th>
+                                        <th>Pcs</th>
+                                        <th>Bonus</th>
                                         <th>Ctn Rate</th>
                                         <th>Pcs Rate</th>
                                         <th>Total</th>
@@ -268,92 +281,88 @@
                                             $tBonus += $item->bonus_piece;
                                         @endphp
                                         <tr>
-                                            <td>{{ $loop->iteration + $pageIndex * 24 }}</td>
-                                            <td style="text-align: left">{{ $item->product->name }}</td>
-                                            <td>{{ number_format($item->quantity, 2) }}</td>
+                                            <td>{{ $loop->iteration + $pageIndex * 23 }}</td>
+                                            <td class="text-left" style="text-align: left;">{{ $item->product->name }}
+                                            </td>
                                             <td>{{ number_format($item->quantity / ($item->product->pcs_per_carton ?: 1), 2) }}
-                                            </td>
-
-                                            <td>{{ number_format($item->unit_price * $item->product->pcs_per_carton, 2) }}
-                                            </td>
-                                            <td>{{ number_format($item->unit_price, 2) }}</td>
-
-                                            <td>{{ number_format($item->total_price, 2) }}</td>
-                                        </tr>
-                                    @endforeach
-
-                                    @if ($loop->last)
-                                        <tr style="font-weight:bold;">
-                                            <td colspan="2" class="text-right">Total:</td>
-                                            <td>{{ number_format($tQty, 2) }}</td>
-                                            <td>{{ number_format($tCtn, 2) }}</td>
-                                            <td>{{ number_format($tBonus) }}</td>
-                                            <td></td>
-                                            <td>{{ number_format($purchaseReturn->subtotal_amount, 2) }}</td>
-                                        </tr>
-                                    @endif
-                                </tbody>
-                            </table>
-
-                            @if ($loop->last)
-                                <div class="calculation-section clearfix">
-                                    <div class="note-box">
-                                        <p class="primary-color" style="margin-top:10px;"><strong>Note:</strong>
-                                            {{ $purchaseReturn->note }}</p>
-                                    </div>
-
-
-                                    @php
-
-                                        $invoiceLedger = $purchaseReturn->supplier->ledgers
-                                            ->where('reference_no', $purchaseReturn->return_invoice_no)
-                                            ->first();
-
-                                        $currentReturnAmount = (float) $purchaseReturn->total_amount;
-                                        $netBalance = $invoiceLedger ? (float) $invoiceLedger->balance : 0;
-                                        $previousBalance = $netBalance - $currentReturnAmount;
-                                    @endphp
-
-                                    <div class="summary-box">
-                                        <table style="width: 100%; ">
-                                            <tr>
-                                                <td class="text-left">Previous Balance</td>
-                                                <td class="text-right">{{ number_format($previousBalance, 2) }}</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="text-left">Return Amount</td>
-                                                <td class="text-right"><strong>(+)
-                                                        {{ number_format($currentReturnAmount, 2) }}</strong></td>
-                                            </tr>
-                                            <tr style=" font-weight: bold;">
-                                                <td class="text-left">
-                                                    {{ $netBalance >= 0 ? 'Net Advance' : 'Net Due' }}
-                                                </td>
-                                                <td class="text-right">
-                                                    {{ number_format(abs($netBalance), 2) }}
-                                                </td>
-                                            </tr>
-                                        </table>
-                                    </div>
-                                </div>
-                            @endif
-
-                            @if (!$loop->last)
-                                <div style="page-break-after: always;"></div>
-                            @endif
-                        @endforeach
-                    </div>
+                                            <td>{{ number_format($item->quantity, 0) }}</td>
                 </td>
+                <td>{{ number_format($item->bonus_piece, 0) }}</td>
+                <td>{{ number_format($item->unit_price * $item->product->pcs_per_carton, 2) }}
+                </td>
+                <td>{{ number_format($item->unit_price, 2) }}</td>
+                <td class="text-right">{{ number_format($item->total_price, 2) }}</td>
             </tr>
+            @endforeach
+
+            @if ($loop->last)
+                <tr style="font-weight:bold; background: #fafafa;">
+                    <td colspan="2" class="text-right">Total:</td>
+                    <td>{{ number_format($tCtn, 2) }}</td>
+                    <td>{{ number_format($tQty, 0) }}</td>
+                    <td>{{ number_format($tBonus, 0) }}</td>
+                    <td colspan="2"></td>
+                    <td class="text-right">{{ number_format($purchaseReturn->total_amount, 2) }}
+                    </td>
+                </tr>
+            @endif
         </tbody>
+    </table>
 
-        <tfoot>
-            <tr>
-                <td>
-                    <div class="print-footer-space"></div>
-                </td>
-            </tr>
-        </tfoot>
+    @if ($loop->last)
+        <div class="calculation-section clearfix">
+            <div style="width: 55%; float: left;">
+                <p style="font-size: 11px; margin-top: 10px;" class="primary-color">
+                    <strong>In Words:</strong>
+                    @php
+                        $amountInWords = '';
+                        if (class_exists('NumberFormatter')) {
+                            $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
+                            $amountInWords = $formatter->format($purchaseReturn->total_amount);
+                        } else {
+                            $amountInWords = number_format($purchaseReturn->total_amount, 2);
+                        }
+                    @endphp
+                    {{ ucwords($amountInWords) }} Taka Only.
+                </p>
+                <p style="margin-top:5px;"><strong>Note:</strong> {{ $purchaseReturn->note }}</p>
+            </div>
+            <div style="width: 40%; float: right;">
+                <table class="summary-table" style="width: 100%;">
+                    <tr>
+                        <td class="text-left">Previous Balance</td>
+                        <td class="text-right">{{ number_format($previousBalance, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-left">Current Invoice</td>
+                        <td class="text-right">{{ number_format($purchaseReturn->total_amount, 2) }}
+                        </td>
+                    </tr>
+                    <tr style="font-weight: bold;">
+                        <td class="text-left">Net Outstanding</td>
+                        <td class="text-right">
+                            {{ number_format($invoiceLedger->balance ?? 0, 2) }}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    @endif
+
+    @if (!$loop->last)
+        <div style="page-break-after: always;"></div>
+    @endif
+    @endforeach
+    </div>
+    </td>
+    </tr>
+    </tbody>
+    <tfoot>
+        <tr>
+            <td>
+                <div class="print-footer-space"></div>
+            </td>
+        </tr>
+    </tfoot>
     </table>
 
 </body>

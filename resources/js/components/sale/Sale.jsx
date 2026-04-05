@@ -1,70 +1,111 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { UserCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import Select from 'react-select';
 
-const Sale = () => {
-    const [isOpen, setIsOpen] = useState(true);
+const Sale = ({ onNext }) => {
+    const navigate = useNavigate();
 
-    const toggleSidebar = () => {
-        setIsOpen(!isOpen);
+    const [customers, setCustomers] = useState([]);
+    const [isLoading, setIsLoading] = useState(false);
+    const [selectedOption, setSelectedOption] = useState(null);
+
+    useEffect(() => {
+        const fetchCustomers = async () => {
+            setIsLoading(true);
+            try {
+
+                const response = await fetch('/api/customer-list');
+                const data = await response.json();
+
+
+                const formattedOptions = data.map(c => ({
+                    value: c.id,
+                    label: `${c.organization_name} (${c.owner_name})`,
+                    email: c.email,
+                    phone: c.phone,
+                    address: c.address,
+                    balance: c.balance || 0,
+                    depot_id: c.depot_id,
+                    organization_name: c.organization_name
+                }));
+
+                setCustomers(formattedOptions);
+            } catch (error) {
+                console.error("Error fetching customers:", error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchCustomers();
+    }, []);
+
+    const handleProceed = () => {
+        if (selectedOption) {
+            const stateData = {
+                customerId: selectedOption.value,
+                customerName: selectedOption.organization_name,
+                customerEmail: selectedOption.email,
+                customerPhone: selectedOption.phone,
+                customerAddress: selectedOption.address,
+                customerBalance: selectedOption.balance,
+                depotId: selectedOption.depot_id
+            };
+
+
+            if (onNext) onNext(stateData);
+
+
+            navigate('/sale-create', { state: { customerId: selectedOption.value } });
+        }
     };
 
     return (
-        <div className="flex h-screen bg-gray-100 overflow-hidden font-sans">
+        <div className="p-4">
+            {/* Header */}
+            <div className="border-b pb-3 mb-4">
+                <h1 className="text-title">Product Sale</h1>
+            </div>
 
-            {/* Sidebar Section */}
-            <aside
-                className={`bg-slate-900 text-white transition-all duration-300 ease-in-out 
-        ${isOpen ? 'w-64' : 'w-0 -translate-x-full lg:w-20 lg:translate-x-0'}`}
-            >
-                <div className="p-4 flex flex-col h-full">
-                    <div className="flex items-center justify-between mb-8">
-                        {isOpen && <h2 className="text-xl font-bold">Sale Panel</h2>}
-                        {/* Mobile close button */}
-                        <button onClick={toggleSidebar} className="lg:hidden">✕</button>
-                    </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
-                    <nav className="flex-1 space-y-2">
-                        <a href="#" className="flex items-center p-2 hover:bg-slate-700 rounded transition">
-                            <span className="ml-2">{isOpen ? 'Orders' : '📦'}</span>
-                        </a>
-                        <a href="#" className="flex items-center p-2 hover:bg-slate-700 rounded transition">
-                            <span className="ml-2">{isOpen ? 'Inventory' : '📊'}</span>
-                        </a>
-                        <a href="#" className="flex items-center p-2 hover:bg-slate-700 rounded transition">
-                            <span className="ml-2">{isOpen ? 'Customers' : '👥'}</span>
-                        </a>
-                    </nav>
+                {/* Customer Select */}
+                <div className="lg:col-span-2 form-group">
+                    <label className="text-label flex items-center gap-2 mb-2">
+                        <UserCircle size={16} strokeWidth={2.5} />
+                        Search & Select Customer
+                    </label>
+
+                    <Select
+                        options={customers}
+                        value={selectedOption}
+                        onChange={setSelectedOption}
+                        isLoading={isLoading}
+                        placeholder="Type Organization or Owner Name..."
+                        isClearable
+                        isSearchable
+                        className="text-body"
+                        theme={(theme) => ({
+                            ...theme,
+                            colors: {
+                                ...theme.colors,
+                                primary: 'var(--primary)',
+                            },
+                        })}
+                    />
                 </div>
-            </aside>
 
-            {/* Main Content Section */}
-            <div className="flex-1 flex flex-col overflow-hidden">
-
-                {/* Header/Navbar */}
-                <header className="bg-white shadow-sm h-16 flex items-center px-6">
+                {/* Button */}
+                <div className="lg:col-span-2 mt-4">
                     <button
-                        onClick={toggleSidebar}
-                        className="p-2 rounded-md hover:bg-gray-200 transition"
+                        type="button"
+                        onClick={handleProceed}
+                        disabled={!selectedOption}
+                        className="btn btn-primary disabled:opacity-50"
                     >
-                        {/* Hamburger Icon */}
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="4 6h16M4 12h16M4 18h16" />
-                        </svg>
+                        Go to Next Step
                     </button>
-                    <h1 className="ml-4 text-lg font-medium">Sales Dashboard</h1>
-                </header>
-
-                {/* Dynamic Content Area */}
-                <main className="p-6 overflow-y-auto">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div className="p-4 bg-white rounded shadow">Total Sales: $5000</div>
-                        <div className="p-4 bg-white rounded shadow">Today's Deals: 12</div>
-                        <div className="p-4 bg-white rounded shadow">New Leads: 5</div>
-                    </div>
-
-                    <div className="mt-8 bg-white p-6 rounded shadow-sm h-[80vh]">
-                        <p className="text-gray-500">Apnar baki content eikhane thakbe...</p>
-                    </div>
-                </main>
+                </div>
 
             </div>
         </div>

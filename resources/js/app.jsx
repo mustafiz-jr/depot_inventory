@@ -46,7 +46,7 @@ import Sale from "./components/sale/Sale";
 import NotificationButton from "./NotificationButton";
 import PurchaseReturn from "./components/purchase/PurchaseReturn";
 import PurchaseReturnCreate from "./components/purchase/PurchaseReturnCreate";
-
+import SalesCreate from "./components/sale/SalesCreate";
 const handleLogout = async () => {
     try {
         const response = await axios.post('/api/logout');
@@ -96,7 +96,7 @@ const sidebarGroups = [
         items: [
             { id: 'purchase-supplier-select', name: 'Purchase', icon: ShoppingBag, component: <Purchase /> },
             { id: 'purchase-return', name: 'Purchase Return', icon: RotateCcw, component: <PurchaseReturn /> },
-            { id: 'sales-invoice', name: 'Sale', icon: BadgeDollarSign, component: <Sale /> },
+            { id: 'sale', name: 'Sale', icon: BadgeDollarSign, component: <Sale /> },
             { id: 'sales-return', name: 'Sales Return', icon: Undo2, component: <p className="p-10 font-black">Sales Return Page</p> },
         ]
     }] : []),
@@ -319,6 +319,7 @@ const App = () => {
                                 <Route path="/purchase-create" element={<PurchaseCreate />} />
                                 <Route path="/purchase-return" element={<PurchaseReturn />} />
                                 <Route path="/purchase-return-create" element={<PurchaseReturnCreate />} />
+                                <Route path="/sale-create" element={<SalesCreate />} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>
                                     <div className="text-sm">Page Not Found</div>
