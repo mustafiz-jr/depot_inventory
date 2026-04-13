@@ -86,8 +86,8 @@ const sidebarGroups = [
         title: "Accounting",
         icon: CreditCard,
         items: [
-            { id: 'customer-collection', name: 'Customer Collection', icon: Wallet, component: <CustomerCollection /> },
-            { id: 'supplier-payment', name: 'Supplier Payment', icon: CreditCard, component: <SupplierPayment /> },
+            { id: 'customer-accounts', name: 'Customer Accounts', icon: Wallet, component: <CustomerCollection /> },
+            { id: 'supplier-accounts', name: 'Supplier Accounts', icon: CreditCard, component: <SupplierPayment /> },
             { id: 'loan-payment', name: 'Loan payment', icon: Wallet, component: <LoanPayment /> },
             { id: 'employee-payment', name: 'Employee Payment', icon: CreditCard, component: <EmployeePayment /> },
         ]

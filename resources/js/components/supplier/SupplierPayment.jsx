@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import {
     DollarSign, Calendar, FileText, User,
     ArrowLeft, CheckCircle2, AlertCircle, Building2
@@ -113,10 +113,10 @@ const SupplierPayment = () => {
     };
 
     const getAmountInWords = (num) => {
-        if (!num || isNaN(num) || num == 0) return "";
+        if (!num || isNaN(num) || num === 0 || num === "0") return "";
         try {
             const words = toWords(num);
-            return words.replace(/-/g, ' ').to() + " TAKA ONLY";
+            return words.toUpperCase().replace(/-/g, ' ') + " TAKA ONLY";
         } catch (e) {
             return "";
         }
@@ -129,22 +129,32 @@ const SupplierPayment = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!formData.supplier_id) {
-            Swal.fire({ icon: 'warning', title: 'Select Supplier' });
+
+
+        if (!formData.transaction_type) {
+            SweetAlert.error('Action Required', 'First select the entry type.!');
             return;
         }
 
-        const result = await Swal.fire({
-            title: isEditMode ? 'Update Payment?' : 'Confirm Payment?',
-            text: `Confirming a ${formData.transaction_type} of BDT ${formData.amount}`,
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonClass: 'swal-confirm',
-            cancelButtonClass: 'swal-cancel',
-            confirmButtonText: isEditMode ? 'Yes, Update' : 'Yes, Confirm!'
-        });
+        if (!formData.supplier_id) {
+            SweetAlert.error('Action Required', 'Please search and select a Supplier!');
+            return;
+        }
+
+        if (!formData.amount || formData.amount <= 0) {
+            SweetAlert.error('Invalid Amount', 'Please enter a valid payment amount!');
+            return;
+        }
+
+
+        const result = await SweetAlert.confirm(
+            isEditMode ? 'Update Payment?' : 'Confirm Payment?',
+            `Confirming a ${formData.transaction_type} of BDT ${formatCurrency(formData.amount)}`,
+            isEditMode ? 'Yes, Update' : 'Yes, Confirm!'
+        );
 
         if (!result.isConfirmed) return;
+
         setIsSubmitting(true);
 
         let endpoint = isEditMode
@@ -154,27 +164,32 @@ const SupplierPayment = () => {
         try {
             const response = await axios.post(endpoint, formData);
             if (response.data.status === 'success') {
-                await Swal.fire({ icon: 'success', title: 'Successful!', text: response.data.message, timer: 2000, showConfirmButton: false });
-                navigate(-1);
+
+                SweetAlert.success('Successful!', response.data.message);
+
+
+                setTimeout(() => {
+                    navigate(-1);
+                }, 2000);
             }
         } catch (error) {
-            Swal.fire({ icon: 'error', title: 'Failed', text: error.response?.data?.message || "Error occurred." });
+            SweetAlert.error('Failed', error.response?.data?.message || "Error occurred.");
         } finally {
             setIsSubmitting(false);
         }
     };
 
     return (
-        <div className="container-fluid px-3 sm:px-4 lg:px-6">
+        <div className="p-4 w-full m-auto md:w-[80%]">
 
             {/* Page Header */}
-            <div className="page-header mb-1">
+            <div className="page-header mb-2">
                 <div>
                     <button
                         onClick={() => navigate('/supplier-list')}
-                        className="logout-btn flex items-center gap-1 text-xs  font-bold"
+                        className="back-btn"
                     >
-                        <ArrowLeft size={14} /> Back to Supplier List
+                        <ArrowLeft size={14} /> Back to List
                     </button>
 
                     <h1 className="text-title mt-1">
@@ -184,10 +199,10 @@ const SupplierPayment = () => {
             </div>
 
             {/* Entry Type & Balance */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-2 mb-1 p-4 rounded">
+            <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
 
-                <div className="form-group w-full lg:w-auto">
-                    <label className="text-label flex items-center gap-2 mb-2">
+                <div className="form-group min-w-[250px]">
+                    <label className="text-label flex items-center gap-2 mb-1">
                         <CheckCircle2 size={14} /> ENTRY TYPE
                     </label>
 
@@ -210,9 +225,9 @@ const SupplierPayment = () => {
                     </select>
                 </div>
 
-                <div className="text-left lg:text-right w-full lg:w-auto">
+                <div className="text-left lg:text-right">
                     <span className="text-small font-bold ">
-                        Current Balance
+                        Present Balance
                     </span>
 
                     <div className="mt-1">
@@ -262,11 +277,11 @@ const SupplierPayment = () => {
             <form onSubmit={handleSubmit}>
 
                 {/* Responsive Grid */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
 
                     {/* Supplier Select */}
-                    <div className="form-group lg:col-span-2">
-                        <label className="text-label flex items-center gap-2 mb-2">
+                    <div className="lg:col-span-2 form-group">
+                        <label className="text-label flex items-center gap-2 mb-1">
                             <User size={14} /> SEARCH & SELECT SUPPLIER
                         </label>
 
@@ -300,7 +315,7 @@ const SupplierPayment = () => {
                     />
 
                     <div className="form-group">
-                        <label className="text-label flex items-center gap-2 mb-2">
+                        <label className="text-label flex items-center gap-2 mb-1">
                             <Building2 size={14} /> PAYMENT METHOD
                         </label>
 
@@ -335,18 +350,17 @@ const SupplierPayment = () => {
                         required
                     />
 
-                    <div className="flex items-center">
-                        <p
-                            className="text-sm italic font-semibold"
-                            style={{ color: 'var(--primary)' }}
-                        >
-                            {formData.amount &&
-                                ` ${getAmountInWords(formData.amount)}`}
-                        </p>
+                    <div className="form-group flex items-center">
+                        <Input
+                            label="IN WORDS"
+                            readOnly
+                            className="text-muted font-semibold text-[var(--primary)]"
+                            value={getAmountInWords(formData.amount)}
+                        />
                     </div>
 
-                    <div className="form-group lg:col-span-2">
-                        <label className="text-label flex items-center gap-2 mb-2">
+                    <div className="lg:col-span-2 form-group">
+                        <label className="text-label flex items-center gap-2 mb-1">
                             <FileText size={14} /> REMARKS / NOTE
                         </label>
 
@@ -356,25 +370,17 @@ const SupplierPayment = () => {
                             className="form-control"
                             value={formData.note}
                             onChange={handleChange}
-                            placeholder="Enter details about this transaction..."
+                            placeholder="Enter note if you needed!..."
                         ></textarea>
                     </div>
                 </div>
 
-                {/* Warning */}
-                <div className="ui-card-soft flex items-center gap-2 rounded mt-1 p-3">
-                    <AlertCircle size={16} color="var(--primary)" />
-                    <span className="text-xs  font-semibold text-[var(--danger)]">
-                        Verify supplier and amount before posting to ledger.
-                    </span>
-                </div>
-
                 {/* Buttons */}
-                <div className="flex flex-col sm:flex-row gap-3 pt-4 mt-1 border-t">
+                <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
 
                     <button
                         type="button"
-                        onClick={() => navigate('/supplier-list')}
+                        onClick={() => navigate(-1)}
                         className="btn btn-delete border-red-500 border"
                     >
                         Discard
@@ -382,9 +388,6 @@ const SupplierPayment = () => {
 
                     <button
                         type="submit"
-                        disabled={
-                            isSubmitting || !formData.transaction_type
-                        }
                         className="btn btn-primary w-full"
                         style={{ fontWeight: 'bold' }}
                     >

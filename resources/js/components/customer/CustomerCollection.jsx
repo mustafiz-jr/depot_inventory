@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
-import SweetAlert from '../form/SweetAlert';
 import {
     DollarSign, Calendar, FileText, User,
     ArrowLeft, CheckCircle2, Building2
@@ -9,6 +8,7 @@ import {
 import Input from '../form/Input';
 import Select from "react-select";
 import { toWords } from 'number-to-words';
+import SweetAlert from '../form/SweetAlert';
 
 const CustomerCollection = () => {
     const { id } = useParams();
@@ -116,7 +116,8 @@ const CustomerCollection = () => {
         try {
             const words = toWords(num);
             const formattedWords = words.replace(/-/g, ' ');
-            return formattedWords.charAt(0).to() + formattedWords.slice(1) + " Taka Only";
+
+            return formattedWords.charAt(0).toUpperCase() + formattedWords.slice(1) + " Taka Only";
         } catch (e) {
             console.error("Number conversion error:", e);
             return "";
@@ -125,7 +126,10 @@ const CustomerCollection = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-
+        if (!formData.transaction_type) {
+            SweetAlert.error('Selection Required', 'Please select entry type first!!');
+            return;
+        }
         if (!formData.customer_id) {
             SweetAlert.error('Select Customer', 'Please select a customer first.');
             return;
@@ -157,7 +161,7 @@ const CustomerCollection = () => {
             if (response.data.status === 'success') {
 
                 SweetAlert.success('Successful!', response.data.message);
-                navigate('/customer-list');
+                navigate(-1);
             }
         } catch (error) {
 
@@ -168,29 +172,29 @@ const CustomerCollection = () => {
     };
 
     return (
-        <div className="container-fluid p-4">
+        <div className=" p-4 w-full m-auto md:w-[80%]">
 
             {/* Page Header */}
-            <div className="page-header mb-4">
+            <div className="page-header mb-2">
                 <div>
                     <button
                         onClick={() => navigate('/customer-list')}
-                        className="logout-btn flex items-center gap-1 text-sm font-bold"
+                        className="back-btn"
                         style={{ padding: 0 }}
                     >
-                        <ArrowLeft size={14} /> Back to Customer List
+                        <ArrowLeft size={14} /> Back to List
                     </button>
 
                     <h1 className="text-title mt-1">
-                        {isEditMode ? 'Edit Customer Posting' : 'Customer Ledger Posting'}
+                        {isEditMode ? 'Edit Customer Ledger' : 'Customer Ledger Posting'}
                     </h1>
                 </div>
             </div>
 
             {/* Entry Type + Balance */}
-            <div className="flex flex-col lg:flex-row justify-between gap-4 mb-5">
+            <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
 
-                <div className="form-group min-w-[250px] mb-0">
+                <div className="form-group min-w-[250px]">
                     <label className="text-label flex items-center gap-2 mb-1">
                         <CheckCircle2 size={14} /> ENTRY TYPE
                     </label>
@@ -225,7 +229,7 @@ const CustomerCollection = () => {
                                 </h2>
 
                                 <span
-                                    className="text-xs font-bold px-2 py-[2px] rounded-full inline-block mt-1"
+                                    className="text-xs font-bold px-2 py-[2px] rounded-full"
                                     style={{
                                         background: presentBalance > 0 ? '#FEE2E2' : '#DCFCE7',
                                         color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)'
@@ -235,7 +239,7 @@ const CustomerCollection = () => {
                                 </span>
                             </>
                         ) : (
-                            <h2 className="text-metric text-gray-300 m-0">0.00</h2>
+                            <h2 className="text-metric text-gray-400">0.00</h2>
                         )}
                     </div>
                 </div>
@@ -244,7 +248,7 @@ const CustomerCollection = () => {
             {/* FORM */}
             <form onSubmit={handleSubmit}>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
 
                     {/* Customer Select Full Width */}
                     <div className="lg:col-span-2 form-group">
@@ -310,9 +314,12 @@ const CustomerCollection = () => {
                     />
 
                     <div className="form-group flex items-center">
-                        <p className="text-muted italic font-semibold text-[var(--primary)]">
-                            {formData.amount && numberToWords(formData.amount)}
-                        </p>
+                        <Input
+                            label="IN WORDS"
+                            className="text-muted font-semibold text-[var(--primary)]"
+                            readOnly
+                            value={formData.amount ? numberToWords(formData.amount) : ""}
+                        />
                     </div>
 
                     <div className="lg:col-span-2 form-group">
@@ -326,17 +333,17 @@ const CustomerCollection = () => {
                             className="form-control"
                             value={formData.note}
                             onChange={handleChange}
-                            placeholder="Enter any specific details here..."
+                            placeholder="Enter note if you needed!..."
                         />
                     </div>
                 </div>
 
                 {/* Footer Buttons */}
-                <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t mt-5">
+                <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
 
                     <button
                         type="button"
-                        onClick={() => navigate('/customer-list')}
+                        onClick={() => navigate(-1)}
                         className="btn btn-delete border-red-500 border"
                     >
                         Discard
@@ -344,14 +351,14 @@ const CustomerCollection = () => {
 
                     <button
                         type="submit"
-                        disabled={isSubmitting || !formData.transaction_type}
-                        className="btn btn-primary flex-1"
+
+                        className="btn btn-primary w-full"
                     >
                         {isSubmitting
                             ? 'Processing...'
                             : isEditMode
                                 ? 'Update Collection'
-                                : 'Save Collection'}
+                                : 'Post Collection'}
                     </button>
 
                 </div>

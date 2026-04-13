@@ -86,7 +86,7 @@
             text-align: center;
             z-index: -1000;
             font-weight: bold;
-            text-transform: ;
+            text-transform: uppercase;
         }
 
         .main-wrapper {

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import Select from 'react-select';
 import { toWords } from 'number-to-words';
 import {
@@ -98,38 +98,49 @@ const LoanPayment = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!formData.loan_id) return Swal.fire({
-            title: 'Warning',
-            text: 'Select a loan first',
-            icon: 'warning',
-            customClass: { popup: 'swal-card' }
-        });
 
-        const { isConfirmed } = await Swal.fire({
-            title: 'Confirm Payment',
-            text: `Post ${parseFloat(formData.amount).toLocaleString()} TK?`,
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Post it',
-            customClass: {
-                popup: 'swal-card',
-                confirmButton: 'swal-confirm btn',
-                cancelButton: 'swal-cancel btn'
-            }
-        });
 
-        if (!isConfirmed) return;
+        if (!formData.loan_id) {
+            return SweetAlert.error('Warning', 'Select a loan first');
+        }
+
+        if (!formData.payment_method) {
+            return SweetAlert.error('Warning', 'Please select a payment method');
+        }
+
+        if (parseFloat(formData.amount) <= 0) {
+            return SweetAlert.error('Invalid Amount', 'Payment amount must be greater than 0');
+        }
+
+
+        const result = await SweetAlert.confirm(
+            'Confirm Payment',
+            `Are you sure you want to post ${parseFloat(formData.amount).toLocaleString()} TK?`,
+            'Yes, Post it'
+        );
+
+        if (!result.isConfirmed) return;
 
         setIsSubmitting(true);
         try {
             const url = isEditMode ? `/api/loan-payment-update/${id}` : '/api/loan-payment-store';
             const { data } = await axios.post(url, formData, getAuthConfig());
+
             if (data.status === 'success') {
-                await Swal.fire('Success', data.message, 'success');
-                navigate('/ledger-report');
+
+                SweetAlert.success('Success', data.message || 'Payment recorded successfully');
+
+
+                setTimeout(() => {
+                    navigate('/ledger-report');
+                }, 2000);
             }
         } catch (error) {
-            Swal.fire('Error', error.response?.data?.message || "Server Error", 'error');
+
+            SweetAlert.error(
+                'Submission Failed',
+                error.response?.data?.message || "Server Error occurred"
+            );
         } finally {
             setIsSubmitting(false);
         }
@@ -146,28 +157,28 @@ const LoanPayment = () => {
         }));
 
     return (
-        <div className="container mx-auto px-3 sm:px-4 lg:px-6 py-4">
+        <div className="p-4 w-full m-auto md:w-[80%]">
 
             {/* Page Header */}
-            <div className="page-header mb-4">
+            <div className="page-header mb-2">
                 <div>
                     <button
-                        onClick={() => navigate('/ledger-report')}
-                        className="logout-btn flex items-center gap-1 font-bold text-xs "
+                        onClick={() => navigate('/loan-list')}
+                        className="back-btn"
                     >
-                        <ArrowLeft size={15} strokeWidth={2.5} /> BACK TO LEDGER
+                        <ArrowLeft size={14} /> Back to List
                     </button>
 
                     <h1 className="text-title mt-1">
-                        {isEditMode ? 'Edit Loan Payment' : 'Post Loan Installment'}
+                        {isEditMode ? 'Edit Loan Payment' : 'Loan Installment'}
                     </h1>
                 </div>
             </div>
 
             {/* Balance + Method */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 mb-4 p-3 rounded-lg">
+            <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
 
-                <div className="w-full lg:w-1/2">
+                <div className="form-group min-w-[250px]">
                     <label className="text-label flex items-center gap-2 mb-1">
                         <CreditCard size={14} /> PAYMENT METHOD
                     </label>
@@ -182,12 +193,12 @@ const LoanPayment = () => {
                         <option value="">SELECT METHOD</option>
                         <option value="Cash">CASH</option>
                         <option value="Bank Transfer">BANK TRANSFER</option>
-                        <option value="Cheque">CHEQUE</option>
+                        <option value="Cheque">CHEQUE CLEARENCE</option>
                     </select>
                 </div>
 
-                <div className="text-left lg:text-right w-full lg:w-auto">
-                    <span className="text-small font-semibold ">
+                <div className="text-left lg:text-right">
+                    <span className="text-small font-bold ">
                         Remaining Balance
                     </span>
 
@@ -203,11 +214,11 @@ const LoanPayment = () => {
             <form onSubmit={handleSubmit}>
 
                 {/* Responsive Grid */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
 
                     {/* Super Admin Depot */}
                     {userRole === 'super-admin' && (
-                        <div className="lg:col-span-2">
+                        <div className="lg:col-span-2 form-group">
                             <label className="text-label flex items-center gap-2 mb-1">
                                 <Building2 size={14} /> SELECT DEPOT
                             </label>
@@ -228,7 +239,7 @@ const LoanPayment = () => {
                     )}
 
                     {/* Loan Select */}
-                    <div className="lg:col-span-2">
+                    <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <Landmark size={14} /> SEARCH & SELECT LOAN
                         </label>
@@ -291,25 +302,14 @@ const LoanPayment = () => {
 
                     {/* Auto Total */}
                     <div
-                        className="p-3 rounded-md border-l-4 flex flex-col justify-center"
-                        style={{ borderColor: 'var(--primary)' }}
+                        className="form-group flex items-center"
                     >
-                        <label className="text-label text-xs ">
-                            TOTAL INSTALLMENT
-                        </label>
-
-                        <span
-                            className="text-heading mt-1"
-                            style={{ color: 'var(--primary-dark)' }}
-                        >
-                            {parseFloat(formData.amount).toLocaleString()} TK
-                        </span>
-
-                        <p className="text-muted italic text-xs  mt-1 border-t pt-1">
-                            {parseFloat(formData.amount) > 0
-                                ? convertToWords(formData.amount)
-                                : 'Zero Taka'}
-                        </p>
+                        <Input
+                            label='TOTAL'
+                            readOnly
+                            className="text-muted font-semibold text-[var(--primary)]"
+                            value={parseFloat(formData.amount).toLocaleString()}
+                        />
                     </div>
 
                     {/* Note */}
@@ -330,7 +330,7 @@ const LoanPayment = () => {
                 </div>
 
                 {/* Buttons */}
-                <div className="flex flex-col sm:flex-row gap-3 pt-4 mt-4 border-t">
+                <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
 
                     <button
                         type="button"

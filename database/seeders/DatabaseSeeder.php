@@ -28,6 +28,7 @@ class DatabaseSeeder extends Seeder
                 LoanSeeder::class,
                 EmployeeSeeder::class,
                 PurchaseSeeder::class,
+                SaleSeeder::class,
             ]
         );
     }

@@ -16,7 +16,9 @@ return new class extends Migration
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
             $table->foreignId('customer_id')->constrained('customers')->cascadeOnDelete();
             $table->string('type')->nullable();
+            $table->string('reference_no')->nullable();
             $table->foreignId('payment_id')->nullable()->constrained('customer_payments')->cascadeOnDelete();
+            $table->date('date');
             $table->decimal('debit', 12, 2)->default(0.00);
             $table->decimal('credit', 12, 2)->default(0.00);
             $table->decimal('balance', 12, 2)->default(0.00);

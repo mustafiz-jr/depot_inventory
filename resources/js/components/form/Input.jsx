@@ -12,7 +12,7 @@ const Input = ({
     placeholder = "",
     className = "",
     icon: Icon = null,
-    required = false, // Required prop add kora hoyeche logical safety-r jonno
+    required = false,
 }) => {
     const [showPassword, setShowPassword] = useState(false);
 

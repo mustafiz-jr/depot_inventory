@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
-import Swal from 'sweetalert2';
+import SweetAlert from '../form/SweetAlert';
 import {
     DollarSign, Calendar, FileText, User,
     ArrowLeft, CheckCircle2, Hash
@@ -113,62 +113,74 @@ const EmployeePayment = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!formData.employee_id) return Swal.fire({ icon: 'warning', title: 'Select Employee', customClass: { popup: 'swal-card' } });
 
-        const result = await Swal.fire({
-            title: isEditMode ? 'Update Salary Record?' : 'Post Salary/Payment?',
-            text: `Confirming payment for ${formData.employee_name} - Amount: ${formData.net_salary} TK`,
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonText: 'Yes, Confirm!',
-            customClass: {
-                popup: 'swal-card',
-                confirmButton: 'swal-confirm btn',
-                cancelButton: 'swal-cancel btn'
-            }
-        });
+
+        if (!formData.employee_id) {
+            return SweetAlert.error('Select Employee', 'Please search and select an employee first.');
+        }
+
+        if (!formData.payment_type) {
+            return SweetAlert.error('Payment Type Required', 'Please select a payment type (Salary/Advance/Bonus).');
+        }
+
+
+        const result = await SweetAlert.confirm(
+            isEditMode ? 'Update Salary Record?' : 'Post Salary/Payment?',
+            `Confirming payment for ${formData.employee_name} - Amount: ${parseFloat(formData.net_salary).toLocaleString()} TK`,
+            'Yes, Confirm!'
+        );
 
         if (!result.isConfirmed) return;
-        setIsSubmitting(true);
 
+        setIsSubmitting(true);
         const endpoint = isEditMode ? `/api/employee-salary-update/${id}` : '/api/employee-salary-pay';
 
         try {
             const response = await axios.post(endpoint, formData);
+
             if (response.data.status === 'success') {
-                Swal.fire({ icon: 'success', title: 'Success!', text: response.data.message, timer: 2000, showConfirmButton: false });
-                navigate('/ledger-report');
+
+                SweetAlert.success('Success!', response.data.message);
+
+
+                setTimeout(() => {
+                    navigate('/ledger-report');
+                }, 2000);
             }
         } catch (error) {
-            Swal.fire({ icon: 'error', title: 'Failed', text: error.response?.data?.message || "Error occurred." });
+
+            SweetAlert.error(
+                'Submission Failed',
+                error.response?.data?.message || "An error occurred while processing the payment."
+            );
         } finally {
             setIsSubmitting(false);
         }
     };
 
     return (
-        <div className="container mx-auto px-3 sm:px-4 lg:px-6 py-4">
+        <div className="p-4 w-full m-auto md:w-[80%]">
 
             {/* Header */}
-            <div className="page-header mb-4">
+            <div className="page-header mb-2">
                 <div>
                     <button
                         onClick={() => navigate('/employee-portal')}
-                        className="logout-btn flex items-center gap-1 font-bold text-xs  mb-1"
+                        className="back-btn"
                     >
-                        <ArrowLeft size={15} strokeWidth={2.5} /> BACK TO LIST
+                        <ArrowLeft size={14} /> Back to List
                     </button>
 
-                    <h1 className="text-title">
-                        {isEditMode ? 'Edit Salary Record' : 'Employee Salary Posting'}
+                    <h1 className="text-title mt-1">
+                        {isEditMode ? 'Edit Salary Payment' : 'Employee Salary Posting'}
                     </h1>
                 </div>
             </div>
 
             {/* Payment Type + Balance */}
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 mb-4 p-3 rounded-lg">
+            <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
 
-                <div className="w-full lg:w-1/2">
+                <div className="form-group min-w-[250px]">
                     <label className="text-label flex items-center gap-2 mb-1">
                         <CheckCircle2 size={14} /> PAYMENT TYPE
                     </label>
@@ -187,7 +199,7 @@ const EmployeePayment = () => {
                     </select>
                 </div>
 
-                <div className="text-left lg:text-right w-full lg:w-auto">
+                <div className="text-left lg:text-right">
                     <span className="text-small font-semibold ">
                         {currentBalance < 0 ? "Advance Taken" : "Payable Balance"}
                     </span>
@@ -202,10 +214,10 @@ const EmployeePayment = () => {
             <form onSubmit={handleSubmit}>
 
                 {/* Responsive Grid */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
 
                     {/* Employee Select */}
-                    <div className="lg:col-span-2">
+                    <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <User size={14} /> SEARCH & SELECT EMPLOYEE
                         </label>
@@ -296,31 +308,24 @@ const EmployeePayment = () => {
 
                     {/* Net Salary Box */}
                     <div
-                        className="lg:col-span-2 p-3 rounded border-l-4"
-                        style={{ borderColor: 'var(--success)' }}
+                        className="form-group flex items-center"
                     >
-                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
-                            <span className="text-subtitle">
-                                NET PAYABLE AMOUNT
-                            </span>
-
-                            <span
-                                className="text-heading"
-                                style={{ color: 'var(--primary-dark)' }}
-                            >
-                                {parseFloat(formData.net_salary).toLocaleString()} TK
-                            </span>
-                        </div>
+                        <Input
+                            label=" NET PAYABLE AMOUNT"
+                            readOnly
+                            className="text-muted font-semibold text-[var(--primary)]"
+                            value={parseFloat(formData.net_salary).toLocaleString()}
+                        />
                     </div>
 
                     {/* Note */}
-                    <div className="lg:col-span-2">
+                    <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <FileText size={14} /> REMARKS / NOTE
                         </label>
 
                         <textarea
-                            rows="2"
+                            rows="3"
                             name="note"
                             className="form-control"
                             value={formData.note}
@@ -331,11 +336,11 @@ const EmployeePayment = () => {
                 </div>
 
                 {/* Buttons */}
-                <div className="flex flex-col sm:flex-row gap-3 pt-4 mt-4 border-t">
+                <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
 
                     <button
                         type="button"
-                        onClick={() => navigate('/employee-portal')}
+                        onClick={() => navigate(-1)}
                         className="btn btn-delete border-red-500 border"
                     >
                         Discard

@@ -192,6 +192,7 @@ class SalesController extends Controller
                         'id' => $item->product_id,
                         'name' => $item->product->name,
                         'code' => $item->product->code,
+                        'sale_item_id' => $item->id,
                         'sold_qty' => $item->quantity,
                         'sale_price' => $item->unit_price,
                         'pcs_per_carton' => $item->product->pcs_per_carton,
@@ -203,83 +204,7 @@ class SalesController extends Controller
         ]);
     }
 
-    public function returnStore(Request $request)
-    {
-        $request->validate([
-            'customer_id' => 'required',
-            'invoice_no' => 'required',
-            'return_invoice_no' => 'required|unique:sales_returns,return_invoice_no',
-            'date' => 'required|date',
-            'items' => 'required|array|min:1',
-            'approved_by' => 'required',
-            'total_amount' => 'required|numeric',
-        ]);
 
-        try {
-            return DB::transaction(function () use ($request) {
-                $depotId = Auth::user()->depot_id;
-
-
-                $salesReturn = SalesReturn::create([
-                    'depot_id'          => $depotId,
-                    'customer_id'       => $request->customer_id,
-                    'sale_id'           => $request->sale_id,
-                    'return_invoice_no' => $request->return_invoice_no,
-                    'date'              => $request->date,
-                    'total_amount'      => $request->total_amount,
-                    'approved_by'       => $request->approved_by,
-                    'note'              => $request->note,
-                ]);
-
-                foreach ($request->items as $item) {
-
-                    DB::table('sales_return_items')->insert([
-                        'sales_return_id' => $salesReturn->id,
-                        'product_id'      => $item['product_id'],
-                        'quantity'        => $item['quantity'],
-                        'unit_price'      => $item['unit_price'],
-                        'total_price'     => $item['total_price'],
-                        'sale_item_id'    => $item['sale_item_id'],
-                        'created_at'      => now(),
-                        'updated_at'      => now(),
-                    ]);
-
-                    Product::where('id', $item['product_id'])
-                        ->increment('stock_in_pcs', $item['quantity']);
-                }
-
-
-                $lastLedger = CustomerLedger::where('customer_id', $request->customer_id)
-                    ->latest('id')
-                    ->first();
-
-                $previousBalance = $lastLedger ? $lastLedger->balance : 0;
-                $newBalance = $previousBalance - $request->total_amount;
-
-                CustomerLedger::create([
-                    'depot_id'    => $depotId,
-                    'customer_id' => $request->customer_id,
-                    'type'        => 'Sales Return',
-                    'invoice_no'  => $request->return_invoice_no,
-                    'debit'       => 0,
-                    'credit'      => $request->total_amount,
-                    'balance'     => $newBalance,
-                    'date'        => $request->date,
-                ]);
-
-                return response()->json([
-                    'status'  => 'success',
-                    'message' => 'Sales Return processed successfully',
-                    'return_invoice_no' => $request->return_invoice_no
-                ], 201);
-            });
-        } catch (\Exception $e) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Something went wrong: ' . $e->getMessage()
-            ], 500);
-        }
-    }
 
     public function returnInvoiceData($id)
     {
@@ -312,7 +237,6 @@ class SalesController extends Controller
 
     public function returnDownloadPdf($invoice_no)
     {
-
         $salesReturn = SalesReturn::with(['customer', 'depot'])
             ->where('return_invoice_no', $invoice_no)
             ->firstOrFail();
@@ -320,11 +244,11 @@ class SalesController extends Controller
         $items = DB::table('sales_return_items')
             ->join('products', 'sales_return_items.product_id', '=', 'products.id')
             ->where('sales_return_id', $salesReturn->id)
-            ->select('sales_return_items.*', 'products.name as product_name', 'products.code as product_code', 'products.small_unit_name')
+            ->select('sales_return_items.*', 'products.name as product_name', 'products.code as product_code', 'products.small_unit_name', 'products.pcs_per_carton')
             ->get();
 
         $ledger = CustomerLedger::where('customer_id', $salesReturn->customer_id)
-            ->where('invoice_no', $invoice_no)
+            ->where('reference_no', $invoice_no)
             ->first();
 
         return Pdf::view('pdf.sales_return_invoice', [
@@ -332,8 +256,129 @@ class SalesController extends Controller
             'items' => $items,
             'ledger' => $ledger
         ])
-            ->name('Return-Invoice-' . $salesReturn->return_invoice_no . '.pdf')
+            ->name('Sales-Return-' . $salesReturn->return_invoice_no . '.pdf')
             ->format('a4')
             ->inline();
+    }
+
+
+    public function returnStore(Request $request)
+    {
+
+        $request->validate([
+            'sale_id'     => 'required|exists:sales,id',
+            'customer_id' => 'required|exists:customers,id',
+            'date'        => 'required|date',
+            'items'       => 'required|array|min:1',
+            'items.*.sale_item_id' => 'required|exists:sales_items,id',
+            'items.*.product_id'   => 'required|exists:products,id',
+            'items.*.return_qty'   => 'required|numeric|min:1',
+        ]);
+
+        DB::beginTransaction();
+
+        try {
+            $depotId = auth()->user()->depot_id;
+
+
+            $datePart = date('ymd');
+            $lastReturn = SalesReturn::where('return_invoice_no', 'like', 'SR' . $datePart . '%')
+                ->orderBy('id', 'desc')
+                ->first();
+            $serialNumber = $lastReturn ? (intval(substr($lastReturn->return_invoice_no, -3)) + 1) : 1;
+            $returnInvoiceNo = 'SR' . $datePart . str_pad($serialNumber, 3, '0', STR_PAD_LEFT);
+
+
+            $salesReturn = SalesReturn::create([
+                'sale_id'           => $request->sale_id,
+                'depot_id'          => $depotId,
+                'customer_id'       => $request->customer_id,
+                'return_invoice_no' => $returnInvoiceNo,
+                'date'              => $request->date,
+                'total_amount'      => 0,
+                'note'              => $request->note,
+                'approved_by'       => auth()->user()->name,
+            ]);
+
+            $totalReturnAmount = 0;
+
+            foreach ($request->items as $item) {
+
+
+                $alreadyReturnedQty = DB::table('sales_return_items')
+                    ->where('sale_item_id', $item['sale_item_id'])
+                    ->sum('quantity');
+
+
+                $soldItem = DB::table('sales_items')
+                    ->where('id', $item['sale_item_id'])
+                    ->first();
+
+                $availableToReturn = $soldItem->quantity - $alreadyReturnedQty;
+
+
+                if ($item['return_qty'] > $availableToReturn) {
+                    throw new \Exception("Product ID {$item['product_id']} er jonno matro {$availableToReturn} pcs return kora baki ache.");
+                }
+
+
+
+
+                $itemTotal = $item['return_qty'] * $soldItem->unit_price;
+                $totalReturnAmount += $itemTotal;
+
+                DB::table('sales_return_items')->insert([
+                    'sales_return_id' => $salesReturn->id,
+                    'sale_item_id'    => $item['sale_item_id'],
+                    'product_id'      => $item['product_id'],
+                    'quantity'        => $item['return_qty'],
+                    'unit_price'      => $soldItem->unit_price,
+                    'total_price'     => $itemTotal,
+                    'created_at'      => now(),
+                    'updated_at'      => now(),
+                ]);
+
+
+                DB::table('products')
+                    ->where('id', $item['product_id'])
+                    ->increment('stock_in_pcs', $item['return_qty']);
+            }
+
+
+            $salesReturn->update(['total_amount' => $totalReturnAmount]);
+
+
+            $previousBalance = DB::table('customer_ledgers')
+                ->where('customer_id', $request->customer_id)
+                ->orderBy('id', 'desc')
+                ->value('balance') ?? 0;
+
+            DB::table('customer_ledgers')->insert([
+                'depot_id'     => $depotId,
+                'customer_id'  => $request->customer_id,
+                'type'         => 'Sales Return',
+                'reference_no' => $returnInvoiceNo,
+                'date'         => $request->date,
+                'debit'        => 0,
+                'credit'       => $totalReturnAmount,
+                'balance'      => $previousBalance - $totalReturnAmount,
+                'created_at'   => now(),
+                'updated_at'   => now(),
+            ]);
+
+            DB::commit();
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Sales return processed successfully!',
+                'invoice' => $returnInvoiceNo
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'status'  => 'error',
+                'message' => $e->getMessage()
+            ], 422);
+        }
     }
 }

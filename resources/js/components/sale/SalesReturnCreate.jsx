@@ -56,6 +56,7 @@ const SalesReturnCreate = () => {
                     const productOptions = data.products.map((p) => ({
                         value: p.id,
                         label: `${p.name} (${p.code}) (${p.sold_qty})`,
+                        sale_item_id: p.sale_item_id,
                         ...p,
                     }));
                     setProducts(productOptions);
@@ -197,7 +198,7 @@ const SalesReturnCreate = () => {
 
             if (response.data.status === "success") {
                 SweetAlert.success("Success", "Sales Return Processed Successfully.");
-                window.open(`/api/sales-return-pdf/${returnInvoiceNo}`, '_blank');
+                window.open(`/api/sales-return-invoice-pdf/${returnInvoiceNo}`, '_blank');
                 navigate('/sales-return');
             }
         } catch (error) {

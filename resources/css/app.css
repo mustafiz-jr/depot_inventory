@@ -74,9 +74,22 @@
     color: var(--danger);
 }
 
-/* ============================= */
-/* UI CARD SYSTEM */
-/* ============================= */
+.back-btn {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    padding: 5px !important;
+    border-radius: 5px;
+    color: var(--primary);
+    transition: cubic-bezier(0.075, 0.82, 0.165, 1);
+}
+
+.back-btn:hover {
+    color: var(--danger);
+    font-weight: 500;
+}
+
 
 .ui-card {
     background: var(--bg-card);
@@ -104,7 +117,6 @@
     border-radius: 6px;
     font-size: 0.85rem;
     font-weight: 500;
-    /* border: 1px solid var(--primary-light); */
     cursor: pointer;
     transition: all 0.2s ease;
 }
@@ -289,7 +301,6 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5rem;
 }
 
 .page-title {
