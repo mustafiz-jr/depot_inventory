@@ -20,7 +20,6 @@ return new class extends Migration
             $table->foreignId('payment_id')->nullable()->constrained('supplier_payments')->cascadeOnDelete();
             $table->decimal('debit', 10, 2)->default(0.00);
             $table->decimal('credit', 10, 2)->default(0.00);
-            $table->decimal('balance', 10, 2)->default(0.00);
             $table->timestamps();
         });
     }

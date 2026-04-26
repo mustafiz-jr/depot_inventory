@@ -122,21 +122,20 @@ const UserForm = () => {
     };
 
     return (
-        <div className="" style={{ background: "var(--bg-main)" }}>
+        <div className="p-4 w-full m-auto md:w-[80%]">
             <div className="space-y-2">
 
                 {/* Header */}
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center mb-4">
                     <button
                         onClick={() => navigate('/user-management')}
-                        className="text-small flex items-center gap-1"
-                        style={{ color: "var(--primary)" }}
+                        className="back-btn"
                     >
                         <ArrowLeft size={16} />
-                        Back
+                        Back to List
                     </button>
 
-                    <h2 className="text-heading">
+                    <h2 className="page-title">
                         {id ? 'Update User Access' : 'Create New User'}
                     </h2>
                 </div>
@@ -144,10 +143,10 @@ const UserForm = () => {
                 <div className="">
                     <form onSubmit={handleSubmit} className="space-y-2">
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
 
                             <Input
-                                label={<span className="text-label"><User size={14} className="inline mr-1" /> Full Name *</span>}
+                                label="Full Name"
                                 name="name"
                                 value={formData.name}
                                 onChange={handleChange}
@@ -156,7 +155,7 @@ const UserForm = () => {
                             />
 
                             <Input
-                                label={<span className="text-label"><Mail size={14} className="inline mr-1" /> Email *</span>}
+                                label="Email"
                                 name="email"
                                 type="email"
                                 value={formData.email}
@@ -166,7 +165,7 @@ const UserForm = () => {
                             />
 
                             <Input
-                                label={<span className="text-label"><Lock size={14} className="inline mr-1" /> Password</span>}
+                                label='Password'
                                 name="password"
                                 type="password"
                                 value={formData.password}
@@ -174,9 +173,22 @@ const UserForm = () => {
                                 placeholder="••••••••"
                                 required={!id}
                             />
-
+                            <div className="form-group mt-1">
+                                <label className="text-label flex items-center gap-1">
+                                    <Power size={14} /> Status
+                                </label>
+                                <select
+                                    name="status"
+                                    value={formData.status}
+                                    onChange={handleChange}
+                                    className="form-control"
+                                >
+                                    <option value={1}>Active</option>
+                                    <option value={0}>Inactive</option>
+                                </select>
+                            </div>
                             {currentUserRole === 'super-admin' && (
-                                <>
+                                <div className=''>
                                     <div className="form-group">
                                         <label className="text-label flex items-center gap-1">
                                             <ShieldCheck size={14} /> Assign Role *
@@ -212,23 +224,10 @@ const UserForm = () => {
                                             ))}
                                         </select>
                                     </div>
-                                </>
+                                </div>
                             )}
 
-                            <div className="form-group">
-                                <label className="text-label flex items-center gap-1">
-                                    <Power size={14} /> Status
-                                </label>
-                                <select
-                                    name="status"
-                                    value={formData.status}
-                                    onChange={handleChange}
-                                    className="form-control"
-                                >
-                                    <option value={1}>Active</option>
-                                    <option value={0}>Inactive</option>
-                                </select>
-                            </div>
+
 
                         </div>
 

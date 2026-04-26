@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Truck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Select from "react-select";
-import SweetAlert from "../form/SweetAlert"; // আপনার ইউটিলিটি ফাইল
+import SweetAlert from "../form/SweetAlert";
 
 const SupplierLedgerSelect = ({ selectedDepot }) => {
     const navigate = useNavigate();
@@ -67,7 +67,6 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
     };
 
     const viewLedger = () => {
-        // ভ্যালিডেশন চেক
         if (!filter.id || !filter.startDate || !filter.endDate) {
             SweetAlert.error('Missing Information', 'Please select a supplier and choose both start and end dates.');
             return;

@@ -80,7 +80,7 @@
     align-items: center;
     gap: 2px;
     padding: 5px !important;
-    border-radius: 5px;
+    font-size: 13px;
     color: var(--primary);
     transition: cubic-bezier(0.075, 0.82, 0.165, 1);
 }

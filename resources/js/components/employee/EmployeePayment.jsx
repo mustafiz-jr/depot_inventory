@@ -106,9 +106,15 @@ const EmployeePayment = () => {
             net_salary: emp.salary
         }));
 
-        axios.get(`/api/employee-current-balance/${emp.id}`)
-            .then(res => setCurrentBalance(parseFloat(res.data.balance || 0)))
-            .catch(() => setCurrentBalance(0));
+        axios.get(`/api/employee-current-balance/${selected.value}`)
+            .then(res => {
+                const balanceValue = parseFloat(res.data.balance) || 0;
+                setCurrentBalance(balanceValue);
+            })
+            .catch(err => {
+                console.error("Balance fetch error:", err);
+                setCurrentBalance(0);
+            });
     };
 
     const handleSubmit = async (e) => {
@@ -144,7 +150,7 @@ const EmployeePayment = () => {
 
 
                 setTimeout(() => {
-                    navigate('/ledger-report');
+                    navigate(-1);
                 }, 2000);
             }
         } catch (error) {
@@ -177,14 +183,12 @@ const EmployeePayment = () => {
                 </div>
             </div>
 
-            {/* Payment Type + Balance */}
+            {/* Payment Type + Balance Section */}
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
-
                 <div className="form-group min-w-[250px]">
                     <label className="text-label flex items-center gap-2 mb-1">
                         <CheckCircle2 size={14} /> PAYMENT TYPE
                     </label>
-
                     <select
                         required
                         name="payment_type"
@@ -199,14 +203,21 @@ const EmployeePayment = () => {
                     </select>
                 </div>
 
+                {/* Balance Display with Conditional Color */}
                 <div className="text-left lg:text-right">
-                    <span className="text-small font-semibold ">
-                        {currentBalance < 0 ? "Advance Taken" : "Payable Balance"}
+                    <span className="text-small font-semibold">
+                        {currentBalance < 0 ? (
+                            <span className="text-red-500">Extra Paid / Advance</span>
+                        ) : (
+                            <span className="text-gray-600">Net Payable Salary</span>
+                        )}
                     </span>
+                    <h2 className={`text-metric mt-1 font-bold ${currentBalance < 0 ? 'text-red-600' : 'text-green-600'}`}>
 
-                    <h2 className={`text-metric mt-1 ${currentBalance < 0 ? 'text-red-600' : ''}`}>
                         {Math.abs(currentBalance).toLocaleString()}
                         <span className="text-sm"> TK</span>
+
+                        {currentBalance < 0 && <small className="text-xs ml-1">(Adv.)</small>}
                     </h2>
                 </div>
             </div>

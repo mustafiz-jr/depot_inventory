@@ -21,7 +21,6 @@ return new class extends Migration
             $table->date('date');
             $table->decimal('debit', 12, 2)->default(0.00);
             $table->decimal('credit', 12, 2)->default(0.00);
-            $table->decimal('balance', 12, 2)->default(0.00);
             $table->timestamps();
         });
     }

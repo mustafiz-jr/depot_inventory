@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Select from "react-select";
-import SweetAlert from "../form/SweetAlert"; // আপনার ইউটিলিটি ফাইল ইমপোর্ট করুন
+import SweetAlert from "../form/SweetAlert";
 
 const CustomerLedgerSelect = ({ selectedDepot }) => {
     const navigate = useNavigate();
@@ -34,7 +34,6 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
             }
         } catch (err) {
             console.error("Error fetching customers:", err);
-            // SweetAlert এরর মেসেজ
             SweetAlert.error('Load Failed', 'Failed to fetch customer data.');
         } finally {
             setIsFetching(false);
@@ -62,7 +61,6 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
     };
 
     const viewLedger = () => {
-        // ভ্যালিডেশন চেক
         if (!filter.id || !filter.startDate || !filter.endDate) {
             SweetAlert.error('Incomplete Selection', 'Please select a customer and choose both start and end dates.');
             return;

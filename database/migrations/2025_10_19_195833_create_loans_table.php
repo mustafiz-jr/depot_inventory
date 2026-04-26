@@ -23,12 +23,11 @@ return new class extends Migration
             $table->decimal('total_amount_payable', 15, 2);
             $table->decimal('total_paid_amount', 15, 2)->default(0);
             $table->decimal('current_balance_due', 15, 2);
-            $table->integer('loan_duration_value');
-            $table->enum('loan_duration_unit', ['days', 'months', 'years']);
+            $table->integer('loan_duration_value')->nullable();
+            $table->enum('loan_duration_unit', ['days', 'months', 'years'])->nullable();
             $table->enum('repayment_schedule', ['daily', 'weekly', 'monthly', 'one_time']);
-            $table->decimal('installment_value', 15, 2);
+            $table->decimal('installment_value', 15, 2)->nullable();
             $table->date('disbursement_date');
-
             $table->date('repayment_start_date')->nullable();
             $table->date('maturity_date')->nullable();
             $table->text('internal_note')->nullable();

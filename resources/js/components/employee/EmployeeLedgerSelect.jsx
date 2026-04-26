@@ -66,7 +66,6 @@ const EmployeeLedgerSelect = ({ selectedDepot }) => {
     };
 
     const viewLedger = () => {
-        // ভ্যালিডেশন চেক
         if (!filter.id || !filter.startDate || !filter.endDate) {
             SweetAlert.error('Missing Information', 'Please select an employee and choose both start and end dates.');
             return;

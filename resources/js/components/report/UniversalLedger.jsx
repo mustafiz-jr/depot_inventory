@@ -1,10 +1,10 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Trash, Printer, FileText, ArrowLeft } from 'lucide-react';
-import Swal from 'sweetalert2';
+import { Trash, Printer, FileText, ArrowLeft, Edit3 } from 'lucide-react';
 import { BeatLoader } from 'react-spinners';
 import Table from '../table/Table';
+import SweetAlert from '../form/SweetAlert';
 
 const formatCurrency = (value) => {
     const v = Number(value) || 0;
@@ -16,8 +16,7 @@ const UniversalLedger = () => {
     const navigate = useNavigate();
     const queryParams = new URLSearchParams(location.search);
 
-    // URL parameters
-    const type = queryParams.get('type'); // customer, supplier, employee, loan
+    const type = queryParams.get('type');
     const entityId = queryParams.get('id');
     const startDate = queryParams.get('start_date');
     const endDate = queryParams.get('end_date');
@@ -31,7 +30,6 @@ const UniversalLedger = () => {
     const [entityInfo, setEntityInfo] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // ১. টাইপ অনুযায়ী কনফিগারেশন সেটআপ (API Routes matching api.php)
     const config = useMemo(() => {
         const setups = {
             customer: {
@@ -39,37 +37,44 @@ const UniversalLedger = () => {
                 idKey: 'customer_id',
                 title: 'Customer Ledger',
                 nameKey: 'organization_name',
-                debitLabel: 'Debit (Sale)',
-                creditLabel: 'Credit (Coll.)',
-                deleteApi: '/api/customer-ledger-delete'
+                subNameKey: 'owner_name',
+                debitLabel: 'Debit (Sale/Due)',
+                creditLabel: 'Credit (Collection)',
+                deleteApi: '/api/customer-ledger-delete',
+                editPath: '/dashboard/customer-payment/edit'
             },
             supplier: {
                 api: '/api/supplier-ledger',
                 idKey: 'supplier_id',
                 title: 'Supplier Ledger',
                 nameKey: 'company_name',
+                subNameKey: 'agent_name',
                 debitLabel: 'Debit (Payment)',
                 creditLabel: 'Credit (Purchase)',
-                deleteApi: '/api/supplier-ledger-delete'
+                deleteApi: '/api/supplier-ledger-delete',
+                editPath: '/dashboard/supplier-payment/edit'
             },
             employee: {
                 api: '/api/employee-ledger',
                 idKey: 'employee_id',
                 title: 'Employee Ledger',
                 nameKey: 'name',
-                debitLabel: 'Debit (Payment)',
-                creditLabel: 'Credit (Salary)',
-                deleteApi: '/api/employee-ledger-delete'
+                subNameKey: 'designation',
+                debitLabel: 'Debit (Salary Pay)',
+                creditLabel: 'Credit (Salary Generated)',
+                deleteApi: '/api/employee-ledger-delete',
+                editPath: '/dashboard/employee-salary/edit'
             },
             loan: {
-                // Loan এর জন্য URL ফরম্যাট আলাদা: /api/loan-ledger/{id}
                 api: `/api/loan-ledger/${entityId}`,
                 idKey: 'loan_id',
                 title: 'Loan Ledger',
                 nameKey: 'lender_name',
-                debitLabel: 'Debit (Payment)',
-                creditLabel: 'Credit (Loan)',
-                deleteApi: '/api/loan-payment-delete'
+                subNameKey: 'loan_reference_no',
+                debitLabel: 'Debit (Repayment)',
+                creditLabel: 'Credit (Loan Principal)',
+                deleteApi: '/api/loan-payment-delete',
+                editPath: '/dashboard/loan-payment/edit'
             }
         };
         return setups[type] || setups.customer;
@@ -78,33 +83,24 @@ const UniversalLedger = () => {
     const fetchLedgerData = async () => {
         setLoading(true);
         try {
-            // Loan এর ক্ষেত্রে আলাদা params দরকার নেই কারণ ID ইউআরএল এ আছে
             const params = {
                 start_date: startDate,
                 end_date: endDate,
                 depot_id: depotId
             };
-
-            // যদি লোন না হয়, তবেই params এ আইডি যোগ হবে
-            if (type !== 'loan') {
-                params[config.idKey] = entityId;
-            }
+            if (type !== 'loan') params[config.idKey] = entityId;
 
             const response = await axios.get(config.api, { params });
 
             if (response.data) {
                 setLedgerEntries(response.data.ledger_data || []);
-                setOpeningBalance(response.data.opening_balance || 0);
-
-                // Metadata extraction
+                setOpeningBalance(Number(response.data.opening_balance) || 0);
                 const meta = response.data.meta || {};
                 setEntityInfo(meta.customer || meta.supplier || meta.employee || meta.loan || null);
             }
         } catch (err) {
             console.error("Fetch error", err);
-            if (err.response?.status === 403) {
-                Swal.fire('Access Denied', 'You do not have permission to view this ledger.', 'error');
-            }
+            SweetAlert.error("Failed!", "Could not fetch ledger data.");
         } finally {
             setLoading(false);
         }
@@ -112,141 +108,186 @@ const UniversalLedger = () => {
 
     useEffect(() => {
         if (entityId && type) fetchLedgerData();
-    }, [entityId, type, startDate, endDate]);
+    }, [entityId, type, startDate, endDate, depotId]);
 
+    // Delete Logic Using your SweetAlert.confirm
     const handleDelete = async (row) => {
-        Swal.fire({
-            title: 'Are you sure?',
-            text: "This will delete the transaction and update the balance!",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d33',
-            confirmButtonText: 'Yes, delete it!',
-        }).then(async (result) => {
-            if (result.isConfirmed) {
-                try {
-                    await axios.delete(`${config.deleteApi}/${row.id}`);
-                    Swal.fire('Deleted!', 'Transaction removed.', 'success');
-                    fetchLedgerData();
-                } catch (err) {
-                    Swal.fire('Error!', 'Failed to delete transaction.', 'error');
-                }
+        const confirmed = await SweetAlert.confirm(
+            'Are you sure?',
+            "This action will affect the total balance and cannot be undone!",
+            'Yes, Delete it'
+        );
+
+        if (confirmed.isConfirmed) {
+            try {
+                const targetId = row.payment_id || row.id;
+                await axios.delete(`${config.deleteApi}/${targetId}`);
+
+                SweetAlert.success('Deleted!', 'Transaction has been removed successfully.');
+                fetchLedgerData();
+            } catch (err) {
+                SweetAlert.error('Error!', 'Failed to delete transaction. Please try again.');
             }
-        });
+        }
+    };
+
+    const handleEdit = async (row) => {
+        const confirmed = await SweetAlert.confirm(
+            'Edit Transaction?',
+            'You will be redirected to the edit page.',
+            'Go to Edit'
+        );
+
+        if (confirmed.isConfirmed) {
+            const targetId = row.payment_id || row.id;
+            navigate(`${config.editPath}/${targetId}`);
+        }
     };
 
     const rows = useMemo(() => {
-        let running = Number(openingBalance) || 0;
-        return ledgerEntries.map((row) => {
+        let running = Number(openingBalance);
+        return ledgerEntries.map((row, index) => {
             const debit = Number(row.debit) || 0;
             const credit = Number(row.credit) || 0;
-            // Balance Logic: Balance = Opening + Debit - Credit
             running = running + debit - credit;
-            return { ...row, debit, credit, balance: running };
+            return {
+                ...row,
+                sl: index + 1,
+                debit,
+                credit,
+                balance: running
+            };
         });
     }, [ledgerEntries, openingBalance]);
 
     const totalDebit = rows.reduce((sum, r) => sum + r.debit, 0);
     const totalCredit = rows.reduce((sum, r) => sum + r.credit, 0);
+    const finalBalance = rows.length > 0 ? rows[rows.length - 1].balance : openingBalance;
 
     const columns = [
+        { header: "SL", render: (row) => <span className="text-xs">{row.sl}</span> },
         {
             header: "Date",
-            render: (row) => new Date(row.date || row.created_at).toLocaleDateString('en-GB')
-        },
-        {
-            header: "Ref/Type",
-            render: (row) => <span className="font-semibold text-xs ">{row.reference_no || row.type || '—'}</span>
+            render: (row) => <span className="text-xs">{new Date(row.date || row.created_at).toLocaleDateString('en-GB')}</span>
         },
         {
             header: "Particulars",
             render: (row) => (
-                <div>
-                    <div className="font-medium text-body">{row.description || row.note || 'Transaction Entry'}</div>
-                    {row.payment_method && (
-                        <div className="text-xs  text-muted italic">({row.payment_method})</div>
-                    )}
+                <div className="max-w-[300px]">
+                    <div className="font-bold text-xs uppercase text-primary-dark">
+                        {row.reference_no || row.type || 'Transaction'}
+                    </div>
+                    <div className="text-[11px] text-gray-600 leading-tight">
+                        {row.description || row.note || '---'}
+                    </div>
                 </div>
             )
         },
         {
             header: config.debitLabel,
             align: "text-right",
-            render: (row) => <span className="text-red-600 font-bold">{formatCurrency(row.debit)}</span>
+            render: (row) => <span className="text-danger font-bold">{formatCurrency(row.debit)}</span>
         },
         {
             header: config.creditLabel,
             align: "text-right",
-            render: (row) => <span className="text-green-600 font-bold">{formatCurrency(row.credit)}</span>
+            render: (row) => <span className="text-success font-bold">{formatCurrency(row.credit)}</span>
         },
         {
             header: "Balance",
             align: "text-right",
-            render: (row) => <span className="font-black text-primary-dark">{formatCurrency(row.balance)}</span>
+            render: (row) => (
+                <span className={`font-black ${row.balance >= 0 ? 'text-primary-dark' : 'text-danger'}`}>
+                    {formatCurrency(row.balance)}
+                </span>
+            )
+        },
+        {
+            header: "Actions",
+            align: "text-center",
+            className: "print:hidden",
+            render: (row) => (
+                <div className="flex justify-center gap-2">
+                    <button onClick={() => handleEdit(row)} className="p-1 text-blue-600 hover:bg-blue-50 rounded transition-colors">
+                        <Edit3 size={14} />
+                    </button>
+                    {userRole === 'super-admin' && (
+                        <button onClick={() => handleDelete(row)} className="p-1 text-danger hover:bg-red-50 rounded transition-colors">
+                            <Trash size={14} />
+                        </button>
+                    )}
+                </div>
+            )
         }
     ];
 
-    if (loading) return <div className="flex justify-center p-20"><BeatLoader color="#567C8D" /></div>;
+    if (loading) return <div className="flex justify-center p-20"><BeatLoader color="var(--primary)" /></div>;
 
     return (
-        <div className="ui-card">
-            <button className='text-sm font-bold mb-4 flex items-center gap-1 hover:opacity-80 print:hidden' onClick={() => navigate(-1)}>
-                <ArrowLeft size={18} /> Back
-            </button>
+        <div className="ui-card animate-in fade-in duration-500">
+            {/* Header, Print Area, and Table logic stays the same as your code */}
+            <div className="flex justify-between items-center mb-6 print:hidden">
+                <button className='text-sm font-bold flex items-center gap-1 hover:text-primary transition-colors' onClick={() => navigate(-1)}>
+                    <ArrowLeft size={18} /> Back
+                </button>
+                <button onClick={() => window.print()} className="btn btn-primary flex items-center gap-2">
+                    <Printer size={16} /> Print Statement
+                </button>
+            </div>
 
-            <div id="ledger">
-                <div className="text-center border-b pb-4">
-                    <h1 className="text-xl font-bold text-primary-dark">{depotName}</h1>
-                    <p className="text-gray-500 font-medium">{config.title} Statement</p>
+            <div id="ledger-print-area">
+                <div className="text-center border-b-2 border-primary-dark pb-4 mb-6">
+                    <h1 className="text-2xl font-black text-primary-dark uppercase tracking-tight">{depotName}</h1>
+                    <p className="text-sm font-bold text-secondary uppercase tracking-widest">{config.title} Statement</p>
                 </div>
 
-                <div className="flex justify-between items-start py-6">
-                    <div>
-                        <h2 className="text-lg font-bold flex items-center gap-2">
+                <div className="flex justify-between items-end mb-6">
+                    <div className="space-y-1">
+                        <div className="flex items-center gap-2">
                             <FileText size={20} className="text-primary" />
-                            {entityInfo?.[config.nameKey] || 'N/A'}
-                        </h2>
-                        <div className="text-sm flex gap-3 mt-1 text-gray-600">
-                            <span>{entityInfo?.phone || entityInfo?.lender_phone || ''}</span>
-                            <span>|</span>
-                            <span>{entityInfo?.address || 'Address N/A'}</span>
+                            <h2 className="text-lg font-black text-primary-dark uppercase">
+                                {entityInfo?.[config.nameKey] || 'General Ledger'}
+                            </h2>
+                        </div>
+                        <div className="text-xs font-medium text-gray-600 ml-7">
+                            <p className="font-bold text-primary-dark">{entityInfo?.[config.subNameKey]}</p>
+                            <p>{entityInfo?.phone || entityInfo?.email || 'N/A'}</p>
+                            <p className="max-w-xs italic">{entityInfo?.address}</p>
                         </div>
                     </div>
                     <div className="text-right">
-                        <button onClick={() => window.print()} className="btn btn-primary btn-sm mb-2 print:hidden">
-                            <Printer size={14} className="mr-1" /> Print
-                        </button>
-                        <p className="text-xs  font-bold text-primary">Period: {startDate || 'Start'} to {endDate || 'End'}</p>
+                        <div className="bg-primary-dark text-white px-3 py-1 rounded text-[10px] font-bold inline-block mb-1 uppercase">
+                            Period: {startDate || 'All'} to {endDate || 'Today'}
+                        </div>
+                        <p className="text-[10px] text-gray-500 italic">Generated: {new Date().toLocaleString()}</p>
                     </div>
                 </div>
 
-                <div className="flex justify-between font-bold bg-gray-100 p-3 rounded mb-2 text-sm border">
-                    <span>Opening Balance</span>
-                    <span>{formatCurrency(openingBalance)}</span>
+                <div className="flex justify-between font-bold bg-accent-soft p-3 rounded-t border-x border-t border-border text-sm">
+                    <span className="text-primary-dark uppercase tracking-wider">Opening Balance</span>
+                    <span className="font-black text-primary-dark">{formatCurrency(openingBalance)}</span>
                 </div>
 
-                <Table
-                    columns={columns}
-                    data={rows}
-                    onDelete={userRole === 'super-admin' ? handleDelete : null}
-                    totalItems={rows.length}
-                    itemsPerPage={rows.length}
-                />
+                <div className="border-x border-border">
+                    <Table
+                        columns={columns}
+                        data={rows}
+                        showPagination={false}
+                    />
+                </div>
 
-                <div className="p-4 grid grid-cols-3 gap-4 border-t mt-4 bg-gray-50 rounded-b">
-                    <div className="flex flex-col">
-                        <span className="text-xs  text-muted font-bold">Total {config.debitLabel}</span>
-                        <span className="text-lg font-bold text-red-600">{formatCurrency(totalDebit)}</span>
+                <div className="grid grid-cols-3 border-2 border-primary-dark bg-white mt-0 divide-x-2 divide-primary-dark">
+                    <div className="p-3">
+                        <span className="text-[10px] uppercase font-black text-secondary block mb-1">Total {config.debitLabel}</span>
+                        <span className="text-lg font-black text-danger">{formatCurrency(totalDebit)}</span>
                     </div>
-                    <div className="flex flex-col">
-                        <span className="text-xs  text-muted font-bold">Total {config.creditLabel}</span>
-                        <span className="text-lg font-bold text-green-600">{formatCurrency(totalCredit)}</span>
+                    <div className="p-3">
+                        <span className="text-[10px] uppercase font-black text-secondary block mb-1">Total {config.creditLabel}</span>
+                        <span className="text-lg font-black text-success">{formatCurrency(totalCredit)}</span>
                     </div>
-                    <div className="flex flex-col items-end">
-                        <span className="text-xs  text-muted font-bold">Final Balance</span>
-                        <span className="text-xl font-black text-primary-dark">
-                            {formatCurrency(rows.length > 0 ? rows[rows.length - 1].balance : openingBalance)}
-                        </span>
+                    <div className="p-3 text-right bg-primary-dark">
+                        <span className="text-[10px] uppercase font-black text-accent block mb-1">Final Balance</span>
+                        <span className="text-xl font-black text-white">{formatCurrency(finalBalance)}</span>
                     </div>
                 </div>
             </div>

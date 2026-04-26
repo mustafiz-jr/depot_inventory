@@ -9,6 +9,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      */
+
     public function up(): void
     {
         Schema::create('loan_ledgers', function (Blueprint $table) {
@@ -20,7 +21,7 @@ return new class extends Migration
             $table->date('date');
             $table->decimal('debit', 15, 2)->default(0);
             $table->decimal('credit', 15, 2)->default(0);
-            $table->decimal('balance', 15, 2);
+            $table->decimal('balance', 15, 2)->default(0);
             $table->timestamps();
         });
     }

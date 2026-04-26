@@ -72,7 +72,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/employee-salary-update/{id}', [EmployeeController::class, 'updateSalary']);
     Route::delete('/employee-ledger-delete/{id}', [EmployeeController::class, 'destroyLedger']);
     Route::get('/employee-salary-details/{id}', [EmployeeController::class, 'showSalaryDetails']);
-    Route::get('/employee-salary-invoice/{id}', [EmployeeController::class, 'salaryInvoice']);
     Route::get('/employee-current-balance/{id}', [EmployeeController::class, 'getCurrentBalance']);
 
     // Supplier Routes

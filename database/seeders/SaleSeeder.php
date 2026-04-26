@@ -56,7 +56,7 @@ class SaleSeeder extends Seeder
                 Product::where('id', 1)->decrement('stock_in_pcs', 11);
 
                 $lastLedger = CustomerLedger::where('customer_id', 1)->latest('id')->first();
-                $previousBalance = $lastLedger ? $lastLedger->balance : 0;
+
 
                 CustomerLedger::create([
                     'depot_id'    => $i,
@@ -66,7 +66,7 @@ class SaleSeeder extends Seeder
                     'date'        => $saleDate,
                     'debit'       => 5225.00,
                     'credit'      => 3000.00,
-                    'balance'     => $previousBalance + 2225.00,
+
                 ]);
             });
         }

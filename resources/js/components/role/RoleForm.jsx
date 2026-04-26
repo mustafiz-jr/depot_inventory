@@ -74,44 +74,34 @@ const RoleForm = () => {
     };
 
     return (
-        <div className="" style={{ background: "var(--bg-main)" }}>
+        <div className="p-4 w-full m-auto md:w-[80%]">
             <div className="space-y-2">
 
                 {/* Header */}
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center mb-4">
                     <button
                         type="button"
                         onClick={() => navigate('/role-permissions')}
-                        className="text-small flex items-center gap-1"
-                        style={{ color: "var(--primary)" }}
+                        className="back-btn"
                     >
                         <ArrowLeft size={16} />
                         Back to roles
                     </button>
 
-                    <h2 className="text-heading text-right">
+                    <h2 className="page-title">
                         {id ? 'Modify Security Role' : 'Define New Access Role'}
                     </h2>
                 </div>
 
                 {/* Card */}
                 <div className="">
-                    <div className="ui-card-header text-subtitle">
-                        Role Metadata & Authority
-                    </div>
-
                     <form onSubmit={handleSubmit} className="space-y-2">
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
 
                             {/* Role Name */}
                             <Input
-                                label={
-                                    <span className="text-label">
-                                        <ShieldCheck size={14} className="inline mr-1" />
-                                        Role Name *
-                                    </span>
-                                }
+                                label="Role Name"
                                 name="name"
                                 value={formData.name}
                                 onChange={handleChange}
@@ -120,7 +110,7 @@ const RoleForm = () => {
                             />
 
                             {/* Status */}
-                            <div className="form-group">
+                            <div className="form-group mt-1">
                                 <label className="text-label flex items-center gap-1">
                                     <ToggleLeft size={14} />
                                     System Status
@@ -146,7 +136,7 @@ const RoleForm = () => {
                             </label>
                             <textarea
                                 name="description"
-                                rows="4"
+                                rows="3"
                                 value={formData.description}
                                 onChange={handleChange}
                                 className="form-control resize-none"

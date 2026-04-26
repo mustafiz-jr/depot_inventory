@@ -46,7 +46,7 @@ const UserList = () => {
     const columns = [
         {
             header: "SL",
-            width: '45px',
+            width: '3%',
             align: 'text-center',
             render: (_, index) => <span className="font-bold text-muted text-[10px]">{(currentPage - 1) * itemsPerPage + index + 1}</span>
         },
@@ -180,7 +180,7 @@ const UserList = () => {
                             >
                                 <option value="all">ALL DEPOTS</option>
                                 {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.to()}</option>
+                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.toUpperCase()}</option>
                                 ))}
                             </select>
                         </div>

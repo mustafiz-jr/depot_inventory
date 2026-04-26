@@ -158,8 +158,7 @@ const CustomerCollection = () => {
         try {
             const response = await axios.post(endpoint, formData);
 
-            if (response.data.status === 'success') {
-
+            if (response.status === 201 || response.data.status === 'success') {
                 SweetAlert.success('Successful!', response.data.message);
                 navigate(-1);
             }

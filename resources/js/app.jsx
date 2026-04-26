@@ -36,7 +36,6 @@ import EmployeeForm from "./components/employee/EmployeeForm";
 import SupplierForm from "./components/supplier/SupplierForm";
 import LedgerSelect from "./components/report/LedgerSelect";
 import EmployeePayment from "./components/employee/EmployeePayment";
-import SalaryInvoice from "./components/SalaryInvoice";
 import UniversalLedger from "./components/report/UniversalLedger";
 import ProductReportSelection from "./components/product/ProductReportSelection";
 import Purchase from "./components/purchase/Purchase";
@@ -318,7 +317,6 @@ const App = () => {
                                 <Route path="/edit-customer-collection/:id" element={<CustomerCollection />} />
                                 <Route path="/edit-supplier-payment/:id" element={<SupplierPayment />} />
                                 <Route path="/employee-salary-edit/:id" element={<EmployeePayment />} />
-                                <Route path="/employee-salary-invoice/:id" element={<SalaryInvoice />} />
                                 <Route path="/loan-payment-edit/:id" element={<LoanPayment />} />
                                 <Route path="/purchase-create" element={<PurchaseCreate />} />
                                 <Route path="/purchase-return" element={<PurchaseReturn />} />

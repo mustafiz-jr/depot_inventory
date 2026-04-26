@@ -143,35 +143,31 @@ class EmployeeController extends Controller
 
     public function getCurrentBalance($id)
     {
-        $balance = \App\Models\EmployeeLedger::where('employee_id', $id)
-            ->latest('id')
-            ->value('balance') ?? 0;
+        $totals = \App\Models\EmployeeLedger::where('employee_id', $id)
+            ->selectRaw('SUM(credit) - SUM(debit) as balance')
+            ->first();
 
-        return response()->json(['balance' => $balance]);
+        return response()->json(['balance' => $totals->balance ?? 0]);
     }
 
     public function paySalary(Request $request)
     {
         $request->validate([
-            'employee_id' => 'required',
-            'depot_id' => 'required',
-            'net_salary' => 'required|numeric',
-            'month' => 'required',
+            'employee_id' => 'required|exists:employees,id',
+            'depot_id'    => 'required|exists:depots,id',
+            'net_salary'  => 'required|numeric',
+            'month'       => 'required',
         ]);
 
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
-
-            $depotId = str_pad($request->depot_id, 2, '0', STR_PAD_LEFT);
-            $empId = str_pad($request->employee_id, 2, '0', STR_PAD_LEFT);
-
+        return DB::transaction(function () use ($request) {
+            $depotPart = str_pad($request->depot_id, 2, '0', STR_PAD_LEFT);
+            $empPart   = str_pad($request->employee_id, 2, '0', STR_PAD_LEFT);
             $lastSalary = \App\Models\EmployeeSalary::latest('id')->first();
             $nextSerial = $lastSalary ? ($lastSalary->id + 1) : 1;
-            $serialNumber = str_pad($nextSerial, 8, '0', STR_PAD_LEFT);
+            $serialPart = str_pad($nextSerial, 8, '0', STR_PAD_LEFT);
+            $referenceNo = $depotPart . $empPart . $serialPart;
 
-            $referenceNo = $depotId . $empId . $serialNumber;
-            // ------------------------------------------
-
-            $salary = \App\Models\EmployeeSalary::create([
+            $salary = EmployeeSalary::create([
                 'employee_id'  => $request->employee_id,
                 'depot_id'     => $request->depot_id,
                 'reference_no' => $referenceNo,
@@ -181,31 +177,38 @@ class EmployeeController extends Controller
                 'deduction'    => $request->deduction ?? 0,
                 'net_salary'   => $request->net_salary,
                 'payment_type' => $request->payment_type,
-                'status'       => $request->status,
-                'payment_date' => $request->payment_date,
+                'status'       => 'paid',
+                'payment_date' => $request->payment_date ?? now(),
                 'note'         => $request->note,
             ]);
 
-            $lastBalance = \App\Models\EmployeeLedger::where('employee_id', $request->employee_id)
-                ->latest('id')->value('balance') ?? 0;
 
-            \App\Models\EmployeeLedger::create([
+            if ($request->bonus > 0) {
+                EmployeeLedger::create([
+                    'employee_id' => $request->employee_id,
+                    'depot_id'    => $request->depot_id,
+                    'salary_id'   => $salary->id,
+                    'description' => "Bonus added for " . $request->month,
+                    'debit'       => 0,
+                    'credit'      => $request->bonus,
+                    'date'        => $request->payment_date ?? now(),
+                ]);
+            }
+
+
+            EmployeeLedger::create([
                 'employee_id' => $request->employee_id,
                 'depot_id'    => $request->depot_id,
                 'salary_id'   => $salary->id,
-                'description' => "Salary paid for " . $request->month,
+                'description' => "Salary payment for " . $request->month,
                 'debit'       => $request->net_salary,
                 'credit'      => 0,
-                'balance'     => $lastBalance - $request->net_salary,
                 'date'        => $request->payment_date ?? now(),
             ]);
 
-
-            $salary->update(['status' => 'paid']);
-
             return response()->json([
                 'status' => 'success',
-                'message' => 'Salary and Ledger created successfully',
+                'message' => 'Salary payment processed successfully',
                 'reference_no' => $referenceNo
             ]);
         });
@@ -215,8 +218,7 @@ class EmployeeController extends Controller
     {
         $salary = \App\Models\EmployeeSalary::findOrFail($id);
 
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($salary, $request) {
-
+        return DB::transaction(function () use ($salary, $request) {
             $salary->update([
                 'month'        => $request->month,
                 'base_salary'  => $request->base_salary,
@@ -231,19 +233,25 @@ class EmployeeController extends Controller
 
             \App\Models\EmployeeLedger::where('salary_id', $salary->id)->delete();
 
-            $lastBalance = \App\Models\EmployeeLedger::where('employee_id', $salary->employee_id)
-                ->where('id', '<', $salary->id)
-                ->latest('id')
-                ->value('balance') ?? 0;
+            if ($request->bonus > 0) {
+                \App\Models\EmployeeLedger::create([
+                    'employee_id' => $salary->employee_id,
+                    'depot_id'    => $salary->depot_id,
+                    'salary_id'   => $salary->id,
+                    'description' => "Bonus updated for " . $request->month,
+                    'debit'       => 0,
+                    'credit'      => $request->bonus,
+                    'date'        => $request->payment_date ?? now(),
+                ]);
+            }
 
             \App\Models\EmployeeLedger::create([
                 'employee_id' => $salary->employee_id,
                 'depot_id'    => $salary->depot_id,
                 'salary_id'   => $salary->id,
-                'description' => "Salary updated for " . $request->month,
+                'description' => "Salary payment updated for " . $request->month,
                 'debit'       => $request->net_salary,
                 'credit'      => 0,
-                'balance'     => $lastBalance - $request->net_salary,
                 'date'        => $request->payment_date ?? now(),
             ]);
 
@@ -251,10 +259,11 @@ class EmployeeController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => 'Previous ledger removed, new entry created, and balances updated successfully.'
+                'message' => 'Salary and Ledger records synchronized successfully.'
             ]);
         });
     }
+
     private function recalculateLedgerBalance($employee_id)
     {
         $ledgers = \App\Models\EmployeeLedger::where('employee_id', $employee_id)
@@ -323,30 +332,5 @@ class EmployeeController extends Controller
                 'message' => 'Transaction deleted and balance updated.'
             ]);
         });
-    }
-
-    private function recalculateEmployeeLedgerBalance($employeeId)
-    {
-        $entries = EmployeeLedger::where('employee_id', $employeeId)
-            ->orderBy('date', 'asc')
-            ->orderBy('id', 'asc')
-            ->get();
-
-        $runningBalance = 0;
-        foreach ($entries as $entry) {
-            $runningBalance = $runningBalance + $entry->credit - $entry->debit;
-            $entry->update(['balance' => $runningBalance]);
-        }
-    }
-
-    public function salaryInvoice($id)
-    {
-        $salary = EmployeeSalary::findOrFail($id);
-        $employee = $salary->employee;
-
-        return response()->json([
-            'salary' => $salary,
-            'employee' => $employee,
-        ]);
     }
 }

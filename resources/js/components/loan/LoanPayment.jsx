@@ -132,7 +132,7 @@ const LoanPayment = () => {
 
 
                 setTimeout(() => {
-                    navigate('/ledger-report');
+                    navigate(-1);
                 }, 2000);
             }
         } catch (error) {
@@ -176,7 +176,7 @@ const LoanPayment = () => {
             </div>
 
             {/* Balance + Method */}
-            <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
+            <div className="flex flex-col lg:flex-row justify-between gap-2 mb-1">
 
                 <div className="form-group min-w-[250px]">
                     <label className="text-label flex items-center gap-2 mb-1">
@@ -319,7 +319,7 @@ const LoanPayment = () => {
                         </label>
 
                         <textarea
-                            rows="2"
+                            rows="3"
                             name="note"
                             className="form-control"
                             value={formData.note}

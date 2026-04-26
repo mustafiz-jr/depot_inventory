@@ -111,72 +111,70 @@ class CustomerController extends Controller
     // ledger related funcitons 
 
 
-
-
     public function collection(Request $request)
     {
-        $validated = $request->validate([
-            'customer_id'    => 'required|exists:customers,id',
-            'amount'         => 'required|numeric|min:0',
-            'payment_date'   => 'required|date',
-            'payment_method' => 'required|in:cash,bank,check,other',
-            'note'           => 'nullable|string',
+        $validator = Validator::make($request->all(), [
+            'customer_id'      => 'required|exists:customers,id',
+            'transaction_type' => 'required|in:payment,adjustment',
+            'payment_date'     => 'required|date',
+            'amount'           => 'required|numeric|min:1',
+            'payment_method'   => 'required',
+            'note'             => 'nullable|string',
         ]);
 
-        try {
-            return DB::transaction(function () use ($validated) {
-                $user = auth()->user();
-                $depotId = $user->depot_id;
-                $customerId = $validated['customer_id'];
-
-                $count = CustomerPayment::where('depot_id', $depotId)
-                    ->where('customer_id', $customerId)
-                    ->count();
-
-                $nextSerial = str_pad($count + 1, 8, '0', STR_PAD_LEFT);
-                $paddedDepot = str_pad($depotId, 2, '0', STR_PAD_LEFT);
-                $paddedCustomer = str_pad($customerId, 2, '0', STR_PAD_LEFT);
-
-                $autoReferenceNo = $paddedDepot . $paddedCustomer . $nextSerial;
-
-                $payment = CustomerPayment::create([
-                    'depot_id'         => $depotId,
-                    'customer_id'      => $customerId,
-                    'transaction_type' => 'payment',
-                    'payment_date'     => $validated['payment_date'],
-                    'payment_method'   => $validated['payment_method'],
-                    'reference_no'     => $autoReferenceNo,
-                    'amount'           => $validated['amount'],
-                    'note'             => $validated['note'],
-                    'approved_by'      => $user->id,
-                    'approved_at'      => now(),
-                ]);
-
-                $previousBalance = CustomerLedger::where('customer_id', $customerId)
-                    ->orderBy('id', 'desc')
-                    ->value('balance') ?? 0;
-
-                CustomerLedger::create([
-                    'depot_id'    => $depotId,
-                    'customer_id' => $customerId,
-                    'type'        => 'collection',
-                    'payment_id'  => $payment->id,
-                    'debit'       => 0.00,
-                    'credit'      => $validated['amount'],
-                    'balance'     => (float)$previousBalance - (float)$validated['amount'],
-                ]);
-
-                return response()->json([
-                    'status' => 'success',
-                    'message' => 'Collection processed! Ref: ' . $autoReferenceNo
-                ]);
-            });
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Error: ' . $e->getMessage()
-            ], 500);
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
         }
+
+        return DB::transaction(function () use ($request) {
+            $user = auth()->user();
+            $depotId = $user->depot_id;
+            $customerId = $request->customer_id;
+
+
+            $count = CustomerPayment::where('depot_id', $depotId)
+                ->where('customer_id', $customerId)
+                ->count();
+
+
+            $paddedDepot    = str_pad($depotId, 2, '0', STR_PAD_LEFT);
+            $paddedCustomer = str_pad($customerId, 2, '0', STR_PAD_LEFT);
+            $serial         = str_pad($count + 1, 8, '0', STR_PAD_LEFT);
+
+            $referenceNo = $paddedDepot . $paddedCustomer . $serial;
+
+
+            $payment = CustomerPayment::create([
+                'depot_id'         => $depotId,
+                'customer_id'      => $customerId,
+                'transaction_type' => $request->transaction_type,
+                'payment_date'     => $request->payment_date,
+                'payment_method'   => $request->payment_method,
+                'reference_no'     => $referenceNo,
+                'amount'           => $request->amount,
+                'note'             => $request->note,
+                'approved_by'      => $user->id,
+                'approved_at'      => now(),
+            ]);
+
+
+            CustomerLedger::create([
+                'depot_id'     => $depotId,
+                'customer_id'  => $customerId,
+                'payment_id'   => $payment->id,
+                'type'         => ucfirst($request->transaction_type),
+                'date'         => $request->payment_date,
+                'reference_no' => $referenceNo,
+                'debit'        => $request->transaction_type === 'adjustment' ? $request->amount : 0,
+                'credit'       => $request->transaction_type === 'payment' ? $request->amount : 0,
+            ]);
+
+            return response()->json([
+                'status'       => 'success',
+                'message'      => 'Transaction posted successfully!',
+                'reference_no' => $referenceNo
+            ], 201);
+        });
     }
 
     public function getCollectionDetails($id)
@@ -188,7 +186,7 @@ class CustomerController extends Controller
     public function updateCollection(Request $request, $id)
     {
         $validated = $request->validate([
-            'amount'         => 'required|numeric|min:0',
+            'amount'         => 'required|numeric|min:1',
             'payment_date'   => 'required|date',
             'payment_method' => 'required|in:cash,bank,check,other',
             'note'           => 'nullable|string',
@@ -197,7 +195,7 @@ class CustomerController extends Controller
         try {
             return DB::transaction(function () use ($validated, $id) {
                 $payment = CustomerPayment::findOrFail($id);
-                $customerId = $payment->customer_id;
+
 
                 $payment->update([
                     'payment_date'   => $validated['payment_date'],
@@ -206,24 +204,30 @@ class CustomerController extends Controller
                     'note'           => $validated['note'],
                 ]);
 
+
                 CustomerLedger::where('payment_id', $id)->update([
+                    'date'   => $validated['payment_date'],
                     'credit' => $validated['amount'],
                     'debit'  => 0.00,
                 ]);
 
-                $this->recalculateLedgerBalance($customerId);
-
-                return response()->json(['status' => 'success', 'message' => 'Collection updated successfully!']);
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Collection updated successfully!'
+                ]);
             });
         } catch (\Exception $e) {
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Update failed: ' . $e->getMessage()
+            ], 500);
         }
     }
 
     public function updateAdjustment(Request $request, $id)
     {
         $validated = $request->validate([
-            'amount'       => 'required|numeric|min:0',
+            'amount'       => 'required|numeric|min:1',
             'payment_date' => 'required|date',
             'note'         => 'nullable|string',
         ]);
@@ -233,34 +237,30 @@ class CustomerController extends Controller
                 $payment = CustomerPayment::findOrFail($id);
                 $customerId = $payment->customer_id;
 
+
                 $payment->update([
                     'payment_date' => $validated['payment_date'],
                     'amount'       => $validated['amount'],
                     'note'         => $validated['note'] ?? 'Adjustment Entry Updated',
                 ]);
 
+
                 CustomerLedger::where('payment_id', $id)->update([
+                    'date'   => $validated['payment_date'],
                     'debit'  => $validated['amount'],
                     'credit' => 0.00,
                 ]);
 
-                $this->recalculateLedgerBalance($customerId);
-
-                return response()->json(['status' => 'success', 'message' => 'Adjustment updated successfully!']);
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Adjustment updated successfully!'
+                ]);
             });
         } catch (\Exception $e) {
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
-        }
-    }
-
-    private function recalculateLedgerBalance($customerId)
-    {
-        $ledgers = CustomerLedger::where('customer_id', $customerId)->orderBy('id', 'asc')->get();
-        $runningBalance = 0;
-        foreach ($ledgers as $entry) {
-            $runningBalance = $runningBalance + (float)$entry->debit - (float)$entry->credit;
-            $entry->balance = $runningBalance;
-            $entry->save();
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Update failed: ' . $e->getMessage()
+            ], 500);
         }
     }
 
@@ -268,7 +268,7 @@ class CustomerController extends Controller
     {
         $validated = $request->validate([
             'customer_id'  => 'required|exists:customers,id',
-            'amount'       => 'required|numeric|min:0',
+            'amount'       => 'required|numeric|min:1',
             'payment_date' => 'required|date',
             'note'         => 'nullable|string',
         ]);
@@ -279,14 +279,18 @@ class CustomerController extends Controller
                 $depotId = $user->depot_id;
                 $customerId = $validated['customer_id'];
 
+
                 $count = CustomerPayment::where('depot_id', $depotId)
                     ->where('customer_id', $customerId)
                     ->count();
 
-                $nextSerial = str_pad($count + 1, 8, '0', STR_PAD_LEFT);
-                $paddedDepot = str_pad($depotId, 2, '0', STR_PAD_LEFT);
+
+                $paddedDepot    = str_pad($depotId, 2, '0', STR_PAD_LEFT);
                 $paddedCustomer = str_pad($customerId, 2, '0', STR_PAD_LEFT);
-                $autoReferenceNo = $paddedDepot . $paddedCustomer . $nextSerial;
+                $serial         = str_pad($count + 1, 8, '0', STR_PAD_LEFT);
+
+                $autoReferenceNo = $paddedDepot . $paddedCustomer . $serial;
+
 
                 $adjustment = CustomerPayment::create([
                     'depot_id'         => $depotId,
@@ -301,28 +305,23 @@ class CustomerController extends Controller
                     'approved_at'      => now(),
                 ]);
 
-                $previousBalance = CustomerLedger::where('customer_id', $customerId)
-                    ->orderBy('id', 'desc')
-                    ->value('balance') ?? 0;
-
-                $newBalance = (float)$previousBalance + (float)$validated['amount'];
 
                 CustomerLedger::create([
-                    'depot_id'    => $depotId,
-                    'customer_id' => $customerId,
-                    'type'        => 'others',
-                    'payment_id'  => $adjustment->id,
-                    'debit'       => $validated['amount'],
-                    'credit'      => 0.00,
-                    'balance'     => $newBalance,
+                    'depot_id'     => $depotId,
+                    'customer_id'  => $customerId,
+                    'payment_id'   => $adjustment->id,
+                    'type'         => 'Adjustment',
+                    'reference_no' => $autoReferenceNo,
+                    'date'         => $validated['payment_date'],
+                    'debit'        => $validated['amount'],
+                    'credit'       => 0.00,
                 ]);
 
                 return response()->json([
-                    'status'          => 'success',
-                    'message'         => 'Customer due increased successfully',
-                    'reference_no'    => $autoReferenceNo,
-                    'current_balance' => $newBalance
-                ]);
+                    'status'       => 'success',
+                    'message'      => 'Customer due increased successfully',
+                    'reference_no' => $autoReferenceNo,
+                ], 201);
             });
         } catch (\Exception $e) {
             \Log::error('Adjustment Error: ' . $e->getMessage());
@@ -332,7 +331,6 @@ class CustomerController extends Controller
             ], 500);
         }
     }
-
 
     public function ledger(Request $request)
     {

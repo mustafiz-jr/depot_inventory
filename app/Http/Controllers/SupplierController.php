@@ -104,108 +104,100 @@ class SupplierController extends Controller
     {
         $validated = $request->validate([
             'supplier_id'    => 'required|exists:suppliers,id',
-            'amount'         => 'required|numeric|min:0',
+            'amount'         => 'required|numeric|min:1',
             'payment_date'   => 'required|date',
-            'payment_method' => 'required|in:cash,bank,check,discount,other',
+            'payment_method' => 'required',
             'note'           => 'nullable|string',
         ]);
 
-        try {
-            return DB::transaction(function () use ($validated) {
-                $user = auth()->user();
-                $depotId = $user->depot_id;
-                $supplierId = $validated['supplier_id'];
+        return DB::transaction(function () use ($validated, $request) {
+            $user = auth()->user();
+            $depotId = $user->depot_id;
+            $supplierId = $validated['supplier_id'];
 
 
-                $count = SupplierPayment::where('supplier_id', $supplierId)->count();
-                $refNo = str_pad($depotId, 2, '0', STR_PAD_LEFT) . str_pad($supplierId, 2, '0', STR_PAD_LEFT) . str_pad($count + 1, 8, '0', STR_PAD_LEFT);
+            $count = SupplierPayment::where('depot_id', $depotId)
+                ->where('supplier_id', $supplierId)
+                ->count();
 
-                $payment = SupplierPayment::create([
-                    'depot_id'         => $depotId,
-                    'supplier_id'      => $supplierId,
-                    'transaction_type' => 'payment',
-                    'payment_date'     => $validated['payment_date'],
-                    'payment_method'   => $validated['payment_method'],
-                    'amount'           => $validated['amount'],
-                    'note'             => $validated['note'],
-                    'approved_by'      => $user->id,
-                    'approved_at'      => now(),
-                ]);
+            $referenceNo = str_pad($depotId, 2, '0', STR_PAD_LEFT) .
+                str_pad($supplierId, 2, '0', STR_PAD_LEFT) .
+                str_pad($count + 1, 8, '0', STR_PAD_LEFT);
 
-                $prevBalance = SupplierLedger::where('supplier_id', $supplierId)
-                    ->orderBy('id', 'desc')
-                    ->value('balance') ?? 0;
+            $payment = SupplierPayment::create([
+                'depot_id'         => $depotId,
+                'supplier_id'      => $supplierId,
+                'transaction_type' => 'payment',
+                'payment_date'     => $validated['payment_date'],
+                'payment_method'   => $validated['payment_method'],
+                'amount'           => $validated['amount'],
+                'note'             => $validated['note'],
+                'approved_by'      => $user->id,
+                'approved_at'      => now(),
+            ]);
 
+            SupplierLedger::create([
+                'depot_id'     => $depotId,
+                'supplier_id'  => $supplierId,
+                'payment_id'   => $payment->id,
+                'type'         => 'payment',
+                'reference_no' => $referenceNo,
+                'debit'        => $validated['amount'],
+                'credit'       => 0.00,
+                'created_at'   => now(),
+            ]);
 
-                SupplierLedger::create([
-                    'depot_id'    => $depotId,
-                    'supplier_id' => $supplierId,
-                    'type'        => 'payment',
-                    'reference_no'     => $refNo,
-                    'payment_id'  => $payment->id,
-                    'debit'       => $validated['amount'],
-                    'credit'      => 0.00,
-                    'balance'     => (float)$prevBalance + (float)$validated['amount'],
-                ]);
-
-                return response()->json(['status' => 'success', 'message' => 'Payment processed successfully', 'ref' => $refNo]);
-            });
-        } catch (\Exception $e) {
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
-        }
+            return response()->json(['status' => 'success', 'message' => 'Payment posted successfully!', 'reference_no' => $referenceNo]);
+        });
     }
 
     public function adjustment(Request $request)
     {
         $validated = $request->validate([
             'supplier_id'  => 'required|exists:suppliers,id',
-            'amount'       => 'required|numeric|min:0',
+            'amount'       => 'required|numeric|min:1',
             'payment_date' => 'required|date',
             'note'         => 'nullable|string',
         ]);
 
-        try {
-            return DB::transaction(function () use ($validated) {
-                $user = auth()->user();
-                $depotId = $user->depot_id;
-                $supplierId = $validated['supplier_id'];
+        return DB::transaction(function () use ($validated) {
+            $user = auth()->user();
+            $depotId = $user->depot_id;
+            $supplierId = $validated['supplier_id'];
 
-                $count = SupplierPayment::where('supplier_id', $supplierId)->count();
-                $refNo = str_pad($depotId, 2, '0', STR_PAD_LEFT) . str_pad($supplierId, 2, '0', STR_PAD_LEFT) . str_pad($count + 1, 8, '0', STR_PAD_LEFT);
+            $count = SupplierPayment::where('depot_id', $depotId)
+                ->where('supplier_id', $supplierId)
+                ->count();
 
-                $payment = SupplierPayment::create([
-                    'depot_id'         => $depotId,
-                    'supplier_id'      => $supplierId,
-                    'transaction_type' => 'adjustment',
-                    'payment_date'     => $validated['payment_date'],
-                    'payment_method'   => 'other',
-                    'amount'           => $validated['amount'],
-                    'note'             => $validated['note'] ?? 'Adjustment',
-                    'approved_by'      => $user->id,
-                    'approved_at'      => now(),
-                ]);
+            $referenceNo = str_pad($depotId, 2, '0', STR_PAD_LEFT) .
+                str_pad($supplierId, 2, '0', STR_PAD_LEFT) .
+                str_pad($count + 1, 8, '0', STR_PAD_LEFT);
 
-                $prevBalance = SupplierLedger::where('supplier_id', $supplierId)
-                    ->orderBy('id', 'desc')
-                    ->value('balance') ?? 0;
+            $adjustment = SupplierPayment::create([
+                'depot_id'         => $depotId,
+                'supplier_id'      => $supplierId,
+                'transaction_type' => 'adjustment',
+                'payment_date'     => $validated['payment_date'],
+                'payment_method'   => 'other',
+                'amount'           => $validated['amount'],
+                'note'             => $validated['note'] ?? 'Ledger Adjustment',
+                'approved_by'      => $user->id,
+                'approved_at'      => now(),
+            ]);
 
+            SupplierLedger::create([
+                'depot_id'     => $depotId,
+                'supplier_id'  => $supplierId,
+                'payment_id'   => $adjustment->id,
+                'type'         => 'adjustment',
+                'reference_no' => $referenceNo,
+                'debit'        => 0.00,
+                'credit'       => $validated['amount'],
+                'created_at'   => now(),
+            ]);
 
-                SupplierLedger::create([
-                    'depot_id'    => $depotId,
-                    'supplier_id' => $supplierId,
-                    'type'        => 'adjustment',
-                    'reference_no'     => $refNo,
-                    'payment_id'  => $payment->id,
-                    'debit'       => 0.00,
-                    'credit'      => $validated['amount'],
-                    'balance'     => (float)$prevBalance - (float)$validated['amount'],
-                ]);
-
-                return response()->json(['status' => 'success', 'message' => 'Adjustment added successfully']);
-            });
-        } catch (\Exception $e) {
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
-        }
+            return response()->json(['status' => 'success', 'message' => 'Adjustment posted successfully!', 'reference_no' => $referenceNo]);
+        });
     }
 
 

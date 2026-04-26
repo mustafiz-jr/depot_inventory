@@ -100,41 +100,31 @@ const DepotForm = () => {
     };
 
     return (
-        <div className="bg-[#F4F7F9] p-2 md:p-4">
-            <div className=" mx-auto space-y-2">
+        <div className="p-4 w-full m-auto md:w-[80%]">
+            <div className="space-y-2">
                 {/* Header Section */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex justify-between items-center mb-4">
                     <button
                         type="button"
                         onClick={() => navigate('/depot-management')}
-                        className="text-xs  font-bold flex items-center gap-1 hover:opacity-80 transition-all"
-                        style={{ color: 'var(--primary)' }}
+                        className='back-btn'
                     >
                         <ArrowLeft size={16} /> BACK TO LIST
                     </button>
-                    <h2 className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
+                    <h2 className='page-title'>
                         {id ? 'Modify Depot' : 'Register New Depot'}
                     </h2>
                 </div>
 
-                <div className=" overflow-hidden" style={{ borderColor: 'var(--border)' }}>
-                    {/* Sub-header */}
-                    <div className="px-4 py-2 border-b flex items-center gap-2" style={{ backgroundColor: 'var(--bg-main)', borderColor: 'var(--border)' }}>
-                        <ShieldCheck size={16} style={{ color: 'var(--primary)' }} />
-                        <p className="text-xs font-bold tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                            Depot & Administrative Account Details
-                        </p>
-                    </div>
+                <div className=''>
 
-                    <form onSubmit={handleSubmit} className="p-4 md:p-6 space-y-2">
+
+                    <form onSubmit={handleSubmit} className="space-y-2">
                         {/* Section 1: Entity Information */}
                         <div className="space-y-2">
-                            <h3 className="text-xs  font-bold border-l-4 pl-2 tracking-wide" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
-                                Entity Information
-                            </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                 <Input
-                                    label={<span className="text-label"><Building2 size={14} className="inline mr-1" /> Depot Name *</span>}
+                                    label='Depot Name'
                                     name="name"
                                     value={formData.name}
                                     onChange={handleChange}
@@ -142,7 +132,7 @@ const DepotForm = () => {
                                     className="form-control"
                                 />
                                 <Input
-                                    label={<span className="text-label"><ShieldCheck size={14} className="inline mr-1" /> System Username *</span>}
+                                    label=" System Username "
                                     name="username"
                                     value={formData.username}
                                     onChange={handleChange}
@@ -150,7 +140,7 @@ const DepotForm = () => {
                                     className="form-control"
                                 />
                                 <Input
-                                    label={<span className="text-label"><User size={14} className="inline mr-1" /> Owner Name *</span>}
+                                    label='Owner Name'
                                     name="owner_name"
                                     value={formData.owner_name}
                                     onChange={handleChange}
@@ -158,7 +148,7 @@ const DepotForm = () => {
                                     className="form-control"
                                 />
                                 <Input
-                                    label={<span className="text-label"><Phone size={14} className="inline mr-1" /> Contact Phone *</span>}
+                                    label='Contact Number'
                                     name="phone"
                                     value={formData.phone}
                                     onChange={handleChange}
@@ -168,11 +158,11 @@ const DepotForm = () => {
                             </div>
                             <div className="form-group">
                                 <label className="text-label flex items-center gap-1 mb-1">
-                                    <MapPin size={14} /> Physical Address
+                                    <MapPin size={14} /> Company Location
                                 </label>
                                 <textarea
                                     name="address"
-                                    rows="2"
+                                    rows="3"
                                     value={formData.address}
                                     onChange={handleChange}
                                     className="form-control resize-none"
@@ -182,13 +172,13 @@ const DepotForm = () => {
                         </div>
 
                         {/* Section 2: Credentials */}
-                        <div className="p-4 rounded-md border" style={{ backgroundColor: 'var(--bg-main)', borderColor: 'var(--border)' }}>
+                        <div className="p-4">
                             <h3 className="text-xs  font-bold border-l-4 pl-2 tracking-wide mb-4" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
                                 Account Credentials
                             </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                 <Input
-                                    label={<span className="text-label"><Mail size={14} className="inline mr-1" /> Login Email *</span>}
+                                    label='Login Email/Username'
                                     name="email"
                                     type="email"
                                     value={formData.email}
@@ -197,7 +187,7 @@ const DepotForm = () => {
                                     className="form-control"
                                 />
                                 <Input
-                                    label={<span className="text-label"><Lock size={14} className="inline mr-1" /> {id ? 'Reset Password' : 'Password *'}</span>}
+                                    label='Password'
                                     name="password"
                                     type="password"
                                     value={formData.password}

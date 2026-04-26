@@ -77,8 +77,12 @@ const SupplierPayment = () => {
         try {
             const response = await axios.get('/api/supplier-ledger', { params: { supplier_id: supplierId } });
             const ledgerData = response.data.data;
+
+
             const totalDebit = ledgerData.reduce((sum, item) => sum + parseFloat(item.debit || 0), 0);
             const totalCredit = ledgerData.reduce((sum, item) => sum + parseFloat(item.credit || 0), 0);
+
+
             setPresentBalance(totalCredit - totalDebit);
         } catch (error) {
             setPresentBalance(0);
@@ -238,10 +242,7 @@ const SupplierPayment = () => {
                                 <h2
                                     className="text-metric m-0"
                                     style={{
-                                        color:
-                                            presentBalance > 0
-                                                ? 'var(--danger)'
-                                                : 'var(--success)'
+                                        color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)'
                                     }}
                                 >
                                     {Math.abs(presentBalance).toLocaleString()}
@@ -251,19 +252,11 @@ const SupplierPayment = () => {
                                 <span
                                     className="text-xs font-bold px-2 py-[2px] rounded-full"
                                     style={{
-                                        background:
-                                            presentBalance > 0
-                                                ? '#FEE2E2'
-                                                : '#DCFCE7',
-                                        color:
-                                            presentBalance > 0
-                                                ? 'var(--danger)'
-                                                : 'var(--success)'
+                                        background: presentBalance > 0 ? '#FEE2E2' : '#DCFCE7',
+                                        color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)'
                                     }}
                                 >
-                                    {presentBalance > 0
-                                        ? 'DUE PAYABLE'
-                                        : 'ADVANCE PAID'}
+                                    {presentBalance > 0 ? 'TOTAL PAYABLE' : 'ADVANCE PAID'}
                                 </span>
                             </div>
                         ) : (

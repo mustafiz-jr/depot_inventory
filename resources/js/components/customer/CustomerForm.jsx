@@ -121,40 +121,35 @@ const CustomerForm = () => {
     };
 
     return (
-        <div className="bg-[var(--bg-main)] min-h-full p-4 animate-in fade-in duration-500">
-            <div className="mx-auto space-y-4">
+        <div className="p-4 w-full m-auto md:w-[80%]">
+            <div className="space-y-2">
 
                 {/* Header Section */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex justify-between items-center mb-4">
                     <button
                         type="button"
                         onClick={() => navigate('/customer-list')}
-                        className="logout-btn flex items-center"
+                        className="back-btn"
                     >
                         <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
                         Back to Registry
                     </button>
-                    <h2 className="text-title text-right tracking-tight">
+                    <h2 className="page-title">
                         {id ? 'Modify Customer Record' : 'New Customer Registration'}
                     </h2>
                 </div>
 
                 {/* Main Form Card */}
-                <div className="space-y-6">
-                    <div className="flex items-center gap-2 mb-2 pb-4 border-b border-[var(--border)]">
-                        <div className="w-1 h-6 bg-[var(--primary)] rounded-full"></div>
-                        <h3 className="text-subtitle tracking-wider">Primary Entity Details</h3>
-                    </div>
+                <div className="space-y-2">
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
-                        {/* Grid Container: 1 Col on Mobile, 2 Col on MD+ */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
+                    <form onSubmit={handleSubmit} className="space-y-2">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
 
                             {/* Depot Selection - full width in the grid */}
                             {userRole === 'super-admin' && (
-                                <div className="col-span-1 md:col-span-2 ui-card-soft p-4 rounded-lg border-dashed border-2">
+                                <div className="col-span-1 md:col-span-2 border rounded p-3">
                                     <label className="text-label mb-2 flex items-center gap-2">
-                                        <Building2 size={16} className="text-[var(--primary)]" /> ASSIGNED DEPOT *
+                                        <Building2 size={16} className="text-[var(--primary)]" /> Select Depot *
                                     </label>
                                     <select
                                         name="depot_id"
@@ -165,7 +160,7 @@ const CustomerForm = () => {
                                     >
                                         <option value="">-- SELECT TARGET DEPOT --</option>
                                         {depots.map(depot => (
-                                            <option key={depot.id} value={depot.id}>{depot.name.to()}</option>
+                                            <option key={depot.id} value={depot.id}>{depot.name.toUpperCase()}</option>
                                         ))}
                                     </select>
                                 </div>
@@ -173,7 +168,7 @@ const CustomerForm = () => {
 
                             {/* Organization Name */}
                             <Input
-                                label="ORGANIZATION NAME"
+                                label="Organization Name"
                                 name="organization_name"
                                 value={formData.organization_name}
                                 onChange={handleChange}
@@ -184,7 +179,7 @@ const CustomerForm = () => {
 
                             {/* Owner Name */}
                             <Input
-                                label="OWNER / REPRESENTATIVE"
+                                label="Owner / Representive"
                                 name="owner_name"
                                 value={formData.owner_name}
                                 onChange={handleChange}
@@ -196,7 +191,7 @@ const CustomerForm = () => {
                             {/* Email */}
                             <Input
                                 type="email"
-                                label="OFFICIAL EMAIL"
+                                label="Official Email"
                                 name="email"
                                 value={formData.email}
                                 onChange={handleChange}
@@ -206,7 +201,7 @@ const CustomerForm = () => {
 
                             {/* Phone */}
                             <Input
-                                label="CONTACT NUMBER"
+                                label="Contact Number"
                                 name="phone"
                                 value={formData.phone}
                                 onChange={handleChange}
@@ -215,9 +210,9 @@ const CustomerForm = () => {
                             />
 
                             {/* Address Field - Full width in the grid */}
-                            <div className="col-span-1 md:col-span-2 space-y-2">
-                                <label className="text-label flex items-center gap-2 ">
-                                    <MapPin size={16} className="text-[var(--primary)]" /> Registered Office Address
+                            <div className="form-group">
+                                <label className="text-label flex items-center gap-1">
+                                    <MapPin size={16} className="" /> Registered Office Address
                                 </label>
                                 <textarea
                                     name="address"
