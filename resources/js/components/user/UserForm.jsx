@@ -227,12 +227,10 @@ const UserForm = () => {
                                 </div>
                             )}
 
-
-
                         </div>
 
                         {/* Actions */}
-                        <div className="flex gap-3 pt-4">
+                        <div className="flex gap-3">
                             <button
                                 type="button"
                                 onClick={() => navigate(-1)}

@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Building2, Calculator, Calendar, FileText } from 'lucide-react';
 import SweetAlert from '../form/SweetAlert';
 import Input from '../form/Input';
+import Select from 'react-select';
 
 const LoanForm = () => {
     const { id } = useParams();
@@ -57,10 +58,29 @@ const LoanForm = () => {
         }
     }, [formData.principal_amount, formData.annual_interest_rate, formData.loan_duration_value, formData.loan_duration_unit]);
 
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: 'white',
+            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
+            borderRadius: '6px',
+            padding: '2px',
+            fontSize: '0.8rem',
+            boxShadow: 'none',
+            '&:hover': { borderColor: 'var(--primary)' }
+        }),
+        placeholder: (base) => ({ ...base, color: 'var(--text-secondary)', opacity: 0.6 })
+    };
+
     const fetchDepots = async () => {
         try {
             const res = await axios.get('/api/depot-list');
-            setDepots(res.data.data || res.data || []);
+
+            const options = (res.data.data || res.data || []).map(d => ({
+                value: String(d.id),
+                label: d.name
+            }));
+            setDepots(options);
         } catch (err) {
             console.error("Depot fetching failed:", err);
         }
@@ -111,56 +131,73 @@ const LoanForm = () => {
     };
 
     return (
-        <div className="p-4">
-            <div className="">
-                <button onClick={() => navigate('/loan-list')} className="back-btn">
-                    <ArrowLeft size={18} /> Back to Loans
-                </button>
+        <div className="p-4 w-full m-auto md:w-[80%]">
+            <div className="space-y-2">
+                <div className="flex justify-between items-center mb-4">
+                    <button
+                        type="button"
+                        onClick={() => navigate('/loan-list')}
+                        className="back-btn"
+                    >
+                        <ArrowLeft size={18} /> Back to Loans
 
-                <h1 className="text-2xl font-bold text-slate-800">{id ? 'Edit Loan Liability' : 'New Loan Authentication'}</h1>
+                    </button>
+                    <h2 className="page-title">
+                        {id ? 'Edit Loan Liability' : 'Register New Loan'}
+                    </h2>
+                </div>
 
-                <form onSubmit={handleSubmit} className="space-y-2">
-                    {/* Entity Section */}
-                    <section>
-                        <div className="flex items-center gap-2 mb-4 text-primary border-b pb-2">
-                            <Building2 size={20} />
-                            <h2 className="font-bold uppercase tracking-wider text-sm">Entity Details</h2>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Input label="Lender Name" name="lender_name" value={formData.lender_name} onChange={handleChange} required />
-                            <Input label="Lender Email" name="lender_email" type="email" value={formData.lender_email} onChange={handleChange} />
+                <div className="space-y-2">
+                    <form onSubmit={handleSubmit} className="space-y-2">
+                        {/* Entity Section */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                             {isSuperAdmin && (
-                                <div className="md:col-span-2">
-                                    <label className="text-xs font-bold mb-2 block">Select Depot</label>
-                                    <select name="depot_id" className="form-control" value={formData.depot_id} onChange={handleChange} required>
-                                        <option value="">Choose Depot</option>
-                                        {depots.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                                    </select>
+                                <div className="md:col-span-2 form-group">
+                                    <label className="text-label mb-1.5 block">Select Depot</label>
+                                    <Select
+                                        options={depots}
+                                        value={depots.find(d => d.value === String(formData.depot_id))}
+                                        onChange={(opt) => setFormData(prev => ({ ...prev, depot_id: opt.value }))}
+                                        styles={customSelectStyles}
+                                        placeholder="Choose Depot"
+                                        required
+                                    />
                                 </div>
                             )}
-                        </div>
-                    </section>
 
-                    {/* Financial Section */}
-                    <section>
-                        <div className="flex items-center gap-2 mb-4 text-primary border-b pb-2">
-                            <Calculator size={20} />
-                            <h2 className="font-bold uppercase tracking-wider text-sm">Financial Terms</h2>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Input label="Principal Amount" name="principal_amount" type="number" value={formData.principal_amount} onChange={handleChange} required />
-                            <Input label="Annual Interest (%)" name="annual_interest_rate" type="number" step="0.01" value={formData.annual_interest_rate} onChange={handleChange} required />
+                            <Input label="Lender Name" name="lender_name" value={formData.lender_name} onChange={handleChange} required />
+                            <Input label="Lender Email" name="lender_email" type="email" value={formData.lender_email} onChange={handleChange} />
 
-                            <div>
-                                <label className="text-xs font-bold mb-2 block">Interest Method</label>
+                            <Input
+                                label="Principal Amount"
+                                name="principal_amount"
+                                type="text"
+                                inputMode="decimal"
+                                value={formData.principal_amount}
+                                onChange={handleChange}
+                                required
+                            />
+
+                            <Input
+                                label="Annual Interest (%)"
+                                name="annual_interest_rate"
+                                type="text"
+                                inputMode="decimal"
+                                value={formData.annual_interest_rate}
+                                onChange={handleChange}
+                                required
+                            />
+
+                            <div className='form-group'>
+                                <label className="form-label">Interest Method</label>
                                 <select name="interest_type" className="form-control" value={formData.interest_type} onChange={handleChange}>
                                     <option value="flat">Flat Rate</option>
                                     <option value="reducing">Reducing Balance</option>
                                 </select>
                             </div>
 
-                            <div>
-                                <label className="text-xs font-bold mb-2 block">Repayment Schedule</label>
+                            <div className='form-group'>
+                                <label className="form-label">Repayment Schedule</label>
                                 <select name="repayment_schedule" className="form-control" value={formData.repayment_schedule} onChange={handleChange}>
                                     <option value="monthly">Monthly</option>
                                     <option value="weekly">Weekly</option>
@@ -168,58 +205,52 @@ const LoanForm = () => {
                                     <option value="one_time">One Time</option>
                                 </select>
                             </div>
-                        </div>
 
-                        {/* Summary Box */}
-                        <div className="mt-4 p-4 bg-slate-50 rounded-lg border border-dashed border-slate-300">
-                            <p className="text-sm font-medium text-slate-600">
-                                Estimated Total Payable: <span className="text-lg font-bold text-primary">৳ {calculatedTotal.toLocaleString()}</span>
-                            </p>
-                        </div>
-                    </section>
+                            <Input
+                                label="Duration"
+                                name="loan_duration_value"
+                                type="text"
+                                inputMode="numeric"
+                                value={formData.loan_duration_value}
+                                onChange={handleChange}
+                            />
 
-                    {/* Timeline Section */}
-                    <section>
-                        <div className="flex items-center gap-2 mb-4 text-primary border-b pb-2">
-                            <Calendar size={20} />
-                            <h2 className="font-bold uppercase tracking-wider text-sm">Timeline</h2>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="flex gap-2">
-                                <div className="flex-1">
-                                    <Input label="Duration" name="loan_duration_value" type="number" value={formData.loan_duration_value} onChange={handleChange} />
-                                </div>
-                                <div className="w-32">
-                                    <label className="text-xs font-bold mb-2 block">Unit</label>
-                                    <select name="loan_duration_unit" className="form-control" value={formData.loan_duration_unit} onChange={handleChange}>
-                                        <option value="months">Months</option>
-                                        <option value="years">Years</option>
-                                        <option value="days">Days</option>
-                                    </select>
-                                </div>
+                            <div className="form-group">
+                                <label className="form-label">Duration Unit</label>
+                                <select name="loan_duration_unit" className="form-control" value={formData.loan_duration_unit} onChange={handleChange}>
+                                    <option value="months">Months</option>
+                                    <option value="years">Years</option>
+                                    <option value="days">Days</option>
+                                </select>
                             </div>
+
                             <Input label="Disbursement Date" name="disbursement_date" type="date" value={formData.disbursement_date} onChange={handleChange} required />
-                        </div>
-                    </section>
 
-                    {/* Notes */}
-                    <section>
-                        <div className="flex items-center gap-2 mb-4 text-primary border-b pb-2">
-                            <FileText size={20} />
-                            <h2 className="font-bold uppercase tracking-wider text-sm">Internal Notes</h2>
-                        </div>
-                        <textarea name="internal_note" rows="3" className="form-control" value={formData.internal_note} onChange={handleChange} placeholder="Private notes..."></textarea>
-                    </section>
+                            <Input
+                                label="Estimated Total Payable"
+                                name=""
+                                type="text"
+                                value={calculatedTotal.toLocaleString()}
+                                readOnly
+                            />
 
-                    <div className="flex gap-4 pt-6 border-t">
-                        <button type="button" onClick={() => navigate('/loan-list')} className="btn btn-delete border border-red-500 text-red-500 px-8">Discard</button>
-                        <button type="submit" disabled={submitting} className="btn btn-primary flex-1 py-4 font-bold uppercase tracking-widest">
-                            {submitting ? 'Processing...' : id ? 'Update Loan' : 'Authenticate Loan'}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+                            {/* Notes */}
+                            <div className='md:col-span-2 form-group'>
+                                <label className="form-label">Internal Notes for Loan</label>
+                                <textarea name="internal_note" rows="3" className="form-control" value={formData.internal_note} onChange={handleChange} placeholder="Private notes..."></textarea>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-3">
+                            <button type="button" onClick={() => navigate('/loan-list')} className="btn btn-delete border border-red-500 text-red-500 px-8">Discard</button>
+                            <button type="submit" disabled={submitting} className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3">
+                                {submitting ? 'Processing...' : id ? 'Update Loan' : 'Register Loan'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div >
+        </div >
     );
 };
 

@@ -131,7 +131,7 @@ const CustomerForm = () => {
                         onClick={() => navigate('/customer-list')}
                         className="back-btn"
                     >
-                        <ArrowLeft size={20} className="group-hover:-translate-x-1 transition-transform" />
+                        <ArrowLeft size={20} />
                         Back to Registry
                     </button>
                     <h2 className="page-title">
@@ -149,14 +149,14 @@ const CustomerForm = () => {
                             {userRole === 'super-admin' && (
                                 <div className="col-span-1 md:col-span-2 border rounded p-3">
                                     <label className="text-label mb-2 flex items-center gap-2">
-                                        <Building2 size={16} className="text-[var(--primary)]" /> Select Depot *
+                                        <Building2 size={16} /> Select Depot *
                                     </label>
                                     <select
                                         name="depot_id"
                                         required
                                         value={formData.depot_id}
                                         onChange={handleChange}
-                                        className="form-control font-semibold text-[var(--primary-dark)]"
+                                        className="form-control font-semibold "
                                     >
                                         <option value="">-- SELECT TARGET DEPOT --</option>
                                         {depots.map(depot => (
@@ -210,7 +210,7 @@ const CustomerForm = () => {
                             />
 
                             {/* Address Field - Full width in the grid */}
-                            <div className="form-group">
+                            <div className="form-group col-span-1 md:col-span-2">
                                 <label className="text-label flex items-center gap-1">
                                     <MapPin size={16} className="" /> Registered Office Address
                                 </label>
@@ -219,14 +219,14 @@ const CustomerForm = () => {
                                     rows="3"
                                     value={formData.address}
                                     onChange={handleChange}
-                                    className="form-control resize-none min-h-[100px]"
+                                    className="form-control"
                                     placeholder="Street, Area, City and Postal Code..."
                                 ></textarea>
                             </div>
                         </div>
 
                         {/* Action Buttons */}
-                        <div className="flex flex-col sm:flex-row gap-4 pt-6 border-t border-[var(--border)]">
+                        <div className="flex gap-3">
                             <button
                                 type="button"
                                 onClick={() => navigate('/customer-list')}

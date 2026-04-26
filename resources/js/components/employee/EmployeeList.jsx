@@ -174,7 +174,9 @@ const EmployeeList = () => {
                             >
                                 <option value="all">ALL DEPOTS</option>
                                 {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id.toString()}>{depot.name.to()}</option>
+                                    <option key={depot.id} value={depot.id.toString()}>
+                                        {depot.name}
+                                    </option>
                                 ))}
                             </select>
                         </div>

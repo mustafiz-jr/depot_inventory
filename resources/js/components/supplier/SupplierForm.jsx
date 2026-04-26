@@ -106,49 +106,48 @@ const SupplierForm = () => {
     };
 
     return (
-        <div className="bg-[var(--bg-main)] p-4 sm:p-6 animate-in fade-in duration-500">
-            <div className="mx-auto space-y-4">
+        <div className="p-4 w-full m-auto md:w-[80%]">
+            <div className="space-y-2">
 
                 {/* Header Section */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex justify-between items-center mb-4">
                     <button
                         type="button"
                         onClick={() => navigate('/supplier-list')}
-                        className="text-[var(--primary)] font-bold flex items-center gap-1 hover:opacity-80 transition-all text-sm tracking-wider"
+                        className="back-btn"
                     >
                         <ArrowLeft size={18} /> Back to suppliers
                     </button>
-                    <h2 className="text-title tracking-tight">
+                    <h2 className="page-title">
                         {id ? 'Update Supplier Profile' : 'Register New Supplier'}
                     </h2>
                 </div>
 
                 {/* Main Section */}
-                <div className="space-y-6">
-                    <div className="pb-4 mb-2 border-b border-[var(--border)]">
-                        <p className="text-table-head text-[var(--text-secondary)] tracking-widest text-xs ">Partner Identification</p>
-                    </div>
+                <div className="space-y-2">
 
-                    <form onSubmit={handleSubmit} className="space-y-6">
+                    <form onSubmit={handleSubmit} className="space-y-2">
                         {/* Responsive Grid: 1 column on mobile, 2 columns on md screen */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
 
                             {/* Depot Selection - Full width in the grid */}
                             {userRole === 'super-admin' && (
-                                <div className="col-span-1 md:col-span-2 ui-card-soft p-4 rounded-lg border-dashed border-2">
+                                <div className="col-span-1 md:col-span-2 border rounded p-3">
                                     <label className="text-label mb-2 flex items-center gap-2">
-                                        <Building2 size={16} className="text-[var(--primary)]" /> ASSIGNED DEPOT *
+                                        <Building2 size={16} /> ASSIGNED DEPOT *
                                     </label>
                                     <select
                                         name="depot_id"
                                         required
                                         value={formData.depot_id}
                                         onChange={handleChange}
-                                        className="form-control font-semibold text-[var(--primary-dark)]"
+                                        className="form-control font-semibold "
                                     >
                                         <option value="">-- SELECT TARGET DEPOT --</option>
                                         {depots.map(depot => (
-                                            <option key={depot.id} value={depot.id}>{depot.name.to()}</option>
+                                            <option key={depot.id} value={depot.id}>
+                                                {depot.name}
+                                            </option>
                                         ))}
                                     </select>
                                 </div>
@@ -198,23 +197,23 @@ const SupplierForm = () => {
                             />
 
                             {/* Address Field - Full width in the grid */}
-                            <div className="col-span-1 md:col-span-2 space-y-2">
+                            <div className="form-group col-span-1 md:col-span-2">
                                 <label className="text-label flex items-center gap-2 ">
-                                    <MapPin size={16} className="text-[var(--primary)]" /> Office Address
+                                    <MapPin size={16} /> Office Address
                                 </label>
                                 <textarea
                                     name="address"
                                     rows="3"
                                     value={formData.address}
                                     onChange={handleChange}
-                                    className="form-control resize-none min-h-[100px]"
+                                    className="form-control"
                                     placeholder="Plot number, street, city, and postal code"
                                 ></textarea>
                             </div>
                         </div>
 
                         {/* Form Actions */}
-                        <div className="flex flex-col sm:flex-row gap-4 pt-6 border-t border-[var(--border)]">
+                        <div className="flex gap-3">
                             <button
                                 type="button"
                                 onClick={() => navigate('/supplier-list')}
@@ -225,7 +224,7 @@ const SupplierForm = () => {
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3 shadow-lg hover:scale-[1.01] transition-transform disabled:opacity-50"
+                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3"
                             >
                                 <Save size={18} />
                                 {loading ? 'Processing...' : (id ? 'Update Supplier Record' : 'Save Supplier')}

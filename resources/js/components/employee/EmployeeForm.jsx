@@ -106,30 +106,26 @@ const EmployeeForm = ({ initialData }) => {
     };
 
     return (
-        <div className="bg-[var(--bg-main)] p-6">
-            <div className="mx-auto space-y-2">
+        <div className="p-4 w-full m-auto md:w-[80%]">
+            <div className="space-y-2">
 
-                {/* BREADCRUMB / BACK */}
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center mb-4">
                     <button
-                        onClick={() => navigate('/employee-list')}
-                        className="flex items-center gap-2 text-[var(--primary)] hover:text-[var(--primary-dark)] transition-colors font-semibold text-sm"
+                        type="button"
+                        onClick={() => navigate('/employee-portal')}
+                        className="back-btn"
                     >
-                        <ArrowLeft size={18} /> Back to Registry
+                        <ArrowLeft size={18} /> Back to Employees
                     </button>
+                    <h2 className="page-title">
+                        {id ? 'Update Employee Profile' : 'Register New Employee'}
+                    </h2>
                 </div>
 
-                {/* FORM CARD */}
-                <div className="">
-                    <div className="border-b border-[var(--border)] pb-4 mb-6">
-                        <h2 className="text-title">
-                            {id ? 'Modify Personnel Record' : 'Staff Onboarding Protocol'}
-                        </h2>
-                        <p className="text-small">Please ensure all mandatory fields (*) are accurately filled.</p>
-                    </div>
+                <div className='space-y-2'>
 
                     <form onSubmit={handleDirectSubmit} className="space-y-2">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
 
                             {/* Depot Selection (Super Admin Only) */}
                             {userRole === 'super-admin' && (
@@ -154,25 +150,11 @@ const EmployeeForm = ({ initialData }) => {
                                 <Input label="Full Name *" name="name" value={formData.name} onChange={handleChange} required className="form-control" />
                             </div>
 
-                            <div className="form-group">
-                                <Input label="Designation *" name="designation" value={formData.designation} onChange={handleChange} required />
-                            </div>
-
-                            <div className="form-group">
-                                <Input label="Contact Number" name="phone" value={formData.phone} onChange={handleChange} />
-                            </div>
-
-                            <div className="form-group">
-                                <Input label="Email Address" name="email" type="email" value={formData.email} onChange={handleChange} />
-                            </div>
-
-                            <div className="form-group">
-                                <Input label="Basic Salary (BDT) *" name="salary" type="number" value={formData.salary} onChange={handleChange} required />
-                            </div>
-
-                            <div className="form-group">
-                                <Input label="Joining Date *" name="joining_date" type="date" value={formData.joining_date} onChange={handleChange} required />
-                            </div>
+                            <Input label="Designation *" name="designation" value={formData.designation} onChange={handleChange} required />
+                            <Input label="Contact Number" name="phone" value={formData.phone} onChange={handleChange} />
+                            <Input label="Email Address" name="email" type="email" value={formData.email} onChange={handleChange} />
+                            <Input label="Basic Salary (BDT) *" name="salary" type="number" value={formData.salary} onChange={handleChange} required />
+                            <Input label="Joining Date *" name="joining_date" type="date" value={formData.joining_date} onChange={handleChange} required />
 
                             <div className="form-group">
                                 <label className="form-label">Status</label>
@@ -196,7 +178,7 @@ const EmployeeForm = ({ initialData }) => {
                         </div>
 
                         {/* ACTION BUTTONS */}
-                        <div className="flex flex-col sm:flex-row gap-4 pt-6 border-t border-[var(--border)]">
+                        <div className="flex gap-3">
                             <button
                                 type="button"
                                 onClick={() => navigate('/employee-list')}
@@ -208,13 +190,14 @@ const EmployeeForm = ({ initialData }) => {
                             <button
                                 type="submit"
                                 disabled={loading}
-                                className={`btn btn-primary flex-1 flex items-center justify-center gap-2 py-3 shadow-md ${loading ? 'opacity-50' : ''}`}
+                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3"
                             >
                                 <Save size={18} /> {loading ? 'PROCESSING...' : (id ? 'Update Employee Record' : 'Save Employee')}
                             </button>
                         </div>
                     </form>
                 </div>
+
             </div>
         </div>
     );

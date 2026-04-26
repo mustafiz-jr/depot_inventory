@@ -194,7 +194,7 @@
 }
 
 .ui-table tbody tr:hover {
-    background: var(--accent-soft);
+    background: #c8d9e66f;
 }
 
 .ui-table-striped tbody tr:nth-child(even) {

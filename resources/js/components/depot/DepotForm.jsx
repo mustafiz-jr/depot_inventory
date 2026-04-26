@@ -200,7 +200,7 @@ const DepotForm = () => {
                         </div>
 
                         {/* Form Actions */}
-                        <div className="flex flex-col md:flex-row gap-3 pt-2">
+                        <div className="flex gap-3">
                             <button
                                 type="button"
                                 onClick={() => navigate('/depot-management')}

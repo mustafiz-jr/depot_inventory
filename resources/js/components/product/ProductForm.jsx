@@ -150,124 +150,166 @@ const ProductForm = () => {
     };
 
     return (
-        <div className="p-4 flex justify-center">
-            <div className="w-full space-y-2">
+        <div className="p-4 w-full m-auto md:w-[80%]">
+            <div className="space-y-2">
 
-                {/* BACK BUTTON */}
-                <button
-                    onClick={() => navigate(-1)}
-                    className="flex items-center gap-2 text-[var(--primary)] font-semibold hover:opacity-80 transition-all"
-                >
-                    <ArrowLeft size={18} /> <span className="text-body">Back to Product List</span>
-                </button>
+                <div className="flex justify-between items-center mb-4">
+                    <button
+                        type="button"
+                        onClick={() => navigate('/product-list')}
+                        className="back-btn"
+                    >
+                        <ArrowLeft size={18} /> Back to Products
+                    </button>
+                    <h2 className="page-title">
+                        {id ? 'Update Product Details' : 'Register New Product'}
+                    </h2>
+                </div>
 
                 {/* FORM CARD */}
-                <form onSubmit={handleSubmit} className=" space-y-2">
-                    <div className="flex items-center gap-3 border-b  pb-4">
-                        <div className="p-2 bg-[var(--accent-soft)] rounded-lg text-[var(--primary)]">
-                            <Database size={24} />
-                        </div>
-                        <h3 className="text-heading">{id ? 'Edit Product Details' : 'Add New Product'}</h3>
-                    </div>
+                <div className="space-y-2">
+                    <form onSubmit={handleSubmit} className=" space-y-2">
 
-                    {/* DEPOT & SUPPLIER SECTION */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {isSuperAdmin && (
-                            <div className="form-group">
-                                <label className="text-label mb-1.5 block">Depot Assignment</label>
+                        {/* DEPOT & SUPPLIER SECTION */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {isSuperAdmin && (
+                                <div className="form-group">
+                                    <label className="text-label mb-1.5 block">Depot Assignment</label>
+                                    <Select
+                                        options={depots}
+                                        value={depots.find(d => d.value === formData.depot_id)}
+                                        onChange={(opt) => {
+                                            setFormData(prev => ({ ...prev, depot_id: opt.value, supplier_id: '' }));
+                                            fetchSuppliers(opt.value);
+                                        }}
+                                        styles={customSelectStyles}
+                                        placeholder="Select Depot"
+                                    />
+                                </div>
+                            )}
+
+                            <div className={`form-group ${!isSuperAdmin ? 'md:col-span-2' : ''}`}>
+                                <label className="text-label mb-1.5 block">Supplier / Vendor</label>
                                 <Select
-                                    options={depots}
-                                    value={depots.find(d => d.value === formData.depot_id)}
-                                    onChange={(opt) => {
-                                        setFormData(prev => ({ ...prev, depot_id: opt.value, supplier_id: '' }));
-                                        fetchSuppliers(opt.value);
-                                    }}
+                                    options={suppliers}
+                                    value={suppliers.find(s => s.value === formData.supplier_id)}
+                                    onChange={(opt) => setFormData(prev => ({ ...prev, supplier_id: opt.value }))}
                                     styles={customSelectStyles}
-                                    placeholder="Select Depot"
+                                    isDisabled={!formData.depot_id}
+                                    placeholder="Select Supplier"
                                 />
                             </div>
-                        )}
 
-                        <div className={`form-group ${!isSuperAdmin ? 'md:col-span-2' : ''}`}>
-                            <label className="text-label mb-1.5 block">Supplier / Vendor</label>
-                            <Select
-                                options={suppliers}
-                                value={suppliers.find(s => s.value === formData.supplier_id)}
-                                onChange={(opt) => setFormData(prev => ({ ...prev, supplier_id: opt.value }))}
-                                styles={customSelectStyles}
-                                isDisabled={!formData.depot_id}
-                                placeholder="Select Supplier"
+
+                            <Input
+                                label="Product Name"
+                                name="name"
+                                type="text"
+                                value={formData.name}
+                                onChange={handleChange}
+                                required
+                                className="form-control" />
+
+                            <Input
+                                label="Big Unit (e.g. Ctn)"
+                                name="big_unit_name"
+                                type="text"
+                                value={formData.big_unit_name}
+                                onChange={handleChange} />
+
+                            <Input
+                                label="Small Unit (e.g. Pcs)"
+                                name="small_unit_name"
+                                type="text"
+                                value={formData.small_unit_name}
+                                onChange={handleChange} />
+
+                            <Input
+                                label={`${formData.small_unit_name} / ${formData.big_unit_name}`}
+                                name="pcs_per_carton"
+                                type="text"
+                                inputMode="decimal"
+                                value={formData.pcs_per_carton}
+                                onChange={handleChange}
+                                required />
+
+                            <Input
+                                label={`Buy Price (${formData.big_unit_name})`}
+                                name="buy_price_big_unit"
+                                type="text"
+                                inputMode="decimal"
+                                value={formData.buy_price_big_unit}
+                                onChange={handleChange} />
+
+                            <Input
+                                label={`Buy Price (${formData.small_unit_name})`}
+                                name="buy_price_small_unit"
+                                type="text"
+                                inputMode="decimal"
+                                value={formData.buy_price_small_unit}
+                                onChange={handleChange} />
+
+                            <Input
+                                label={`Sale Price (${formData.big_unit_name})`}
+                                name="sale_price_big_unit"
+                                type="text"
+                                inputMode="decimal"
+                                value={formData.sale_price_big_unit}
+                                onChange={handleChange} />
+
+                            <Input
+                                label={`Sale Price (${formData.small_unit_name})`}
+                                name="sale_price_small_unit"
+                                type="text"
+                                inputMode="decimal"
+                                value={formData.sale_price_small_unit}
+                                onChange={handleChange} />
+
+                            {/* STOCK SECTION */}
+                            <Input
+                                label={`Opening Stock (${formData.big_unit_name})`}
+                                name="big_unit_stock"
+                                type="text"
+                                inputMode="decimal"
+                                value={formData.big_unit_stock}
+                                onChange={handleChange}
+                                readOnly={id && !isSuperAdmin}
+                                className={id && !isSuperAdmin ? "bg-gray-100 opacity-70" : ""}
                             />
+                            <Input
+                                label={`Opening Stock (${formData.small_unit_name})`}
+                                name="stock_in_pcs"
+                                type="text"
+                                inputMode="decimal"
+                                value={formData.stock_in_pcs}
+                                onChange={handleChange}
+                                readOnly={id && !isSuperAdmin}
+                                className={id && !isSuperAdmin ? "bg-gray-100 opacity-70" : ""}
+                            />
+
+
+                            {/* ACTION BUTTONS */}
                         </div>
-                    </div>
-
-                    {/* PRODUCT BASIC INFO */}
-                    <div className="grid grid-cols-1 gap-4">
-                        <Input label="Product Name" name="name" type="text" value={formData.name} onChange={handleChange} required className="form-control" />
-                    </div>
-
-                    {/* UNIT CONFIGURATION */}
-                    <div className="ui-card-soft p-4 rounded-lg grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <Input label="Big Unit (e.g. Ctn)" name="big_unit_name" type="text" value={formData.big_unit_name} onChange={handleChange} />
-                        <Input label="Small Unit (e.g. Pcs)" name="small_unit_name" type="text" value={formData.small_unit_name} onChange={handleChange} />
-                        <Input label={`${formData.small_unit_name} per ${formData.big_unit_name}`} name="pcs_per_carton" type="text" inputMode="decimal" value={formData.pcs_per_carton} onChange={handleChange} required />
-                    </div>
-
-                    {/* PRICING SECTION */}
-                    <div className="space-y-2 border-t border-[var(--border)] pt-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Input label={`Buy Price (${formData.big_unit_name})`} name="buy_price_big_unit" type="text" inputMode="decimal" value={formData.buy_price_big_unit} onChange={handleChange} />
-                            <Input label={`Buy Price (${formData.small_unit_name})`} name="buy_price_small_unit" type="text" inputMode="decimal" value={formData.buy_price_small_unit} onChange={handleChange} />
+                        <div className="flex gap-3">
+                            <button
+                                type="button"
+                                onClick={() => navigate(-1)}
+                                className="btn btn-delete border-red-500 border"
+                            >
+                                Discard
+                            </button>
+                            <button
+                                disabled={loading}
+                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3"
+                            >
+                                {loading ? 'Processing...' : (id ? 'Update Product' : 'Save Product')}
+                            </button>
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Input label={`Sale Price (${formData.big_unit_name})`} name="sale_price_big_unit" type="text" inputMode="decimal" value={formData.sale_price_big_unit} onChange={handleChange} />
-                            <Input label={`Sale Price (${formData.small_unit_name})`} name="sale_price_small_unit" type="text" inputMode="decimal" value={formData.sale_price_small_unit} onChange={handleChange} />
-                        </div>
-                    </div>
 
-                    {/* STOCK SECTION */}
-                    <div className="bg-[var(--bg-main)] p-4 border border-[var(--border)] rounded-lg grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Input
-                            label={`Opening Stock (${formData.big_unit_name})`}
-                            name="big_unit_stock"
-                            type="text"
-                            inputMode="decimal"
-                            value={formData.big_unit_stock}
-                            onChange={handleChange}
-                            readOnly={id && !isSuperAdmin}
-                            className={id && !isSuperAdmin ? "bg-gray-100 opacity-70" : ""}
-                        />
-                        <Input
-                            label={`Opening Stock (${formData.small_unit_name})`}
-                            name="stock_in_pcs"
-                            type="text"
-                            inputMode="decimal"
-                            value={formData.stock_in_pcs}
-                            onChange={handleChange}
-                            readOnly={id && !isSuperAdmin}
-                            className={id && !isSuperAdmin ? "bg-gray-100 opacity-70" : ""}
-                        />
-                    </div>
-
-                    {/* ACTION BUTTONS */}
-                    <div className="flex flex-col md:flex-row gap-3 pt-4">
-                        <button
-                            type="button"
-                            onClick={() => navigate(-1)}
-                            className="btn btn-delete border-red-500 border"
-                        >
-                            Discard
-                        </button>
-                        <button
-                            disabled={loading}
-                            className="btn btn-primary flex-1 !py-3 text-sm shadow-md disabled:opacity-50"
-                        >
-                            {loading ? 'Processing...' : (id ? 'Update Product' : 'Save Product')}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+                    </form>
+                </div>
+            </div >
+        </div >
     );
 };
 

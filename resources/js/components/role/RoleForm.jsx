@@ -145,7 +145,7 @@ const RoleForm = () => {
                         </div>
 
                         {/* Actions */}
-                        <div className="flex flex-col sm:flex-row gap-3 pt-6 border-t border-[var(--border)]">
+                        <div className="flex gap-3">
                             <button
                                 type="button"
                                 onClick={() => navigate('/role-permissions')}
