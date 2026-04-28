@@ -347,6 +347,7 @@ const LoanList = () => {
                     </div>
                 </div>
 
+
                 <div className="">
                     <Table
                         columns={columns}
