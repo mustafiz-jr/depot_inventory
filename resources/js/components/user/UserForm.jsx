@@ -1,61 +1,96 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, Save, XCircle, Building2, User, Mail, Lock, ShieldCheck, Power } from 'lucide-react';
-import axios from 'axios';
-import SweetAlert from '../form/SweetAlert';
-import { useNavigate, useParams } from 'react-router-dom';
-import Input from '../form/Input';
+import React, { useState, useEffect, useCallback } from "react";
+import {
+    ArrowLeft,
+    Save,
+    Building2,
+    ShieldCheck,
+    Power,
+} from "lucide-react";
+import axios from "axios";
+import SweetAlert from "../form/SweetAlert";
+import { useNavigate, useParams } from "react-router-dom";
+import Input from "../form/Input";
+import Select from 'react-select'; // react-select import করা হয়েছে
 
 const UserForm = () => {
     const navigate = useNavigate();
     const { id } = useParams();
 
-    const currentUserRole = localStorage.getItem('user_role');
-    const currentUserDepotId = localStorage.getItem('depot_id');
+    const currentUserRole = localStorage.getItem("user_role")?.toLowerCase().trim();
+    const isSuperAdmin = currentUserRole === 'super-admin' || localStorage.getItem("role_id") === "1";
+    const currentUserDepotId = localStorage.getItem("depot_id");
 
     const [formData, setFormData] = useState({
-        name: '',
-        email: '',
-        password: '',
-        role_id: '',
-        depot_id: '',
-        status: 1
+        name: "",
+        email: "",
+        password: "",
+        role_id: "",
+        depot_id: "",
+        status: 1,
     });
 
     const [depots, setDepots] = useState([]);
     const [roles, setRoles] = useState([]);
     const [loading, setLoading] = useState(false);
 
+    // react-select custom styles (LoanForm থেকে নেওয়া)
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: 'white',
+            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
+            borderRadius: '6px',
+            padding: '2px',
+            fontSize: '0.8rem',
+            boxShadow: 'none',
+            '&:hover': { borderColor: 'var(--primary)' }
+        }),
+        placeholder: (base) => ({ ...base, color: 'var(--text-secondary)', opacity: 0.6 })
+    };
+
     const fetchDependencies = useCallback(async () => {
         try {
             const [roleRes, depotRes] = await Promise.all([
-                axios.get('/api/role-list'),
-                currentUserRole === 'super-admin'
-                    ? axios.get('/api/depot-list')
-                    : Promise.resolve({ data: [] })
+                axios.get("/api/role-list"),
+                isSuperAdmin ? axios.get("/api/depot-list") : Promise.resolve({ data: [] }),
             ]);
-            setRoles(roleRes.data);
-            if (depotRes) setDepots(depotRes.data);
+
+            // Roles options format for react-select
+            const roleOptions = (roleRes.data.data || roleRes.data || []).map(r => ({
+                value: String(r.id),
+                label: r.name
+            }));
+            setRoles(roleOptions);
+
+            // Depots options format for react-select
+            if (depotRes && depotRes.data) {
+                const depotOptions = (depotRes.data.data || depotRes.data || []).map(d => ({
+                    value: String(d.id),
+                    label: d.name
+                }));
+                setDepots(depotOptions);
+            }
         } catch (error) {
             console.error("Dependency fetch error:", error);
         }
-    }, [currentUserRole]);
+    }, [isSuperAdmin]);
 
     const fetchUserData = useCallback(async () => {
         if (id) {
             try {
                 const response = await axios.get(`/api/user-show/${id}`);
-                const userData = response.data.data;
+                const userData = response.data.data || response.data;
                 setFormData({
-                    name: userData.name || '',
-                    email: userData.email || '',
-                    password: '',
-                    role_id: userData.role_id || '',
-                    depot_id: userData.depot_id || '',
-                    status: userData.status
+                    name: userData.name || "",
+                    email: userData.email || "",
+                    password: "",
+                    role_id: String(userData.role_id) || "",
+                    depot_id: String(userData.depot_id) || "",
+                    status: userData.status,
                 });
             } catch {
-                SweetAlert.error('Error!', 'Could not load user data.');
-                navigate('/user-management');
+                SweetAlert.error("Error!", "Could not load user data.");
+                navigate("/user-management");
             }
         }
     }, [id, navigate]);
@@ -64,10 +99,10 @@ const UserForm = () => {
         fetchDependencies();
         fetchUserData();
 
-        if (!id && currentUserRole !== 'super-admin' && currentUserDepotId) {
-            setFormData(prev => ({ ...prev, depot_id: currentUserDepotId }));
+        if (!id && !isSuperAdmin && currentUserDepotId) {
+            setFormData((prev) => ({ ...prev, depot_id: String(currentUserDepotId) }));
         }
-    }, [fetchDependencies, fetchUserData, id, currentUserRole, currentUserDepotId]);
+    }, [fetchDependencies, fetchUserData, id, isSuperAdmin, currentUserDepotId]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
@@ -77,27 +112,26 @@ const UserForm = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-
-        if (currentUserRole === 'super-admin' && !formData.depot_id) {
-            SweetAlert.error('Error!', 'Please assign a depot.');
+        if (isSuperAdmin && !formData.depot_id) {
+            SweetAlert.error("Error!", "Please assign a depot.");
             return;
         }
 
         if (!formData.role_id) {
-            SweetAlert.error('Error!', 'Select a role.');
+            SweetAlert.error("Error!", "Select a role.");
             return;
         }
 
         const result = await SweetAlert.confirm(
-            id ? 'Update User Record?' : 'Confirm Registration?',
-            "Verify all details before saving."
+            id ? "Update User Record?" : "Confirm Registration?",
+            "Verify all details before saving.",
         );
 
         if (result.isConfirmed) {
             setLoading(true);
             try {
                 const dataToSubmit = { ...formData };
-                if (currentUserRole !== 'super-admin') {
+                if (!isSuperAdmin) {
                     dataToSubmit.depot_id = currentUserDepotId;
                 }
                 if (id && !dataToSubmit.password) {
@@ -106,15 +140,15 @@ const UserForm = () => {
 
                 if (id) {
                     await axios.put(`/api/user-update/${id}`, dataToSubmit);
-                    SweetAlert.success('Updated!', 'User modified successfully.');
+                    SweetAlert.success("Updated!", "User modified successfully.");
                 } else {
-                    await axios.post('/api/user-store', dataToSubmit);
-                    SweetAlert.success('Created!', 'User registered successfully.');
+                    await axios.post("/api/user-store", dataToSubmit);
+                    SweetAlert.success("Created!", "User registered successfully.");
                 }
-                navigate('/user-management');
+                navigate("/user-management");
             } catch (error) {
-                const errorMsg = error.response?.data?.message || 'Failed to save user.';
-                SweetAlert.error('Error!', errorMsg);
+                const errorMsg = error.response?.data?.message || "Failed to save user.";
+                SweetAlert.error("Error!", errorMsg);
             } finally {
                 setLoading(false);
             }
@@ -124,134 +158,129 @@ const UserForm = () => {
     return (
         <div className="p-4 w-full m-auto md:w-[80%]">
             <div className="space-y-2">
-
-                {/* Header */}
                 <div className="flex justify-between items-center mb-4">
-                    <button
-                        onClick={() => navigate('/user-management')}
-                        className="back-btn"
-                    >
-                        <ArrowLeft size={16} />
-                        Back to List
+                    <button onClick={() => navigate("/user-management")} className="back-btn">
+                        <ArrowLeft size={16} /> Back to List
                     </button>
-
                     <h2 className="page-title">
-                        {id ? 'Update User Access' : 'Create New User'}
+                        {id ? "Update User Access" : "Create New User"}
                     </h2>
                 </div>
 
-                <div className="">
-                    <form onSubmit={handleSubmit} className="space-y-2">
-
+                <form onSubmit={handleSubmit} className="space-y-2">
+                    {isSuperAdmin && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-
-                            <Input
-                                label="Full Name"
-                                name="name"
-                                value={formData.name}
-                                onChange={handleChange}
-                                placeholder="Full name"
-                                required
-                            />
-
-                            <Input
-                                label="Email"
-                                name="email"
-                                type="email"
-                                value={formData.email}
-                                onChange={handleChange}
-                                placeholder="example@mail.com"
-                                required
-                            />
-
-                            <Input
-                                label='Password'
-                                name="password"
-                                type="password"
-                                value={formData.password}
-                                onChange={handleChange}
-                                placeholder="••••••••"
-                                required={!id}
-                            />
-                            <div className="form-group mt-1">
-                                <label className="text-label flex items-center gap-1">
-                                    <Power size={14} /> Status
+                            <div className="form-group">
+                                <label className="text-label mb-1.5 flex items-center gap-1">
+                                    <Building2 size={14} /> Assigned Depot *
                                 </label>
-                                <select
-                                    name="status"
-                                    value={formData.status}
-                                    onChange={handleChange}
-                                    className="form-control"
-                                >
-                                    <option value={1}>Active</option>
-                                    <option value={0}>Inactive</option>
-                                </select>
+                                <Select
+                                    options={depots}
+                                    value={depots.find(d => d.value === String(formData.depot_id))}
+                                    onChange={(opt) => setFormData(prev => ({ ...prev, depot_id: opt ? opt.value : "" }))}
+                                    styles={customSelectStyles}
+                                    placeholder="Select Depot"
+                                    isClearable
+                                />
                             </div>
-                            {currentUserRole === 'super-admin' && (
-                                <div className=''>
-                                    <div className="form-group">
-                                        <label className="text-label flex items-center gap-1">
-                                            <ShieldCheck size={14} /> Assign Role *
-                                        </label>
-                                        <select
-                                            name="role_id"
-                                            required
-                                            value={formData.role_id}
-                                            onChange={handleChange}
-                                            className="form-control"
-                                        >
-                                            <option value="">Select Role</option>
-                                            {roles.map(role => (
-                                                <option key={role.id} value={role.id}>{role.name}</option>
-                                            ))}
-                                        </select>
-                                    </div>
 
-                                    <div className="form-group">
-                                        <label className="text-label flex items-center gap-1">
-                                            <Building2 size={14} /> Assigned Depot *
-                                        </label>
-                                        <select
-                                            name="depot_id"
-                                            required
-                                            value={formData.depot_id}
-                                            onChange={handleChange}
-                                            className="form-control"
-                                        >
-                                            <option value="">Select Depot</option>
-                                            {depots.map(depot => (
-                                                <option key={depot.id} value={depot.id}>{depot.name}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                </div>
-                            )}
-
+                            <div className="form-group">
+                                <label className="text-label mb-1.5 flex items-center gap-1">
+                                    <ShieldCheck size={14} /> Assign Role *
+                                </label>
+                                <Select
+                                    options={roles}
+                                    value={roles.find(r => r.value === String(formData.role_id))}
+                                    onChange={(opt) => setFormData(prev => ({ ...prev, role_id: opt ? opt.value : "" }))}
+                                    styles={customSelectStyles}
+                                    placeholder="Select Role"
+                                    isClearable
+                                />
+                            </div>
                         </div>
+                    )}
 
-                        {/* Actions */}
-                        <div className="flex gap-3">
-                            <button
-                                type="button"
-                                onClick={() => navigate(-1)}
-                                className="btn btn-delete border-red-500 border"
-                            >
-                                Cancel
-                            </button>
-
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="btn btn-primary w-full font-bold flex justify-center items-center gap-2"
-                            >
-                                <Save size={16} />
-                                {loading ? 'Processing...' : (id ? 'Update User' : 'Register User')}
-                            </button>
+                    {!isSuperAdmin && (
+                        <div className="form-group">
+                            <label className="text-label mb-1.5 flex items-center gap-1">
+                                <ShieldCheck size={14} /> Assign Role *
+                            </label>
+                            <Select
+                                options={roles}
+                                value={roles.find(r => r.value === String(formData.role_id))}
+                                onChange={(opt) => setFormData(prev => ({ ...prev, role_id: opt ? opt.value : "" }))}
+                                styles={customSelectStyles}
+                                placeholder="Select Role"
+                                isClearable
+                            />
                         </div>
+                    )}
 
-                    </form>
-                </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <Input
+                            label="Full Name"
+                            name="name"
+                            value={formData.name}
+                            onChange={handleChange}
+                            placeholder="Full name"
+                            required
+                        />
 
+                        <Input
+                            label="Email"
+                            name="email"
+                            type="email"
+                            value={formData.email}
+                            onChange={handleChange}
+                            placeholder="example@mail.com"
+                            required
+                        />
+
+                        <Input
+                            label="Password"
+                            name="password"
+                            type="password"
+                            value={formData.password}
+                            onChange={handleChange}
+                            placeholder="••••••••"
+                            required={!id}
+                        />
+
+                        <div className="form-group">
+                            <label className="text-label flex items-center gap-1 mb-1">
+                                <Power size={14} /> Status
+                            </label>
+                            <select
+                                name="status"
+                                value={formData.status}
+                                onChange={handleChange}
+                                className="form-control"
+                            >
+                                <option value={1}>Active</option>
+                                <option value={0}>Inactive</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div className="flex gap-3">
+                        <button
+                            type="button"
+                            onClick={() => navigate(-1)}
+                            className="btn btn-delete border-red-500 border px-6"
+                        >
+                            Cancel
+                        </button>
+
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="btn btn-primary w-full font-bold flex justify-center items-center gap-2"
+                        >
+                            <Save size={16} />
+                            {loading ? "Processing..." : id ? "Update User" : "Register User"}
+                        </button>
+                    </div>
+                </form>
             </div>
         </div>
     );

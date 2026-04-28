@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Building2, Users } from 'lucide-react';
 import axios from 'axios';
+import Select from 'react-select'; // react-select ইমপোর্ট করা হয়েছে
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 
 const EmployeeList = () => {
     const navigate = useNavigate();
     const [employees, setEmployees] = useState([]);
-    const [depots, setDepots] = useState([]);
+    const [depotOptions, setDepotOptions] = useState([]); // Select options এর জন্য স্টেট
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedDepot, setSelectedDepot] = useState('all');
     const [currentPage, setCurrentPage] = useState(1);
@@ -17,6 +18,28 @@ const EmployeeList = () => {
 
     const userRole = localStorage.getItem('user_role');
     const isSuperAdmin = userRole === 'super-admin';
+
+    // react-select custom styles
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: 'transparent',
+            border: 'none',
+            boxShadow: 'none',
+            fontSize: '0.875rem',
+            fontWeight: '600',
+            cursor: 'pointer',
+            minHeight: '40px'
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: '0.875rem',
+            backgroundColor: state.isSelected ? 'var(--primary)' : state.isFocused ? '#f1f5f9' : 'white',
+            color: state.isSelected ? 'white' : 'black',
+            cursor: 'pointer'
+        })
+    };
 
     useEffect(() => {
         fetchData();
@@ -31,8 +54,16 @@ const EmployeeList = () => {
             ]);
 
             setEmployees(empRes.data || []);
+            
             if (isSuperAdmin) {
-                setDepots(depotRes.data || []);
+                const options = [
+                    { value: 'all', label: 'ALL DEPOTS' },
+                    ...(depotRes.data || []).map(d => ({
+                        value: d.id.toString(),
+                        label: d.name.toUpperCase()
+                    }))
+                ];
+                setDepotOptions(options);
             }
         } catch (err) {
             console.error("Error fetching data:", err);
@@ -43,7 +74,6 @@ const EmployeeList = () => {
     };
 
     const handleDelete = async (id) => {
-
         const result = await SweetAlert.confirm(
             'Are you sure?',
             'Employee record will be removed permanently.'
@@ -53,11 +83,8 @@ const EmployeeList = () => {
             try {
                 await axios.delete(`/api/employee-delete/${id}`);
                 setEmployees(employees.filter(e => e.id !== id));
-
-
                 SweetAlert.success('Deleted!', 'Employee record has been removed.');
             } catch (err) {
-
                 SweetAlert.error('Error!', 'Failed to delete employee record.');
             }
         }
@@ -78,9 +105,9 @@ const EmployeeList = () => {
     const columns = [
         {
             header: "#",
-            width: '5%',
+            width: '3%',
             align: 'text-center',
-            render: (_, index) => <span className="text-small font-bold">{(currentPage - 1) * itemsPerPage + index + 1}</span>
+            render: (_, index) => <span className="">{(currentPage - 1) * itemsPerPage + index + 1}</span>
         },
         {
             header: "Employee",
@@ -89,7 +116,7 @@ const EmployeeList = () => {
                 <div className="flex flex-col">
                     <span className="font-semibold">{emp.name}</span>
                     <div>
-                        <span className="text-small opacity-70">{emp.phone}</span> | <span className='text-small opacity-70'>{emp.email}</span>
+                        <span className="text-small">{emp.phone}</span> | <span className='text-small'>{emp.email}</span>
                     </div>
                 </div>
             )
@@ -99,9 +126,9 @@ const EmployeeList = () => {
             width: "20%",
             render: (emp) => (
                 <div className="flex flex-col">
-                    <span className="text-body font-medium text-[var(--primary)]">{emp.designation}</span>
+                    <span className="text-body">{emp.designation}</span>
                     {isSuperAdmin && (
-                        <div className="flex items-center gap-1 text-small italic">
+                        <div className="flex items-center gap-1 text-xs">
                             <Building2 size={12} /> {emp.depot?.name || 'N/A'}
                         </div>
                     )}
@@ -112,8 +139,8 @@ const EmployeeList = () => {
             header: "Salary",
             width: "15%",
             align: "text-right",
-            render: (emp) => <span className="font-mono font-bold text-[var(--primary-dark)]">
-                {parseFloat(emp.salary || 0).toLocaleString()}
+            render: (emp) => <span className="font-bold text-[var(--primary-dark)]">
+                {parseFloat(emp.salary || 0).toLocaleString()}/-
             </span>
         },
         {
@@ -123,7 +150,7 @@ const EmployeeList = () => {
             render: (emp) => (
                 <span className={`text-xs font-bold px-3 py-1 rounded-full border 
                     ${emp.status === 'active'
-                        ? 'bg-emerald-50 text-[var(--success)] border-emerald-200'
+                        ? 'bg-emerald-50 text-[var(--primary)] border-emerald-200'
                         : 'bg-rose-50 text-[var(--danger)] border-rose-200'}`}>
                     {emp.status}
                 </span>
@@ -132,29 +159,29 @@ const EmployeeList = () => {
     ];
 
     return (
-        <div className="bg-[var(--bg-main)] p-6">
-            <div className=" mx-auto space-y-6">
+        <div className="">
+            <div className=" space-y-2">
 
                 {/* PAGE HEADER */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-3">
                     <div>
-                        <h2 className="text-title flex items-center gap-2">
-                            <Users size={28} className="text-[var(--primary)]" /> Employee Registry
+                        <h2 className="page-title">
+                          Employee Registry
                         </h2>
-                        <p className="text-small">Manage staff records and depot assignments</p>
+                        <p className="text-xs mt-1 text-[var(--primary)]">Total Employees: {filteredEmployees.length}</p>
                     </div>
                     <button
                         onClick={() => navigate('/employee-create')}
-                        className="btn btn-primary flex items-center gap-2 shadow-md py-2.5"
+                        className="btn btn-primary flex justify-center gap-2"
                     >
-                        <Plus size={18} /> ADD NEW EMPLOYEE
+                        <Plus size={18} /> Register New Employee
                     </button>
                 </div>
 
                 {/* FILTERS CARD */}
-                <div className="flex flex-col md:flex-row gap-4 mb-6">
-                    <div className="flex-1 flex items-center gap-3 px-4 border border-[var(--border)] rounded-lg bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)] transition-all">
-                        <Search className="text-secondary" size={18} />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    <div className="flex items-center gap-2 px-4 border border-[var(--border)] rounded bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)] transition-all">
+                        <Search className="" size={18} />
                         <input
                             type="text"
                             placeholder="Search by name, Designation..."
@@ -164,27 +191,27 @@ const EmployeeList = () => {
                         />
                     </div>
 
-                    {userRole === 'super-admin' && (
-                        <div className="w-full md:w-72 flex items-center gap-3 px-4 border border-[var(--border)] rounded-lg bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)]">
-                            <Building2 className="text-primary shrink-0" size={18} />
-                            <select
-                                className="w-full py-2.5 outline-none text-body bg-transparent font-semibold cursor-pointer"
-                                value={selectedDepot}
-                                onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
-                            >
-                                <option value="all">ALL DEPOTS</option>
-                                {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id.toString()}>
-                                        {depot.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                    {isSuperAdmin && (              
+                            <div className="border border-[var(--border)] rounded">
+                                <Select
+                                    options={depotOptions}
+                                    value={depotOptions.find(opt => opt.value === selectedDepot)}
+                                    onChange={(option) => {
+                                        setSelectedDepot(option ? option.value : 'all');
+                                        setCurrentPage(1);
+                                    }}
+                                    styles={customSelectStyles}
+                                    isSearchable={true}
+                                    isClearable={true}
+                                    placeholder="Filter by Depot"
+                                />
+                            </div>
+                       
                     )}
                 </div>
 
                 {/* TABLE SECTION */}
-                <div className=" p-0 overflow-hidden border-[var(--border)]">
+                <div className="">
                     <Table
                         columns={columns}
                         data={currentItems}

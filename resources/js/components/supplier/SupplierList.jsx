@@ -4,19 +4,43 @@ import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import { useNavigate } from 'react-router-dom';
 import Table from '../table/Table';
+import Select from 'react-select'; // react-select ইমপোর্ট করা হয়েছে
 
 const SupplierList = () => {
     const navigate = useNavigate();
     const [suppliers, setSuppliers] = useState([]);
-    const [depots, setDepots] = useState([]);
+    const [depotOptions, setDepotOptions] = useState([]); // react-select এর ফরম্যাটে ডাটা রাখার জন্য
     const [currentPage, setCurrentPage] = useState(1);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedDepot, setSelectedDepot] = useState("all");
     const [loading, setLoading] = useState(true);
     const itemsPerPage = 10;
 
-    const userRole = localStorage.getItem('user_role');
+    const userRole = localStorage.getItem('user_role')?.toLowerCase().trim();
+    const isSuperAdmin = userRole === 'super-admin' || localStorage.getItem("role_id") === "1";
     const userDepotId = localStorage.getItem('depot_id');
+
+    // react-select custom styles
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: 'white',
+            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
+            borderRadius: '4px',
+            minHeight: '38px',
+            fontSize: '13px',
+            boxShadow: 'none',
+            '&:hover': { borderColor: 'var(--primary)' }
+        }),
+        placeholder: (base) => ({ ...base, color: 'var(--text-secondary)', opacity: 0.6 }),
+        menu: (base) => ({ ...base, fontSize: '13px', zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            backgroundColor: state.isSelected ? 'var(--primary)' : state.isFocused ? '#f3f4f6' : 'white',
+            color: state.isSelected ? 'white' : 'black',
+            cursor: 'pointer'
+        })
+    };
 
     const fetchData = useCallback(async () => {
         setLoading(true);
@@ -26,10 +50,20 @@ const SupplierList = () => {
                 axios.get('/api/depot-list')
             ]);
             setSuppliers(Array.isArray(supplierRes.data) ? supplierRes.data : []);
-            setDepots(Array.isArray(depotRes.data) ? depotRes.data : []);
+            
+            // Depot options formatting for react-select
+            const formattedDepots = [
+                { value: "all", label: "ALL DEPOTS" },
+                ...(Array.isArray(depotRes.data) ? depotRes.data : []).map(d => ({
+                    value: String(d.id),
+                    label: d.name.toUpperCase()
+                }))
+            ];
+            setDepotOptions(formattedDepots);
+
         } catch (error) {
             console.error("Fetch Error:", error);
-            Swal.fire({ icon: 'error', title: 'Data Load Failed', customClass: { popup: 'swal-card' } });
+            SweetAlert.error('Error!', 'Data Load Failed');
         } finally {
             setLoading(false);
         }
@@ -40,10 +74,10 @@ const SupplierList = () => {
     }, [fetchData]);
 
     useEffect(() => {
-        if (userRole !== 'super-admin' && userDepotId) {
+        if (!isSuperAdmin && userDepotId) {
             setSelectedDepot(userDepotId.toString());
         }
-    }, [userRole, userDepotId]);
+    }, [isSuperAdmin, userDepotId]);
 
     const filteredSuppliers = useMemo(() => {
         return suppliers.filter(item => {
@@ -64,7 +98,6 @@ const SupplierList = () => {
     );
 
     const handleDelete = async (id) => {
-
         const result = await SweetAlert.confirm(
             'Delete Supplier?',
             'This action cannot be undone!'
@@ -74,61 +107,61 @@ const SupplierList = () => {
             try {
                 await axios.delete(`/api/supplier-delete/${id}`);
                 setSuppliers(prev => prev.filter(s => s.id !== id));
-
-
                 SweetAlert.success('Deleted!', 'Supplier has been removed.');
             } catch (error) {
-
                 SweetAlert.error('Error!', 'Failed to delete supplier.');
             }
         }
     };
+
     const columns = [
         {
             header: "SL",
-            width: '50px',
+            width: '3%',
             align: 'text-center',
-            render: (_, index) => <span className="text-[11px] font-bold text-[var(--text-secondary)]">{(currentPage - 1) * itemsPerPage + index + 1}</span>
+            render: (_, index) =>{(currentPage - 1) * itemsPerPage + index + 1}
         },
         {
-            header: "SUPPLY PARTNER",
+            header: "Supplier",
             render: (row) => (
-                <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 bg-[var(--accent-soft)] flex items-center justify-center text-[var(--primary)] rounded shrink-0 border border-[var(--border)]">
+                <div className="flex flex-col">
+                   <div className="flex gap-1 items-center">
+                    
                         <Truck size={14} />
-                    </div>
+                  
+                        <div className="">{row.company_name}</div>
+                   </div>
                     <div>
-                        <div className="text-[13px] font-bold text-[var(--primary-dark)] leading-tight">{row.company_name}</div>
-                        <div className="text-[11px] flex items-center gap-1 text-[var(--text-secondary)]">
-                            <User size={10} className="text-[var(--primary-light)]" /> {row.agent_name}
+                        <div className="flex gap-1 items-center">
+                            <User size={10} className="" /> {row.agent_name}
                         </div>
                     </div>
                 </div>
             )
         },
         {
-            header: "CONTACT INFO",
+            header: "Contact Info",
             render: (row) => (
-                <div className="space-y-0.5">
-                    <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-primary)]">
-                        <Phone size={12} className="text-[var(--primary)]" /> {row.phone || 'N/A'}
+                <div className="">
+                    <div className="flex items-center gap-1">
+                        <Phone size={12} className="" /> {row.phone || 'N/A'}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                    <div className="flex items-center gap-1">
                         <Mail size={12} /> {row.email || 'N/A'}
                     </div>
                 </div>
             )
         },
         {
-            header: "LOCATION & DEPOT",
+            header: "Location",
             render: (row) => (
-                <div className="space-y-1">
-                    <div className="text-[12px] flex items-start gap-1">
-                        <MapPin size={12} className="shrink-0 mt-0.5 text-[var(--danger)] opacity-60" />
-                        <span className="line-clamp-1 italic text-[var(--text-secondary)]">{row.address || 'N/A'}</span>
+                <div className="">
+                    <div className=" flex items-start gap-1">
+                        <MapPin size={12} className="" />
+                        <span className="">{row.address || 'N/A'}</span>
                     </div>
-                    {userRole === 'super-admin' && (
-                        <span className="inline-block px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[9px] font-bold text-[var(--primary-dark)] border border-[var(--border)]">
+                    {isSuperAdmin && (
+                        <span className="border rounded p-1 bg-teal-50">
                             {row.depot?.name || 'Central'}
                         </span>
                     )}
@@ -138,26 +171,24 @@ const SupplierList = () => {
     ];
 
     return (
-        <div className="p-3 md:p-5 bg-[var(--bg-main)] min-h-screen">
-            <div className="mx-auto space-y-4">
+        <div className="p-3">
+            <div className="mx-auto space-y-2">
 
-                {/* Header Section: Single column on mobile, Two columns on MD+ */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
                     <div>
-                        <h2 className="text-lg font-black text-[var(--primary-dark)] tracking-tight leading-none">Suppliers List</h2>
-                        <p className="text-[11px] font-semibold text-[var(--text-secondary)] mt-1">
-                            TOTAL: <span className="text-[var(--primary)] font-bold">{filteredSuppliers.length}</span> PARTNERS
+                        <h2 className="page-title">Suppliers List</h2>
+                        <p className="text-xs mt-1">
+                            Total: <span className="text-[var(--primary)] font-bold">{filteredSuppliers.length}</span> Suppliers
                         </p>
                     </div>
                     <button
                         onClick={() => navigate('/supplier-create')}
                         className="btn btn-primary flex items-center justify-center gap-2 py-2 text-xs "
                     >
-                        <Plus size={16} /> REGISTER SUPPLIER
+                        <Plus size={16} /> Register New Supplier
                     </button>
                 </div>
 
-                {/* Filter Section: Single column on mobile, Two columns on MD+ */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-[var(--border)] focus-within:border-[var(--primary)] transition-all">
                         <Search className="text-[var(--text-secondary)]" size={16} />
@@ -170,24 +201,24 @@ const SupplierList = () => {
                         />
                     </div>
 
-                    {userRole === 'super-admin' && (
-                        <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-[var(--border)]">
-                            <Building2 className="text-[var(--primary)] shrink-0" size={16} />
-                            <select
-                                className="w-full bg-transparent outline-none text-[13px] font-semibold cursor-pointer"
-                                value={selectedDepot}
-                                onChange={(e) => { setSelectedDepot(e.target.value); setCurrentPage(1); }}
-                            >
-                                <option value="all">ALL DEPOTS</option>
-                                {depots.map(depot => (
-                                    <option key={depot.id} value={depot.id.toString()}>{depot.name}</option>
-                                ))}
-                            </select>
+                    {isSuperAdmin && (
+                        <div className="w-full">
+                            <Select
+                                options={depotOptions}
+                                value={depotOptions.find(opt => opt.value === selectedDepot)}
+                                onChange={(opt) => {
+                                    setSelectedDepot(opt ? opt.value : "all");
+                                    setCurrentPage(1);
+                                }}
+                                styles={customSelectStyles}
+                                isSearchable={true}
+                                isClearable={true}
+                                placeholder="Filter by Depot"
+                            />
                         </div>
                     )}
                 </div>
 
-                {/* Table Section: Full Width */}
                 <div className=" overflow-hidden">
                     <Table
                         columns={columns}

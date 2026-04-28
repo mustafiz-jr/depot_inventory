@@ -215,7 +215,7 @@
 /* Compact version */
 .ui-table-sm th,
 .ui-table-sm td {
-    padding: 3px;
+    padding: 2px;
     font-size: 0.8rem;
 }
 
@@ -228,7 +228,7 @@
 }
 
 .form-label {
-    display: block;
+    
     font-size: 0.8rem;
     font-weight: 500;
     color: var(--text-secondary);
@@ -398,7 +398,6 @@
     font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.03em;
-    text-transform: ;
 }
 
 /* Widget Big Number */

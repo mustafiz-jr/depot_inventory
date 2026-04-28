@@ -32,7 +32,7 @@ const DepotList = () => {
     const columns = [
         {
             header: "SL",
-            width: '5%',
+            width: '3%',
             align: 'text-center',
             render: (_, index) => (
                 <span className="text-small">
@@ -45,14 +45,14 @@ const DepotList = () => {
             width: "35%",
             render: (row) => (
                 <div className="flex items-center gap-2">
-                    <div className="p-1 ui-card-soft">
+                    <div className="">
                         <Building2 size={16} />
                     </div>
                     <div>
-                        <div className="text-subtitle">
+                        <div className="">
                             {row.name}
                         </div>
-                        <div className="text-small flex items-center gap-1">
+                        <div className=" flex items-center gap-1">
                             <Hash size={10} /> ID: {row.username}
                         </div>
                     </div>
@@ -64,11 +64,11 @@ const DepotList = () => {
             width: "25%",
             render: (row) => (
                 <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-1 text-small">
+                    <div className="flex items-center gap-1 ">
                         <User size={12} />
                         {row.owner_name}
                     </div>
-                    <div className="flex items-center gap-1 text-muted">
+                    <div className="flex items-center gap-1 ">
                         <Phone size={11} />
                         {row.phone}
                     </div>
@@ -79,7 +79,7 @@ const DepotList = () => {
             header: "Location",
             width: "25%",
             render: (row) => (
-                <div className="flex items-start gap-1 text-small">
+                <div className="flex items-start gap-1 ">
                     <MapPin size={12} />
                     <span>
                         {row.address || 'No Address Provided'}
@@ -132,7 +132,7 @@ const DepotList = () => {
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
                 <div>
                     <h2 className="page-title">Depot Management</h2>
-                    <p className="text-small">
+                    <p className="text-xs mt-1 text-[var(--primary)]">
                         Registered Depots: {filteredDepots.length}
                     </p>
                 </div>
@@ -152,7 +152,7 @@ const DepotList = () => {
                     <input
                         type="text"
                         placeholder="Search depot, owner, phone..."
-                        className="w-full outline-none bg-transparent text-body"
+                        className="w-full outline-none bg-transparent text-xs"
                         value={searchTerm}
                         onChange={(e) => {
                             setSearchTerm(e.target.value);

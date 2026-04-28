@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Save, XCircle } from 'lucide-react';
+import { ArrowLeft, Save, Building2 } from 'lucide-react';
 import axios from 'axios';
+import Select from 'react-select'; // react-select ইমপোর্ট করা হয়েছে
 import SweetAlert from '../form/SweetAlert';
 import Input from '../form/Input';
 
 const EmployeeForm = ({ initialData }) => {
     const navigate = useNavigate();
     const { id } = useParams();
-    const [depots, setDepots] = useState([]);
+    const [depotOptions, setDepotOptions] = useState([]); // react-select এর জন্য স্টেট
     const [loading, setLoading] = useState(false);
 
     const [formData, setFormData] = useState({
@@ -26,10 +27,37 @@ const EmployeeForm = ({ initialData }) => {
     const userDepotId = localStorage.getItem('depot_id');
     const userRole = localStorage.getItem('user_role');
 
+    // react-select custom styles
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: 'white',
+            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
+            borderRadius: '6px',
+            padding: '2px',
+            fontSize: '0.875rem',
+            boxShadow: 'none',
+            '&:hover': { borderColor: 'var(--primary)' }
+        }),
+        menu: (base) => ({ ...base, fontSize: '0.875rem', zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            backgroundColor: state.isSelected ? 'var(--primary)' : state.isFocused ? '#f3f4f6' : 'white',
+            color: state.isSelected ? 'white' : 'black',
+            cursor: 'pointer'
+        })
+    };
+
     useEffect(() => {
         if (userRole === 'super-admin') {
             axios.get('/api/depot-list')
-                .then(res => setDepots(res.data))
+                .then(res => {
+                    const options = (res.data || []).map(d => ({
+                        value: d.id.toString(),
+                        label: d.name.toUpperCase()
+                    }));
+                    setDepotOptions(options);
+                })
                 .catch(err => console.error("Depot fetch error:", err));
         }
 
@@ -53,7 +81,7 @@ const EmployeeForm = ({ initialData }) => {
                 });
             }
         } catch (err) {
-            Swal.fire({ title: 'Error', text: 'Failed to load data', icon: 'error', customClass: { popup: 'swal-card' } });
+            SweetAlert.error('Error', 'Failed to load data');
         }
     };
 
@@ -62,6 +90,13 @@ const EmployeeForm = ({ initialData }) => {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
+    // handle change for react-select
+    const handleSelectChange = (selectedOption) => {
+        setFormData({
+            ...formData,
+            depot_id: selectedOption ? selectedOption.value : ''
+        });
+    };
 
     const handleDirectSubmit = async (e) => {
         e.preventDefault();
@@ -70,7 +105,6 @@ const EmployeeForm = ({ initialData }) => {
             SweetAlert.error('Warning!', 'Please select an assigned depot.');
             return;
         }
-
 
         const result = await SweetAlert.confirm(
             id ? 'Update Record?' : 'Save Employee?',
@@ -93,9 +127,8 @@ const EmployeeForm = ({ initialData }) => {
                 : await axios.post('/api/employee-store', finalData);
 
             if (response.status === 200 || response.status === 201) {
-
                 SweetAlert.success('Success!', id ? 'Record updated.' : 'Employee added.');
-                setTimeout(() => navigate('/employee-list'), 1500);
+                setTimeout(() => navigate(-1), 1500);
             }
         } catch (error) {
             const errorMsg = error.response?.data?.message || "Something went wrong!";
@@ -108,7 +141,6 @@ const EmployeeForm = ({ initialData }) => {
     return (
         <div className="p-4 w-full m-auto md:w-[80%]">
             <div className="space-y-2">
-
                 <div className="flex justify-between items-center mb-4">
                     <button
                         type="button"
@@ -123,26 +155,24 @@ const EmployeeForm = ({ initialData }) => {
                 </div>
 
                 <div className='space-y-2'>
-
                     <form onSubmit={handleDirectSubmit} className="space-y-2">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
 
-                            {/* Depot Selection (Super Admin Only) */}
+                            {/* Depot Selection with react-select (Super Admin Only) */}
                             {userRole === 'super-admin' && (
-                                <div className="form-group">
-                                    <label className="form-label">Assigned Depot *</label>
-                                    <select
-                                        name="depot_id"
-                                        value={formData.depot_id}
-                                        onChange={handleChange}
-                                        required
-                                        className="form-control"
-                                    >
-                                        <option value="">Select Depot</option>
-                                        {depots.map(depot => (
-                                            <option key={depot.id} value={depot.id.toString()}>{depot.name}</option>
-                                        ))}
-                                    </select>
+                                <div className="col-span-1 md:col-span-2">
+                                    <label className="text-label mb-2 flex items-center gap-2">
+                                        <Building2 size={16} /> ASSIGNED DEPOT *
+                                    </label>
+                                    <Select
+                                        options={depotOptions}
+                                        value={depotOptions.find(opt => opt.value === formData.depot_id)}
+                                        onChange={handleSelectChange}
+                                        styles={customSelectStyles}
+                                        placeholder="-- SEARCH & SELECT DEPOT --"
+                                        isSearchable={true}
+                                        isClearable={true}
+                                    />
                                 </div>
                             )}
 
@@ -177,13 +207,11 @@ const EmployeeForm = ({ initialData }) => {
                             </div>
                         </div>
 
-                        {/* ACTION BUTTONS */}
                         <div className="flex gap-3">
                             <button
                                 type="button"
-                                onClick={() => navigate('/employee-list')}
+                                onClick={() => navigate('/employee-portal')}
                                 className="btn btn-delete border-red-500 border"
-
                             >
                                 Discard
                             </button>
@@ -197,7 +225,6 @@ const EmployeeForm = ({ initialData }) => {
                         </div>
                     </form>
                 </div>
-
             </div>
         </div>
     );

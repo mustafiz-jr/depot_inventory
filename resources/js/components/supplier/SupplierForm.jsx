@@ -4,12 +4,14 @@ import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import { useNavigate, useParams } from 'react-router-dom';
 import Input from '../form/Input';
+import Select from 'react-select'; // react-select ইমপোর্ট করা হয়েছে
 
 const SupplierForm = () => {
     const navigate = useNavigate();
     const { id } = useParams();
 
-    const userRole = localStorage.getItem('user_role');
+    const userRole = localStorage.getItem('user_role')?.toLowerCase().trim();
+    const isSuperAdmin = userRole === 'super-admin' || localStorage.getItem("role_id") === "1";
     const userDepotId = localStorage.getItem('depot_id');
 
     const [formData, setFormData] = useState({
@@ -21,25 +23,59 @@ const SupplierForm = () => {
         address: ''
     });
 
-    const [depots, setDepots] = useState([]);
+    const [depotOptions, setDepotOptions] = useState([]); // react-select এর জন্য স্টেট
     const [loading, setLoading] = useState(false);
 
+    // react-select custom styles
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: 'white',
+            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
+            borderRadius: '6px',
+            padding: '2px',
+            fontSize: '0.875rem',
+            boxShadow: 'none',
+            '&:hover': { borderColor: 'var(--primary)' }
+        }),
+        menu: (base) => ({ ...base, fontSize: '0.875rem', zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            backgroundColor: state.isSelected ? 'var(--primary)' : state.isFocused ? '#f3f4f6' : 'white',
+            color: state.isSelected ? 'white' : 'black',
+            cursor: 'pointer'
+        })
+    };
+
     const fetchDepots = useCallback(async () => {
-        if (userRole === 'super-admin') {
+        if (isSuperAdmin) {
             try {
                 const response = await axios.get('/api/depot-list');
-                setDepots(response.data);
+                const options = (response.data || []).map(d => ({
+                    value: String(d.id),
+                    label: d.name.toUpperCase()
+                }));
+                setDepotOptions(options);
             } catch (error) {
                 console.error("Depot fetch error:", error);
             }
         }
-    }, [userRole]);
+    }, [isSuperAdmin]);
 
     const fetchSupplierData = useCallback(async () => {
         if (id) {
             try {
                 const response = await axios.get(`/api/supplier-show/${id}`);
-                setFormData(response.data);
+                const supplierData = response.data;
+
+                setFormData({
+                    depot_id: String(supplierData.depot_id || ''),
+                    company_name: supplierData.company_name || '',
+                    agent_name: supplierData.agent_name || '',
+                    email: supplierData.email || '',
+                    phone: supplierData.phone || '',
+                    address: supplierData.address || ''
+                });
             } catch (error) {
                 SweetAlert.error('Error!', 'Could not load supplier data.');
                 navigate('/supplier-list');
@@ -51,27 +87,33 @@ const SupplierForm = () => {
         fetchDepots();
         fetchSupplierData();
 
-        if (!id && userRole !== 'super-admin' && userDepotId) {
+        if (!id && !isSuperAdmin && userDepotId) {
             setFormData(prev => ({
                 ...prev,
-                depot_id: userDepotId
+                depot_id: String(userDepotId)
             }));
         }
-    }, [fetchDepots, fetchSupplierData, id, userRole, userDepotId]);
+    }, [fetchDepots, fetchSupplierData, id, isSuperAdmin, userDepotId]);
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
+    // handle change for react-select
+    const handleSelectChange = (selectedOption) => {
+        setFormData({
+            ...formData,
+            depot_id: selectedOption ? selectedOption.value : ''
+        });
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (userRole === 'super-admin' && !formData.depot_id) {
+        if (isSuperAdmin && !formData.depot_id) {
             SweetAlert.error('Attention!', 'Please select an assigned depot.');
             return;
         }
-
 
         const result = await SweetAlert.confirm(
             id ? 'Update Supplier?' : 'Save New Supplier?',
@@ -82,10 +124,9 @@ const SupplierForm = () => {
             setLoading(true);
             try {
                 const dataToSubmit = { ...formData };
-                if (userRole !== 'super-admin') {
+                if (!isSuperAdmin) {
                     dataToSubmit.depot_id = userDepotId;
                 }
-
 
                 if (id) {
                     await axios.put(`/api/supplier-update/${id}`, dataToSubmit);
@@ -96,7 +137,6 @@ const SupplierForm = () => {
                 }
                 navigate('/supplier-list');
             } catch (error) {
-
                 const errorMsg = error.response?.data?.message || 'Something went wrong.';
                 SweetAlert.error('Error!', errorMsg);
             } finally {
@@ -108,8 +148,6 @@ const SupplierForm = () => {
     return (
         <div className="p-4 w-full m-auto md:w-[80%]">
             <div className="space-y-2">
-
-                {/* Header Section */}
                 <div className="flex justify-between items-center mb-4">
                     <button
                         type="button"
@@ -123,39 +161,30 @@ const SupplierForm = () => {
                     </h2>
                 </div>
 
-                {/* Main Section */}
                 <div className="space-y-2">
-
                     <form onSubmit={handleSubmit} className="space-y-2">
-                        {/* Responsive Grid: 1 column on mobile, 2 columns on md screen */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
 
-                            {/* Depot Selection - Full width in the grid */}
-                            {userRole === 'super-admin' && (
-                                <div className="col-span-1 md:col-span-2 border rounded p-3">
-                                    <label className="text-label mb-2 flex items-center gap-2">
-                                        <Building2 size={16} /> ASSIGNED DEPOT *
+                            {/* Depot Selection with react-select */}
+                            {isSuperAdmin && (
+                                <div className="col-span-1 md:col-span-2 ">
+                                    <label className="form-label mb-2 flex items-center gap-2">
+                                        <Building2 size={16} /> Assinged Depot *
                                     </label>
-                                    <select
-                                        name="depot_id"
-                                        required
-                                        value={formData.depot_id}
-                                        onChange={handleChange}
-                                        className="form-control font-semibold "
-                                    >
-                                        <option value="">-- SELECT TARGET DEPOT --</option>
-                                        {depots.map(depot => (
-                                            <option key={depot.id} value={depot.id}>
-                                                {depot.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    <Select
+                                        options={depotOptions}
+                                        value={depotOptions.find(opt => opt.value === formData.depot_id)}
+                                        onChange={handleSelectChange}
+                                        styles={customSelectStyles}
+                                        placeholder="-- SEARCH & SELECT TARGET DEPOT --"
+                                        isSearchable={true}
+                                        isClearable={true}
+                                    />
                                 </div>
                             )}
 
-                            {/* Company Name */}
                             <Input
-                                label="COMPANY NAME"
+                                label="Company Name"
                                 name="company_name"
                                 value={formData.company_name}
                                 onChange={handleChange}
@@ -164,9 +193,8 @@ const SupplierForm = () => {
                                 required
                             />
 
-                            {/* Agent Name */}
                             <Input
-                                label="CONTACT AGENT NAME"
+                                label="Contact Person Name"
                                 name="agent_name"
                                 value={formData.agent_name}
                                 onChange={handleChange}
@@ -175,10 +203,9 @@ const SupplierForm = () => {
                                 required
                             />
 
-                            {/* Email */}
                             <Input
                                 type="email"
-                                label="EMAIL ADDRESS"
+                                label="Email Address"
                                 name="email"
                                 value={formData.email}
                                 onChange={handleChange}
@@ -186,9 +213,8 @@ const SupplierForm = () => {
                                 icon={Mail}
                             />
 
-                            {/* Phone */}
                             <Input
-                                label="PHONE NUMBER"
+                                label="Phone Number"
                                 name="phone"
                                 value={formData.phone}
                                 onChange={handleChange}
@@ -196,7 +222,6 @@ const SupplierForm = () => {
                                 icon={Phone}
                             />
 
-                            {/* Address Field - Full width in the grid */}
                             <div className="form-group col-span-1 md:col-span-2">
                                 <label className="text-label flex items-center gap-2 ">
                                     <MapPin size={16} /> Office Address
@@ -212,7 +237,6 @@ const SupplierForm = () => {
                             </div>
                         </div>
 
-                        {/* Form Actions */}
                         <div className="flex gap-3">
                             <button
                                 type="button"
