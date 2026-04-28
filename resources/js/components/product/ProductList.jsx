@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Building2, Package, Search, X } from 'lucide-react';
-import axios from 'axios';
-import SweetAlert from '../form/SweetAlert';
-import Table from '../table/Table';
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Plus, Building2, Package, Search, X, Users } from "lucide-react";
+import axios from "axios";
+import Select from "react-select"; // react-select ইমপোর্ট করা হয়েছে
+import SweetAlert from "../form/SweetAlert";
+import Table from "../table/Table";
 
 const ProductList = () => {
     const navigate = useNavigate();
@@ -11,16 +12,43 @@ const ProductList = () => {
     const [loading, setLoading] = useState(true);
 
     // Filtering States
-    const [searchQuery, setSearchQuery] = useState('');
-    const [selectedDepot, setSelectedDepot] = useState('all');
-    const [selectedSupplier, setSelectedSupplier] = useState('all');
+    const [searchQuery, setSearchQuery] = useState("");
+    const [selectedDepot, setSelectedDepot] = useState("all");
+    const [selectedSupplier, setSelectedSupplier] = useState("all");
 
     // Pagination States
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(10);
 
     const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
-    const isSuperAdmin = userRole === 'super-admin' || localStorage.getItem("role_id") === "1";
+    const isSuperAdmin =
+        userRole === "super-admin" || localStorage.getItem("role_id") === "1";
+
+    // react-select custom styles
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                  ? "#f1f5f9"
+                  : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
 
     useEffect(() => {
         fetchProducts();
@@ -29,7 +57,7 @@ const ProductList = () => {
     const fetchProducts = async () => {
         setLoading(true);
         try {
-            const res = await axios.get('/api/product-list');
+            const res = await axios.get("/api/product-list");
             setProducts(Array.isArray(res.data) ? res.data : []);
         } catch (err) {
             console.error("Error fetching products:", err);
@@ -40,115 +68,144 @@ const ProductList = () => {
     };
 
     const handleDelete = async (id) => {
-
         const result = await SweetAlert.confirm(
-            'Are you sure?',
-            "You won't be able to revert this item!"
+            "Are you sure?",
+            "You won't be able to revert this item!",
         );
 
         if (result.isConfirmed) {
             try {
                 await axios.delete(`/api/product-delete/${id}`);
-                setProducts(products.filter(p => p.id !== id));
-
-
-                SweetAlert.success('Deleted!', 'Product has been removed.');
+                setProducts(products.filter((p) => p.id !== id));
+                SweetAlert.success("Deleted!", "Product has been removed.");
             } catch (err) {
-
-                SweetAlert.error('Error!', 'Failed to delete product.');
+                SweetAlert.error("Error!", "Failed to delete product.");
             }
         }
     };
 
     const resetFilters = () => {
-        setSearchQuery('');
-        setSelectedDepot('all');
-        setSelectedSupplier('all');
+        setSearchQuery("");
+        setSelectedDepot("all");
+        setSelectedSupplier("all");
         setCurrentPage(1);
     };
 
-    const filteredProducts = products.filter(p => {
+    const filteredProducts = products.filter((p) => {
         const query = searchQuery.toLowerCase();
         const matchesSearch =
             (p.name?.toLowerCase() || "").includes(query) ||
             (p.code?.toLowerCase() || "").includes(query) ||
             (p.supplier?.company_name?.toLowerCase() || "").includes(query);
 
-        const matchesDepot = selectedDepot === 'all' || String(p.depot_id) === String(selectedDepot);
-        const matchesSupplier = selectedSupplier === 'all' || String(p.supplier_id) === String(selectedSupplier);
+        const matchesDepot =
+            selectedDepot === "all" ||
+            String(p.depot_id) === String(selectedDepot);
+        const matchesSupplier =
+            selectedSupplier === "all" ||
+            String(p.supplier_id) === String(selectedSupplier);
 
         return matchesSearch && matchesDepot && matchesSupplier;
     });
 
-    const isAll = itemsPerPage === 'all';
-    const effectiveItemsPerPage = isAll ? (filteredProducts.length || 1) : parseInt(itemsPerPage);
+    const isAll = itemsPerPage === "all";
+    const effectiveItemsPerPage = isAll
+        ? filteredProducts.length || 1
+        : parseInt(itemsPerPage);
 
     const currentItems = filteredProducts.slice(
         (currentPage - 1) * effectiveItemsPerPage,
-        currentPage * effectiveItemsPerPage
+        currentPage * effectiveItemsPerPage,
     );
 
     useEffect(() => {
         setCurrentPage(1);
     }, [searchQuery, selectedDepot, selectedSupplier]);
 
-    const uniqueDepots = [...new Map(products.map(p => [p.depot?.id, p.depot])).values()].filter(Boolean);
-    const uniqueSuppliers = [...new Map(products.map(p => [p.supplier?.id, p.supplier])).values()].filter(Boolean);
+    // Options for react-select
+    const depotOptions = [
+        { value: "all", label: "All Depots" },
+        ...[...new Map(products.map((p) => [p.depot?.id, p.depot])).values()]
+            .filter(Boolean)
+            .map((d) => ({ value: String(d.id), label: d.name })),
+    ];
 
-    // --- Column Definitions ---
+    const supplierOptions = [
+        { value: "all", label: "All Suppliers" },
+        ...[
+            ...new Map(
+                products.map((p) => [p.supplier?.id, p.supplier]),
+            ).values(),
+        ]
+            .filter(Boolean)
+            .map((s) => ({ value: String(s.id), label: s.company_name })),
+    ];
+
     const columns = [
         {
             header: "SL",
-            width: '3%',
-            align: 'text-center',
-            render: (_, index) => <span className="text-body">{(currentPage - 1) * effectiveItemsPerPage + index + 1}</span>
+            width: "3%",
+            align: "text-center",
+            render: (_, index) => (
+                <span className="text-body">
+                    {(currentPage - 1) * effectiveItemsPerPage + index + 1}
+                </span>
+            ),
         },
         {
             header: "Code",
-            width: '10%',
-            render: (p) => <span className="text-xs">{p.code}</span>
+            width: "10%",
+            render: (p) => <span className="text-xs">{p.code}</span>,
         },
         {
             header: "Product & Supplier",
-            width: isSuperAdmin ? '30%' : '40%',
+            width: isSuperAdmin ? "30%" : "40%",
             render: (p) => (
                 <div>
-                    <div className="text-sm">
-                        {p.name}
-                    </div>
+                    <div className="text-sm font-semibold">{p.name}</div>
                     <div className="text-xs flex items-center gap-1 mt-1">
-                        <span className="opacity-70">({p.pcs_per_carton}/Ctn)</span> <span className="text-[var(--primary)]">{p.supplier?.company_name}</span>
+                        <span className="opacity-70">
+                            ({p.pcs_per_carton}/Ctn)
+                        </span>
+                        <span className="text-[var(--primary)] font-medium">
+                            {p.supplier?.company_name}
+                        </span>
                     </div>
                 </div>
-            )
+            ),
         },
-        ...(isSuperAdmin ? [{
-            header: "Depot",
-            width: '15%',
-            render: (p) => (
-                <span className="text-sm flex gap-1 ">
-                    {p.depot?.name || 'N/A'}
-                </span>
-            )
-        }] : []),
+        ...(isSuperAdmin
+            ? [
+                  {
+                      header: "Depot",
+                      width: "15%",
+                      render: (p) => (
+                          <span className="text-sm">
+                              {p.depot?.name || "N/A"}
+                          </span>
+                      ),
+                  },
+              ]
+            : []),
         {
             header: "Pricing (BDT)",
-            width: '20%',
+            width: "20%",
             align: "text-right",
             render: (p) => (
                 <div className="flex flex-col">
-                    <div className="text-sm text-[var(--primary-dark)]">
-                        Sale: {p.sale_price_big_unit} / {p.sale_price_small_unit}
+                    <div className="text-sm text-[var(--primary-dark)] font-bold">
+                        Sale: {p.sale_price_big_unit} /{" "}
+                        {p.sale_price_small_unit}
                     </div>
-                    <div className="text-sm">
+                    <div className="text-xs opacity-80">
                         Buy: {p.buy_price_big_unit} / {p.buy_price_small_unit}
                     </div>
                 </div>
-            )
+            ),
         },
         {
             header: "Stock Status",
-            width: '20%',
+            width: "20%",
             align: "text-center",
             render: (p) => {
                 const totalPcs = Number(p.stock_in_pcs || 0);
@@ -157,35 +214,44 @@ const ProductList = () => {
 
                 return (
                     <div className="">
-                        <div className="text-sm text-[var(--primary-dark)]">
-                            {cartons} <span className="text-small font-normal">{p.big_unit_name}</span>
+                        <div className="text-sm text-[var(--primary-dark)] font-bold">
+                            {cartons}{" "}
+                            <span className="text-[10px] font-normal uppercase">
+                                {p.big_unit_name}
+                            </span>
                         </div>
-                        <div className="text-sm border-t border-[var(--border)]">
-                            {p.stock_in_pcs} <span className="opacity-70">{p.small_unit_name}</span>
+                        <div className="text-sm border-t border-[var(--border)] mt-1">
+                            {p.stock_in_pcs}{" "}
+                            <span className="text-[10px] opacity-70 uppercase">
+                                {p.small_unit_name}
+                            </span>
                         </div>
                     </div>
                 );
-            }
-        }
+            },
+        },
     ];
 
     return (
         <div className="">
             <div className="space-y-2">
-
                 {/* PAGE HEADER */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-3">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-2">
                     <div className="flex items-center gap-3">
-                        <div className="p-2  rounded text-[var(--primary)]">
-                            <Package size={28} />
+                        <div className=" bg-blue-50 rounded text-[var(--primary)]">
+                            <Package size={32} />
                         </div>
                         <div>
-                            <h1 className="text-title">Inventory Management</h1>
-                            <p className="text-small">Monitor and manage your product stock levels</p>
+                            <h1 className="text-xl font-bold text-slate-800">
+                                Product Inventory
+                            </h1>
+                            <p className="text-xs text-slate-500">
+                                Monitor and manage your product stock levels
+                            </p>
                         </div>
                     </div>
                     <button
-                        onClick={() => navigate('/products/create')}
+                        onClick={() => navigate("/products/create")}
                         className="btn btn-primary flex justify-center gap-2"
                     >
                         <Plus size={18} /> Add New Product
@@ -194,47 +260,68 @@ const ProductList = () => {
 
                 {/* FILTERS SECTION */}
                 <div className="">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                        {/* Search Input */}
                         <div className="md:col-span-2 relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2" size={18} />
+                            <Search
+                                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                                size={18}
+                            />
                             <input
                                 type="text"
                                 placeholder="Search by name, code or supplier..."
-                                className="form-control !pl-10"
+                                className="form-control !pl-10 w-full"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
                         </div>
 
+                        {/* Depot Filter (Super Admin Only) */}
                         {isSuperAdmin && (
-                            <select
-                                className="form-control"
-                                value={selectedDepot}
-                                onChange={(e) => setSelectedDepot(e.target.value)}
-                            >
-                                <option value="all">All Depots</option>
-                                {uniqueDepots.map(d => (
-                                    <option key={d.id} value={d.id}>{d.name}</option>
-                                ))}
-                            </select>
+                            <div className="w-full">
+                                <Select
+                                    options={depotOptions}
+                                    value={depotOptions.find(
+                                        (opt) => opt.value === selectedDepot,
+                                    )}
+                                    onChange={(opt) =>
+                                        setSelectedDepot(
+                                            opt ? opt.value : "all",
+                                        )
+                                    }
+                                    styles={customSelectStyles}
+                                    placeholder="Filter Depot"
+                                    isSearchable
+                                    isClearable
+                                />
+                            </div>
                         )}
 
-                        <select
-                            className="form-control"
-                            value={selectedSupplier}
-                            onChange={(e) => setSelectedSupplier(e.target.value)}
-                        >
-                            <option value="all">All Suppliers</option>
-                            {uniqueSuppliers.map(s => (
-                                <option key={s.id} value={s.id}>{s.company_name}</option>
-                            ))}
-                        </select>
+                        {/* Supplier Filter */}
+                        <div className="w-full">
+                            <Select
+                                options={supplierOptions}
+                                value={supplierOptions.find(
+                                    (opt) => opt.value === selectedSupplier,
+                                )}
+                                onChange={(opt) =>
+                                    setSelectedSupplier(opt ? opt.value : "all")
+                                }
+                                styles={customSelectStyles}
+                                placeholder="Filter Supplier"
+                                isSearchable
+                                isClearable
+                            />
+                        </div>
 
+                        {/* Pagination & Reset */}
                         <div className="flex items-center gap-2">
                             <select
                                 value={itemsPerPage}
-                                onChange={(e) => setItemsPerPage(e.target.value)}
-                                className="form-control"
+                                onChange={(e) =>
+                                    setItemsPerPage(e.target.value)
+                                }
+                                className="form-control h-[38px] text-sm"
                             >
                                 <option value="10">10 Rows</option>
                                 <option value="20">20 Rows</option>
@@ -243,7 +330,7 @@ const ProductList = () => {
                             </select>
                             <button
                                 onClick={resetFilters}
-                                className="btn btn-edit border-none"
+                                className="p-2 hover:bg-slate-100 rounded-lg text-slate-500 transition-colors border"
                                 title="Reset Filters"
                             >
                                 <X size={20} />
@@ -253,7 +340,7 @@ const ProductList = () => {
                 </div>
 
                 {/* TABLE SECTION */}
-                <div className=" overflow-hidden">
+                <div className="">
                     <Table
                         columns={columns}
                         data={currentItems}

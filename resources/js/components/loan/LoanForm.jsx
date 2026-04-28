@@ -154,13 +154,19 @@ const LoanForm = () => {
                             {isSuperAdmin && (
                                 <div className="md:col-span-2 form-group">
                                     <label className="text-label mb-1.5 block">Select Depot</label>
-                                    <Select
+                                   <Select
                                         options={depots}
-                                        value={depots.find(d => d.value === String(formData.depot_id))}
-                                        onChange={(opt) => setFormData(prev => ({ ...prev, depot_id: opt.value }))}
+                                      
+                                        value={depots?.find(d => String(d.value) === String(formData.depot_id)) || null}
+                                        onChange={(opt) => setFormData(prev => ({ 
+                                            ...prev, 
+                                            depot_id: opt ? opt.value : '' 
+                                        }))}
                                         styles={customSelectStyles}
                                         placeholder="Choose Depot"
                                         required
+                                        isSearchable
+                                        isClearable
                                     />
                                 </div>
                             )}
