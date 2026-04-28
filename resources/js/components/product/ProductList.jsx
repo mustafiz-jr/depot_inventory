@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Building2, Package, Search, X, Users } from "lucide-react";
 import axios from "axios";
-import Select from "react-select"; // react-select ইমপোর্ট করা হয়েছে
+import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
 
@@ -11,12 +11,12 @@ const ProductList = () => {
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    // Filtering States
+
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedDepot, setSelectedDepot] = useState("all");
     const [selectedSupplier, setSelectedSupplier] = useState("all");
 
-    // Pagination States
+  
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(10);
 
@@ -24,7 +24,7 @@ const ProductList = () => {
     const isSuperAdmin =
         userRole === "super-admin" || localStorage.getItem("role_id") === "1";
 
-    // react-select custom styles
+ 
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -122,7 +122,7 @@ const ProductList = () => {
         setCurrentPage(1);
     }, [searchQuery, selectedDepot, selectedSupplier]);
 
-    // Options for react-select
+   
     const depotOptions = [
         { value: "all", label: "All Depots" },
         ...[...new Map(products.map((p) => [p.depot?.id, p.depot])).values()]
@@ -235,7 +235,7 @@ const ProductList = () => {
     return (
         <div className="">
             <div className="space-y-2">
-                {/* PAGE HEADER */}
+              
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-2">
                     <div className="flex items-center gap-3">
                         <div className=" bg-blue-50 rounded text-[var(--primary)]">
@@ -258,7 +258,7 @@ const ProductList = () => {
                     </button>
                 </div>
 
-                {/* FILTERS SECTION */}
+              
                 <div className="">
                     <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-3">
                         {/* Search Input */}
@@ -276,7 +276,7 @@ const ProductList = () => {
                             />
                         </div>
 
-                        {/* Depot Filter (Super Admin Only) */}
+                    
                         {isSuperAdmin && (
                             <div className="w-full">
                                 <Select
@@ -297,7 +297,7 @@ const ProductList = () => {
                             </div>
                         )}
 
-                        {/* Supplier Filter */}
+                      
                         <div className="w-full">
                             <Select
                                 options={supplierOptions}
@@ -314,7 +314,7 @@ const ProductList = () => {
                             />
                         </div>
 
-                        {/* Pagination & Reset */}
+                    
                         <div className="flex items-center gap-2">
                             <select
                                 value={itemsPerPage}
@@ -339,7 +339,7 @@ const ProductList = () => {
                     </div>
                 </div>
 
-                {/* TABLE SECTION */}
+     
                 <div className="">
                     <Table
                         columns={columns}

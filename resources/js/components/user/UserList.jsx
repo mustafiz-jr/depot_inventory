@@ -4,7 +4,7 @@ import { Plus, Search, UserCircle, Building2, ShieldCheck, Mail } from 'lucide-r
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
-import Select from 'react-select'; // react-select ইমপোর্ট করা হয়েছে
+import Select from 'react-select';
 
 const UserList = () => {
     const navigate = useNavigate();
@@ -18,10 +18,10 @@ const UserList = () => {
     const userDepotId = localStorage.getItem('depot_id');
 
     const [users, setUsers] = useState([]);
-    const [depotOptions, setDepotOptions] = useState([]); // Select এর ফরম্যাটে ডাটা রাখার জন্য
+    const [depotOptions, setDepotOptions] = useState([]);
     const [selectedDepot, setSelectedDepot] = useState("all");
 
-    // react-select custom styles (UserForm থেকে নেওয়া)
+   
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -53,7 +53,7 @@ const UserList = () => {
             
             setUsers(userRes.data || []);
 
-            // Depot options formatting for react-select
+          
             const formattedDepots = [
                 { value: "all", label: "ALL DEPOTS" },
                 ...(depotRes.data || []).map(d => ({
@@ -217,7 +217,7 @@ const UserList = () => {
             </div>
 
             {/* Table Area */}
-            <div className="flex-1">
+            <div className="">
                 <Table
                     columns={columns}
                     data={paginatedData}

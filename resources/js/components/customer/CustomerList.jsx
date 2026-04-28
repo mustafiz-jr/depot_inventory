@@ -4,7 +4,7 @@ import { Plus, Search, Building2 } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
-import Select from 'react-select'; // react-select ইমপোর্ট করা হয়েছে
+import Select from 'react-select';
 
 const CustomerList = () => {
     const navigate = useNavigate();
@@ -17,15 +17,15 @@ const CustomerList = () => {
     const userDepotId = localStorage.getItem('depot_id');
 
     const [customers, setCustomers] = useState([]);
-    const [depotOptions, setDepotOptions] = useState([]); // react-select এর জন্য অপশন স্টেট
+    const [depotOptions, setDepotOptions] = useState([]);
     const [selectedDepot, setSelectedDepot] = useState("all");
     const [loading, setLoading] = useState(true);
 
-    // react-select custom styles (UserList থেকে নেওয়া)
+   
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: '#f8fafc', // bg-slate-50 এর সাথে মিল রেখে
+            backgroundColor: '#f8fafc',
             borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
             borderRadius: '8px',
             minHeight: '44px',
@@ -52,7 +52,7 @@ const CustomerList = () => {
             ]);
             setCustomers(customerRes.data || []);
             
-            // Depot options formatting for react-select
+          
             const formattedDepots = [
                 { value: "all", label: "ALL DEPOTS" },
                 ...(depotRes.data || []).map(d => ({
@@ -155,7 +155,7 @@ const CustomerList = () => {
 
     return (
         <div className="flex flex-col animate-in fade-in duration-500">
-            {/* Header Area */}
+          
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-3">
                 <div>
                     <h2 className="page-title">Customer Registry</h2>
@@ -203,7 +203,7 @@ const CustomerList = () => {
                     )}
                 </div>
 
-                {/* Table Component Area */}
+            
                 <div className="">
                     <Table
                         columns={columns}

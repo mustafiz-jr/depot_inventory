@@ -102,10 +102,10 @@ const RoleList = () => {
 
     return (
         <div className="flex flex-col">
-            {/* Header & Filter Area: Desktop-e 2 Column layout */}
+        
             <div className="p-3">
                 <div className="grid grid-cols-1 lg:grid-cols-1 gap-3 items-center">
-                    {/* Title & Add Button Logic */}
+             
                     <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
                         <div>
                             <h2 className="page-title">
@@ -115,7 +115,7 @@ const RoleList = () => {
                                 Total: {filteredRoles.length} Roles
                             </p>
                         </div>
-                        {/* Mobile view create button */}
+                    
                         <div>
                             <button
                                 onClick={() => navigate("/role-create")}
@@ -126,7 +126,7 @@ const RoleList = () => {
                         </div>
                     </div>
 
-                    {/* Filter & Desktop Create Button */}
+               
                     <div className="">
                         <div className="flex items-center gap-2 form-control">
                             <Search className="" size={14} />
@@ -145,7 +145,7 @@ const RoleList = () => {
                 </div>
             </div>
 
-            {/* Table Area */}
+        
             <div className="">
                 <Table
                     columns={columns}

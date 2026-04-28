@@ -3,7 +3,7 @@ import { Search, Building2, Filter } from "lucide-react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import SweetAlert from "../form/SweetAlert";
-import Select from "react-select"; // react-select ইম্পোর্ট করা হয়েছে
+import Select from "react-select";
 
 import Table from "../table/Table";
 
@@ -24,15 +24,15 @@ const LoanList = () => {
     const isSuperAdmin =
         userRole === "super-admin" || localStorage.getItem("role_id") === "1";
 
-    // react-select কাস্টম স্টাইল (আপনার প্রজেক্টের থিম অনুযায়ী)
+  
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
             backgroundColor: "white",
             borderColor: state.isFocused ? "#07508f" : "#e2e8f0",
-            borderRadius: "0.125rem", // rounded-sm
+            borderRadius: "0.125rem", 
             padding: "1px",
-            fontSize: "0.875rem", // text-sm
+            fontSize: "0.875rem", 
             boxShadow: "none",
             "&:hover": { borderColor: "#07508f" },
             minHeight: "38px",
@@ -57,7 +57,7 @@ const LoanList = () => {
 
             setLoans(Array.isArray(loanRes.data) ? loanRes.data : []);
             if (isSuperAdmin) {
-                // react-select এর ফরম্যাটে ডেটা ম্যাপ করা হয়েছে
+            
                 const depotOptions = (depotRes.data || []).map((d) => ({
                     value: String(d.id),
                     label: d.name,

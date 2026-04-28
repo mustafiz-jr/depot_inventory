@@ -88,30 +88,27 @@ const LoanPayment = () => {
         }
     };
 
-    const convertToWords = (num) => {
-        try {
-            const n = parseFloat(num);
-            if (isNaN(n) || n <= 0) return "";
-            return toWords(n).to() + " TAKA ONLY";
-        } catch (e) { return ""; }
-    };
+    // Depot Options for React Select
+    const depotOptions = depots.map(d => ({
+        value: d.id,
+        label: d.name
+    }));
+
+    const filteredLoanOptions = loans
+        .filter(l => !selectedDepot || l.depot_id === parseInt(selectedDepot))
+        .map(l => ({
+            value: l.id,
+            label: `${l.lender_name} (${l.lender_email || 'No Email'})`,
+            ref_no: l.loan_reference_no,
+            balance: l.current_balance_due,
+            original_lender: l.lender_name
+        }));
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-
-
-        if (!formData.loan_id) {
-            return SweetAlert.error('Warning', 'Select a loan first');
-        }
-
-        if (!formData.payment_method) {
-            return SweetAlert.error('Warning', 'Please select a payment method');
-        }
-
-        if (parseFloat(formData.amount) <= 0) {
-            return SweetAlert.error('Invalid Amount', 'Payment amount must be greater than 0');
-        }
-
+        if (!formData.loan_id) return SweetAlert.error('Warning', 'Select a loan first');
+        if (!formData.payment_method) return SweetAlert.error('Warning', 'Please select a payment method');
+        if (parseFloat(formData.amount) <= 0) return SweetAlert.error('Invalid Amount', 'Payment amount must be greater than 0');
 
         const result = await SweetAlert.confirm(
             'Confirm Payment',
@@ -127,62 +124,34 @@ const LoanPayment = () => {
             const { data } = await axios.post(url, formData, getAuthConfig());
 
             if (data.status === 'success') {
-
                 SweetAlert.success('Success', data.message || 'Payment recorded successfully');
-
-
-                setTimeout(() => {
-                    navigate(-1);
-                }, 2000);
+                setTimeout(() => navigate(-1), 2000);
             }
         } catch (error) {
-
-            SweetAlert.error(
-                'Submission Failed',
-                error.response?.data?.message || "Server Error occurred"
-            );
+            SweetAlert.error('Submission Failed', error.response?.data?.message || "Server Error occurred");
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    const filteredLoanOptions = loans
-        .filter(l => !selectedDepot || l.depot_id === parseInt(selectedDepot))
-        .map(l => ({
-            value: l.id,
-            label: `${l.lender_name} (${l.lender_email || 'No Email'})`,
-            ref_no: l.loan_reference_no,
-            balance: l.current_balance_due,
-            original_lender: l.lender_name
-        }));
-
     return (
         <div className="p-4 w-full m-auto md:w-[80%]">
-
-            {/* Page Header */}
             <div className="page-header mb-2">
                 <div>
-                    <button
-                        onClick={() => navigate('/loan-list')}
-                        className="back-btn"
-                    >
+                    <button onClick={() => navigate('/loan-list')} className="back-btn">
                         <ArrowLeft size={14} /> Back to List
                     </button>
-
                     <h1 className="text-title mt-1">
                         {isEditMode ? 'Edit Loan Payment' : 'Loan Installment'}
                     </h1>
                 </div>
             </div>
 
-            {/* Balance + Method */}
             <div className="flex flex-col lg:flex-row justify-between gap-2 mb-1">
-
                 <div className="form-group min-w-[250px]">
                     <label className="text-label flex items-center gap-2 mb-1">
                         <CreditCard size={14} /> PAYMENT METHOD
                     </label>
-
                     <select
                         required
                         name="payment_method"
@@ -198,57 +167,46 @@ const LoanPayment = () => {
                 </div>
 
                 <div className="text-left lg:text-right">
-                    <span className="text-small font-bold ">
-                        Remaining Balance
-                    </span>
-
-                    <h2
-                        className="text-metric mt-1"
-                        style={{ color: 'var(--primary-dark)' }}
-                    >
+                    <span className="text-small font-bold ">Remaining Balance</span>
+                    <h2 className="text-metric mt-1" style={{ color: 'var(--primary-dark)' }}>
                         {loanBalance.toLocaleString()} <span className="text-sm">TK</span>
                     </h2>
                 </div>
             </div>
 
             <form onSubmit={handleSubmit}>
-
-                {/* Responsive Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
-
-                    {/* Super Admin Depot */}
+                    
+                    {/* Depot Select using react-select */}
                     {userRole === 'super-admin' && (
                         <div className="lg:col-span-2 form-group">
                             <label className="text-label flex items-center gap-2 mb-1">
                                 <Building2 size={14} /> SELECT DEPOT
                             </label>
-
-                            <select
-                                className="form-control"
-                                value={selectedDepot}
-                                onChange={(e) => setSelectedDepot(e.target.value)}
-                            >
-                                <option value="">All Depots</option>
-                                {depots.map(d => (
-                                    <option key={d.id} value={d.id}>
-                                        {d.name}
-                                    </option>
-                                ))}
-                            </select>
+                            <Select
+                                options={depotOptions}
+                                value={depotOptions.find(opt => opt.value === parseInt(selectedDepot))}
+                                onChange={(selected) => {
+                                    setSelectedDepot(selected ? selected.value : '');
+                                  
+                                    setFormData(prev => ({ ...prev, loan_id: '', loan_reference_no: '', lender_name: '' }));
+                                    setLoanBalance(0);
+                                }}
+                                isClearable
+                                placeholder="Search & Select Depot..."
+                                className="react-select-container"
+                                classNamePrefix="react-select"
+                            />
                         </div>
                     )}
 
-                    {/* Loan Select */}
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <Landmark size={14} /> SEARCH & SELECT LOAN
                         </label>
-
                         <Select
                             options={filteredLoanOptions}
-                            value={filteredLoanOptions.find(
-                                l => l.value === parseInt(formData.loan_id)
-                            )}
+                            value={filteredLoanOptions.find(l => l.value === parseInt(formData.loan_id))}
                             onChange={(selected) => {
                                 setFormData(prev => ({
                                     ...prev,
@@ -261,13 +219,6 @@ const LoanPayment = () => {
                             isLoading={isLoading}
                             isClearable
                             placeholder="Search by Lender or Ref..."
-                            theme={(theme) => ({
-                                ...theme,
-                                colors: {
-                                    ...theme.colors,
-                                    primary: 'var(--primary)'
-                                }
-                            })}
                         />
                     </div>
 
@@ -300,10 +251,7 @@ const LoanPayment = () => {
                         onChange={handleChange}
                     />
 
-                    {/* Auto Total */}
-                    <div
-                        className="form-group flex items-center"
-                    >
+                    <div className="form-group flex items-center">
                         <Input
                             label='TOTAL'
                             readOnly
@@ -312,12 +260,10 @@ const LoanPayment = () => {
                         />
                     </div>
 
-                    {/* Note */}
                     <div className="lg:col-span-2">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <FileText size={14} /> PAYMENT REMARKS
                         </label>
-
                         <textarea
                             rows="3"
                             name="note"
@@ -329,9 +275,7 @@ const LoanPayment = () => {
                     </div>
                 </div>
 
-                {/* Buttons */}
                 <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
-
                     <button
                         type="button"
                         onClick={() => navigate(-1)}
@@ -345,11 +289,7 @@ const LoanPayment = () => {
                         disabled={isSubmitting}
                         className="btn btn-primary w-full font-bold"
                     >
-                        {isSubmitting
-                            ? 'PROCESSING...'
-                            : isEditMode
-                                ? 'Update Payment'
-                                : 'Pay Installment'}
+                        {isSubmitting ? 'PROCESSING...' : isEditMode ? 'Update Payment' : 'Pay Installment'}
                     </button>
                 </div>
             </form>

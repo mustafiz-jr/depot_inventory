@@ -4,12 +4,12 @@ import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import { useNavigate } from 'react-router-dom';
 import Table from '../table/Table';
-import Select from 'react-select'; // react-select ইমপোর্ট করা হয়েছে
+import Select from 'react-select';
 
 const SupplierList = () => {
     const navigate = useNavigate();
     const [suppliers, setSuppliers] = useState([]);
-    const [depotOptions, setDepotOptions] = useState([]); // react-select এর ফরম্যাটে ডাটা রাখার জন্য
+    const [depotOptions, setDepotOptions] = useState([]); 
     const [currentPage, setCurrentPage] = useState(1);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedDepot, setSelectedDepot] = useState("all");
@@ -20,7 +20,7 @@ const SupplierList = () => {
     const isSuperAdmin = userRole === 'super-admin' || localStorage.getItem("role_id") === "1";
     const userDepotId = localStorage.getItem('depot_id');
 
-    // react-select custom styles
+   
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -51,7 +51,7 @@ const SupplierList = () => {
             ]);
             setSuppliers(Array.isArray(supplierRes.data) ? supplierRes.data : []);
             
-            // Depot options formatting for react-select
+       
             const formattedDepots = [
                 { value: "all", label: "ALL DEPOTS" },
                 ...(Array.isArray(depotRes.data) ? depotRes.data : []).map(d => ({
@@ -219,7 +219,7 @@ const SupplierList = () => {
                     )}
                 </div>
 
-                <div className=" overflow-hidden">
+                <div className="">
                     <Table
                         columns={columns}
                         data={paginatedData}

@@ -2,14 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Building2, Users } from 'lucide-react';
 import axios from 'axios';
-import Select from 'react-select'; // react-select ইমপোর্ট করা হয়েছে
+import Select from 'react-select';
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 
 const EmployeeList = () => {
     const navigate = useNavigate();
     const [employees, setEmployees] = useState([]);
-    const [depotOptions, setDepotOptions] = useState([]); // Select options এর জন্য স্টেট
+    const [depotOptions, setDepotOptions] = useState([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedDepot, setSelectedDepot] = useState('all');
     const [currentPage, setCurrentPage] = useState(1);
@@ -19,7 +19,7 @@ const EmployeeList = () => {
     const userRole = localStorage.getItem('user_role');
     const isSuperAdmin = userRole === 'super-admin';
 
-    // react-select custom styles
+  
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
