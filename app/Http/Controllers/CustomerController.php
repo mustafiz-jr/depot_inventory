@@ -115,6 +115,7 @@ class CustomerController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'customer_id'      => 'required|exists:customers,id',
+            'depot_id'         => 'required',
             'transaction_type' => 'required|in:payment,adjustment',
             'payment_date'     => 'required|date',
             'amount'           => 'required|numeric|min:1',
@@ -128,9 +129,9 @@ class CustomerController extends Controller
 
         return DB::transaction(function () use ($request) {
             $user = auth()->user();
-            $depotId = $user->depot_id;
-            $customerId = $request->customer_id;
 
+            $depotId = $request->depot_id;
+            $customerId = $request->customer_id;
 
             $count = CustomerPayment::where('depot_id', $depotId)
                 ->where('customer_id', $customerId)
@@ -266,31 +267,42 @@ class CustomerController extends Controller
 
     public function adjustment(Request $request)
     {
-        $validated = $request->validate([
-            'customer_id'  => 'required|exists:customers,id',
-            'amount'       => 'required|numeric|min:1',
-            'payment_date' => 'required|date',
-            'note'         => 'nullable|string',
+
+        $validator = Validator::make($request->all(), [
+            'customer_id'      => 'required|exists:customers,id',
+            'depot_id'         => 'required|exists:depots,id',
+            'transaction_type' => 'required|in:payment,adjustment',
+            'payment_date'     => 'required|date',
+            'amount'           => 'required|numeric|min:1',
+            'payment_method'   => 'required',
+            'note'             => 'nullable|string',
         ]);
 
-        try {
-            return DB::transaction(function () use ($validated) {
-                $user = auth()->user();
-                $depotId = $user->depot_id;
-                $customerId = $validated['customer_id'];
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
 
+
+        $validated = $validator->validated();
+
+        try {
+
+            return DB::transaction(function () use ($validated, $request) {
+                $user = auth()->user();
+
+
+                $depotId = $validated['depot_id'];
+                $customerId = $validated['customer_id'];
 
                 $count = CustomerPayment::where('depot_id', $depotId)
                     ->where('customer_id', $customerId)
                     ->count();
-
 
                 $paddedDepot    = str_pad($depotId, 2, '0', STR_PAD_LEFT);
                 $paddedCustomer = str_pad($customerId, 2, '0', STR_PAD_LEFT);
                 $serial         = str_pad($count + 1, 8, '0', STR_PAD_LEFT);
 
                 $autoReferenceNo = $paddedDepot . $paddedCustomer . $serial;
-
 
                 $adjustment = CustomerPayment::create([
                     'depot_id'         => $depotId,
@@ -305,13 +317,13 @@ class CustomerController extends Controller
                     'approved_at'      => now(),
                 ]);
 
-
                 CustomerLedger::create([
                     'depot_id'     => $depotId,
                     'customer_id'  => $customerId,
                     'payment_id'   => $adjustment->id,
                     'type'         => 'Adjustment',
                     'reference_no' => $autoReferenceNo,
+
                     'date'         => $validated['payment_date'],
                     'debit'        => $validated['amount'],
                     'credit'       => 0.00,

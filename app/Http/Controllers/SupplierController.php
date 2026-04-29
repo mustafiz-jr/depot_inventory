@@ -103,18 +103,20 @@ class SupplierController extends Controller
     public function payment(Request $request)
     {
         $validated = $request->validate([
-            'supplier_id'    => 'required|exists:suppliers,id',
-            'amount'         => 'required|numeric|min:1',
-            'payment_date'   => 'required|date',
-            'payment_method' => 'required',
-            'note'           => 'nullable|string',
+            'supplier_id'  => 'required|exists:suppliers,id',
+            'amount'       => 'required|numeric|min:1',
+            'payment_date' => 'required|date',
+            'note'         => 'nullable|string',
+            'payment_method' => 'string',
+            'depot_id'     => 'required|exists:depots,id',
         ]);
 
         return DB::transaction(function () use ($validated, $request) {
             $user = auth()->user();
-            $depotId = $user->depot_id;
-            $supplierId = $validated['supplier_id'];
 
+            $depotId = $request->depot_id ?? $user->depot_id;
+
+            $supplierId = $validated['supplier_id'];
 
             $count = SupplierPayment::where('depot_id', $depotId)
                 ->where('supplier_id', $supplierId)
@@ -158,11 +160,15 @@ class SupplierController extends Controller
             'amount'       => 'required|numeric|min:1',
             'payment_date' => 'required|date',
             'note'         => 'nullable|string',
+            'depot_id'     => 'required|exists:depots,id',
         ]);
 
-        return DB::transaction(function () use ($validated) {
+        return DB::transaction(function () use ($validated, $request) {
             $user = auth()->user();
-            $depotId = $user->depot_id;
+
+
+            $depotId = $request->depot_id ?? $user->depot_id;
+
             $supplierId = $validated['supplier_id'];
 
             $count = SupplierPayment::where('depot_id', $depotId)

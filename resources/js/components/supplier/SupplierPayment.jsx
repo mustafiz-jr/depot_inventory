@@ -4,7 +4,7 @@ import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import {
     DollarSign, Calendar, FileText, User,
-    ArrowLeft, CheckCircle2, AlertCircle, Building2
+    ArrowLeft, CheckCircle2, Building2
 } from 'lucide-react';
 import Input from '../form/Input';
 import Select from 'react-select';
@@ -15,7 +15,13 @@ const SupplierPayment = () => {
     const isEditMode = !!id;
     const navigate = useNavigate();
 
+  
+    const userRole = localStorage.getItem("user_role");
+    const userDepotId = localStorage.getItem("depot_id");
+
     const [suppliers, setSuppliers] = useState([]);
+    const [depots, setDepots] = useState([]);
+    const [selectedDepot, setSelectedDepot] = useState("");
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [presentBalance, setPresentBalance] = useState(null);
@@ -33,20 +39,28 @@ const SupplierPayment = () => {
         note: ''
     });
 
+    const getAuthConfig = () => ({
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+    });
+
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const supRes = await axios.get('/api/supplier-list');
-                const formattedSuppliers = supRes.data.map(s => ({
-                    value: s.id,
-                    label: `${s.company_name} (${s.agent_name})`,
-                    depot_id: s.depot_id,
-                    company_name: s.company_name
-                }));
-                setSuppliers(formattedSuppliers);
+                const config = getAuthConfig();
+                
+             
+                const [supRes, depotRes] = await Promise.all([
+                    axios.get('/api/supplier-list', config),
+                    userRole === "super-admin"
+                        ? axios.get("/api/depot-list", config)
+                        : Promise.resolve({ data: [] }),
+                ]);
+
+                setSuppliers(supRes.data);
+                if (userRole === "super-admin") setDepots(depotRes.data);
 
                 if (isEditMode) {
-                    const editRes = await axios.get(`/api/supplier-payment-details/${id}`);
+                    const editRes = await axios.get(`/api/supplier-payment-details/${id}`, config);
                     const data = editRes.data;
 
                     setFormData({
@@ -60,6 +74,7 @@ const SupplierPayment = () => {
                         reference_no: data.reference_no || '',
                         note: data.note || ''
                     });
+                    setSelectedDepot(data.depot_id);
                     fetchPresentBalance(data.supplier_id);
                 }
             } catch (error) {
@@ -69,20 +84,21 @@ const SupplierPayment = () => {
             }
         };
         fetchData();
-    }, [id]);
+    }, [id, userRole]);
 
     const fetchPresentBalance = async (supplierId) => {
         if (!supplierId) return;
         setIsBalanceLoading(true);
         try {
-            const response = await axios.get('/api/supplier-ledger', { params: { supplier_id: supplierId } });
+            const response = await axios.get('/api/supplier-ledger', { 
+                params: { supplier_id: supplierId },
+                ...getAuthConfig()
+            });
             const ledgerData = response.data.data;
-
-
             const totalDebit = ledgerData.reduce((sum, item) => sum + parseFloat(item.debit || 0), 0);
             const totalCredit = ledgerData.reduce((sum, item) => sum + parseFloat(item.credit || 0), 0);
 
-
+        
             setPresentBalance(totalCredit - totalDebit);
         } catch (error) {
             setPresentBalance(0);
@@ -91,13 +107,28 @@ const SupplierPayment = () => {
         }
     };
 
+  
+    const depotOptions = depots.map((d) => ({
+        value: d.id,
+        label: d.name,
+    }));
+
+    const filteredSupplierOptions = suppliers
+        .filter((s) => !selectedDepot || s.depot_id === parseInt(selectedDepot))
+        .map((s) => ({
+            value: s.id,
+            label: `${s.company_name} (${s.agent_name})`,
+            depot_id: s.depot_id,
+            company_name: s.company_name
+        }));
+
     const handleSupplierChange = (selectedOption) => {
         if (selectedOption) {
             setFormData(prev => ({
                 ...prev,
                 supplier_id: selectedOption.value,
                 supplier_name: selectedOption.company_name,
-                depot_id: selectedOption.depot_id
+               depot_id: selectedOption.depot_id
             }));
             fetchPresentBalance(selectedOption.value);
         } else {
@@ -117,13 +148,11 @@ const SupplierPayment = () => {
     };
 
     const getAmountInWords = (num) => {
-        if (!num || isNaN(num) || num === 0 || num === "0") return "";
+        if (!num || isNaN(num) || num == 0) return "";
         try {
             const words = toWords(num);
             return words.toUpperCase().replace(/-/g, ' ') + " TAKA ONLY";
-        } catch (e) {
-            return "";
-        }
+        } catch (e) { return ""; }
     };
 
     const formatCurrency = (num) => {
@@ -134,47 +163,31 @@ const SupplierPayment = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-
-        if (!formData.transaction_type) {
-            SweetAlert.error('Action Required', 'First select the entry type.!');
-            return;
-        }
-
-        if (!formData.supplier_id) {
-            SweetAlert.error('Action Required', 'Please search and select a Supplier!');
-            return;
-        }
-
-        if (!formData.amount || formData.amount <= 0) {
-            SweetAlert.error('Invalid Amount', 'Please enter a valid payment amount!');
-            return;
-        }
-
+        if (!formData.transaction_type) return SweetAlert.error('Action Required', 'First select the entry type.!');
+        if (!formData.supplier_id) return SweetAlert.error('Action Required', 'Please search and select a Supplier!');
+        if (!formData.amount || formData.amount <= 0) return SweetAlert.error('Invalid Amount', 'Please enter a valid amount!');
 
         const result = await SweetAlert.confirm(
             isEditMode ? 'Update Payment?' : 'Confirm Payment?',
-            `Confirming a ${formData.transaction_type} of BDT ${formatCurrency(formData.amount)}`,
-            isEditMode ? 'Yes, Update' : 'Yes, Confirm!'
+            `Confirming a ${formData.transaction_type} of BDT ${formatCurrency(formData.amount)}`
         );
 
         if (!result.isConfirmed) return;
 
         setIsSubmitting(true);
 
+        const finalDepotId = userRole === "super-admin" ? formData.depot_id : userDepotId;
+        const payload = { ...formData, depot_id: finalDepotId };
+
         let endpoint = isEditMode
             ? (formData.transaction_type === 'payment' ? `/api/supplier-payment-update/${id}` : `/api/supplier-adjustment-update/${id}`)
             : (formData.transaction_type === 'payment' ? '/api/supplier-ledger-payment' : '/api/supplier-ledger-adjustment');
 
         try {
-            const response = await axios.post(endpoint, formData);
+            const response = await axios.post(endpoint, payload, getAuthConfig());
             if (response.data.status === 'success') {
-
                 SweetAlert.success('Successful!', response.data.message);
-
-
-                setTimeout(() => {
-                    navigate(-1);
-                }, 2000);
+                navigate(-1);
             }
         } catch (error) {
             SweetAlert.error('Failed', error.response?.data?.message || "Error occurred.");
@@ -185,77 +198,56 @@ const SupplierPayment = () => {
 
     return (
         <div className="p-4 w-full m-auto md:w-[80%]">
-
-            {/* Page Header */}
             <div className="page-header mb-2">
                 <div>
-                    <button
-                        onClick={() => navigate('/supplier-list')}
-                        className="back-btn"
-                    >
+                    <button onClick={() => navigate('/supplier-list')} className="back-btn">
                         <ArrowLeft size={14} /> Back to List
                     </button>
-
                     <h1 className="text-title mt-1">
                         {isEditMode ? 'Edit Supplier Payment' : 'Supplier Ledger Posting'}
                     </h1>
                 </div>
             </div>
 
-            {/* Entry Type & Balance */}
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
-
                 <div className="form-group min-w-[250px]">
                     <label className="text-label flex items-center gap-2 mb-1">
                         <CheckCircle2 size={14} /> ENTRY TYPE
                     </label>
-
                     <select
                         required
-                        className="form-control font-bold"
+                       className={`form-control font-bold ${
+                            formData.transaction_type === "payment"
+                                ? "text-green-600"
+                                : formData.transaction_type === "adjustment"
+                                  ? "text-red-600"
+                                  : ""
+                        }`}
                         value={formData.transaction_type}
-                        onChange={(e) =>
-                            setFormData({
-                                ...formData,
-                                transaction_type: e.target.value,
-                                payment_method:
-                                    e.target.value === 'payment' ? 'cash' : 'other'
-                            })
-                        }
+                        onChange={(e) => setFormData({
+                            ...formData,
+                            transaction_type: e.target.value,
+                            payment_method: e.target.value === 'payment' ? 'cash' : 'other'
+                        })}
                     >
                         <option value="">-- CHOOSE ENTRY TYPE --</option>
-                        <option value="payment">SUPPLIER PAYMENT</option>
-                        <option value="adjustment">LEDGER ADJUSTMENT</option>
+                        <option  className="text-green-600" value="payment">Supplier Payment</option>
+                        <option className="text-red-500" value="adjustment">Ledger Adjustment</option>
                     </select>
                 </div>
 
                 <div className="text-left lg:text-right">
-                    <span className="text-small font-bold ">
-                        Present Balance
-                    </span>
-
+                    <span className="text-small font-bold ">Present Balance</span>
                     <div className="mt-1">
                         {isBalanceLoading ? (
                             <span className="text-muted font-bold">Checking...</span>
                         ) : presentBalance !== null ? (
                             <div>
-                                <h2
-                                    className="text-metric m-0"
-                                    style={{
-                                        color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)'
-                                    }}
-                                >
-                                    {Math.abs(presentBalance).toLocaleString()}
-                                    <span className="text-sm"> TK</span>
+                                <h2 className="text-metric m-0" style={{ color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)' }}>
+                                    {Math.abs(presentBalance).toLocaleString()} <span className="text-sm"> TK</span>
                                 </h2>
-
-                                <span
-                                    className="text-xs font-bold px-2 py-[2px] rounded-full"
-                                    style={{
-                                        background: presentBalance > 0 ? '#FEE2E2' : '#DCFCE7',
-                                        color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)'
-                                    }}
-                                >
+                                <span className="text-xs font-bold px-2 py-[2px] rounded-full"
+                                    style={{ background: presentBalance > 0 ? '#FEE2E2' : '#DCFCE7', color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)' }}>
                                     {presentBalance > 0 ? 'TOTAL PAYABLE' : 'ADVANCE PAID'}
                                 </span>
                             </div>
@@ -266,34 +258,40 @@ const SupplierPayment = () => {
                 </div>
             </div>
 
-            {/* Form */}
             <form onSubmit={handleSubmit}>
-
-                {/* Responsive Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
+                    
+                    {/* Depot Select - Super Admin Only */}
+                    {userRole === "super-admin" && (
+                        <div className="lg:col-span-2 form-group">
+                            <label className="text-label flex items-center gap-2 mb-1">
+                                <Building2 size={14} /> SELECT DEPOT
+                            </label>
+                            <Select
+                                options={depotOptions}
+                                value={depotOptions.find(opt => opt.value === parseInt(selectedDepot))}
+                                onChange={(selected) => {
+                                    setSelectedDepot(selected ? selected.value : "");
+                                    setFormData(prev => ({ ...prev, supplier_id: "", depot_id: "" }));
+                                    setPresentBalance(null);
+                                }}
+                                isClearable
+                                placeholder="Search & Select Depot..."
+                            />
+                        </div>
+                    )}
 
-                    {/* Supplier Select */}
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <User size={14} /> SEARCH & SELECT SUPPLIER
                         </label>
-
                         <Select
-                            options={suppliers}
-                            value={suppliers.find(
-                                (s) => s.value === formData.supplier_id
-                            )}
+                            options={filteredSupplierOptions}
+                            value={filteredSupplierOptions.find((s) => s.value === formData.supplier_id)}
                             onChange={handleSupplierChange}
                             isLoading={isLoading}
                             placeholder="Type Organization or Agent Name..."
                             isClearable
-                            theme={(theme) => ({
-                                ...theme,
-                                colors: {
-                                    ...theme.colors,
-                                    primary: 'var(--primary)'
-                                }
-                            })}
                         />
                     </div>
 
@@ -311,7 +309,6 @@ const SupplierPayment = () => {
                         <label className="text-label flex items-center gap-2 mb-1">
                             <Building2 size={14} /> PAYMENT METHOD
                         </label>
-
                         <select
                             name="payment_method"
                             className="form-control"
@@ -323,9 +320,7 @@ const SupplierPayment = () => {
                                     <option value="cash">Hand Cash</option>
                                     <option value="bank">Bank Transfer</option>
                                     <option value="check">Cheque</option>
-                                    <option value="discount">
-                                        Discount Received
-                                    </option>
+                                    <option value="discount">Discount Received</option>
                                 </>
                             ) : (
                                 <option value="other">Manual Correction</option>
@@ -356,39 +351,23 @@ const SupplierPayment = () => {
                         <label className="text-label flex items-center gap-2 mb-1">
                             <FileText size={14} /> REMARKS / NOTE
                         </label>
-
                         <textarea
                             rows="3"
                             name="note"
                             className="form-control"
                             value={formData.note}
                             onChange={handleChange}
-                            placeholder="Enter note if you needed!..."
-                        ></textarea>
+                            placeholder="Enter note if needed!..."
+                        />
                     </div>
                 </div>
 
-                {/* Buttons */}
                 <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
-
-                    <button
-                        type="button"
-                        onClick={() => navigate(-1)}
-                        className="btn btn-delete border-red-500 border"
-                    >
+                    <button type="button" onClick={() => navigate(-1)} className="btn btn-delete border-red-500 border">
                         Discard
                     </button>
-
-                    <button
-                        type="submit"
-                        className="btn btn-primary w-full"
-                        style={{ fontWeight: 'bold' }}
-                    >
-                        {isSubmitting
-                            ? 'PROCESSING...'
-                            : isEditMode
-                                ? 'Update Payment'
-                                : 'Post Payment'}
+                    <button type="submit" disabled={isSubmitting} className="btn btn-primary w-full" style={{ fontWeight: 'bold' }}>
+                        {isSubmitting ? 'PROCESSING...' : isEditMode ? 'Update Payment' : 'Post Payment'}
                     </button>
                 </div>
             </form>

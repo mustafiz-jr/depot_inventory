@@ -1,50 +1,70 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import axios from 'axios';
+import React, { useState, useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import axios from "axios";
 import {
-    DollarSign, Calendar, FileText, User,
-    ArrowLeft, CheckCircle2, Building2
-} from 'lucide-react';
-import Input from '../form/Input';
+    DollarSign,
+    Calendar,
+    FileText,
+    User,
+    ArrowLeft,
+    CheckCircle2,
+    Building2,
+} from "lucide-react";
+import Input from "../form/Input";
 import Select from "react-select";
-import { toWords } from 'number-to-words';
-import SweetAlert from '../form/SweetAlert';
+import { toWords } from "number-to-words";
+import SweetAlert from "../form/SweetAlert";
 
 const CustomerCollection = () => {
     const { id } = useParams();
     const isEditMode = !!id;
     const navigate = useNavigate();
 
+    const userRole = localStorage.getItem("user_role");
+    const userDepotId = localStorage.getItem("depot_id");
+
     const [customers, setCustomers] = useState([]);
+    const [depots, setDepots] = useState([]);
+    const [selectedDepot, setSelectedDepot] = useState("");
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [presentBalance, setPresentBalance] = useState(null);
     const [isBalanceLoading, setIsBalanceLoading] = useState(false);
 
     const [formData, setFormData] = useState({
-        depot_id: '',
-        customer_id: '',
-        transaction_type: '',
-        payment_date: new Date().toISOString().split('T')[0],
-        payment_method: 'cash',
-        amount: '',
-        reference_no: '',
-        note: ''
+        depot_id: "",
+        customer_id: "",
+        transaction_type: "",
+        payment_date: new Date().toISOString().split("T")[0],
+        payment_method: "cash",
+        amount: "",
+        reference_no: "",
+        note: "",
+    });
+
+    const getAuthConfig = () => ({
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
     });
 
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const custRes = await axios.get('/api/customer-list');
-                const options = custRes.data.map(c => ({
-                    value: c.id,
-                    label: `${c.organization_name} (${c.owner_name})`,
-                    depot_id: c.depot_id
-                }));
-                setCustomers(options);
+                const config = getAuthConfig();
+                const [custRes, depotRes] = await Promise.all([
+                    axios.get("/api/customer-list", config),
+                    userRole === "super-admin"
+                        ? axios.get("/api/depot-list", config)
+                        : Promise.resolve({ data: [] }),
+                ]);
+
+                setCustomers(custRes.data);
+                if (userRole === "super-admin") setDepots(depotRes.data);
 
                 if (isEditMode) {
-                    const editRes = await axios.get(`/api/customer-collection-details/${id}`);
+                    const editRes = await axios.get(
+                        `/api/customer-collection-details/${id}`,
+                        config,
+                    );
                     const data = editRes.data;
 
                     setFormData({
@@ -53,9 +73,10 @@ const CustomerCollection = () => {
                         transaction_type: data.transaction_type,
                         payment_date: data.payment_date,
                         payment_method: data.payment_method,
-                        amount: data.amount.toString().split('.')[0],
-                        note: data.note || ''
+                        amount: data.amount.toString().split(".")[0],
+                        note: data.note || "",
                     });
+                    setSelectedDepot(data.depot_id);
                     fetchPresentBalance(data.customer_id);
                 }
             } catch (error) {
@@ -65,15 +86,24 @@ const CustomerCollection = () => {
             }
         };
         fetchData();
-    }, [id]);
+    }, [id, userRole]);
 
     const fetchPresentBalance = async (customerId) => {
         setIsBalanceLoading(true);
         try {
-            const response = await axios.get('/api/customer-ledger', { params: { customer_id: customerId } });
+            const response = await axios.get("/api/customer-ledger", {
+                params: { customer_id: customerId },
+                ...getAuthConfig(),
+            });
             const ledgerData = response.data.data;
-            const totalDebit = ledgerData.reduce((sum, item) => sum + parseFloat(item.debit || 0), 0);
-            const totalCredit = ledgerData.reduce((sum, item) => sum + parseFloat(item.credit || 0), 0);
+            const totalDebit = ledgerData.reduce(
+                (sum, item) => sum + parseFloat(item.debit || 0),
+                0,
+            );
+            const totalCredit = ledgerData.reduce(
+                (sum, item) => sum + parseFloat(item.credit || 0),
+                0,
+            );
             setPresentBalance(totalDebit - totalCredit);
         } catch (error) {
             setPresentBalance(0);
@@ -82,27 +112,40 @@ const CustomerCollection = () => {
         }
     };
 
+    const depotOptions = depots.map((d) => ({
+        value: d.id,
+        label: d.name,
+    }));
+
+    const filteredCustomerOptions = customers
+        .filter((c) => !selectedDepot || c.depot_id === parseInt(selectedDepot))
+        .map((c) => ({
+            value: c.id,
+            label: `${c.organization_name} (${c.owner_name})`,
+            depot_id: c.depot_id,
+        }));
+
     const handleCustomerChange = (selectedOption) => {
         if (selectedOption) {
-            setFormData(prev => ({
+            setFormData((prev) => ({
                 ...prev,
                 customer_id: selectedOption.value,
-                depot_id: selectedOption.depot_id
+                depot_id: selectedOption.depot_id,
             }));
             fetchPresentBalance(selectedOption.value);
         } else {
-            setFormData(prev => ({ ...prev, customer_id: '', depot_id: '' }));
+            setFormData((prev) => ({ ...prev, customer_id: "", depot_id: "" }));
             setPresentBalance(null);
         }
     };
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        if (name === 'amount') {
-            const cleanValue = value.replace(/[^0-9]/g, '');
-            setFormData(prev => ({ ...prev, [name]: cleanValue }));
+        if (name === "amount") {
+            const cleanValue = value.replace(/[^0-9]/g, "");
+            setFormData((prev) => ({ ...prev, [name]: cleanValue }));
         } else {
-            setFormData(prev => ({ ...prev, [name]: value }));
+            setFormData((prev) => ({ ...prev, [name]: value }));
         }
     };
 
@@ -115,56 +158,71 @@ const CustomerCollection = () => {
         if (!num || isNaN(num) || num == 0) return "";
         try {
             const words = toWords(num);
-            const formattedWords = words.replace(/-/g, ' ');
-
-            return formattedWords.charAt(0).toUpperCase() + formattedWords.slice(1) + " Taka Only";
+            const formattedWords = words.replace(/-/g, " ");
+            return (
+                formattedWords.charAt(0).toUpperCase() +
+                formattedWords.slice(1) +
+                " Taka Only"
+            );
         } catch (e) {
-            console.error("Number conversion error:", e);
             return "";
         }
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!formData.transaction_type) {
-            SweetAlert.error('Selection Required', 'Please select entry type first!!');
-            return;
-        }
-        if (!formData.customer_id) {
-            SweetAlert.error('Select Customer', 'Please select a customer first.');
-            return;
-        }
+
+        if (!formData.transaction_type)
+            return SweetAlert.error(
+                "Selection Required",
+                "Please select entry type first!!",
+            );
+        if (!formData.customer_id)
+            return SweetAlert.error(
+                "Select Customer",
+                "Please select a customer first.",
+            );
 
         const result = await SweetAlert.confirm(
-            isEditMode ? 'Update Entry?' : 'Are you sure?',
-            `Confirming a ${formData.transaction_type} of BDT ${formData.amount}`
+            isEditMode ? "Update Entry?" : "Are you sure?",
+            `Confirming a ${formData.transaction_type} of BDT ${formData.amount}`,
         );
 
         if (!result.isConfirmed) return;
 
         setIsSubmitting(true);
 
-        let endpoint = '';
-        if (isEditMode) {
-            endpoint = formData.transaction_type === 'payment'
+        const finalDepotId =
+            userRole === "super-admin" ? formData.depot_id : userDepotId;
+
+        const payload = {
+            ...formData,
+            depot_id: finalDepotId,
+        };
+
+        let endpoint = isEditMode
+            ? formData.transaction_type === "payment"
                 ? `/api/customer-collection-update/${id}`
-                : `/api/customer-adjustment-update/${id}`;
-        } else {
-            endpoint = formData.transaction_type === 'payment'
-                ? '/api/customer-ledger-collection'
-                : '/api/customer-ledger-adjustment';
-        }
+                : `/api/customer-adjustment-update/${id}`
+            : formData.transaction_type === "payment"
+              ? "/api/customer-ledger-collection"
+              : "/api/customer-ledger-adjustment";
 
         try {
-            const response = await axios.post(endpoint, formData);
-
-            if (response.status === 201 || response.data.status === 'success') {
-                SweetAlert.success('Successful!', response.data.message);
+            const response = await axios.post(
+                endpoint,
+                payload,
+                getAuthConfig(),
+            );
+            if (response.status === 201 || response.data.status === "success") {
+                SweetAlert.success("Successful!", response.data.message);
                 navigate(-1);
             }
         } catch (error) {
-
-            SweetAlert.error('Failed', error.response?.data?.message || "Error occurred.");
+            SweetAlert.error(
+                "Failed",
+                error.response?.data?.message || "Error occurred.",
+            );
         } finally {
             setIsSubmitting(false);
         }
@@ -172,71 +230,101 @@ const CustomerCollection = () => {
 
     return (
         <div className=" p-4 w-full m-auto md:w-[80%]">
-
-            {/* Page Header */}
             <div className="page-header mb-2">
                 <div>
                     <button
-                        onClick={() => navigate('/customer-list')}
+                        onClick={() => navigate("/customer-list")}
                         className="back-btn"
                         style={{ padding: 0 }}
                     >
                         <ArrowLeft size={14} /> Back to List
                     </button>
-
-                    <h1 className="text-title mt-1">
-                        {isEditMode ? 'Edit Customer Ledger' : 'Customer Ledger Posting'}
+                    <h1 className="page-title">
+                        {isEditMode
+                            ? "Edit Customer Ledger"
+                            : "Customer Ledger Posting"}
                     </h1>
                 </div>
             </div>
 
-            {/* Entry Type + Balance */}
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
-
                 <div className="form-group min-w-[250px]">
                     <label className="text-label flex items-center gap-2 mb-1">
-                        <CheckCircle2 size={14} /> ENTRY TYPE
+                        <CheckCircle2 size={14} /> Entry Type
                     </label>
-
                     <select
                         required
-                        className="form-control font-bold"
-                        style={{ border: !formData.transaction_type ? '1px solid var(--danger)' : '' }}
+                        className={`form-control font-bold ${
+                            formData.transaction_type === "payment"
+                                ? "text-green-600"
+                                : formData.transaction_type === "adjustment"
+                                  ? "text-red-600"
+                                  : ""
+                        }`}
+                        style={{
+                            border: !formData.transaction_type
+                                ? "1px solid var(--danger)"
+                                : "",
+                        }}
                         value={formData.transaction_type}
-                        onChange={(e) => setFormData({ ...formData, transaction_type: e.target.value })}
+                        onChange={(e) =>
+                            setFormData({
+                                ...formData,
+                                transaction_type: e.target.value,
+                            })
+                        }
                     >
-                        <option value="">-- CHOOSE ENTRY TYPE --</option>
-                        <option value="payment">CUSTOMER COLLECTION</option>
-                        <option value="adjustment">LEDGER ADJUSTMENT</option>
+                        <option value="">-- Choose Entry Type --</option>
+                        <option className="text-green-600" value="payment">
+                            Customer Collection
+                        </option>
+                        <option className="text-red-500" value="adjustment">
+                            Ledger Adjustment
+                        </option>
                     </select>
                 </div>
 
-                {/* Balance */}
                 <div className="text-left lg:text-right">
-                    <span className="text-small font-bold ">Present Balance</span>
-
+                    <span className="text-small font-bold ">
+                        Present Balance
+                    </span>
                     <div className="mt-1">
                         {isBalanceLoading ? (
-                            <span className="text-muted font-bold">Checking...</span>
+                            <span className="text-muted font-bold">
+                                Checking...
+                            </span>
                         ) : presentBalance !== null ? (
-                            <>
+                            <div>
                                 <h2
                                     className="text-metric m-0"
-                                    style={{ color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)' }}
+                                    style={{
+                                        color:
+                                            presentBalance > 0
+                                                ? "var(--danger)"
+                                                : "var(--success)",
+                                    }}
                                 >
-                                    {Math.abs(presentBalance).toLocaleString()} <span className="text-sm">TK</span>
+                                    {Math.abs(presentBalance).toLocaleString()}{" "}
+                                    <span className="text-sm">TK</span>
                                 </h2>
-
                                 <span
                                     className="text-xs font-bold px-2 py-[2px] rounded-full"
                                     style={{
-                                        background: presentBalance > 0 ? '#FEE2E2' : '#DCFCE7',
-                                        color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)'
+                                        background:
+                                            presentBalance > 0
+                                                ? "#FEE2E2"
+                                                : "#DCFCE7",
+                                        color:
+                                            presentBalance > 0
+                                                ? "var(--danger)"
+                                                : "var(--success)",
                                     }}
                                 >
-                                    {presentBalance > 0 ? 'DUE / RECEIVABLE' : 'ADVANCE / BALANCE'}
+                                    {presentBalance > 0
+                                        ? "Due / Receivable"
+                                        : "Advance / Balance"}
                                 </span>
-                            </>
+                            </div>
                         ) : (
                             <h2 className="text-metric text-gray-400">0.00</h2>
                         )}
@@ -244,33 +332,55 @@ const CustomerCollection = () => {
                 </div>
             </div>
 
-            {/* FORM */}
             <form onSubmit={handleSubmit}>
-
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
+                    {/* Depot Select - Super Admin Only */}
+                    {userRole === "super-admin" && (
+                        <div className="lg:col-span-2 form-group">
+                            <label className="text-label flex items-center gap-2 mb-1">
+                                <Building2 size={14} /> Select Depot
+                            </label>
+                            <Select
+                                options={depotOptions}
+                                value={depotOptions.find(
+                                    (opt) =>
+                                        opt.value === parseInt(selectedDepot),
+                                )}
+                                onChange={(selected) => {
+                                    setSelectedDepot(
+                                        selected ? selected.value : "",
+                                    );
+                                    setFormData((prev) => ({
+                                        ...prev,
+                                        customer_id: "",
+                                        depot_id: "",
+                                    }));
+                                    setPresentBalance(null);
+                                }}
+                                isClearable
+                                placeholder="Search & Select Depot..."
+                            />
+                        </div>
+                    )}
 
-                    {/* Customer Select Full Width */}
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <User size={14} /> SEARCH & SELECT CUSTOMER
+                            <User size={14} /> Search & Select Customer
                         </label>
-
                         <Select
-                            options={customers}
-                            value={customers.find(c => c.value === formData.customer_id)}
+                            options={filteredCustomerOptions}
+                            value={filteredCustomerOptions.find(
+                                (c) => c.value === formData.customer_id,
+                            )}
                             onChange={handleCustomerChange}
                             isLoading={isLoading}
                             placeholder="Type Organization or Owner Name..."
                             isClearable
-                            theme={(theme) => ({
-                                ...theme,
-                                colors: { ...theme.colors, primary: 'var(--primary)' },
-                            })}
                         />
                     </div>
 
                     <Input
-                        label="TRANSACTION DATE"
+                        label="Date"
                         name="payment_date"
                         type="date"
                         icon={Calendar}
@@ -281,20 +391,21 @@ const CustomerCollection = () => {
 
                     <div className="form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <Building2 size={14} /> PAYMENT METHOD
+                            <Building2 size={14} /> Payment Method
                         </label>
-
                         <select
                             name="payment_method"
                             className="form-control"
                             value={formData.payment_method}
                             onChange={handleChange}
                         >
-                            {formData.transaction_type === 'payment' ? (
+                            {formData.transaction_type === "payment" ? (
                                 <>
                                     <option value="cash">Hand Cash</option>
                                     <option value="bank">Bank Payment</option>
-                                    <option value="check">Cheque Clearance</option>
+                                    <option value="check">
+                                        Cheque Clearance
+                                    </option>
                                 </>
                             ) : (
                                 <option value="other">Manual Correction</option>
@@ -303,7 +414,7 @@ const CustomerCollection = () => {
                     </div>
 
                     <Input
-                        label="AMOUNT (BDT)"
+                        label="Amount (BDT)"
                         name="amount"
                         placeholder="0.00"
                         icon={DollarSign}
@@ -314,18 +425,21 @@ const CustomerCollection = () => {
 
                     <div className="form-group flex items-center">
                         <Input
-                            label="IN WORDS"
+                            label="In Words"
                             className="text-muted font-semibold text-[var(--primary)]"
                             readOnly
-                            value={formData.amount ? numberToWords(formData.amount) : ""}
+                            value={
+                                formData.amount
+                                    ? numberToWords(formData.amount)
+                                    : ""
+                            }
                         />
                     </div>
 
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <FileText size={14} /> REMARKS / NOTE
+                            <FileText size={14} /> Remarks/Note
                         </label>
-
                         <textarea
                             rows="3"
                             name="note"
@@ -337,9 +451,7 @@ const CustomerCollection = () => {
                     </div>
                 </div>
 
-                {/* Footer Buttons */}
                 <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
-
                     <button
                         type="button"
                         onClick={() => navigate(-1)}
@@ -347,21 +459,18 @@ const CustomerCollection = () => {
                     >
                         Discard
                     </button>
-
                     <button
                         type="submit"
-
+                        disabled={isSubmitting}
                         className="btn btn-primary w-full"
                     >
                         {isSubmitting
-                            ? 'Processing...'
+                            ? "Processing..."
                             : isEditMode
-                                ? 'Update Collection'
-                                : 'Post Collection'}
+                              ? "Update Collection"
+                              : "Post Collection"}
                     </button>
-
                 </div>
-
             </form>
         </div>
     );
