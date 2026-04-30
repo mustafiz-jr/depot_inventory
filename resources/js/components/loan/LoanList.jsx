@@ -24,15 +24,14 @@ const LoanList = () => {
     const isSuperAdmin =
         userRole === "super-admin" || localStorage.getItem("role_id") === "1";
 
-  
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
             backgroundColor: "white",
             borderColor: state.isFocused ? "#07508f" : "#e2e8f0",
-            borderRadius: "0.125rem", 
+            borderRadius: "0.125rem",
             padding: "1px",
-            fontSize: "0.875rem", 
+            fontSize: "0.875rem",
             boxShadow: "none",
             "&:hover": { borderColor: "#07508f" },
             minHeight: "38px",
@@ -57,7 +56,6 @@ const LoanList = () => {
 
             setLoans(Array.isArray(loanRes.data) ? loanRes.data : []);
             if (isSuperAdmin) {
-            
                 const depotOptions = (depotRes.data || []).map((d) => ({
                     value: String(d.id),
                     label: d.name,
@@ -139,9 +137,7 @@ const LoanList = () => {
             header: "SL",
             width: "3%",
             align: "text-center",
-            render: (_, index) => (
-                <span className="">{index + 1}</span>
-            ),
+            render: (_, index) => <span className="">{index + 1}</span>,
         },
         {
             header: "Loan Identity",
@@ -167,14 +163,14 @@ const LoanList = () => {
                             {Number(row.principal_amount).toLocaleString()}
                         </span>
                     </div>
+                 
                     <div className="flex gap-1 pt-0.5">
-                        <span>Payable:</span>
+                        <span>Total Payable:</span>
                         <span>
-                            {Number(row.total_amount_payable).toLocaleString()}
+                            {Number(
+                                row.total_payable_computed,
+                            ).toLocaleString()}
                         </span>
-                    </div>
-                    <div className="text-xs text-right text-slate-400">
-                        {row.annual_interest_rate}% ({row.interest_type})
                     </div>
                 </div>
             ),
@@ -274,9 +270,7 @@ const LoanList = () => {
         <div className="">
             <div className=" flex flex-col space-y-2">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
-                    <h1 className="page-title">
-                        Loan Registry
-                    </h1>
+                    <h1 className="page-title">Loan Registry</h1>
                     <button
                         onClick={() => navigate("/loan-create")}
                         className="btn btn-primary"
@@ -303,7 +297,6 @@ const LoanList = () => {
 
                         {isSuperAdmin && (
                             <div className="">
-                               
                                 <Select
                                     options={[
                                         { value: "all", label: "All Depots" },
@@ -346,7 +339,6 @@ const LoanList = () => {
                         </div>
                     </div>
                 </div>
-
 
                 <div className="">
                     <Table

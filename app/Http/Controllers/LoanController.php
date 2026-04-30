@@ -48,30 +48,34 @@ class LoanController extends Controller
         try {
             DB::beginTransaction();
 
+
+            $datePart = date('dmy');
+            $lastLoan = Loan::where('loan_reference_no', 'like', $datePart . '%')->count();
+            $serial = str_pad($lastLoan + 1, 8, '0', STR_PAD_LEFT);
+            $referenceNo = $datePart . $serial;
+
             $principal = (float)$request->principal_amount;
             $rate = (float)$request->annual_interest_rate;
             $durationValue = (int)$request->loan_duration_value;
-
             $years = $request->loan_duration_unit === 'years' ? $durationValue : ($request->loan_duration_unit === 'months' ? $durationValue / 12 : $durationValue / 365);
 
             $interest = ($principal * $rate * $years) / 100;
             $totalPayable = $principal + $interest;
 
+
             $loan = new Loan();
             $loan->depot_id = $isSuperAdmin ? $request->depot_id : $user->depot_id;
-            $loan->loan_reference_no = 'LOAN-' . strtoupper(uniqid());
+            $loan->loan_reference_no = $referenceNo;
             $loan->lender_name = $request->lender_name;
             $loan->lender_email = $request->lender_email;
             $loan->principal_amount = $principal;
             $loan->annual_interest_rate = $rate;
             $loan->interest_type = $request->interest_type;
-            $loan->total_amount_payable = $totalPayable;
-            $loan->current_balance_due = $totalPayable;
             $loan->loan_duration_value = $durationValue;
             $loan->loan_duration_unit = $request->loan_duration_unit;
             $loan->repayment_schedule = $request->repayment_schedule;
             $loan->disbursement_date = $request->disbursement_date;
-            $loan->internal_note = $request->internal_note;
+            $loan->note = $request->note;
             $loan->loan_status = 'running';
             $loan->save();
 
@@ -82,11 +86,10 @@ class LoanController extends Controller
                 'date'     => $request->disbursement_date,
                 'debit'    => $totalPayable,
                 'credit'   => 0,
-                'balance'  => $totalPayable
             ]);
 
             DB::commit();
-            return response()->json(['status' => 'success', 'message' => 'Loan recorded successfully']);
+            return response()->json(['status' => 'success', 'message' => 'Loan recorded successfully', 'ref' => $referenceNo]);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
@@ -102,20 +105,15 @@ class LoanController extends Controller
     public function loanUpdate(Request $request, $id)
     {
         $loan = Loan::findOrFail($id);
-        $user = auth()->user();
 
         $request->validate([
             'lender_name'          => 'required|string|max:255',
             'principal_amount'     => 'required|numeric|min:0',
             'annual_interest_rate' => 'required|numeric|min:0',
-            'loan_duration_value'  => 'required|integer|min:1',
-            'loan_duration_unit'   => 'required|in:days,months,years',
-            'repayment_schedule'   => 'required|in:daily,weekly,monthly,one_time',
             'disbursement_date'    => 'required|date',
         ]);
 
-        $calculations = $this->calculateLoanAmounts($request);
-
+       
         $loan->update([
             'lender_name'          => $request->lender_name,
             'lender_email'         => $request->lender_email,
@@ -124,17 +122,12 @@ class LoanController extends Controller
             'loan_duration_value'  => $request->loan_duration_value,
             'loan_duration_unit'   => $request->loan_duration_unit,
             'repayment_schedule'   => $request->repayment_schedule,
-            'installment_value'    => $calculations['installment_value'],
             'disbursement_date'    => $request->disbursement_date,
-            'total_amount_payable' => $calculations['total_payable'],
-            'current_balance_due'  => $calculations['total_payable'] - $loan->total_paid_amount,
+            'note'                 => $request->note,
         ]);
 
-        $this->syncLoanAndLedger($loan->id);
-
-        return response()->json(['status' => 'success', 'message' => 'Loan updated and ledger synced', 'data' => $loan]);
+        return response()->json(['status' => 'success', 'message' => 'Loan updated successfully']);
     }
-
 
     public function loanDestroy($id)
     {
