@@ -1,13 +1,7 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { useNavigate, useParams } from "react-router-dom";
-import {
-    ArrowLeft,
-    Building2,
-    Calculator,
-    Calendar,
-    FileText,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import SweetAlert from "../form/SweetAlert";
 import Input from "../form/Input";
 import Select from "react-select";
@@ -20,6 +14,7 @@ const LoanForm = () => {
     const [calculatedTotal, setCalculatedTotal] = useState(0);
 
     const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
+    const storageDepotId = localStorage.getItem("depot_id");
     const isSuperAdmin =
         userRole === "super-admin" || localStorage.getItem("role_id") === "1";
 
@@ -28,13 +23,14 @@ const LoanForm = () => {
         lender_email: "",
         principal_amount: "",
         annual_interest_rate: "",
+        lender_type: "bank",
         interest_type: "flat",
         loan_duration_value: "",
         loan_duration_unit: "months",
-        repayment_schedule: "monthly",
         disbursement_date: new Date().toISOString().split("T")[0],
+        status: "",
         note: "",
-        depot_id: "",
+        depot_id: isSuperAdmin ? "" : storageDepotId,
     };
 
     const [formData, setFormData] = useState(initialFormState);
@@ -46,7 +42,6 @@ const LoanForm = () => {
         }
     }, [id, isSuperAdmin]);
 
-    // Live Total Calculation Logic
     useEffect(() => {
         const principal = parseFloat(formData.principal_amount) || 0;
         const rate = parseFloat(formData.annual_interest_rate) || 0;
@@ -86,13 +81,13 @@ const LoanForm = () => {
             ...base,
             color: "var(--text-secondary)",
             opacity: 0.6,
+            paddingLeft: "1px",
         }),
     };
 
     const fetchDepots = async () => {
         try {
             const res = await axios.get("/api/depot-list");
-
             const options = (res.data.data || res.data || []).map((d) => ({
                 value: String(d.id),
                 label: d.name,
@@ -127,6 +122,11 @@ const LoanForm = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+        if (isSuperAdmin && !formData.depot_id) {
+            SweetAlert.error("Required", "Please select a depot first.");
+            return;
+        }
+
         const result = await SweetAlert.confirm(
             id ? "Update Record?" : "Save New Loan?",
             "Are you sure you want to proceed?",
@@ -137,6 +137,7 @@ const LoanForm = () => {
             try {
                 const url = id ? `/api/loan-update/${id}` : "/api/loan-store";
                 const method = id ? "put" : "post";
+
                 await axios[method](url, formData);
 
                 SweetAlert.success(
@@ -173,8 +174,8 @@ const LoanForm = () => {
 
                 <div className="space-y-2">
                     <form onSubmit={handleSubmit} className="space-y-2">
-                        {/* Entity Section */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            {/* Depot selection only for Super Admin */}
                             {isSuperAdmin && (
                                 <div className="md:col-span-2 form-group">
                                     <label className="text-label mb-1.5 block">
@@ -241,7 +242,7 @@ const LoanForm = () => {
 
                             <div className="form-group">
                                 <label className="form-label">
-                                    Interest Method
+                                    Interest Type
                                 </label>
                                 <select
                                     name="interest_type"
@@ -258,18 +259,18 @@ const LoanForm = () => {
 
                             <div className="form-group">
                                 <label className="form-label">
-                                    Repayment Schedule
+                                    Lender Type
                                 </label>
                                 <select
-                                    name="repayment_schedule"
+                                    name="lender_type"
                                     className="form-control"
-                                    value={formData.repayment_schedule}
+                                    value={formData.lender_type}
                                     onChange={handleChange}
                                 >
-                                    <option value="monthly">Monthly</option>
-                                    <option value="weekly">Weekly</option>
-                                    <option value="daily">Daily</option>
-                                    <option value="one_time">One Time</option>
+                                    <option value="bank">Bank</option>
+                                    <option value="private_investor">
+                                        Private Investor
+                                    </option>
                                 </select>
                             </div>
 
@@ -292,8 +293,8 @@ const LoanForm = () => {
                                     value={formData.loan_duration_unit}
                                     onChange={handleChange}
                                 >
-                                    <option value="months">Months</option>
                                     <option value="years">Years</option>
+                                    <option value="months">Months</option>
                                     <option value="days">Days</option>
                                 </select>
                             </div>
@@ -304,9 +305,20 @@ const LoanForm = () => {
                                 type="date"
                                 value={formData.disbursement_date}
                                 onChange={handleChange}
-                                required
                             />
-
+                            <div className="form-group">
+                                <label className="form-label">Status</label>
+                                <select
+                                    name="status"
+                                    className="form-control"
+                                    value={formData.status}
+                                    onChange={handleChange}
+                                >
+                                    <option value="active">Active</option>
+                                    <option value="inactive">Inactive</option>
+                                    <option value="completed">Completed</option>
+                                </select>
+                            </div>
                             <Input
                                 label="Estimated Total Payable"
                                 name=""
@@ -315,7 +327,6 @@ const LoanForm = () => {
                                 readOnly
                             />
 
-                            {/* Notes */}
                             <div className="md:col-span-2 form-group">
                                 <label className="form-label">
                                     Internal Notes for Loan
@@ -324,7 +335,7 @@ const LoanForm = () => {
                                     name="note"
                                     rows="3"
                                     className="form-control"
-                                    value={formData.internal_note}
+                                    value={formData.note}
                                     onChange={handleChange}
                                     placeholder="Private notes..."
                                 ></textarea>

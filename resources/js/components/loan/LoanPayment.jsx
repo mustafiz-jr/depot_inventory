@@ -71,7 +71,7 @@ const LoanPayment = () => {
         fetchData();
     }, [id, isEditMode, userRole]);
 
-    // Total Calculation
+   
     useEffect(() => {
         const principal = parseFloat(formData.principal_paid || 0);
         const interest = parseFloat(formData.interest_paid || 0);

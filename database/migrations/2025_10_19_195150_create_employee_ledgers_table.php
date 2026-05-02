@@ -12,6 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('employee_id')->constrained('employees')->cascadeOnDelete();
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
+            $table->string('reference_no')->unique();
             $table->foreignId('salary_id')->constrained('employee_salaries')->cascadeOnDelete();
             $table->string('description');
             $table->decimal('debit', 12, 2)->default(0);

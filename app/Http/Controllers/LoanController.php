@@ -30,54 +30,54 @@ class LoanController extends Controller
 
     public function loanStore(Request $request)
     {
-        $user = auth()->user();
-        $isSuperAdmin = ($user->role === 'super-admin' || $user->role_id == 1);
-
         $request->validate([
+            'depot_id'             => 'required|exists:depots,id',
             'lender_name'          => 'required|string|max:255',
             'principal_amount'     => 'required|numeric|min:0',
             'annual_interest_rate' => 'required|numeric|min:0',
             'interest_type'        => 'required|in:flat,reducing',
             'loan_duration_value'  => 'required|integer|min:1',
             'loan_duration_unit'   => 'required|in:days,months,years',
-            'repayment_schedule'   => 'required|in:daily,weekly,monthly,one_time',
-            'disbursement_date'    => 'required|date',
-            'depot_id'             => $isSuperAdmin ? 'required|exists:depots,id' : 'nullable',
+            'disbursement_date'    => 'nullable|date',
         ]);
 
         try {
             DB::beginTransaction();
 
-
             $datePart = date('dmy');
-            $lastLoan = Loan::where('loan_reference_no', 'like', $datePart . '%')->count();
-            $serial = str_pad($lastLoan + 1, 8, '0', STR_PAD_LEFT);
+            $count = Loan::whereDate('created_at', today())->count();
+            $serial = str_pad($count + 1, 8, '0', STR_PAD_LEFT);
             $referenceNo = $datePart . $serial;
 
             $principal = (float)$request->principal_amount;
             $rate = (float)$request->annual_interest_rate;
             $durationValue = (int)$request->loan_duration_value;
-            $years = $request->loan_duration_unit === 'years' ? $durationValue : ($request->loan_duration_unit === 'months' ? $durationValue / 12 : $durationValue / 365);
+
+            $years = match ($request->loan_duration_unit) {
+                'years'  => $durationValue,
+                'months' => $durationValue / 12,
+                'days'   => $durationValue / 365,
+            };
 
             $interest = ($principal * $rate * $years) / 100;
             $totalPayable = $principal + $interest;
 
-
             $loan = new Loan();
-            $loan->depot_id = $isSuperAdmin ? $request->depot_id : $user->depot_id;
+            $loan->depot_id = $request->depot_id;
             $loan->loan_reference_no = $referenceNo;
             $loan->lender_name = $request->lender_name;
             $loan->lender_email = $request->lender_email;
+            $loan->lender_type = $request->lender_type ?? 'bank';
             $loan->principal_amount = $principal;
             $loan->annual_interest_rate = $rate;
             $loan->interest_type = $request->interest_type;
             $loan->loan_duration_value = $durationValue;
             $loan->loan_duration_unit = $request->loan_duration_unit;
-            $loan->repayment_schedule = $request->repayment_schedule;
             $loan->disbursement_date = $request->disbursement_date;
             $loan->note = $request->note;
             $loan->loan_status = 'running';
             $loan->save();
+
 
             LoanLedger::create([
                 'loan_id'  => $loan->id,
@@ -95,7 +95,6 @@ class LoanController extends Controller
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
-
     public function loanShow($id)
     {
         return response()->json(Loan::findOrFail($id));
@@ -110,18 +109,17 @@ class LoanController extends Controller
             'lender_name'          => 'required|string|max:255',
             'principal_amount'     => 'required|numeric|min:0',
             'annual_interest_rate' => 'required|numeric|min:0',
-            'disbursement_date'    => 'required|date',
         ]);
 
-       
+
         $loan->update([
             'lender_name'          => $request->lender_name,
             'lender_email'         => $request->lender_email,
             'principal_amount'     => $request->principal_amount,
             'annual_interest_rate' => $request->annual_interest_rate,
+            'interest_type'        => $request->interest_type,
             'loan_duration_value'  => $request->loan_duration_value,
             'loan_duration_unit'   => $request->loan_duration_unit,
-            'repayment_schedule'   => $request->repayment_schedule,
             'disbursement_date'    => $request->disbursement_date,
             'note'                 => $request->note,
         ]);

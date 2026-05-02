@@ -15,7 +15,6 @@ return new class extends Migration
             $table->id();
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
             $table->foreignId('customer_id')->constrained('customers')->cascadeOnDelete();
-            $table->string('reference_no')->nullable()->unique();
             $table->enum('transaction_type', ['payment', 'adjustment'])->default('payment');
             $table->date('payment_date');
             $table->enum('payment_method', ['cash', 'bank', 'check', 'discount', 'other'])->default('cash');

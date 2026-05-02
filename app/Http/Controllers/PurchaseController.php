@@ -43,7 +43,7 @@ class PurchaseController extends Controller
                 ->first();
 
             $serialNumber = $lastInvoice ? (intval(substr($lastInvoice->invoice_no, -4)) + 1) : 1;
-            $invoiceNo = $datePart . str_pad($serialNumber, 4, '0', STR_PAD_LEFT);
+            $invoiceNo = $datePart . str_pad($serialNumber, 6, '0', STR_PAD_LEFT);
 
             $data = [
                 'current_user'      => ['id' => $currentUser->id, 'name' => $currentUser->name],
@@ -104,7 +104,7 @@ class PurchaseController extends Controller
                 ->first();
 
             $serialNumber = $lastInvoice ? (intval(substr($lastInvoice->invoice_no, -4)) + 1) : 1;
-            $invoiceNo = $datePart . str_pad($serialNumber, 4, '0', STR_PAD_LEFT);
+            $invoiceNo = $datePart . str_pad($serialNumber, 6, '0', STR_PAD_LEFT);
 
 
             $purchase = Purchase::create([
@@ -260,7 +260,7 @@ class PurchaseController extends Controller
         $serialNumber = $lastReturn ? (intval(substr($lastReturn->return_invoice_no, 0, 4)) + 1) : 1;
 
 
-        $returnInvoiceNo = str_pad($serialNumber, 4, '0', STR_PAD_LEFT) . $datePart;
+        $returnInvoiceNo = str_pad($serialNumber, 6, '0', STR_PAD_LEFT) . $datePart;
 
 
         $currentLedger = SupplierLedger::where('supplier_id', $supplierId)

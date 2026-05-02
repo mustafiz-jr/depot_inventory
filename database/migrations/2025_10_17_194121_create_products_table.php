@@ -22,10 +22,8 @@ return new class extends Migration
             $table->decimal('pcs_per_carton', 10, 2)->default(1);
             $table->decimal('stock_in_pcs', 10, 2)->default(0);
 
-
             $table->decimal('buy_price_big_unit', 15, 2)->default(0);
             $table->decimal('sale_price_big_unit', 15, 2)->default(0);
-
 
             $table->decimal('buy_price_small_unit', 15, 2)->default(0);
             $table->decimal('sale_price_small_unit', 15, 2)->default(0);

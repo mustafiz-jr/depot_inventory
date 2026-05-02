@@ -43,7 +43,7 @@ class SalesController extends Controller
             ->first();
 
         $serialNumber = $lastInvoice ? (intval(substr($lastInvoice->invoice_no, 6)) + 1) : 1;
-        $invoiceNo = $datePart . str_pad($serialNumber, 4, '0', STR_PAD_LEFT);
+        $invoiceNo = $datePart . str_pad($serialNumber, 6, '0', STR_PAD_LEFT);
         // ---------------------------------
 
         return response()->json([
@@ -175,7 +175,7 @@ class SalesController extends Controller
         if ($lastReturn) {
 
             $lastSerial = (int) substr($lastReturn->return_invoice_no, 0, 4);
-            $newSerial = str_pad($lastSerial + 1, 4, '0', STR_PAD_LEFT);
+            $newSerial = str_pad($lastSerial + 1, 6, '0', STR_PAD_LEFT);
         } else {
             $newSerial = '0001';
         }
@@ -286,7 +286,7 @@ class SalesController extends Controller
                 ->orderBy('id', 'desc')
                 ->first();
             $serialNumber = $lastReturn ? (intval(substr($lastReturn->return_invoice_no, -3)) + 1) : 1;
-            $returnInvoiceNo = 'SR' . $datePart . str_pad($serialNumber, 3, '0', STR_PAD_LEFT);
+            $returnInvoiceNo = 'SR' . $datePart . str_pad($serialNumber, 6, '0', STR_PAD_LEFT);
 
 
             $salesReturn = SalesReturn::create([

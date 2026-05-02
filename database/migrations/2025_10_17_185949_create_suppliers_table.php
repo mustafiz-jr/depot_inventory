@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('depot_id')->constrained()->onDelete('cascade');
             $table->string('company_name');
-            $table->string('agent_name');
+            $table->string('agent_name')->nullable();
             $table->string('email')->nullable();
             $table->string('phone')->nullable();
             $table->text('address')->nullable();
