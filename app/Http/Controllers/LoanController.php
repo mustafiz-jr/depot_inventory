@@ -18,86 +18,81 @@ class LoanController extends Controller
         $roleName = strtolower(trim($user->role ?? ''));
         $roleId = $user->role_id;
 
-        $query = Loan::with('depot');
+
+        $query = Loan::with(['depot', 'ledgers']);
 
         if ($roleName !== 'super-admin' && $roleId != 1) {
             $query->where('depot_id', $user->depot_id);
         }
 
-        return response()->json($query->latest()->get());
+        $loans = $query->latest()->get()->map(function ($loan) {
+
+            $totalPayable = $loan->ledgers->whereNull('payment_id')->sum('debit');
+            $totalPaid = $loan->ledgers->whereNotNull('payment_id')->sum('credit');
+
+            $loan->total_payable_computed = $totalPayable;
+            $loan->total_paid_amount = $totalPaid;
+            $loan->current_balance_due = $totalPayable - $totalPaid;
+
+            return $loan;
+        });
+
+        return response()->json($loans);
     }
+
 
 
     public function loanStore(Request $request)
     {
         $request->validate([
-            'depot_id'             => 'required|exists:depots,id',
-            'lender_name'          => 'required|string|max:255',
-            'principal_amount'     => 'required|numeric|min:0',
+            'depot_id' => 'required|exists:depots,id',
+            'lender_name' => 'required|string|max:255',
+            'principal_amount' => 'required|numeric|min:0',
             'annual_interest_rate' => 'required|numeric|min:0',
-            'interest_type'        => 'required|in:flat,reducing',
-            'loan_duration_value'  => 'required|integer|min:1',
-            'loan_duration_unit'   => 'required|in:days,months,years',
-            'disbursement_date'    => 'nullable|date',
+            'interest_type' => 'required|in:flat,reducing',
+            'loan_duration_value' => 'nullable',
+            'loan_duration_unit' => 'required|in:days,months,years',
+            'start_date' => 'required|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);
 
         try {
             DB::beginTransaction();
 
             $datePart = date('dmy');
-            $count = Loan::whereDate('created_at', today())->count();
-            $serial = str_pad($count + 1, 8, '0', STR_PAD_LEFT);
-            $referenceNo = $datePart . $serial;
-
-            $principal = (float)$request->principal_amount;
-            $rate = (float)$request->annual_interest_rate;
-            $durationValue = (int)$request->loan_duration_value;
+            $serialCount = Loan::whereDate('created_at', today())->count() + 1;
+            $referenceNo = $datePart . str_pad($serialCount, 6, '0', STR_PAD_LEFT);
 
             $years = match ($request->loan_duration_unit) {
-                'years'  => $durationValue,
-                'months' => $durationValue / 12,
-                'days'   => $durationValue / 365,
+                'years'  => (float)$request->loan_duration_value,
+                'months' => (float)$request->loan_duration_value / 12,
+                'days'   => (float)$request->loan_duration_value / 365,
             };
 
-            $interest = ($principal * $rate * $years) / 100;
+            $principal = (float)$request->principal_amount;
+            $interest = ($principal * (float)$request->annual_interest_rate * $years) / 100;
             $totalPayable = $principal + $interest;
 
             $loan = new Loan();
-            $loan->depot_id = $request->depot_id;
-            $loan->loan_reference_no = $referenceNo;
-            $loan->lender_name = $request->lender_name;
-            $loan->lender_email = $request->lender_email;
-            $loan->lender_type = $request->lender_type ?? 'bank';
-            $loan->principal_amount = $principal;
-            $loan->annual_interest_rate = $rate;
-            $loan->interest_type = $request->interest_type;
-            $loan->loan_duration_value = $durationValue;
-            $loan->loan_duration_unit = $request->loan_duration_unit;
-            $loan->disbursement_date = $request->disbursement_date;
-            $loan->note = $request->note;
-            $loan->loan_status = 'running';
+            $loan->fill($request->all());
+            $loan->status = $request->status ?: 'active';
             $loan->save();
 
-
             LoanLedger::create([
-                'loan_id'  => $loan->id,
-                'depot_id' => $loan->depot_id,
-                'type'     => 'disbursement',
-                'date'     => $request->disbursement_date,
-                'debit'    => $totalPayable,
-                'credit'   => 0,
+                'loan_id'      => $loan->id,
+                'depot_id'     => $request->depot_id,
+                'reference_no' => $referenceNo,
+                'date'         => $request->start_date,
+                'debit'        => $totalPayable,
+                'credit'       => 0,
             ]);
 
             DB::commit();
-            return response()->json(['status' => 'success', 'message' => 'Loan recorded successfully', 'ref' => $referenceNo]);
+            return response()->json(['status' => 'success', 'message' => 'Loan recorded successfully']);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
-    }
-    public function loanShow($id)
-    {
-        return response()->json(Loan::findOrFail($id));
     }
 
 
@@ -106,84 +101,188 @@ class LoanController extends Controller
         $loan = Loan::findOrFail($id);
 
         $request->validate([
-            'lender_name'          => 'required|string|max:255',
-            'principal_amount'     => 'required|numeric|min:0',
+            'depot_id' => 'required|exists:depots,id',
+            'lender_name' => 'required|string|max:255',
+            'principal_amount' => 'required|numeric|min:0',
             'annual_interest_rate' => 'required|numeric|min:0',
+            'start_date' => 'required|date',
         ]);
 
+        try {
+            DB::beginTransaction();
 
-        $loan->update([
-            'lender_name'          => $request->lender_name,
-            'lender_email'         => $request->lender_email,
-            'principal_amount'     => $request->principal_amount,
-            'annual_interest_rate' => $request->annual_interest_rate,
-            'interest_type'        => $request->interest_type,
-            'loan_duration_value'  => $request->loan_duration_value,
-            'loan_duration_unit'   => $request->loan_duration_unit,
-            'disbursement_date'    => $request->disbursement_date,
-            'note'                 => $request->note,
-        ]);
+            $loan->update($request->all());
 
-        return response()->json(['status' => 'success', 'message' => 'Loan updated successfully']);
+            $years = match ($request->loan_duration_unit) {
+                'years'  => (float)$request->loan_duration_value,
+                'months' => (float)$request->loan_duration_value / 12,
+                'days'   => (float)$request->loan_duration_value / 365,
+            };
+
+            $principal = (float)$request->principal_amount;
+            $interest = ($principal * (float)$request->annual_interest_rate * $years) / 100;
+            $newTotal = $principal + $interest;
+
+            LoanLedger::where('loan_id', $id)
+                ->whereNull('payment_id')
+                ->update([
+                    'depot_id' => $request->depot_id,
+                    'date'     => $request->start_date,
+                    'debit'    => $newTotal,
+                ]);
+
+            DB::commit();
+            return response()->json(['status' => 'success', 'message' => 'Loan updated successfully']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
     }
+
 
     public function loanDestroy($id)
     {
-        Loan::findOrFail($id)->delete();
-        return response()->json(['message' => 'Loan deleted successfully!']);
+        try {
+            DB::beginTransaction();
+            LoanLedger::where('loan_id', $id)->delete();
+            Loan::findOrFail($id)->delete();
+            DB::commit();
+            return response()->json(['message' => 'Loan deleted successfully!']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['status' => 'error', 'message' => 'Delete failed'], 500);
+        }
     }
+
+    public function loanShow($id)
+    {
+        return response()->json(Loan::findOrFail($id));
+    }
+
 
     public function storePayment(Request $request)
     {
         $request->validate([
             'loan_id'        => 'required|exists:loans,id',
-            'amount'         => 'required|numeric|min:0.01',
+            'depot_id'       => 'required',
+            'principal_paid' => 'required|numeric|min:0',
+            'interest_paid'  => 'required|numeric|min:0',
             'paid_at'        => 'required|date',
             'payment_method' => 'required|string',
+            'note'           => 'nullable|string',
         ]);
 
-        return DB::transaction(function () use ($request) {
-            $loan = Loan::lockForUpdate()->findOrFail($request->loan_id);
+        try {
+            return DB::transaction(function () use ($request) {
+                $user = auth()->user();
 
-            $payment = LoanPayment::create([
-                'loan_id'        => $loan->id,
-                'depot_id'       => $loan->depot_id,
-                'amount'         => $request->amount,
-                'principal_paid' => $request->principal_paid ?? $request->amount,
-                'interest_paid'  => $request->interest_paid ?? 0,
-                'paid_at'        => $request->paid_at,
-                'payment_method' => $request->payment_method,
-                'note'           => $request->note,
-            ]);
+                $loan = Loan::findOrFail($request->loan_id);
+                $depotId = $loan->depot_id;
 
-            $this->syncLoanAndLedger($loan->id);
+                $totalAmount = (float)$request->principal_paid + (float)$request->interest_paid;
 
-            return response()->json(['status' => 'success', 'message' => 'Payment posted successfully']);
-        });
+                $payment = LoanPayment::create([
+                    'loan_id'        => $request->loan_id,
+                    'depot_id'       => $depotId,
+                    'amount'         => $totalAmount,
+                    'principal_paid' => $request->principal_paid,
+                    'interest_paid'  => $request->interest_paid,
+                    'paid_at'        => $request->paid_at,
+                    'payment_method' => $request->payment_method,
+                    'note'           => $request->note,
+                ]);
+                $datePart = date('dmy', strtotime($request->paid_at));
+                $serialCount = LoanLedger::whereNotNull('payment_id')->count() + 1;
+                $referenceNo = $datePart . str_pad($serialCount, 6, '0', STR_PAD_LEFT);
+
+                while (LoanLedger::where('reference_no', $referenceNo)->exists()) {
+                    $serialCount++;
+                    $referenceNo = $datePart . str_pad($serialCount, 6, '0', STR_PAD_LEFT);
+                }
+
+                LoanLedger::create([
+                    'loan_id'      => $payment->loan_id,
+                    'depot_id'     => $payment->depot_id,
+                    'payment_id'   => $payment->id,
+                    'reference_no' => $referenceNo,
+                    'date'         => $payment->paid_at,
+                    'debit'        => 0,
+                    'credit'       => $totalAmount,
+                ]);
+
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Payment posted successfully',
+                    'data'    => $payment
+                ]);
+            });
+        } catch (\Exception $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
     }
+
 
     public function updatePayment(Request $request, $id)
     {
+
         $request->validate([
-            'amount'  => 'required|numeric|min:0.01',
-            'paid_at' => 'required|date',
+            'principal_paid' => 'required|numeric|min:0',
+            'interest_paid'  => 'required|numeric|min:0',
+            'paid_at'        => 'required|date',
+            'payment_method' => 'required|string',
+            'note'           => 'nullable|string',
         ]);
 
-        return DB::transaction(function () use ($request, $id) {
-            $payment = LoanPayment::findOrFail($id);
-            $payment->update([
-                'amount'         => $request->amount,
-                'principal_paid' => $request->principal_paid ?? $request->amount,
-                'interest_paid'  => $request->interest_paid ?? 0,
-                'paid_at'        => $request->paid_at,
-                'payment_method' => $request->payment_method,
-                'note'           => $request->note,
-            ]);
+        try {
+            return DB::transaction(function () use ($request, $id) {
 
-            $this->syncLoanAndLedger($payment->loan_id);
+                $payment = LoanPayment::findOrFail($id);
 
-            return response()->json(['status' => 'success', 'message' => 'Payment updated and balances recalculated']);
-        });
+
+                $totalAmount = (float)$request->principal_paid + (float)$request->interest_paid;
+
+
+                $payment->update([
+                    'amount'         => $totalAmount,
+                    'principal_paid' => $request->principal_paid,
+                    'interest_paid'  => $request->interest_paid,
+                    'paid_at'        => $request->paid_at,
+                    'payment_method' => $request->payment_method,
+                    'note'           => $request->note,
+                    'depot_id'       => $request->depot_id ?? $payment->depot_id,
+                ]);
+
+
+                $datePart = date('dmy', strtotime($payment->paid_at));
+                $serialPart = str_pad($payment->id, 6, '0', STR_PAD_LEFT);
+                $referenceNo = $datePart . $serialPart;
+
+
+                LoanLedger::updateOrCreate(
+                    ['payment_id' => $payment->id],
+                    [
+                        'loan_id'      => $payment->loan_id,
+                        'depot_id'     => $payment->depot_id,
+                        'reference_no' => $referenceNo,
+                        'type'         => 'Payment',
+                        'date'         => $payment->paid_at,
+                        'debit'        => 0,
+                        'credit'       => $totalAmount,
+                    ]
+                );
+
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Payment updated and ledger synchronized successfully',
+                    'data'    => $payment
+                ]);
+            });
+        } catch (\Exception $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Update failed: ' . $e->getMessage()
+            ], 500);
+        }
     }
 
 
@@ -200,72 +299,8 @@ class LoanController extends Controller
         });
     }
 
-    private function syncLoanAndLedger($loanId)
-    {
-        $loan = Loan::lockForUpdate()->findOrFail($loanId);
-
-        $totalPaid = LoanPayment::where('loan_id', $loanId)->sum('amount');
-
-        $loan->total_paid_amount = $totalPaid;
-        $loan->current_balance_due = max(0, $loan->total_amount_payable - $totalPaid);
-        $loan->loan_status = ($loan->current_balance_due <= 0) ? 'completed' : 'running';
-        $loan->save();
-
-        LoanLedger::where('loan_id', $loanId)->where('type', '!=', 'disbursement')->delete();
-
-        $disbursement = LoanLedger::where('loan_id', $loanId)->where('type', 'disbursement')->first();
-        $runningBalance = $disbursement ? $disbursement->balance : $loan->total_amount_payable;
-
-        $payments = LoanPayment::where('loan_id', $loanId)->orderBy('paid_at', 'asc')->orderBy('id', 'asc')->get();
-
-        foreach ($payments as $pay) {
-            $runningBalance -= $pay->amount;
-            LoanLedger::create([
-                'loan_id'    => $loan->id,
-                'depot_id'   => $loan->depot_id,
-                'payment_id' => $pay->id,
-                'type'       => 'payment',
-                'date'       => $pay->paid_at,
-                'debit'      => 0,
-                'credit'     => $pay->amount,
-                'balance'    => $runningBalance,
-            ]);
-        }
-    }
 
 
-    private function calculateLoanAmounts($request)
-    {
-        $principal = (float)$request->principal_amount;
-        $rate      = (float)$request->annual_interest_rate;
-        $duration  = (int)$request->loan_duration_value;
-        $unit      = $request->loan_duration_unit;
-        $schedule  = $request->repayment_schedule;
-
-        $timeInYears = $duration;
-        if ($unit === 'months') $timeInYears = $duration / 12;
-        elseif ($unit === 'days') $timeInYears = $duration / 365;
-
-        $total_interest = ($principal * ($rate / 100) * $timeInYears);
-        $total_payable  = $principal + $total_interest;
-
-        $numberOfInstallments = 1;
-        if ($schedule !== 'one_time') {
-            $days = $duration;
-            if ($unit === 'months') $days = $duration * 30;
-            if ($unit === 'years') $days = $duration * 365;
-
-            if ($schedule === 'daily') $numberOfInstallments = $days;
-            elseif ($schedule === 'weekly') $numberOfInstallments = $days / 7;
-            elseif ($schedule === 'monthly') $numberOfInstallments = $days / 30;
-        }
-
-        $numberOfInstallments = max(1, floor($numberOfInstallments));
-        return [
-            'total_payable' => round($total_payable, 2),
-            'installment_value' => round($total_payable / $numberOfInstallments, 2)
-        ];
-    }
 
 
     public function ledgerShow(Request $request, $id)

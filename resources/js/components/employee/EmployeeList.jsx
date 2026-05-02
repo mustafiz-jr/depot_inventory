@@ -150,8 +150,8 @@ const EmployeeList = () => {
             render: (emp) => (
                 <span className={`text-xs font-bold px-3 py-1 rounded-full border 
                     ${emp.status === 'active'
-                        ? 'bg-emerald-50 text-[var(--primary)] border-emerald-200'
-                        : 'bg-rose-50 text-[var(--danger)] border-rose-200'}`}>
+                        ? 'bg-green-50 text-[var(--primary)] border-green-200'
+                        : 'bg-red-50 text-[var(--danger)] border-red-200'}`}>
                     {emp.status}
                 </span>
             )

@@ -3,7 +3,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Select from 'react-select';
-import { toWords } from 'number-to-words';
 import {
     DollarSign, Calendar, FileText, ArrowLeft, Building2, Hash, CreditCard, Landmark
 } from 'lucide-react';
@@ -14,22 +13,20 @@ const LoanPayment = () => {
     const isEditMode = !!id;
     const navigate = useNavigate();
     const userRole = localStorage.getItem('user_role');
-
+    const userDepotId = localStorage.getItem('depot_id');
     const [loans, setLoans] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [loanBalance, setLoanBalance] = useState(0);
     const [depots, setDepots] = useState([]);
     const [selectedDepot, setSelectedDepot] = useState('');
+    const [loanBalance, setLoanBalance] = useState(0);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [formData, setFormData] = useState({
         loan_id: '',
         depot_id: '',
-        loan_reference_no: '',
-        lender_name: '',
-        amount: '0',
-        principal_paid: '0',
-        interest_paid: '0',
+        amount: 0,
+        principal_paid: 0,
+        interest_paid: 0,
         paid_at: new Date().toISOString().split('T')[0],
         payment_method: '',
         note: ''
@@ -38,6 +35,7 @@ const LoanPayment = () => {
     const getAuthConfig = () => ({
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
     });
+
 
     useEffect(() => {
         const fetchData = async () => {
@@ -56,14 +54,15 @@ const LoanPayment = () => {
                     const data = editRes.data;
                     setFormData({
                         ...data,
-                        loan_reference_no: data.loan?.loan_reference_no || '',
-                        lender_name: data.loan?.lender_name || ''
+                        principal_paid: data.principal_paid || 0,
+                        interest_paid: data.interest_paid || 0,
                     });
-                    const balanceRes = await axios.get(`/api/loan-current-balance/${data.loan_id}`, config);
-                    setLoanBalance(parseFloat(balanceRes.data.balance || 0));
+                    setLoanBalance(parseFloat(data.loan?.current_balance_due || 0));
+                    setSelectedDepot(data.depot_id);
                 }
             } catch (error) {
                 console.error("Fetch Error:", error);
+                SweetAlert.error('Error', 'Failed to load data');
             } finally {
                 setIsLoading(false);
             }
@@ -71,104 +70,106 @@ const LoanPayment = () => {
         fetchData();
     }, [id, isEditMode, userRole]);
 
-   
+
     useEffect(() => {
-        const principal = parseFloat(formData.principal_paid || 0);
-        const interest = parseFloat(formData.interest_paid || 0);
-        setFormData(prev => ({ ...prev, amount: (principal + interest).toString() }));
+        const total = parseFloat(formData.principal_paid || 0) + parseFloat(formData.interest_paid || 0);
+        setFormData(prev => ({ ...prev, amount: total }));
     }, [formData.principal_paid, formData.interest_paid]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        if (['principal_paid', 'interest_paid'].includes(name)) {
-            const cleanValue = value.replace(/[^0-9.]/g, '');
-            setFormData(prev => ({ ...prev, [name]: cleanValue }));
+        setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+
+    const handleLoanChange = (selected) => {
+        if (selected) {
+            setFormData(prev => ({
+                ...prev,
+                loan_id: selected.value,
+                depot_id: selected.depot_id,
+            }));
+            setLoanBalance(parseFloat(selected.balance || 0));
         } else {
-            setFormData(prev => ({ ...prev, [name]: value }));
+            setFormData(prev => ({ ...prev, loan_id: '', depot_id: '' }));
+            setLoanBalance(0);
         }
     };
 
-    // Depot Options for React Select
-    const depotOptions = depots.map(d => ({
-        value: d.id,
-        label: d.name
-    }));
+
+    const depotOptions = depots.map(d => ({ value: d.id, label: d.name }));
 
     const filteredLoanOptions = loans
         .filter(l => !selectedDepot || l.depot_id === parseInt(selectedDepot))
         .map(l => ({
             value: l.id,
-            label: `${l.lender_name} (${l.lender_email || 'No Email'})`,
-            ref_no: l.loan_reference_no,
+            label: `${l.lender_name} (${l.lender_type})`,
             balance: l.current_balance_due,
-            original_lender: l.lender_name
+            depot_id: l.depot_id
         }));
+
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!formData.loan_id) return SweetAlert.error('Warning', 'Select a loan first');
-        if (!formData.payment_method) return SweetAlert.error('Warning', 'Please select a payment method');
-        if (parseFloat(formData.amount) <= 0) return SweetAlert.error('Invalid Amount', 'Payment amount must be greater than 0');
 
-        const result = await SweetAlert.confirm(
-            'Confirm Payment',
-            `Are you sure you want to post ${parseFloat(formData.amount).toLocaleString()} TK?`,
-            'Yes, Post it'
+        if (!formData.loan_id) return SweetAlert.error('Warning', 'Please select a loan');
+        if (formData.amount <= 0) return SweetAlert.error('Invalid Amount', 'Total payment must be greater than 0');
+
+
+        const finalDepotId = userRole === 'super-admin' ? selectedDepot : userDepotId;
+
+        if (!finalDepotId) {
+            return SweetAlert.error('Error', 'Depot ID could not be identified');
+        }
+
+        const confirm = await SweetAlert.confirm(
+            isEditMode ? 'Update Payment' : 'Confirm Payment',
+            `Total amount: ${formData.amount.toLocaleString()} TK. Proceed?`,
+            'Yes, Confirm'
         );
 
-        if (!result.isConfirmed) return;
+        if (!confirm.isConfirmed) return;
 
         setIsSubmitting(true);
         try {
             const url = isEditMode ? `/api/loan-payment-update/${id}` : '/api/loan-payment-store';
-            const { data } = await axios.post(url, formData, getAuthConfig());
+
+
+            const submissionData = {
+                ...formData,
+                depot_id: finalDepotId
+            };
+
+            const { data } = await axios.post(url, submissionData, getAuthConfig());
 
             if (data.status === 'success') {
-                SweetAlert.success('Success', data.message || 'Payment recorded successfully');
+                SweetAlert.success('Success', data.message);
                 setTimeout(() => navigate(-1), 2000);
             }
         } catch (error) {
-            SweetAlert.error('Submission Failed', error.response?.data?.message || "Server Error occurred");
+
+            SweetAlert.error('Failed', error.response?.data?.message || "Server Error");
         } finally {
             setIsSubmitting(false);
         }
     };
 
     return (
-        <div className="p-4 w-full m-auto md:w-[80%]">
+        <div className="w-full m-auto md:w-[80%]">
             <div className="page-header mb-2">
-                <div>
-                    <button onClick={() => navigate('/loan-list')} className="back-btn">
-                        <ArrowLeft size={14} /> Back to List
-                    </button>
-                    <h1 className="text-title mt-1">
-                        {isEditMode ? 'Edit Loan Payment' : 'Loan Installment'}
-                    </h1>
-                </div>
+                <button onClick={() => navigate(-1)} className="back-btn">
+                    <ArrowLeft size={14} /> Back
+                </button>
+
             </div>
 
-            <div className="flex flex-col lg:flex-row justify-between gap-2 mb-1">
-                <div className="form-group min-w-[250px]">
-                    <label className="text-label flex items-center gap-2 mb-1">
-                        <CreditCard size={14} /> PAYMENT METHOD
-                    </label>
-                    <select
-                        required
-                        name="payment_method"
-                        className="form-control font-bold"
-                        value={formData.payment_method}
-                        onChange={handleChange}
-                    >
-                        <option value="">SELECT METHOD</option>
-                        <option value="Cash">CASH</option>
-                        <option value="Bank Transfer">BANK TRANSFER</option>
-                        <option value="Cheque">CHEQUE CLEARENCE</option>
-                    </select>
-                </div>
-
+            <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
+                <h1 className="page-title mt-1">
+                    {isEditMode ? 'Edit Loan Payment' : 'Loan Installment'}
+                </h1>
                 <div className="text-left lg:text-right">
-                    <span className="text-small font-bold ">Remaining Balance</span>
-                    <h2 className="text-metric mt-1" style={{ color: 'var(--primary-dark)' }}>
+                    <span className="text-small">Current Loan Balance</span>
+                    <h2 className="text-metric mt-1 text-primary-dark">
                         {loanBalance.toLocaleString()} <span className="text-sm">TK</span>
                     </h2>
                 </div>
@@ -176,54 +177,57 @@ const LoanPayment = () => {
 
             <form onSubmit={handleSubmit}>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
-                    
-                    {/* Depot Select using react-select */}
                     {userRole === 'super-admin' && (
                         <div className="lg:col-span-2 form-group">
                             <label className="text-label flex items-center gap-2 mb-1">
-                                <Building2 size={14} /> SELECT DEPOT
+                                <Building2 size={14} /> Search & Select Depot
                             </label>
                             <Select
                                 options={depotOptions}
                                 value={depotOptions.find(opt => opt.value === parseInt(selectedDepot))}
                                 onChange={(selected) => {
-                                    setSelectedDepot(selected ? selected.value : '');
-                                  
-                                    setFormData(prev => ({ ...prev, loan_id: '', loan_reference_no: '', lender_name: '' }));
-                                    setLoanBalance(0);
+                                    setSelectedDepot(selected?.value || '');
+                                    setFormData(prev => ({ ...prev, loan_id: '' }));
                                 }}
                                 isClearable
                                 placeholder="Search & Select Depot..."
-                                className="react-select-container"
-                                classNamePrefix="react-select"
                             />
                         </div>
                     )}
 
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <Landmark size={14} /> SEARCH & SELECT LOAN
+                            <Landmark size={14} /> Search & Select Loan
                         </label>
                         <Select
                             options={filteredLoanOptions}
                             value={filteredLoanOptions.find(l => l.value === parseInt(formData.loan_id))}
-                            onChange={(selected) => {
-                                setFormData(prev => ({
-                                    ...prev,
-                                    loan_id: selected?.value || '',
-                                    loan_reference_no: selected?.ref_no || '',
-                                    lender_name: selected?.original_lender || ''
-                                }));
-                                setLoanBalance(parseFloat(selected?.balance || 0));
-                            }}
+                            onChange={handleLoanChange}
                             isLoading={isLoading}
                             isClearable
-                            placeholder="Search by Lender or Ref..."
+                            placeholder="Search & Select Loan..."
                         />
                     </div>
-
+                    <div className="form-group col-span-2">
+                        <label className="text-label flex items-center gap-2 mb-1">
+                            <CreditCard size={14} /> Payment Method
+                        </label>
+                        <select
+                            required
+                            name="payment_method"
+                            className="form-control"
+                            value={formData.payment_method}
+                            onChange={handleChange}
+                        >
+                            <option value="">Select Method</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Cheque">Cheque</option>
+                            <option value="Others">Others</option>
+                        </select>
+                    </div>
                     <Input
-                        label="PAYMENT DATE"
+                        label="Payment Date"
                         name="paid_at"
                         type="date"
                         icon={Calendar}
@@ -232,37 +236,36 @@ const LoanPayment = () => {
                         required
                     />
 
+
                     <Input
-                        label="PRINCIPAL AMOUNT"
+                        label="Principal Amount"
                         name="principal_paid"
                         type="text"
+                        step="0.01"
                         icon={DollarSign}
                         value={formData.principal_paid}
                         onChange={handleChange}
                         required
                     />
-
                     <Input
-                        label="INTEREST AMOUNT"
+                        label="Interest Amount"
                         name="interest_paid"
                         type="text"
+                        step="0.01"
                         icon={Hash}
                         value={formData.interest_paid}
                         onChange={handleChange}
                     />
-
-                    <div className="form-group flex items-center">
-                        <Input
-                            label='TOTAL'
-                            readOnly
-                            className="text-muted font-semibold text-[var(--primary)]"
-                            value={parseFloat(formData.amount).toLocaleString()}
-                        />
-                    </div>
+                    <Input
+                        label='Total'
+                        value={formData.amount.toLocaleString()}
+                        type='text'
+                        readOnly
+                    />
 
                     <div className="lg:col-span-2">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <FileText size={14} /> PAYMENT REMARKS
+                            <FileText size={14} /> Note
                         </label>
                         <textarea
                             rows="3"
@@ -270,12 +273,12 @@ const LoanPayment = () => {
                             className="form-control"
                             value={formData.note}
                             onChange={handleChange}
-                            placeholder="Write notes..."
+                            placeholder="Enter payment details or reference notes..."
                         ></textarea>
                     </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
+                <div className="flex flex-col sm:flex-row gap-3 mt-6">
                     <button
                         type="button"
                         onClick={() => navigate(-1)}
@@ -287,9 +290,9 @@ const LoanPayment = () => {
                     <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="btn btn-primary w-full font-bold"
+                        className="btn btn-primary w-full"
                     >
-                        {isSubmitting ? 'PROCESSING...' : isEditMode ? 'Update Payment' : 'Pay Installment'}
+                        {isSubmitting ? 'PROCESSING...' : isEditMode ? 'UPDATE PAYMENT' : 'POST PAYMENT'}
                     </button>
                 </div>
             </form>
