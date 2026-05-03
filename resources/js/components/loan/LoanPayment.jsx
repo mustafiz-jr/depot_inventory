@@ -227,7 +227,7 @@ const LoanPayment = () => {
                         </div>
                     )}
 
-                    <div className=" form-group">
+                    <div className=" form-group col-span-2">
                         <label className="text-label flex items-center gap-2">
                             <Landmark size={14} /> Search & Select Loan
                         </label>
@@ -243,7 +243,7 @@ const LoanPayment = () => {
                         />
                     </div>
 
-                    <div className="form-group">
+                    <div className="form-group col-span-2">
                         <label className="text-label flex items-center gap-2">
                             <CreditCard size={14} /> Payment Method
                         </label>
@@ -261,45 +261,47 @@ const LoanPayment = () => {
                             <option value="Others">Others</option>
                         </select>
                     </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-1 col-span-2">
 
-                    <Input
-                        label="Payment Date"
-                        name="paid_at"
-                        type="date"
-                        icon={Calendar}
-                        value={formData.paid_at}
-                        onChange={handleChange}
-                        required
-                    />
+                        <Input
+                            label="Payment Date"
+                            name="paid_at"
+                            type="date"
+                            icon={Calendar}
+                            value={formData.paid_at}
+                            onChange={handleChange}
+                            required
+                        />
 
-                    <Input
-                        label="Principal Amount"
-                        name="principal_paid"
-                        type="text"
-                        step="0.01"
-                        icon={DollarSign}
-                        value={formData.principal_paid}
-                        onChange={handleChange}
-                        required
-                    />
+                        <Input
+                            label="Principal Amount"
+                            name="principal_paid"
+                            type="text"
+                            step="0.01"
+                            icon={DollarSign}
+                            value={formData.principal_paid}
+                            onChange={handleChange}
+                            required
+                        />
 
-                    <Input
-                        label="Interest Amount"
-                        name="interest_paid"
-                        type="text"
-                        step="0.01"
-                        icon={Hash}
-                        value={formData.interest_paid}
-                        onChange={handleChange}
-                    />
-                    <Input
-                        label="Total"
-                        value={formData.amount.toLocaleString()}
-                        type="text"
-                        readOnly
-                    />
+                        <Input
+                            label="Interest Amount"
+                            name="interest_paid"
+                            type="text"
+                            step="0.01"
+                            icon={Hash}
+                            value={formData.interest_paid}
+                            onChange={handleChange}
+                        />
+                        <Input
+                            label="Total"
+                            value={formData.amount.toLocaleString()}
+                            type="text"
+                            readOnly
+                        />
 
-                    <div className="lg:col-span-2 form-group">
+                    </div>
+                    <div className="col-span-2 form-group">
                         <label className="text-label flex items-center gap-2">
                             <FileText size={14} /> Note
                         </label>
@@ -331,8 +333,8 @@ const LoanPayment = () => {
                         {isSubmitting
                             ? "...."
                             : isEditMode
-                              ? "Update Payment"
-                              : "Post Payment"}
+                                ? "Update Payment"
+                                : "Post Payment"}
                     </button>
                 </div>
             </form>

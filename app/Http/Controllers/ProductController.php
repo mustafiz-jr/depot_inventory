@@ -172,20 +172,22 @@ class ProductController extends Controller
     {
         $user = auth()->user();
         $product = Product::findOrFail($id);
-
         $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
         $isAdmin = ($user->role_id == 2 || strtolower(trim($user->role ?? '')) === 'admin');
 
         if (!$isSuperAdmin && !$isAdmin) {
             return response()->json(['message' => 'Unauthorized deletion'], 403);
         }
-
         if ($isAdmin && !$isSuperAdmin && $product->depot_id !== $user->depot_id) {
             return response()->json(['message' => 'Unauthorized depot access'], 403);
         }
-
+        if ($product->stock_in_pcs > 0) {
+            return response()->json([
+                'message' => 'Cannot delete product. Stock is not empty.',
+                'current_stock' => $product->stock_in_pcs
+            ], 422);
+        }
         $product->delete();
-
         return response()->json(['message' => 'Product deleted successfully']);
     }
 

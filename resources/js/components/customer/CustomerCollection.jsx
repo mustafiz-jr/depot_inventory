@@ -205,8 +205,8 @@ const CustomerCollection = () => {
                 ? `/api/customer-collection-update/${id}`
                 : `/api/customer-adjustment-update/${id}`
             : formData.transaction_type === "payment"
-              ? "/api/customer-ledger-collection"
-              : "/api/customer-ledger-adjustment";
+                ? "/api/customer-ledger-collection"
+                : "/api/customer-ledger-adjustment";
 
         try {
             const response = await axios.post(
@@ -253,13 +253,12 @@ const CustomerCollection = () => {
                     </label>
                     <select
                         required
-                        className={`form-control font-bold ${
-                            formData.transaction_type === "payment"
-                                ? "text-green-600"
-                                : formData.transaction_type === "adjustment"
-                                  ? "text-red-600"
-                                  : ""
-                        }`}
+                        className={`form-control font-bold ${formData.transaction_type === "payment"
+                            ? "text-green-600"
+                            : formData.transaction_type === "adjustment"
+                                ? "text-red-600"
+                                : ""
+                            }`}
                         style={{
                             border: !formData.transaction_type
                                 ? "1px solid var(--danger)"
@@ -377,63 +376,66 @@ const CustomerCollection = () => {
                         />
                     </div>
 
-                    <Input
-                        label="Date"
-                        name="payment_date"
-                        type="date"
-                        icon={Calendar}
-                        value={formData.payment_date}
-                        onChange={handleChange}
-                        className="w-full"
-                        required
-                    />
+                    <div className="col-span-2 grid grid-cols-1 md:grid-cols-2 gap-1">
 
-                    <div className="form-group">
-                        <label className="text-label flex items-center gap-2 mb-1">
-                            <Building2 size={14} /> Payment Method
-                        </label>
-                        <select
-                            name="payment_method"
-                            className="form-control"
-                            value={formData.payment_method}
+                        <Input
+                            label="Date"
+                            name="payment_date"
+                            type="date"
+                            icon={Calendar}
+                            value={formData.payment_date}
                             onChange={handleChange}
-                        >
-                            {formData.transaction_type === "payment" ? (
-                                <select>
-                                    <option value="cash">Hand Cash</option>
-                                    <option value="bank">Bank Payment</option>
-                                    <option value="check">
-                                        Cheque Clearance
-                                    </option>
-                                </select>
-                            ) : (
-                                <option value="other">Manual Correction</option>
-                            )}
-                        </select>
+                            className="w-full"
+                            required
+                        />
+
+                        <div className="form-group">
+                            <label className="text-label flex items-center gap-2 mb-1">
+                                <Building2 size={14} /> Payment Method
+                            </label>
+                            <select
+                                name="payment_method"
+                                className="form-control"
+                                value={formData.payment_method}
+                                onChange={handleChange}
+                            >
+                                {formData.transaction_type === "payment" ? (
+                                    <select>
+                                        <option value="cash">Hand Cash</option>
+                                        <option value="bank">Bank Payment</option>
+                                        <option value="check">
+                                            Cheque Clearance
+                                        </option>
+                                    </select>
+                                ) : (
+                                    <option value="other">Manual Correction</option>
+                                )}
+                            </select>
+                        </div>
+
+                        <Input
+                            label="Amount (BDT)"
+                            name="amount"
+                            placeholder="0.00"
+                            icon={DollarSign}
+                            value={formatCurrency(formData.amount)}
+                            onChange={handleChange}
+                            className="w-full"
+                            required
+                        />
+
+                        <Input
+                            label="In Words"
+                            className="text-muted w-full font-semibold text-[var(--primary)]"
+                            readOnly
+                            value={
+                                formData.amount
+                                    ? numberToWords(formData.amount)
+                                    : ""
+                            }
+                        />
+
                     </div>
-
-                    <Input
-                        label="Amount (BDT)"
-                        name="amount"
-                        placeholder="0.00"
-                        icon={DollarSign}
-                        value={formatCurrency(formData.amount)}
-                        onChange={handleChange}
-                        className="w-full"
-                        required
-                    />
-
-                    <Input
-                        label="In Words"
-                        className="text-muted w-full font-semibold text-[var(--primary)]"
-                        readOnly
-                        value={
-                            formData.amount
-                                ? numberToWords(formData.amount)
-                                : ""
-                        }
-                    />
-
                     <div className="col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <FileText size={14} /> Remarks/Note
@@ -465,8 +467,8 @@ const CustomerCollection = () => {
                         {isSubmitting
                             ? "Processing..."
                             : isEditMode
-                              ? "Update Collection"
-                              : "Post Collection"}
+                                ? "Update Collection"
+                                : "Post Collection"}
                     </button>
                 </div>
             </form>

@@ -15,7 +15,7 @@ const SupplierPayment = () => {
     const isEditMode = !!id;
     const navigate = useNavigate();
 
-  
+
     const userRole = localStorage.getItem("user_role");
     const userDepotId = localStorage.getItem("depot_id");
 
@@ -47,8 +47,8 @@ const SupplierPayment = () => {
         const fetchData = async () => {
             try {
                 const config = getAuthConfig();
-                
-             
+
+
                 const [supRes, depotRes] = await Promise.all([
                     axios.get('/api/supplier-list', config),
                     userRole === "super-admin"
@@ -90,7 +90,7 @@ const SupplierPayment = () => {
         if (!supplierId) return;
         setIsBalanceLoading(true);
         try {
-            const response = await axios.get('/api/supplier-ledger', { 
+            const response = await axios.get('/api/supplier-ledger', {
                 params: { supplier_id: supplierId },
                 ...getAuthConfig()
             });
@@ -98,7 +98,7 @@ const SupplierPayment = () => {
             const totalDebit = ledgerData.reduce((sum, item) => sum + parseFloat(item.debit || 0), 0);
             const totalCredit = ledgerData.reduce((sum, item) => sum + parseFloat(item.credit || 0), 0);
 
-        
+
             setPresentBalance(totalCredit - totalDebit);
         } catch (error) {
             setPresentBalance(0);
@@ -107,7 +107,7 @@ const SupplierPayment = () => {
         }
     };
 
-  
+
     const depotOptions = depots.map((d) => ({
         value: d.id,
         label: d.name,
@@ -128,7 +128,7 @@ const SupplierPayment = () => {
                 ...prev,
                 supplier_id: selectedOption.value,
                 supplier_name: selectedOption.company_name,
-               depot_id: selectedOption.depot_id
+                depot_id: selectedOption.depot_id
             }));
             fetchPresentBalance(selectedOption.value);
         } else {
@@ -212,17 +212,16 @@ const SupplierPayment = () => {
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
                 <div className="form-group min-w-[250px]">
                     <label className="text-label flex items-center gap-2 mb-1">
-                        <CheckCircle2 size={14} /> ENTRY TYPE
+                        <CheckCircle2 size={14} /> Entry Type
                     </label>
                     <select
                         required
-                       className={`form-control font-bold ${
-                            formData.transaction_type === "payment"
-                                ? "text-green-600"
-                                : formData.transaction_type === "adjustment"
-                                  ? "text-red-600"
-                                  : ""
-                        }`}
+                        className={`form-control font-bold ${formData.transaction_type === "payment"
+                            ? "text-green-600"
+                            : formData.transaction_type === "adjustment"
+                                ? "text-red-600"
+                                : ""
+                            }`}
                         value={formData.transaction_type}
                         onChange={(e) => setFormData({
                             ...formData,
@@ -230,8 +229,8 @@ const SupplierPayment = () => {
                             payment_method: e.target.value === 'payment' ? 'cash' : 'other'
                         })}
                     >
-                        <option value="">-- CHOOSE ENTRY TYPE --</option>
-                        <option  className="text-green-600" value="payment">Supplier Payment</option>
+                        <option value="">-- Select Entry Type --</option>
+                        <option className="text-green-600" value="payment">Supplier Payment</option>
                         <option className="text-red-500" value="adjustment">Ledger Adjustment</option>
                     </select>
                 </div>
@@ -260,12 +259,12 @@ const SupplierPayment = () => {
 
             <form onSubmit={handleSubmit}>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
-                    
+
                     {/* Depot Select - Super Admin Only */}
                     {userRole === "super-admin" && (
                         <div className="lg:col-span-2 form-group">
                             <label className="text-label flex items-center gap-2 mb-1">
-                                <Building2 size={14} /> SELECT DEPOT
+                                <Building2 size={14} /> Select Depot
                             </label>
                             <Select
                                 options={depotOptions}
@@ -283,7 +282,7 @@ const SupplierPayment = () => {
 
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <User size={14} /> SEARCH & SELECT SUPPLIER
+                            <User size={14} /> Search & Select Supplier
                         </label>
                         <Select
                             options={filteredSupplierOptions}
@@ -296,7 +295,7 @@ const SupplierPayment = () => {
                     </div>
 
                     <Input
-                        label="PAYMENT DATE"
+                        label="Payment Date"
                         name="payment_date"
                         type="date"
                         icon={Calendar}
@@ -307,7 +306,7 @@ const SupplierPayment = () => {
 
                     <div className="form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <Building2 size={14} /> PAYMENT METHOD
+                            <Building2 size={14} /> Payment Method
                         </label>
                         <select
                             name="payment_method"
@@ -329,7 +328,7 @@ const SupplierPayment = () => {
                     </div>
 
                     <Input
-                        label="AMOUNT (BDT)"
+                        label="Amount (BDT)"
                         name="amount"
                         placeholder="0.00"
                         icon={DollarSign}
@@ -349,7 +348,7 @@ const SupplierPayment = () => {
 
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <FileText size={14} /> REMARKS / NOTE
+                            <FileText size={14} /> Note / Remarks
                         </label>
                         <textarea
                             rows="3"
@@ -367,7 +366,7 @@ const SupplierPayment = () => {
                         Discard
                     </button>
                     <button type="submit" disabled={isSubmitting} className="btn btn-primary w-full" style={{ fontWeight: 'bold' }}>
-                        {isSubmitting ? 'PROCESSING...' : isEditMode ? 'Update Payment' : 'Post Payment'}
+                        {isSubmitting ? '...' : isEditMode ? 'Update Payment' : 'Post Payment'}
                     </button>
                 </div>
             </form>

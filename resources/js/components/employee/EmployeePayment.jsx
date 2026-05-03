@@ -187,7 +187,7 @@ const EmployeePayment = () => {
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
                 <div className="form-group min-w-[250px]">
                     <label className="text-label flex items-center gap-2 mb-1">
-                        <CheckCircle2 size={14} /> PAYMENT TYPE
+                        <CheckCircle2 size={14} /> Payment Type
                     </label>
                     <select
                         required
@@ -196,10 +196,10 @@ const EmployeePayment = () => {
                         value={formData.payment_type}
                         onChange={handleChange}
                     >
-                        <option value="">SELECT TYPE</option>
-                        <option value="salary pay">SALARY</option>
-                        <option value="advance">ADVANCE PAYMENT</option>
-                        <option value="bonus">BONUS</option>
+                        <option value="">Select Type</option>
+                        <option value="salary pay">Salary</option>
+                        <option value="advance">Advance Payment</option>
+                        <option value="bonus">Bonus</option>
                     </select>
                 </div>
 
@@ -230,7 +230,7 @@ const EmployeePayment = () => {
                     {/* Employee Select */}
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <User size={14} /> SEARCH & SELECT EMPLOYEE
+                            <User size={14} /> Search & Select Employee
                         </label>
 
                         <Select
@@ -254,7 +254,7 @@ const EmployeePayment = () => {
                     </div>
 
                     <Input
-                        label="SALARY MONTH"
+                        label="Salary Month"
                         name="month"
                         type="month"
                         icon={Calendar}
@@ -264,7 +264,7 @@ const EmployeePayment = () => {
                     />
 
                     <Input
-                        label="PAYMENT DATE"
+                        label="Payment Date"
                         name="payment_date"
                         type="date"
                         icon={Calendar}
@@ -274,7 +274,7 @@ const EmployeePayment = () => {
                     />
 
                     <Input
-                        label="BASE SALARY"
+                        label="Base Salary"
                         name="base_salary"
                         type="text"
                         icon={DollarSign}
@@ -284,7 +284,7 @@ const EmployeePayment = () => {
                     />
 
                     <Input
-                        label="BONUS"
+                        label="Bonus"
                         name="bonus"
                         type="text"
                         icon={DollarSign}
@@ -293,7 +293,7 @@ const EmployeePayment = () => {
                     />
 
                     <Input
-                        label="DEDUCTION"
+                        label="Deduction"
                         name="deduction"
                         type="text"
                         icon={Hash}
@@ -303,7 +303,7 @@ const EmployeePayment = () => {
 
                     <div>
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <CheckCircle2 size={14} /> PAYMENT STATUS
+                            <CheckCircle2 size={14} /> Payment Status
                         </label>
 
                         <select
@@ -312,17 +312,17 @@ const EmployeePayment = () => {
                             value={formData.status}
                             onChange={handleChange}
                         >
-                            <option value="pending">PENDING</option>
-                            <option value="paid">PAID</option>
+                            <option value="pending">Pending</option>
+                            <option value="paid">Paid</option>
                         </select>
                     </div>
 
-                    {/* Net Salary Box */}
+                  
                     <div
-                        className="form-group flex items-center"
+                        className="form-group"
                     >
                         <Input
-                            label=" NET PAYABLE AMOUNT"
+                            label=" Net Payable Amount"
                             readOnly
                             className="text-muted font-semibold text-[var(--primary)]"
                             value={parseFloat(formData.net_salary).toLocaleString()}
@@ -332,7 +332,7 @@ const EmployeePayment = () => {
                     {/* Note */}
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <FileText size={14} /> REMARKS / NOTE
+                            <FileText size={14} /> Remarks / Note
                         </label>
 
                         <textarea
@@ -363,7 +363,7 @@ const EmployeePayment = () => {
                         className="btn btn-primary w-full font-bold"
                     >
                         {isSubmitting
-                            ? 'PROCESSING...'
+                            ? '...'
                             : isEditMode
                                 ? 'Update Salary'
                                 : 'Pay Salary'}
