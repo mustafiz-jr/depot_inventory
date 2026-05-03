@@ -1,68 +1,81 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import axios from 'axios';
-import SweetAlert from '../form/SweetAlert';
-import Select from 'react-select';
+import React, { useState, useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import axios from "axios";
+import SweetAlert from "../form/SweetAlert";
+import Select from "react-select";
 import {
-    DollarSign, Calendar, FileText, ArrowLeft, Building2, Hash, CreditCard, Landmark
-} from 'lucide-react';
-import Input from '../form/Input';
+    DollarSign,
+    Calendar,
+    FileText,
+    ArrowLeft,
+    Building2,
+    Hash,
+    CreditCard,
+    Landmark,
+} from "lucide-react";
+import Input from "../form/Input";
 
 const LoanPayment = () => {
     const { id } = useParams();
     const isEditMode = !!id;
     const navigate = useNavigate();
-    const userRole = localStorage.getItem('user_role');
-    const userDepotId = localStorage.getItem('depot_id');
+    const userRole = localStorage.getItem("user_role");
+    const userDepotId = localStorage.getItem("depot_id");
     const [loans, setLoans] = useState([]);
     const [depots, setDepots] = useState([]);
-    const [selectedDepot, setSelectedDepot] = useState('');
+    const [selectedDepot, setSelectedDepot] = useState("");
     const [loanBalance, setLoanBalance] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [formData, setFormData] = useState({
-        loan_id: '',
-        depot_id: '',
+        loan_id: "",
+        depot_id: "",
         amount: 0,
         principal_paid: 0,
         interest_paid: 0,
-        paid_at: new Date().toISOString().split('T')[0],
-        payment_method: '',
-        note: ''
+        paid_at: new Date().toISOString().split("T")[0],
+        payment_method: "",
+        note: "",
     });
 
     const getAuthConfig = () => ({
-        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
     });
-
 
     useEffect(() => {
         const fetchData = async () => {
             try {
                 const config = getAuthConfig();
                 const [loanRes, depotRes] = await Promise.all([
-                    axios.get('/api/loan-list', config),
-                    userRole === 'super-admin' ? axios.get('/api/depot-list', config) : Promise.resolve({ data: [] })
+                    axios.get("/api/loan-list", config),
+                    userRole === "super-admin"
+                        ? axios.get("/api/depot-list", config)
+                        : Promise.resolve({ data: [] }),
                 ]);
 
                 setLoans(loanRes.data);
-                if (userRole === 'super-admin') setDepots(depotRes.data);
+                if (userRole === "super-admin") setDepots(depotRes.data);
 
                 if (isEditMode) {
-                    const editRes = await axios.get(`/api/loan-payment-details/${id}`, config);
+                    const editRes = await axios.get(
+                        `/api/loan-payment-details/${id}`,
+                        config,
+                    );
                     const data = editRes.data;
                     setFormData({
                         ...data,
                         principal_paid: data.principal_paid || 0,
                         interest_paid: data.interest_paid || 0,
                     });
-                    setLoanBalance(parseFloat(data.loan?.current_balance_due || 0));
+                    setLoanBalance(
+                        parseFloat(data.loan?.current_balance_due || 0),
+                    );
                     setSelectedDepot(data.depot_id);
                 }
             } catch (error) {
                 console.error("Fetch Error:", error);
-                SweetAlert.error('Error', 'Failed to load data');
+                SweetAlert.error("Error", "Failed to load data");
             } finally {
                 setIsLoading(false);
             }
@@ -70,124 +83,143 @@ const LoanPayment = () => {
         fetchData();
     }, [id, isEditMode, userRole]);
 
-
     useEffect(() => {
-        const total = parseFloat(formData.principal_paid || 0) + parseFloat(formData.interest_paid || 0);
-        setFormData(prev => ({ ...prev, amount: total }));
+        const total =
+            parseFloat(formData.principal_paid || 0) +
+            parseFloat(formData.interest_paid || 0);
+        setFormData((prev) => ({ ...prev, amount: total }));
     }, [formData.principal_paid, formData.interest_paid]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
+        setFormData((prev) => ({ ...prev, [name]: value }));
     };
-
 
     const handleLoanChange = (selected) => {
         if (selected) {
-            setFormData(prev => ({
+            setFormData((prev) => ({
                 ...prev,
                 loan_id: selected.value,
                 depot_id: selected.depot_id,
             }));
             setLoanBalance(parseFloat(selected.balance || 0));
         } else {
-            setFormData(prev => ({ ...prev, loan_id: '', depot_id: '' }));
+            setFormData((prev) => ({ ...prev, loan_id: "", depot_id: "" }));
             setLoanBalance(0);
         }
     };
 
-
-    const depotOptions = depots.map(d => ({ value: d.id, label: d.name }));
+    const depotOptions = depots.map((d) => ({ value: d.id, label: d.name }));
 
     const filteredLoanOptions = loans
-        .filter(l => !selectedDepot || l.depot_id === parseInt(selectedDepot))
-        .map(l => ({
+        .filter((l) => !selectedDepot || l.depot_id === parseInt(selectedDepot))
+        .map((l) => ({
             value: l.id,
             label: `${l.lender_name} (${l.lender_type})`,
             balance: l.current_balance_due,
-            depot_id: l.depot_id
+            depot_id: l.depot_id,
         }));
-
 
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!formData.loan_id) return SweetAlert.error('Warning', 'Please select a loan');
-        if (formData.amount <= 0) return SweetAlert.error('Invalid Amount', 'Total payment must be greater than 0');
+        if (!formData.loan_id)
+            return SweetAlert.error("Warning", "Please select a loan");
+        if (formData.amount <= 0)
+            return SweetAlert.error(
+                "Invalid Amount",
+                "Total payment must be greater than 0",
+            );
 
-
-        const finalDepotId = userRole === 'super-admin' ? selectedDepot : userDepotId;
+        const finalDepotId =
+            userRole === "super-admin" ? selectedDepot : userDepotId;
 
         if (!finalDepotId) {
-            return SweetAlert.error('Error', 'Depot ID could not be identified');
+            return SweetAlert.error(
+                "Error",
+                "Depot ID could not be identified",
+            );
         }
 
         const confirm = await SweetAlert.confirm(
-            isEditMode ? 'Update Payment' : 'Confirm Payment',
+            isEditMode ? "Update Payment" : "Confirm Payment",
             `Total amount: ${formData.amount.toLocaleString()} TK. Proceed?`,
-            'Yes, Confirm'
+            "Yes, Confirm",
         );
 
         if (!confirm.isConfirmed) return;
 
         setIsSubmitting(true);
         try {
-            const url = isEditMode ? `/api/loan-payment-update/${id}` : '/api/loan-payment-store';
-
+            const url = isEditMode
+                ? `/api/loan-payment-update/${id}`
+                : "/api/loan-payment-store";
 
             const submissionData = {
                 ...formData,
-                depot_id: finalDepotId
+                depot_id: finalDepotId,
             };
 
-            const { data } = await axios.post(url, submissionData, getAuthConfig());
+            const { data } = await axios.post(
+                url,
+                submissionData,
+                getAuthConfig(),
+            );
 
-            if (data.status === 'success') {
-                SweetAlert.success('Success', data.message);
+            if (data.status === "success") {
+                SweetAlert.success("Success", data.message);
                 setTimeout(() => navigate(-1), 2000);
             }
         } catch (error) {
-
-            SweetAlert.error('Failed', error.response?.data?.message || "Server Error");
+            SweetAlert.error(
+                "Failed",
+                error.response?.data?.message || "Server Error",
+            );
         } finally {
             setIsSubmitting(false);
         }
     };
 
     return (
-        <div className="w-full m-auto md:w-[80%]">
+        <div className="p-4 w-full m-auto md:w-[80%]">
             <div className="page-header mb-2">
                 <button onClick={() => navigate(-1)} className="back-btn">
                     <ArrowLeft size={14} /> Back
                 </button>
-
             </div>
 
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
-                <h1 className="page-title mt-1">
-                    {isEditMode ? 'Edit Loan Payment' : 'Loan Installment'}
+                <h1 className="page-title">
+                    {isEditMode ? "Edit Loan Payment" : "Loan Installment"}
                 </h1>
                 <div className="text-left lg:text-right">
                     <span className="text-small">Current Loan Balance</span>
                     <h2 className="text-metric mt-1 text-primary-dark">
-                        {loanBalance.toLocaleString()} <span className="text-sm">TK</span>
+                        {loanBalance.toLocaleString()}{" "}
+                        <span className="text-sm">TK</span>
                     </h2>
                 </div>
             </div>
 
             <form onSubmit={handleSubmit}>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
-                    {userRole === 'super-admin' && (
-                        <div className="lg:col-span-2 form-group">
+                    {userRole === "super-admin" && (
+                        <div className="col-span-2 form-group">
                             <label className="text-label flex items-center gap-2 mb-1">
                                 <Building2 size={14} /> Search & Select Depot
                             </label>
                             <Select
                                 options={depotOptions}
-                                value={depotOptions.find(opt => opt.value === parseInt(selectedDepot))}
+                                value={depotOptions.find(
+                                    (opt) =>
+                                        opt.value === parseInt(selectedDepot),
+                                )}
                                 onChange={(selected) => {
-                                    setSelectedDepot(selected?.value || '');
-                                    setFormData(prev => ({ ...prev, loan_id: '' }));
+                                    setSelectedDepot(selected?.value || "");
+                                    setFormData((prev) => ({
+                                        ...prev,
+                                        loan_id: "",
+                                    }));
                                 }}
                                 isClearable
                                 placeholder="Search & Select Depot..."
@@ -195,21 +227,24 @@ const LoanPayment = () => {
                         </div>
                     )}
 
-                    <div className="lg:col-span-2 form-group">
-                        <label className="text-label flex items-center gap-2 mb-1">
+                    <div className=" form-group">
+                        <label className="text-label flex items-center gap-2">
                             <Landmark size={14} /> Search & Select Loan
                         </label>
                         <Select
                             options={filteredLoanOptions}
-                            value={filteredLoanOptions.find(l => l.value === parseInt(formData.loan_id))}
+                            value={filteredLoanOptions.find(
+                                (l) => l.value === parseInt(formData.loan_id),
+                            )}
                             onChange={handleLoanChange}
                             isLoading={isLoading}
                             isClearable
-                            placeholder="Search & Select Loan..."
+                            placeholder="Select Loan..."
                         />
                     </div>
-                    <div className="form-group col-span-2">
-                        <label className="text-label flex items-center gap-2 mb-1">
+
+                    <div className="form-group">
+                        <label className="text-label flex items-center gap-2">
                             <CreditCard size={14} /> Payment Method
                         </label>
                         <select
@@ -226,6 +261,7 @@ const LoanPayment = () => {
                             <option value="Others">Others</option>
                         </select>
                     </div>
+
                     <Input
                         label="Payment Date"
                         name="paid_at"
@@ -235,7 +271,6 @@ const LoanPayment = () => {
                         onChange={handleChange}
                         required
                     />
-
 
                     <Input
                         label="Principal Amount"
@@ -247,6 +282,7 @@ const LoanPayment = () => {
                         onChange={handleChange}
                         required
                     />
+
                     <Input
                         label="Interest Amount"
                         name="interest_paid"
@@ -257,14 +293,14 @@ const LoanPayment = () => {
                         onChange={handleChange}
                     />
                     <Input
-                        label='Total'
+                        label="Total"
                         value={formData.amount.toLocaleString()}
-                        type='text'
+                        type="text"
                         readOnly
                     />
 
-                    <div className="lg:col-span-2">
-                        <label className="text-label flex items-center gap-2 mb-1">
+                    <div className="lg:col-span-2 form-group">
+                        <label className="text-label flex items-center gap-2">
                             <FileText size={14} /> Note
                         </label>
                         <textarea
@@ -278,7 +314,7 @@ const LoanPayment = () => {
                     </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row gap-3 mt-6">
+                <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
                     <button
                         type="button"
                         onClick={() => navigate(-1)}
@@ -292,7 +328,11 @@ const LoanPayment = () => {
                         disabled={isSubmitting}
                         className="btn btn-primary w-full"
                     >
-                        {isSubmitting ? 'PROCESSING...' : isEditMode ? 'UPDATE PAYMENT' : 'POST PAYMENT'}
+                        {isSubmitting
+                            ? "...."
+                            : isEditMode
+                              ? "Update Payment"
+                              : "Post Payment"}
                     </button>
                 </div>
             </form>

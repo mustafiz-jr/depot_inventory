@@ -338,9 +338,9 @@ const SupplierPayment = () => {
                         required
                     />
 
-                    <div className="form-group flex items-center">
+                    <div className="form-group">
                         <Input
-                            label="IN WORDS"
+                            label="In Words"
                             readOnly
                             className="text-muted font-semibold text-[var(--primary)]"
                             value={getAmountInWords(formData.amount)}

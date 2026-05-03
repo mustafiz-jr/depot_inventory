@@ -235,7 +235,6 @@ const CustomerCollection = () => {
                     <button
                         onClick={() => navigate("/customer-list")}
                         className="back-btn"
-                        style={{ padding: 0 }}
                     >
                         <ArrowLeft size={14} /> Back to List
                     </button>
@@ -305,7 +304,7 @@ const CustomerCollection = () => {
                                     }}
                                 >
                                     {Math.abs(presentBalance).toLocaleString()}{" "}
-                                    <span className="text-sm">TK</span>
+                                    <span className="text-sm"> TK</span>
                                 </h2>
                                 <span
                                     className="text-xs font-bold px-2 py-[2px] rounded-full"
@@ -321,8 +320,8 @@ const CustomerCollection = () => {
                                     }}
                                 >
                                     {presentBalance > 0
-                                        ? "Due / Receivable"
-                                        : "Advance / Balance"}
+                                        ? "TOTAL PAYABLE"
+                                        : "ADVANCE PAID"}
                                 </span>
                             </div>
                         ) : (
@@ -333,12 +332,11 @@ const CustomerCollection = () => {
             </div>
 
             <form onSubmit={handleSubmit}>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
-                    {/* Depot Select - Super Admin Only */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-1">
                     {userRole === "super-admin" && (
-                        <div className="lg:col-span-2 form-group">
+                        <div className="col-span-2 form-group">
                             <label className="text-label flex items-center gap-2 mb-1">
-                                <Building2 size={14} /> Select Depot
+                                <Building2 size={14} /> Search & Select Depot
                             </label>
                             <Select
                                 options={depotOptions}
@@ -363,7 +361,7 @@ const CustomerCollection = () => {
                         </div>
                     )}
 
-                    <div className="lg:col-span-2 form-group">
+                    <div className="col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <User size={14} /> Search & Select Customer
                         </label>
@@ -386,6 +384,7 @@ const CustomerCollection = () => {
                         icon={Calendar}
                         value={formData.payment_date}
                         onChange={handleChange}
+                        className="w-full"
                         required
                     />
 
@@ -400,13 +399,13 @@ const CustomerCollection = () => {
                             onChange={handleChange}
                         >
                             {formData.transaction_type === "payment" ? (
-                                <>
+                                <select>
                                     <option value="cash">Hand Cash</option>
                                     <option value="bank">Bank Payment</option>
                                     <option value="check">
                                         Cheque Clearance
                                     </option>
-                                </>
+                                </select>
                             ) : (
                                 <option value="other">Manual Correction</option>
                             )}
@@ -420,23 +419,22 @@ const CustomerCollection = () => {
                         icon={DollarSign}
                         value={formatCurrency(formData.amount)}
                         onChange={handleChange}
+                        className="w-full"
                         required
                     />
 
-                    <div className="form-group flex items-center">
-                        <Input
-                            label="In Words"
-                            className="text-muted font-semibold text-[var(--primary)]"
-                            readOnly
-                            value={
-                                formData.amount
-                                    ? numberToWords(formData.amount)
-                                    : ""
-                            }
-                        />
-                    </div>
+                    <Input
+                        label="In Words"
+                        className="text-muted w-full font-semibold text-[var(--primary)]"
+                        readOnly
+                        value={
+                            formData.amount
+                                ? numberToWords(formData.amount)
+                                : ""
+                        }
+                    />
 
-                    <div className="lg:col-span-2 form-group">
+                    <div className="col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <FileText size={14} /> Remarks/Note
                         </label>

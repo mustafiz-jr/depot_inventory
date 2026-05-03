@@ -19,7 +19,7 @@ const Input = ({
     const inputType = type === "password" && showPassword ? "text" : type;
 
     return (
-        <div className="form-group" style={{ width: '100%' }}>
+        <div className="form-group">
             {label && (
                 <label htmlFor={name} className="form-label text-label" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                     {label} {required && <span style={{ color: 'var(--danger)' }}>*</span>}
