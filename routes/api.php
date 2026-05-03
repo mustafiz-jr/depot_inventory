@@ -42,6 +42,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/loan-show/{id}', [LoanController::class, 'loanShow']);
     Route::put('/loan-update/{id}', [LoanController::class, 'loanUpdate']);
     Route::delete('/loan-delete/{id}', [LoanController::class, 'loanDestroy']);
+    Route::post('private-loan-interest/{id}', [LoanController::class, 'generatePrivateInvestorLoanInterest']);
+    Route::post('all-private-loan-interest',[LoanController::class,'generateAllPrivateInvestorLoanInterest']);
     Route::get('/loan-ledger-show', [LoanController::class, 'ledgerShow']);
     Route::post('/loan-payment-store', [LoanController::class, 'storePayment']);
     Route::post('/loan-payment-update/{id}', [LoanController::class, 'updatePayment']);

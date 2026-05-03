@@ -107,6 +107,67 @@ const LoanList = () => {
         }
     };
 
+    const handleGenerateSingleInterest = async (id) => {
+        const result = await SweetAlert.confirm(
+            "Generate Interest?",
+            "This will calculate monthly interest and add it to the ledger. Continue?",
+        );
+
+        if (result.isConfirmed) {
+            setLoading(true);
+
+            try {
+                const response = await axios.post(`/api/private-loan-interest/${id}`);
+
+                await fetchLoans();
+
+                setLoading(false);
+
+                SweetAlert.success(
+                    "Success!",
+                    `Interest of ${Number(response.data.interest_amount).toLocaleString()} has been added.`
+                );
+            } catch (error) {
+                setLoading(false);
+                SweetAlert.error(
+                    "Error!",
+                    error.response?.data?.message || "Failed to generate interest."
+                );
+            }
+        }
+    };
+
+    const handleGenerateAllInterest = async () => {
+        const result = await SweetAlert.confirm(
+            "Generate Interest?",
+            "Do you want to generate interest for all private investors. Continue?",
+        );
+
+        if (result.isConfirmed) {
+            setLoading(true);
+
+            try {
+
+                const response = await axios.post(`/api/all-private-loan-interest`);
+
+                await fetchLoans();
+
+                setLoading(false);
+
+                SweetAlert.success(
+                    "Success!",
+                    `Total Interest of ${Number(response.data.total_interest_added).toLocaleString()} has been added for ${response.data.message}`
+                );
+            } catch (error) {
+                setLoading(false);
+                SweetAlert.error(
+                    "Error!",
+                    error.response?.data?.message || "Failed to generate interest."
+                );
+            }
+        }
+    };
+
     const filteredLoans = loans.filter((loan) => {
         const matchesSearch =
             loan.lender_name
@@ -119,7 +180,7 @@ const LoanList = () => {
             selectedDepot === "all" ||
             String(loan.depot_id) === String(selectedDepot);
         const matchesStatus =
-            selectedStatus === "all" || loan.loan_status === selectedStatus;
+            selectedStatus === "all" || loan.status === selectedStatus;
         return matchesSearch && matchesDepot && matchesStatus;
     });
 
@@ -160,6 +221,7 @@ const LoanList = () => {
                     <div className="flex flex-col gap-2">
                         <span>Principal: {Number(row.principal_amount).toLocaleString()}</span>
                         <span>Payable: {Number(row.total_payable_computed).toLocaleString()}</span>
+                        <span>Interest/Year: {(row.annual_interest_rate)}%</span>
                     </div>
                 </div>
             ),
@@ -174,6 +236,10 @@ const LoanList = () => {
                     <div className="flex flex-col text-xs">
                         <div>Paid: <b className="text-green-600">{paid.toLocaleString()}</b></div>
                         <div>Due: <b className="text-red-600">{due.toLocaleString()}</b></div>
+                        <span className={`text-xs py-0.5 rounded-full text-center ${row.lender_type === 'bank' ? 'bg-green-50 text-green-700 border-green-50' : 'bg-red-50 text-red-700 border-green-50'
+                            }`}>
+                            {row.lender_type?.toUpperCase()}
+                        </span>
                     </div>
                 );
             },
@@ -210,12 +276,25 @@ const LoanList = () => {
                         }`}>
                         {row.status.toUpperCase()}
                     </span>
-                    <span className={`text-xs text-center py-0.5`}>
-                        {row.lender_type?.toUpperCase()}
-                    </span>
+
+                    <div className="flex items-center justify-center gap-2">
+
+                        {row.lender_type === 'private_investor' && (
+                            <button
+                                onClick={() => handleGenerateSingleInterest(row.id)}
+                                disabled={loading}
+                                className="btn btn-delete border-red-500 border !p-1"
+                                title="Generate Monthly Interest"
+                            >
+                                <span className="text-xs text-center">{loading ? "..." : "+ Interest/Month"}</span>
+                            </button>
+                        )}
+
+                    </div>
                 </div>
             ),
         },
+
     ];
 
     return (
@@ -285,10 +364,19 @@ const LoanList = () => {
                                 }
                             >
                                 <option value="all">All Status</option>
-                                <option value="running">Running</option>
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
                                 <option value="completed">Completed</option>
                             </select>
                         </div>
+                        <button
+                            onClick={() => handleGenerateAllInterest()}
+                            disabled={loading}
+                            className="btn btn-delete border-red-500 border !p-1"
+                            title="Generate Monthly Interest for Private Investors"
+                        >
+                            <span className="text-xs text-center">{loading ? "..." : "All Interests/Month"}</span>
+                        </button>
                     </div>
                 </div>
 

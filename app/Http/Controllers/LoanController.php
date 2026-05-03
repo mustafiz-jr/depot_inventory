@@ -18,7 +18,6 @@ class LoanController extends Controller
         $roleName = strtolower(trim($user->role ?? ''));
         $roleId = $user->role_id;
 
-
         $query = Loan::with(['depot', 'ledgers']);
 
         if ($roleName !== 'super-admin' && $roleId != 1) {
@@ -27,8 +26,12 @@ class LoanController extends Controller
 
         $loans = $query->latest()->get()->map(function ($loan) {
 
-            $totalPayable = $loan->ledgers->whereNull('payment_id')->sum('debit');
-            $totalPaid = $loan->ledgers->whereNotNull('payment_id')->sum('credit');
+
+            $totalPayable = $loan->ledgers->sum('debit');
+
+
+            $totalPaid = $loan->ledgers->sum('credit');
+
 
             $loan->total_payable_computed = $totalPayable;
             $loan->total_paid_amount = $totalPaid;
@@ -39,7 +42,6 @@ class LoanController extends Controller
 
         return response()->json($loans);
     }
-
 
 
     public function loanStore(Request $request)
@@ -337,18 +339,120 @@ class LoanController extends Controller
     }
 
 
-    public function currentLoanBalance($id)
-    {
-        $loan = Loan::select('current_balance_due', 'loan_reference_no')->findOrFail($id);
-        return response()->json([
-            'balance'           => $loan->current_balance_due,
-            'loan_reference_no' => $loan->loan_reference_no
-        ]);
-    }
-
-
     public function showPaymentDetails($id)
     {
         return response()->json(LoanPayment::with('loan')->findOrFail($id));
     }
+
+
+
+    public function generatePrivateInvestorLoanInterest($loanId)
+    {
+        $loan = Loan::findOrFail($loanId);
+
+        if ($loan->lender_type !== 'private_investor' || $loan->status !== 'active') {
+            return response()->json(['message' => 'Interest generation only allowed for active private investors'], 400);
+        }
+
+
+        $monthlyRatePercent = $loan->annual_interest_rate / 12;
+        $interestAmount = ($loan->principal_amount * $monthlyRatePercent) / 100;
+
+
+        $datePart = now()->format('dmy');
+        $serialCount = LoanLedger::count() + 1;
+        $referenceNo = $datePart . str_pad($serialCount, 6, '0', STR_PAD_LEFT);
+
+        return \DB::transaction(function () use ($loan, $interestAmount, $monthlyRatePercent, $referenceNo) {
+
+
+            $payment = \App\Models\LoanPayment::create([
+                'loan_id'        => $loan->id,
+                'depot_id'       => $loan->depot_id,
+                'amount'         => $interestAmount,
+                'principal_paid' => 0,
+                'interest_paid'  => 0,
+                'paid_at'        => now()->toDateString(),
+                'payment_method' => 'interest_increase',
+                'note'           => "Generated monthly interest at " . number_format($monthlyRatePercent, 2) . "%",
+            ]);
+
+
+            $ledger = \App\Models\LoanLedger::create([
+                'loan_id'      => $loan->id,
+                'depot_id'     => $loan->depot_id,
+                'payment_id'   => $payment->id,
+                'reference_no' => $referenceNo,
+                'date'         => now()->toDateString(),
+                'debit'        => $interestAmount,
+                'credit'       => 0,
+            ]);
+
+            return response()->json([
+                'message' => 'Interest generated, Payment and Ledger updated successfully',
+                'interest_amount' => $interestAmount,
+                'payment_id' => $payment->id,
+                'ledger_id' => $ledger->id
+            ]);
+        });
+    }
+
+
+    public function generateAllPrivateInvestorLoanInterest()
+   {
+    $loans = Loan::where('lender_type', 'private_investor')
+        ->where('status', 'active')
+        ->get();
+
+    if ($loans->isEmpty()) {
+        return response()->json(['message' => 'No active private investor loans found'], 404);
+    }
+
+    return \DB::transaction(function () use ($loans) {
+        $generatedCount = 0;
+        $totalInterestAmount = 0;
+        
+      
+        $currentSerial = \App\Models\LoanLedger::count();
+
+        foreach ($loans as $loan) {
+            $monthlyRatePercent = $loan->annual_interest_rate / 12;
+            $interestAmount = ($loan->principal_amount * $monthlyRatePercent) / 100;
+
+          
+            $currentSerial++;
+            $datePart = now()->format('dmy');
+            $referenceNo = $datePart . str_pad($currentSerial, 6, '0', STR_PAD_LEFT);
+
+            $payment = \App\Models\LoanPayment::create([
+                'loan_id'        => $loan->id,
+                'depot_id'       => $loan->depot_id,
+                'amount'         => $interestAmount,
+                'principal_paid' => 0,
+                'interest_paid'  => 0,
+                'paid_at'        => now()->toDateString(),
+                'payment_method' => 'interest_increase',
+                'note'           => "Bulk generated interest (" . number_format($monthlyRatePercent, 2) . "%)",
+            ]);
+
+            \App\Models\LoanLedger::create([
+                'loan_id'      => $loan->id,
+                'depot_id'     => $loan->depot_id,
+                'payment_id'   => $payment->id,
+                'reference_no' => $referenceNo,
+                'date'         => now()->toDateString(),
+                'debit'        => $interestAmount,
+                'credit'       => 0,
+            ]);
+
+            $generatedCount++;
+            $totalInterestAmount += $interestAmount;
+        }
+
+        return response()->json([
+            'message' => "Interest generated for $generatedCount loans.",
+            'total_interest_added' => $totalInterestAmount 
+        ]);
+    });
+}
 }
