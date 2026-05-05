@@ -151,7 +151,6 @@ class CustomerController extends Controller
                 'transaction_type' => $request->transaction_type,
                 'payment_date'     => $request->payment_date,
                 'payment_method'   => $request->payment_method,
-                'reference_no'     => $referenceNo,
                 'amount'           => $request->amount,
                 'note'             => $request->note,
                 'approved_by'      => $user->id,
@@ -165,7 +164,7 @@ class CustomerController extends Controller
                 'payment_id'   => $payment->id,
                 'type'         => ucfirst($request->transaction_type),
                 'date'         => $request->payment_date,
-                'reference_no' => $referenceNo,
+                'reference_no'     => $referenceNo,
                 'debit'        => $request->transaction_type === 'adjustment' ? $request->amount : 0,
                 'credit'       => $request->transaction_type === 'payment' ? $request->amount : 0,
             ]);
@@ -310,7 +309,6 @@ class CustomerController extends Controller
                     'transaction_type' => 'adjustment',
                     'payment_date'     => $validated['payment_date'],
                     'payment_method'   => 'other',
-                    'reference_no'     => $autoReferenceNo,
                     'amount'           => $validated['amount'],
                     'note'             => $validated['note'] ?? 'Adjustment Entry',
                     'approved_by'      => $user->id,
@@ -323,7 +321,6 @@ class CustomerController extends Controller
                     'payment_id'   => $adjustment->id,
                     'type'         => 'Adjustment',
                     'reference_no' => $autoReferenceNo,
-
                     'date'         => $validated['payment_date'],
                     'debit'        => $validated['amount'],
                     'credit'       => 0.00,

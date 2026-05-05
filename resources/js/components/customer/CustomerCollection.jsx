@@ -38,7 +38,6 @@ const CustomerCollection = () => {
         payment_date: new Date().toISOString().split("T")[0],
         payment_method: "cash",
         amount: "",
-        reference_no: "",
         note: "",
     });
 
@@ -169,6 +168,13 @@ const CustomerCollection = () => {
         }
     };
 
+    const handleToggleType = (type) => {
+        setFormData((prev) => ({
+            ...prev,
+            transaction_type: prev.transaction_type === type ? "" : type,
+        }));
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
 
@@ -205,8 +211,8 @@ const CustomerCollection = () => {
                 ? `/api/customer-collection-update/${id}`
                 : `/api/customer-adjustment-update/${id}`
             : formData.transaction_type === "payment"
-                ? "/api/customer-ledger-collection"
-                : "/api/customer-ledger-adjustment";
+              ? "/api/customer-ledger-collection"
+              : "/api/customer-ledger-adjustment";
 
         try {
             const response = await axios.post(
@@ -247,39 +253,48 @@ const CustomerCollection = () => {
             </div>
 
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
-                <div className="form-group min-w-[250px]">
+                <div className="form-group ">
                     <label className="text-label flex items-center gap-2 mb-1">
                         <CheckCircle2 size={14} /> Entry Type
                     </label>
-                    <select
-                        required
-                        className={`form-control font-bold ${formData.transaction_type === "payment"
-                            ? "text-green-600"
-                            : formData.transaction_type === "adjustment"
-                                ? "text-red-600"
-                                : ""
+
+                    <div className="flex gap-2">
+                        <button
+                            type="button"
+                            onClick={() => handleToggleType("payment")}
+                            className={`btn font-bold ${
+                                formData.transaction_type === "payment"
+                                    ? "!bg-green-800 text-white"
+                                    : ""
                             }`}
-                        style={{
-                            border: !formData.transaction_type
-                                ? "1px solid var(--danger)"
-                                : "",
-                        }}
-                        value={formData.transaction_type}
-                        onChange={(e) =>
-                            setFormData({
-                                ...formData,
-                                transaction_type: e.target.value,
-                            })
-                        }
-                    >
-                        <option value="">-- Choose Entry Type --</option>
-                        <option className="text-green-600" value="payment">
-                            Customer Collection
-                        </option>
-                        <option className="text-red-500" value="adjustment">
-                            Ledger Adjustment
-                        </option>
-                    </select>
+                            style={{
+                                border:
+                                    formData.transaction_type !== "payment"
+                                        ? "1px solid var(--danger)"
+                                        : "none",
+                            }}
+                        >
+                            Collection
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => handleToggleType("adjustment")}
+                            className={`btn font-bold ${
+                                formData.transaction_type === "adjustment"
+                                    ? "!bg-red-600 text-white"
+                                    : ""
+                            }`}
+                            style={{
+                                border:
+                                    formData.transaction_type !== "adjustment"
+                                        ? "1px solid var(--danger)"
+                                        : "none",
+                            }}
+                        >
+                            Adjustment
+                        </button>
+                    </div>
                 </div>
 
                 <div className="text-left lg:text-right">
@@ -330,148 +345,156 @@ const CustomerCollection = () => {
                 </div>
             </div>
 
-            <form onSubmit={handleSubmit}>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-1">
-                    {userRole === "super-admin" && (
+            {formData.transaction_type && (
+                <form onSubmit={handleSubmit}>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1">
+                        {userRole === "super-admin" && (
+                            <div className="col-span-2 form-group">
+                                <label className="text-label flex items-center gap-2 mb-1">
+                                    <Building2 size={14} /> Search & Select
+                                    Depot
+                                </label>
+                                <Select
+                                    options={depotOptions}
+                                    value={depotOptions.find(
+                                        (opt) =>
+                                            opt.value ===
+                                            parseInt(selectedDepot),
+                                    )}
+                                    onChange={(selected) => {
+                                        setSelectedDepot(
+                                            selected ? selected.value : "",
+                                        );
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            customer_id: "",
+                                            depot_id: "",
+                                        }));
+                                        setPresentBalance(null);
+                                    }}
+                                    isClearable
+                                    placeholder="Search & Select Depot..."
+                                />
+                            </div>
+                        )}
+
                         <div className="col-span-2 form-group">
                             <label className="text-label flex items-center gap-2 mb-1">
-                                <Building2 size={14} /> Search & Select Depot
+                                <User size={14} /> Search & Select Customer
                             </label>
                             <Select
-                                options={depotOptions}
-                                value={depotOptions.find(
-                                    (opt) =>
-                                        opt.value === parseInt(selectedDepot),
+                                options={filteredCustomerOptions}
+                                value={filteredCustomerOptions.find(
+                                    (c) => c.value === formData.customer_id,
                                 )}
-                                onChange={(selected) => {
-                                    setSelectedDepot(
-                                        selected ? selected.value : "",
-                                    );
-                                    setFormData((prev) => ({
-                                        ...prev,
-                                        customer_id: "",
-                                        depot_id: "",
-                                    }));
-                                    setPresentBalance(null);
-                                }}
+                                onChange={handleCustomerChange}
+                                isLoading={isLoading}
+                                placeholder="Type Organization or Owner Name..."
                                 isClearable
-                                placeholder="Search & Select Depot..."
                             />
                         </div>
-                    )}
 
-                    <div className="col-span-2 form-group">
-                        <label className="text-label flex items-center gap-2 mb-1">
-                            <User size={14} /> Search & Select Customer
-                        </label>
-                        <Select
-                            options={filteredCustomerOptions}
-                            value={filteredCustomerOptions.find(
-                                (c) => c.value === formData.customer_id,
-                            )}
-                            onChange={handleCustomerChange}
-                            isLoading={isLoading}
-                            placeholder="Type Organization or Owner Name..."
-                            isClearable
-                        />
-                    </div>
-
-                    <div className="col-span-2 grid grid-cols-1 md:grid-cols-2 gap-1">
-
-                        <Input
-                            label="Date"
-                            name="payment_date"
-                            type="date"
-                            icon={Calendar}
-                            value={formData.payment_date}
-                            onChange={handleChange}
-                            className="w-full"
-                            required
-                        />
-
-                        <div className="form-group">
-                            <label className="text-label flex items-center gap-2 mb-1">
-                                <Building2 size={14} /> Payment Method
-                            </label>
-                            <select
-                                name="payment_method"
-                                className="form-control"
-                                value={formData.payment_method}
+                        <div className="col-span-2 grid grid-cols-1 md:grid-cols-2 gap-1">
+                            <Input
+                                label="Date"
+                                name="payment_date"
+                                type="date"
+                                icon={Calendar}
+                                value={formData.payment_date}
                                 onChange={handleChange}
-                            >
-                                {formData.transaction_type === "payment" ? (
-                                    <select>
-                                        <option value="cash">Hand Cash</option>
-                                        <option value="bank">Bank Payment</option>
-                                        <option value="check">
-                                            Cheque Clearance
+                                className="w-full"
+                                required
+                            />
+
+                            <div className="form-group">
+                                <label className="text-label flex items-center gap-2 mb-1">
+                                    <Building2 size={14} /> Payment Method
+                                </label>
+                                <select
+                                    name="payment_method"
+                                    className="form-control"
+                                    value={formData.payment_method}
+                                    onChange={handleChange}
+                                >
+                                    {formData.transaction_type === "payment" ? (
+                                        <>
+                                            <option value="cash">
+                                                Hand Cash
+                                            </option>
+                                            <option value="bank">
+                                                Bank Payment
+                                            </option>
+                                            <option value="check">
+                                                Cheque Clearance
+                                            </option>
+                                        </>
+                                    ) : (
+                                        <option value="other">
+                                            Manual Correction
                                         </option>
-                                    </select>
-                                ) : (
-                                    <option value="other">Manual Correction</option>
-                                )}
-                            </select>
+                                    )}
+                                </select>
+                            </div>
+
+                            <Input
+                                label="Amount (BDT)"
+                                name="amount"
+                                placeholder="0.00"
+                                icon={DollarSign}
+                                value={formatCurrency(formData.amount)}
+                                onChange={handleChange}
+                                className="w-full"
+                                required
+                            />
+
+                            <Input
+                                label="In Words"
+                                className="text-muted w-full font-semibold text-[var(--primary)]"
+                                readOnly
+                                value={
+                                    formData.amount
+                                        ? numberToWords(formData.amount)
+                                        : ""
+                                }
+                            />
                         </div>
-
-                        <Input
-                            label="Amount (BDT)"
-                            name="amount"
-                            placeholder="0.00"
-                            icon={DollarSign}
-                            value={formatCurrency(formData.amount)}
-                            onChange={handleChange}
-                            className="w-full"
-                            required
-                        />
-
-                        <Input
-                            label="In Words"
-                            className="text-muted w-full font-semibold text-[var(--primary)]"
-                            readOnly
-                            value={
-                                formData.amount
-                                    ? numberToWords(formData.amount)
-                                    : ""
-                            }
-                        />
-
+                        <div className="col-span-2 form-group">
+                            <label className="text-label flex items-center gap-2 mb-1">
+                                <FileText size={14} /> Remarks/Note
+                            </label>
+                            <textarea
+                                rows="3"
+                                name="note"
+                                className="form-control"
+                                value={formData.note}
+                                onChange={handleChange}
+                                placeholder="Enter note if you needed!..."
+                            />
+                        </div>
                     </div>
-                    <div className="col-span-2 form-group">
-                        <label className="text-label flex items-center gap-2 mb-1">
-                            <FileText size={14} /> Remarks/Note
-                        </label>
-                        <textarea
-                            rows="3"
-                            name="note"
-                            className="form-control"
-                            value={formData.note}
-                            onChange={handleChange}
-                            placeholder="Enter note if you needed!..."
-                        />
-                    </div>
-                </div>
 
-                <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
-                    <button
-                        type="button"
-                        onClick={() => navigate(-1)}
-                        className="btn btn-delete border-red-500 border"
-                    >
-                        Discard
-                    </button>
-                    <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="btn btn-primary w-full"
-                    >
-                        {isSubmitting
-                            ? "Processing..."
-                            : isEditMode
-                                ? "Update Collection"
-                                : "Post Collection"}
-                    </button>
-                </div>
-            </form>
+                    <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
+                        <button
+                            type="button"
+                            onClick={() => navigate(-1)}
+                            className="btn btn-delete border-red-500 border"
+                        >
+                            Discard
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={isSubmitting}
+                            className="btn btn-primary w-full"
+                        >
+                            {isSubmitting
+                                ? "Processing..."
+                                : isEditMode
+                                  ? "Update Collection"
+                                  : "Post Collection"}
+                        </button>
+                    </div>
+                </form>
+            )}
         </div>
     );
 };

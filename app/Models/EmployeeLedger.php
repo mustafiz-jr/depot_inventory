@@ -22,6 +22,6 @@ class EmployeeLedger extends Model
 
     public function salary(): BelongsTo
     {
-        return $this->belongsTo(EmployeeSalary::class, 'salary_id');
+        return $this->belongsTo(EmployeePayment::class, 'salary_id');
     }
 }

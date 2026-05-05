@@ -199,14 +199,14 @@ const SupplierPayment = () => {
     return (
         <div className="p-4 w-full m-auto md:w-[80%]">
             <div className="page-header mb-2">
-                <div>
+             
                     <button onClick={() => navigate('/supplier-list')} className="back-btn">
                         <ArrowLeft size={14} /> Back to List
                     </button>
-                    <h1 className="text-title mt-1">
+                    <h1 className="page-title mt-1">
                         {isEditMode ? 'Edit Supplier Payment' : 'Supplier Ledger Posting'}
                     </h1>
-                </div>
+              
             </div>
 
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">

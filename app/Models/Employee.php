@@ -19,7 +19,7 @@ class Employee extends Model
 
     public function salaries(): HasMany
     {
-        return $this->hasMany(EmployeeSalary::class);
+        return $this->hasMany(EmployeePayment::class);
     }
 
     public function ledgers(): HasMany

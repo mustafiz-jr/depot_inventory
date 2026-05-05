@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 class LoanController extends Controller
 {
 
+    // loan crud section start
     public function loanList()
     {
         $user = auth()->user();
@@ -160,8 +161,10 @@ class LoanController extends Controller
     {
         return response()->json(Loan::findOrFail($id));
     }
+    // loan crud section end 
 
 
+    // loan ledger section start 
     public function storePayment(Request $request)
     {
         $request->validate([
@@ -398,28 +401,34 @@ class LoanController extends Controller
     }
 
 
-    public function generateAllPrivateInvestorLoanInterest()
-   {
-    $loans = Loan::where('lender_type', 'private_investor')
-        ->where('status', 'active')
-        ->get();
+  public function generateAllPrivateInvestorLoanInterest(Request $request)
+{
+ 
+    $depotId = $request->input('depot_id');
+
+    $query = Loan::where('lender_type', 'private_investor')
+                 ->where('status', 'active');
+
+  
+    if ($depotId && $depotId !== 'all') {
+        $query->where('depot_id', $depotId);
+    }
+
+    $loans = $query->get();
 
     if ($loans->isEmpty()) {
-        return response()->json(['message' => 'No active private investor loans found'], 404);
+        return response()->json(['message' => 'No active private investor loans found for the selection'], 404);
     }
 
     return \DB::transaction(function () use ($loans) {
         $generatedCount = 0;
         $totalInterestAmount = 0;
-        
-      
         $currentSerial = \App\Models\LoanLedger::count();
 
         foreach ($loans as $loan) {
             $monthlyRatePercent = $loan->annual_interest_rate / 12;
             $interestAmount = ($loan->principal_amount * $monthlyRatePercent) / 100;
 
-          
             $currentSerial++;
             $datePart = now()->format('dmy');
             $referenceNo = $datePart . str_pad($currentSerial, 6, '0', STR_PAD_LEFT);
@@ -451,7 +460,7 @@ class LoanController extends Controller
 
         return response()->json([
             'message' => "Interest generated for $generatedCount loans.",
-            'total_interest_added' => $totalInterestAmount 
+            'total_interest_added' => $totalInterestAmount
         ]);
     });
 }

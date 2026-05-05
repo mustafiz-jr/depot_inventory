@@ -186,12 +186,13 @@ const LoanPayment = () => {
                 <button onClick={() => navigate(-1)} className="back-btn">
                     <ArrowLeft size={14} /> Back
                 </button>
-            </div>
-
-            <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
-                <h1 className="page-title">
+                  <h1 className="page-title">
                     {isEditMode ? "Edit Loan Payment" : "Loan Installment"}
                 </h1>
+            </div>
+
+            <div className="flex flex-col lg:flex-row justify-end gap-4 mb-1">
+              
                 <div className="text-left lg:text-right">
                     <span className="text-small">Current Loan Balance</span>
                     <h2 className="text-metric mt-1 text-primary-dark">

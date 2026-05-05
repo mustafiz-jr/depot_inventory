@@ -86,7 +86,7 @@ class Depot extends Model
 
     public function employeeSalaries(): HasMany
     {
-        return $this->hasMany(EmployeeSalary::class);
+        return $this->hasMany(EmployeePayment::class);
     }
 
     public function loans(): HasMany

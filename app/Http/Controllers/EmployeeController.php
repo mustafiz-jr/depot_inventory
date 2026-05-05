@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Employee;
 use App\Models\EmployeeLedger;
-use App\Models\EmployeeSalary;
+use App\Models\EmployeePayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Validator;
 class EmployeeController extends Controller
 {
 
+    // employee crud section start
     public function index()
     {
         $user = auth()->user();
@@ -103,8 +104,12 @@ class EmployeeController extends Controller
 
         return response()->json(['message' => 'Personnel Record Terminated'], 200);
     }
+    // employee crud section end 
 
 
+
+
+    // ledger handling section start 
     public function employeeListLedger(Request $request)
     {
         $user = auth()->user();
@@ -128,7 +133,7 @@ class EmployeeController extends Controller
 
     public function salaryList(Request $request)
     {
-        $salaries = EmployeeSalary::with('employee')
+        $salaries = EmployeePayment::with('employee')
             ->when($request->status, function ($q) use ($request) {
                 return $q->where('status', $request->status);
             })->latest()->get();
@@ -137,7 +142,7 @@ class EmployeeController extends Controller
 
     public function showSalaryDetails($id)
     {
-        $salary = \App\Models\EmployeeSalary::with('employee')->findOrFail($id);
+        $salary = \App\Models\EmployeePayment::with('employee')->findOrFail($id);
         return response()->json($salary);
     }
 
@@ -153,24 +158,20 @@ class EmployeeController extends Controller
     public function paySalary(Request $request)
     {
         $request->validate([
-            'employee_id' => 'required|exists:employees,id',
-            'depot_id'    => 'required|exists:depots,id',
-            'net_salary'  => 'required|numeric',
-            'month'       => 'required',
+            'employee_id'  => 'required|exists:employees,id',
+            'depot_id'     => 'required|exists:depots,id',
+            'net_salary'   => 'required|numeric',
+            'month'        => 'required',
+            'payment_type' => 'required|in:salary pay,advance,bonus',
         ]);
 
         return DB::transaction(function () use ($request) {
-            $depotPart = str_pad($request->depot_id, 2, '0', STR_PAD_LEFT);
-            $empPart   = str_pad($request->employee_id, 2, '0', STR_PAD_LEFT);
-            $lastSalary = \App\Models\EmployeeSalary::latest('id')->first();
-            $nextSerial = $lastSalary ? ($lastSalary->id + 1) : 1;
-            $serialPart = str_pad($nextSerial, 8, '0', STR_PAD_LEFT);
-            $referenceNo = $depotPart . $empPart . $serialPart;
+            $datePart = now()->format('dmy');
 
-            $salary = EmployeeSalary::create([
+        
+            $payment = EmployeePayment::create([
                 'employee_id'  => $request->employee_id,
                 'depot_id'     => $request->depot_id,
-                'reference_no' => $referenceNo,
                 'month'        => $request->month,
                 'base_salary'  => $request->base_salary,
                 'bonus'        => $request->bonus ?? 0,
@@ -182,41 +183,49 @@ class EmployeeController extends Controller
                 'note'         => $request->note,
             ]);
 
+         
+            $lastLedger = EmployeeLedger::where('reference_no', 'like', $datePart . '%')
+                ->orderBy('id', 'desc')->first();
+            $newSerial = $lastLedger ? str_pad((int)substr($lastLedger->reference_no, 6) + 1, 6, '0', STR_PAD_LEFT) : '000001';
+            $finalReferenceNo = $datePart . $newSerial;
 
+         
             if ($request->bonus > 0) {
                 EmployeeLedger::create([
-                    'employee_id' => $request->employee_id,
-                    'depot_id'    => $request->depot_id,
-                    'salary_id'   => $salary->id,
-                    'description' => "Bonus added for " . $request->month,
-                    'debit'       => 0,
-                    'credit'      => $request->bonus,
-                    'date'        => $request->payment_date ?? now(),
+                    'employee_id'  => $request->employee_id,
+                    'depot_id'     => $request->depot_id,
+                    'salary_id'    => $payment->id,
+                    'reference_no' => $finalReferenceNo, 
+                    'description'  => "Bonus credited for " . $request->month,
+                    'debit'        => 0,
+                    'credit'       => $request->bonus,
+                    'date'         => $request->payment_date ?? now(),
                 ]);
             }
 
-
+        
             EmployeeLedger::create([
-                'employee_id' => $request->employee_id,
-                'depot_id'    => $request->depot_id,
-                'salary_id'   => $salary->id,
-                'description' => "Salary payment for " . $request->month,
-                'debit'       => $request->net_salary,
-                'credit'      => 0,
-                'date'        => $request->payment_date ?? now(),
+                'employee_id'  => $request->employee_id,
+                'depot_id'     => $request->depot_id,
+                'salary_id'    => $payment->id,
+                'reference_no' => $finalReferenceNo,
+                'description'  => "Salary payment ({$request->payment_type}) for " . $request->month,
+                'debit'        => $request->net_salary,
+                'credit'       => 0,
+                'date'         => $request->payment_date ?? now(),
             ]);
 
             return response()->json([
                 'status' => 'success',
                 'message' => 'Salary payment processed successfully',
-                'reference_no' => $referenceNo
+                'reference_no' => $finalReferenceNo
             ]);
         });
     }
 
     public function updateSalary(Request $request, $id)
     {
-        $salary = \App\Models\EmployeeSalary::findOrFail($id);
+        $salary = \App\Models\EmployeePayment::findOrFail($id);
 
         return DB::transaction(function () use ($salary, $request) {
             $salary->update([
@@ -264,19 +273,6 @@ class EmployeeController extends Controller
         });
     }
 
-    private function recalculateLedgerBalance($employee_id)
-    {
-        $ledgers = \App\Models\EmployeeLedger::where('employee_id', $employee_id)
-            ->orderBy('date', 'asc')
-            ->orderBy('id', 'asc')
-            ->get();
-
-        $runningBalance = 0;
-        foreach ($ledgers as $ledger) {
-            $runningBalance = $runningBalance - $ledger->debit + $ledger->credit;
-            $ledger->update(['balance' => $runningBalance]);
-        }
-    }
 
     public function ledgerShow(Request $request)
     {
@@ -320,7 +316,7 @@ class EmployeeController extends Controller
             $employeeId = $ledgerEntry->employee_id;
 
             if ($ledgerEntry->salary_id) {
-                EmployeeSalary::where('id', $ledgerEntry->salary_id)->delete();
+                EmployeePayment::where('id', $ledgerEntry->salary_id)->delete();
             }
 
             $ledgerEntry->delete();
@@ -333,4 +329,178 @@ class EmployeeController extends Controller
             ]);
         });
     }
+    // ledger handling section end 
+
+
+
+
+    // salary generation section start
+    public function generateSingleSalary(Request $request)
+    {
+        $request->validate([
+            'employee_id' => 'required|exists:employees,id',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $employee = Employee::where('id', $request->employee_id)
+                ->where('status', 'active')
+                ->first();
+
+            if (!$employee) {
+                return response()->json(['status' => 'error', 'message' => 'Employee is not active!'], 403);
+            }
+
+            $currentMonth = now()->format('Y-m');
+
+            $alreadyGenerated = EmployeePayment::where('employee_id', $employee->id)
+                ->where('month', $currentMonth)
+                ->where('payment_type', 'salary generated')
+                ->exists();
+
+            if ($alreadyGenerated) {
+                return response()->json(['status' => 'error', 'message' => "Salary already generated for $currentMonth"], 422);
+            }
+
+
+            $payment = EmployeePayment::create([
+                'employee_id'  => $employee->id,
+                'depot_id'     => $employee->depot_id,
+                'month'        => $currentMonth,
+                'base_salary'  => $employee->salary,
+                'bonus'        => 0,
+                'deduction'    => 0,
+                'net_salary'   => $employee->salary,
+                'payment_type' => 'salary generated',
+                'status'       => 'pending',
+                'payment_date'         => now(),
+                'note'         => "Salary Generated for $currentMonth",
+            ]);
+
+
+            $datePart = now()->format('dmy');
+
+
+            $lastLedger = EmployeeLedger::where('reference_no', 'like', $datePart . '%')
+                ->orderBy('id', 'desc')
+                ->first();
+
+            if ($lastLedger) {
+
+                $lastSerial = substr($lastLedger->reference_no, 6);
+                $newSerial = str_pad((int)$lastSerial + 1, 6, '0', STR_PAD_LEFT);
+            } else {
+
+                $newSerial = '000001';
+            }
+
+            $finalReferenceNo = $datePart . $newSerial;
+
+
+
+            EmployeeLedger::create([
+                'employee_id'  => $employee->id,
+                'depot_id'     => $employee->depot_id,
+                'salary_id'    => $payment->id,
+                'reference_no' => $finalReferenceNo,
+                'description'  => "Salary generated for $currentMonth",
+                'debit'        => 0,
+                'credit'       => $employee->salary,
+                'date'         => now(),
+            ]);
+
+            DB::commit();
+            return response()->json(['status' => 'success', 'message' => "Salary generated $employee->salary for the month $currentMonth"]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function generateAllSalary(Request $request)
+    {
+        try {
+            DB::beginTransaction();
+
+            $depotId = $request->input('depot_id');
+            $currentMonth = now()->format('Y-m');
+
+
+            $query = Employee::where('status', 'active');
+
+
+            if ($depotId && $depotId !== 'all') {
+                $query->where('depot_id', $depotId);
+            }
+
+            $employees = $query->get();
+
+            if ($employees->isEmpty()) {
+                return response()->json(['status' => 'error', 'message' => 'No active employees found for the selection!'], 404);
+            }
+
+            $generatedCount = 0;
+            $datePart = now()->format('dmy');
+
+            foreach ($employees as $employee) {
+
+                $alreadyGenerated = EmployeePayment::where('employee_id', $employee->id)
+                    ->where('month', $currentMonth)
+                    ->where('payment_type', 'salary generated')
+                    ->exists();
+
+                if ($alreadyGenerated) continue;
+
+
+                $payment = EmployeePayment::create([
+                    'employee_id'  => $employee->id,
+                    'depot_id'     => $employee->depot_id,
+                    'month'        => $currentMonth,
+                    'base_salary'  => $employee->salary,
+                    'bonus'        => 0,
+                    'deduction'    => 0,
+                    'net_salary'   => $employee->salary,
+                    'payment_type' => 'salary generated',
+                    'status'       => 'pending',
+                    'payment_date' => now(),
+                    'note'         => "Bulk Salary Generated for $currentMonth",
+                ]);
+
+
+                $lastLedger = EmployeeLedger::where('reference_no', 'like', $datePart . '%')
+                    ->orderBy('id', 'desc')
+                    ->first();
+
+                $newSerial = $lastLedger ? str_pad((int)substr($lastLedger->reference_no, 6) + 1, 6, '0', STR_PAD_LEFT) : '000001';
+                $finalReferenceNo = $datePart . $newSerial;
+
+
+                EmployeeLedger::create([
+                    'employee_id'  => $employee->id,
+                    'depot_id'     => $employee->depot_id,
+                    'salary_id'    => $payment->id,
+                    'reference_no' => $finalReferenceNo,
+                    'description'  => "Bulk salary generated for $currentMonth",
+                    'debit'        => 0,
+                    'credit'       => $employee->salary,
+                    'date'         => now(),
+                ]);
+
+                $generatedCount++;
+            }
+
+            DB::commit();
+            return response()->json([
+                'status' => 'success',
+                'message' => "$generatedCount employees' salary generated successfully for $currentMonth."
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    // salary generation section end
+
 }

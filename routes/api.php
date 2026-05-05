@@ -29,12 +29,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/user-update/{id}', [UserController::class, 'userUpdate']);
     Route::delete('/user-delete/{id}', [UserController::class, 'userDestroy']);
 
+
     // Depot Routes
     Route::get('/depot-list', [GeneralController::class, 'depotList']);
     Route::get('/depot-show/{id}', [GeneralController::class, 'depotShow']);
     Route::post('/depot-store', [GeneralController::class, 'depotStore']);
     Route::put('/depot-update/{id}', [GeneralController::class, 'depotUpdate']);
     Route::delete('/depot-delete/{id}', [GeneralController::class, 'depotDestroy']);
+
 
     // Loan Management Routes
     Route::get('/loan-list', [LoanController::class, 'loanList']);
@@ -52,6 +54,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/loan-payment-invoice/{id}', [LoanController::class, 'paymentInvoice']);
     Route::get('/loan-current-balance/{id}', [LoanController::class, 'currentLoanBalance']);
 
+
     // Product Routes
     Route::get('/product-list', [ProductController::class, 'index']);
     Route::get('/product-show/{id}', [ProductController::class, 'show']);
@@ -62,12 +65,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reports/product-price', [ProductController::class, 'getProductPriceReport']);
     Route::get('/reports/product-pdf', [ProductController::class, 'productPdf']);
 
+
     // Employee Routes
     Route::get('/employee-list', [EmployeeController::class, 'index']);
     Route::post('/employee-store', [EmployeeController::class, 'store']);
     Route::get('/employee-show/{id}', [EmployeeController::class, 'show']);
     Route::put('/employee-update/{id}', [EmployeeController::class, 'update']);
     Route::delete('/employee-delete/{id}', [EmployeeController::class, 'destroy']);
+    Route::post('/single-employee-salary-generate', [EmployeeController::class, 'generateSingleSalary']);
+    Route::post('/all-employee-salary-generate', [EmployeeController::class, 'generateAllSalary']);
     Route::get('/employee-list-ledger', [EmployeeController::class, 'employeeListLedger']);
     Route::get('/employee-ledger-show', [EmployeeController::class, 'ledgerShow']);
     Route::post('/employee-salary-pay', [EmployeeController::class, 'paySalary']);
