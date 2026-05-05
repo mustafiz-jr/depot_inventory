@@ -15,7 +15,6 @@ const SupplierPayment = () => {
     const isEditMode = !!id;
     const navigate = useNavigate();
 
-
     const userRole = localStorage.getItem("user_role");
     const userDepotId = localStorage.getItem("depot_id");
 
@@ -47,7 +46,6 @@ const SupplierPayment = () => {
         const fetchData = async () => {
             try {
                 const config = getAuthConfig();
-
 
                 const [supRes, depotRes] = await Promise.all([
                     axios.get('/api/supplier-list', config),
@@ -98,7 +96,6 @@ const SupplierPayment = () => {
             const totalDebit = ledgerData.reduce((sum, item) => sum + parseFloat(item.debit || 0), 0);
             const totalCredit = ledgerData.reduce((sum, item) => sum + parseFloat(item.credit || 0), 0);
 
-
             setPresentBalance(totalCredit - totalDebit);
         } catch (error) {
             setPresentBalance(0);
@@ -106,7 +103,6 @@ const SupplierPayment = () => {
             setIsBalanceLoading(false);
         }
     };
-
 
     const depotOptions = depots.map((d) => ({
         value: d.id,
@@ -147,6 +143,14 @@ const SupplierPayment = () => {
         }
     };
 
+    const handleToggleType = (type) => {
+        setFormData(prev => ({
+            ...prev,
+            transaction_type: prev.transaction_type === type ? '' : type,
+            payment_method: type === 'payment' ? 'cash' : 'other'
+        }));
+    };
+
     const getAmountInWords = (num) => {
         if (!num || isNaN(num) || num == 0) return "";
         try {
@@ -163,7 +167,7 @@ const SupplierPayment = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!formData.transaction_type) return SweetAlert.error('Action Required', 'First select the entry type.!');
+        if (!formData.transaction_type) return SweetAlert.error('Selection Required', 'Please select entry type first!!');
         if (!formData.supplier_id) return SweetAlert.error('Action Required', 'Please search and select a Supplier!');
         if (!formData.amount || formData.amount <= 0) return SweetAlert.error('Invalid Amount', 'Please enter a valid amount!');
 
@@ -199,40 +203,37 @@ const SupplierPayment = () => {
     return (
         <div className="p-4 w-full m-auto md:w-[80%]">
             <div className="page-header mb-2">
-             
-                    <button onClick={() => navigate('/supplier-list')} className="back-btn">
-                        <ArrowLeft size={14} /> Back to List
-                    </button>
-                    <h1 className="page-title mt-1">
-                        {isEditMode ? 'Edit Supplier Payment' : 'Supplier Ledger Posting'}
-                    </h1>
-              
+                <button onClick={() => navigate('/supplier-list')} className="back-btn">
+                    <ArrowLeft size={14} /> Back to List
+                </button>
+                <h1 className="page-title mt-1">
+                    {isEditMode ? 'Edit Supplier Ledger' : 'Supplier Ledger Posting'}
+                </h1>
             </div>
 
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
-                <div className="form-group min-w-[250px]">
+                <div className="form-group">
                     <label className="text-label flex items-center gap-2 mb-1">
                         <CheckCircle2 size={14} /> Entry Type
                     </label>
-                    <select
-                        required
-                        className={`form-control font-bold ${formData.transaction_type === "payment"
-                            ? "text-green-600"
-                            : formData.transaction_type === "adjustment"
-                                ? "text-red-600"
-                                : ""
-                            }`}
-                        value={formData.transaction_type}
-                        onChange={(e) => setFormData({
-                            ...formData,
-                            transaction_type: e.target.value,
-                            payment_method: e.target.value === 'payment' ? 'cash' : 'other'
-                        })}
-                    >
-                        <option value="">-- Select Entry Type --</option>
-                        <option className="text-green-600" value="payment">Supplier Payment</option>
-                        <option className="text-red-500" value="adjustment">Ledger Adjustment</option>
-                    </select>
+                    <div className="flex gap-2">
+                        <button
+                            type="button"
+                            onClick={() => handleToggleType('payment')}
+                            className={`btn font-bold ${formData.transaction_type === 'payment' ? '!bg-green-800 text-white' : ''}`}
+                            style={{ border: formData.transaction_type !== 'payment' ? '1px solid var(--danger)' : 'none' }}
+                        >
+                            Supplier Payment
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleToggleType('adjustment')}
+                            className={`btn font-bold ${formData.transaction_type === 'adjustment' ? '!bg-red-600 text-white' : ''}`}
+                            style={{ border: formData.transaction_type !== 'adjustment' ? '1px solid var(--danger)' : 'none' }}
+                        >
+                            Ledger Adjustment
+                        </button>
+                    </div>
                 </div>
 
                 <div className="text-left lg:text-right">
@@ -257,119 +258,119 @@ const SupplierPayment = () => {
                 </div>
             </div>
 
-            <form onSubmit={handleSubmit}>
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
+            {formData.transaction_type && (
+                <form onSubmit={handleSubmit}>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
+                        {userRole === "super-admin" && (
+                            <div className="lg:col-span-2 form-group">
+                                <label className="text-label flex items-center gap-2 mb-1">
+                                    <Building2 size={14} /> Select Depot
+                                </label>
+                                <Select
+                                    options={depotOptions}
+                                    value={depotOptions.find(opt => opt.value === parseInt(selectedDepot))}
+                                    onChange={(selected) => {
+                                        setSelectedDepot(selected ? selected.value : "");
+                                        setFormData(prev => ({ ...prev, supplier_id: "", depot_id: "" }));
+                                        setPresentBalance(null);
+                                    }}
+                                    isClearable
+                                    placeholder="Search & Select Depot..."
+                                />
+                            </div>
+                        )}
 
-                    {/* Depot Select - Super Admin Only */}
-                    {userRole === "super-admin" && (
                         <div className="lg:col-span-2 form-group">
                             <label className="text-label flex items-center gap-2 mb-1">
-                                <Building2 size={14} /> Select Depot
+                                <User size={14} /> Search & Select Supplier
                             </label>
                             <Select
-                                options={depotOptions}
-                                value={depotOptions.find(opt => opt.value === parseInt(selectedDepot))}
-                                onChange={(selected) => {
-                                    setSelectedDepot(selected ? selected.value : "");
-                                    setFormData(prev => ({ ...prev, supplier_id: "", depot_id: "" }));
-                                    setPresentBalance(null);
-                                }}
+                                options={filteredSupplierOptions}
+                                value={filteredSupplierOptions.find((s) => s.value === formData.supplier_id)}
+                                onChange={handleSupplierChange}
+                                isLoading={isLoading}
+                                placeholder="Type Organization or Agent Name..."
                                 isClearable
-                                placeholder="Search & Select Depot..."
                             />
                         </div>
-                    )}
 
-                    <div className="lg:col-span-2 form-group">
-                        <label className="text-label flex items-center gap-2 mb-1">
-                            <User size={14} /> Search & Select Supplier
-                        </label>
-                        <Select
-                            options={filteredSupplierOptions}
-                            value={filteredSupplierOptions.find((s) => s.value === formData.supplier_id)}
-                            onChange={handleSupplierChange}
-                            isLoading={isLoading}
-                            placeholder="Type Organization or Agent Name..."
-                            isClearable
-                        />
-                    </div>
-
-                    <Input
-                        label="Payment Date"
-                        name="payment_date"
-                        type="date"
-                        icon={Calendar}
-                        value={formData.payment_date}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <div className="form-group">
-                        <label className="text-label flex items-center gap-2 mb-1">
-                            <Building2 size={14} /> Payment Method
-                        </label>
-                        <select
-                            name="payment_method"
-                            className="form-control"
-                            value={formData.payment_method}
-                            onChange={handleChange}
-                        >
-                            {formData.transaction_type === 'payment' ? (
-                                <>
-                                    <option value="cash">Hand Cash</option>
-                                    <option value="bank">Bank Transfer</option>
-                                    <option value="check">Cheque</option>
-                                    <option value="discount">Discount Received</option>
-                                </>
-                            ) : (
-                                <option value="other">Manual Correction</option>
-                            )}
-                        </select>
-                    </div>
-
-                    <Input
-                        label="Amount (BDT)"
-                        name="amount"
-                        placeholder="0.00"
-                        icon={DollarSign}
-                        value={formatCurrency(formData.amount)}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <div className="form-group">
                         <Input
-                            label="In Words"
-                            readOnly
-                            className="text-muted font-semibold text-[var(--primary)]"
-                            value={getAmountInWords(formData.amount)}
-                        />
-                    </div>
-
-                    <div className="lg:col-span-2 form-group">
-                        <label className="text-label flex items-center gap-2 mb-1">
-                            <FileText size={14} /> Note / Remarks
-                        </label>
-                        <textarea
-                            rows="3"
-                            name="note"
-                            className="form-control"
-                            value={formData.note}
+                            label="Payment Date"
+                            name="payment_date"
+                            type="date"
+                            icon={Calendar}
+                            value={formData.payment_date}
                             onChange={handleChange}
-                            placeholder="Enter note if needed!..."
+                            required
                         />
-                    </div>
-                </div>
 
-                <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
-                    <button type="button" onClick={() => navigate(-1)} className="btn btn-delete border-red-500 border">
-                        Discard
-                    </button>
-                    <button type="submit" disabled={isSubmitting} className="btn btn-primary w-full" style={{ fontWeight: 'bold' }}>
-                        {isSubmitting ? '...' : isEditMode ? 'Update Payment' : 'Post Payment'}
-                    </button>
-                </div>
-            </form>
+                        <div className="form-group">
+                            <label className="text-label flex items-center gap-2 mb-1">
+                                <Building2 size={14} /> Payment Method
+                            </label>
+                            <select
+                                name="payment_method"
+                                className="form-control"
+                                value={formData.payment_method}
+                                onChange={handleChange}
+                            >
+                                {formData.transaction_type === 'payment' ? (
+                                    <>
+                                        <option value="cash">Hand Cash</option>
+                                        <option value="bank">Bank Transfer</option>
+                                        <option value="check">Cheque</option>
+                                        <option value="discount">Discount Received</option>
+                                    </>
+                                ) : (
+                                    <option value="other">Manual Correction</option>
+                                )}
+                            </select>
+                        </div>
+
+                        <Input
+                            label="Amount (BDT)"
+                            name="amount"
+                            placeholder="0.00"
+                            icon={DollarSign}
+                            value={formatCurrency(formData.amount)}
+                            onChange={handleChange}
+                            required
+                        />
+
+                        <div className="form-group">
+                            <Input
+                                label="In Words"
+                                readOnly
+                                className="text-muted font-semibold text-[var(--primary)]"
+                                value={getAmountInWords(formData.amount)}
+                            />
+                        </div>
+
+                        <div className="lg:col-span-2 form-group">
+                            <label className="text-label flex items-center gap-2 mb-1">
+                                <FileText size={14} /> Note / Remarks
+                            </label>
+                            <textarea
+                                rows="3"
+                                name="note"
+                                className="form-control"
+                                value={formData.note}
+                                onChange={handleChange}
+                                placeholder="Enter note if needed!..."
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
+                        <button type="button" onClick={() => navigate(-1)} className="btn btn-delete border-red-500 border">
+                            Discard
+                        </button>
+                        <button type="submit" disabled={isSubmitting} className="btn btn-primary w-full" style={{ fontWeight: 'bold' }}>
+                            {isSubmitting ? 'Processing...' : isEditMode ? 'Update Ledger' : 'Post Ledger'}
+                        </button>
+                    </div>
+                </form>
+            )}
         </div>
     );
 };
