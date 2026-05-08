@@ -5,6 +5,8 @@ namespace App\Models;
 use Faker\Provider\Payment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use App\Models\Depot;
+use App\Models\CustomerPayment;
 
 class CustomerLedger extends Model
 {

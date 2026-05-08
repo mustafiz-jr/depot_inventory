@@ -45,7 +45,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/loan-update/{id}', [LoanController::class, 'loanUpdate']);
     Route::delete('/loan-delete/{id}', [LoanController::class, 'loanDestroy']);
     Route::post('private-loan-interest/{id}', [LoanController::class, 'generatePrivateInvestorLoanInterest']);
-    Route::post('all-private-loan-interest',[LoanController::class,'generateAllPrivateInvestorLoanInterest']);
+    Route::post('all-private-loan-interest', [LoanController::class, 'generateAllPrivateInvestorLoanInterest']);
     Route::get('/loan-ledger-show', [LoanController::class, 'ledgerShow']);
     Route::post('/loan-payment-store', [LoanController::class, 'storePayment']);
     Route::post('/loan-payment-update/{id}', [LoanController::class, 'updatePayment']);
@@ -90,7 +90,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/supplier-delete/{id}', [SupplierController::class, 'destroy']);
     Route::post('/supplier-ledger-payment', [SupplierController::class, 'payment']);
     Route::post('/supplier-ledger-adjustment', [SupplierController::class, 'adjustment']);
-    Route::get('/supplier-ledger', [SupplierController::class, 'ledger']);
+    Route::get('/supplier-ledger-show', [SupplierController::class, 'ledgerShow']);
     Route::get('ledgerSupplier', [SupplierController::class, 'ledgerSupplier']);
     Route::get('/supplier-payment-details/{id}', [SupplierController::class, 'getPaymentDetails']);
     Route::post('/supplier-payment-update/{id}', [SupplierController::class, 'updatePayment']);

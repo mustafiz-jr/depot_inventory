@@ -396,36 +396,38 @@ class CustomerController extends Controller
     }
 
 
+
     public function ledgerShow(Request $request)
     {
         $request->validate([
             'customer_id' => 'required|exists:customers,id',
             'start_date'  => 'required|date',
             'end_date'    => 'required|date|after_or_equal:start_date',
-            'depot_id'    => 'nullable'
         ]);
 
         $user = auth()->user();
-        $depotId = ($user->role_id == 1) ? $request->depot_id : $user->depot_id;
 
-        $baseQuery = CustomerLedger::where('customer_id', $request->customer_id);
+        $customer = Customer::find($request->customer_id);
 
-        if ($depotId && $depotId !== 'all') {
-            $baseQuery->where('depot_id', $depotId);
+        if ($user->role_id == 1) {
+            $depotId = $customer->depot_id;
+        } else {
+            $depotId = $user->depot_id;
         }
 
+        $baseQuery = CustomerLedger::where('customer_id', $request->customer_id)
+            ->where('depot_id', $depotId);
+
         $openingBalance = (clone $baseQuery)
-            ->where('created_at', '<', $request->start_date . ' 00:00:00')
+            ->where('date', '<', $request->start_date)
             ->selectRaw('SUM(debit - credit) as balance')
             ->value('balance') ?? 0;
 
         $ledgers = $baseQuery
-            ->whereBetween('created_at', [
-                $request->start_date . ' 00:00:00',
-                $request->end_date . ' 23:59:59'
-            ])
-            ->with(['depot:id,name', 'payment', 'customer'])
-            ->orderBy('created_at', 'asc')
+            ->whereBetween('date', [$request->start_date, $request->end_date])
+            ->with(['depot', 'payment'])
+            ->orderBy('date', 'asc')
+            ->orderBy('id', 'asc')
             ->get();
 
         return response()->json([
@@ -433,14 +435,7 @@ class CustomerController extends Controller
             'opening_balance' => (float) $openingBalance,
             'ledger_data' => $ledgers,
             'meta' => [
-                'customer' => Customer::find($request->customer_id, [
-                    'id',
-                    'organization_name',
-                    'owner_name',
-                    'phone',
-                    'email',
-                    'address'
-                ]),
+                'customer' => $customer->only(['id', 'organization_name', 'owner_name']),
                 'period' => $request->start_date . ' to ' . $request->end_date
             ]
         ]);

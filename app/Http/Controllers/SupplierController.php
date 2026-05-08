@@ -311,7 +311,7 @@ class SupplierController extends Controller
     }
 
 
-    public function ledger(Request $request)
+    public function ledgerShow(Request $request)
     {
         $request->validate(['supplier_id' => 'required|exists:suppliers,id']);
 

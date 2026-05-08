@@ -44,7 +44,7 @@ const UniversalLedger = () => {
                 editPath: '/dashboard/customer-payment/edit'
             },
             supplier: {
-                api: '/api/supplier-ledger',
+                api: '/api/supplier-ledger-show',
                 idKey: 'supplier_id',
                 title: 'Supplier Ledger',
                 nameKey: 'company_name',
@@ -55,30 +55,30 @@ const UniversalLedger = () => {
                 editPath: '/dashboard/supplier-payment/edit'
             },
             employee: {
-                api: '/api/employee-ledger',
+                api: '/api/employee-ledger-show',
                 idKey: 'employee_id',
                 title: 'Employee Ledger',
                 nameKey: 'name',
                 subNameKey: 'designation',
                 debitLabel: 'Debit (Salary Pay)',
-                creditLabel: 'Credit (Salary Generated)',
+                creditLabel: 'Credit (Salary Gen)',
                 deleteApi: '/api/employee-ledger-delete',
                 editPath: '/dashboard/employee-salary/edit'
             },
             loan: {
-                api: `/api/loan-ledger/${entityId}`,
+                api: '/api/loan-ledger-show',
                 idKey: 'loan_id',
                 title: 'Loan Ledger',
                 nameKey: 'lender_name',
-                subNameKey: 'loan_reference_no',
+                subNameKey: 'lender_type',
                 debitLabel: 'Debit (Repayment)',
-                creditLabel: 'Credit (Loan Principal)',
+                creditLabel: 'Credit (Principal)',
                 deleteApi: '/api/loan-payment-delete',
                 editPath: '/dashboard/loan-payment/edit'
             }
         };
         return setups[type] || setups.customer;
-    }, [type, entityId]);
+    }, [type]);
 
     const fetchLedgerData = async () => {
         setLoading(true);
@@ -86,17 +86,19 @@ const UniversalLedger = () => {
             const params = {
                 start_date: startDate,
                 end_date: endDate,
-                depot_id: depotId
+                depot_id: depotId,
+                [config.idKey]: entityId
             };
-            if (type !== 'loan') params[config.idKey] = entityId;
 
             const response = await axios.get(config.api, { params });
 
             if (response.data) {
                 setLedgerEntries(response.data.ledger_data || []);
                 setOpeningBalance(Number(response.data.opening_balance) || 0);
+
+
                 const meta = response.data.meta || {};
-                setEntityInfo(meta.customer || meta.supplier || meta.employee || meta.loan || null);
+                setEntityInfo(meta[type] || null);
             }
         } catch (err) {
             console.error("Fetch error", err);
@@ -110,38 +112,23 @@ const UniversalLedger = () => {
         if (entityId && type) fetchLedgerData();
     }, [entityId, type, startDate, endDate, depotId]);
 
-    // Delete Logic Using your SweetAlert.confirm
     const handleDelete = async (row) => {
-        const confirmed = await SweetAlert.confirm(
-            'Are you sure?',
-            "This action will affect the total balance and cannot be undone!",
-            'Yes, Delete it'
-        );
-
+        const confirmed = await SweetAlert.confirm('Are you sure?', "This transaction will be permanently deleted!", 'Yes, Delete it');
         if (confirmed.isConfirmed) {
             try {
-                const targetId = row.payment_id || row.id;
+                const targetId = row.id;
                 await axios.delete(`${config.deleteApi}/${targetId}`);
-
-                SweetAlert.success('Deleted!', 'Transaction has been removed successfully.');
+                SweetAlert.success('Deleted!', 'Transaction removed successfully.');
                 fetchLedgerData();
             } catch (err) {
-                SweetAlert.error('Error!', 'Failed to delete transaction. Please try again.');
+                SweetAlert.error('Error!', 'Failed to delete transaction.');
             }
         }
     };
 
-    const handleEdit = async (row) => {
-        const confirmed = await SweetAlert.confirm(
-            'Edit Transaction?',
-            'You will be redirected to the edit page.',
-            'Go to Edit'
-        );
-
-        if (confirmed.isConfirmed) {
-            const targetId = row.payment_id || row.id;
-            navigate(`${config.editPath}/${targetId}`);
-        }
+    const handleEdit = (row) => {
+        const targetId = row.payment_id || row.id;
+        navigate(`${config.editPath}/${targetId}`);
     };
 
     const rows = useMemo(() => {
@@ -149,7 +136,9 @@ const UniversalLedger = () => {
         return ledgerEntries.map((row, index) => {
             const debit = Number(row.debit) || 0;
             const credit = Number(row.credit) || 0;
-            running = running + debit - credit;
+
+            running = running + credit -debit  ;
+
             return {
                 ...row,
                 sl: index + 1,
@@ -162,13 +151,13 @@ const UniversalLedger = () => {
 
     const totalDebit = rows.reduce((sum, r) => sum + r.debit, 0);
     const totalCredit = rows.reduce((sum, r) => sum + r.credit, 0);
-    const finalBalance = rows.length > 0 ? rows[rows.length - 1].balance : openingBalance;
+    const finalBalance =  totalCredit -totalDebit ;
 
     const columns = [
         { header: "SL", render: (row) => <span className="text-xs">{row.sl}</span> },
         {
             header: "Date",
-            render: (row) => <span className="text-xs">{new Date(row.date || row.created_at).toLocaleDateString('en-GB')}</span>
+            render: (row) => <span className="text-xs">{new Date(row.date).toLocaleDateString('en-GB')}</span>
         },
         {
             header: "Particulars",
@@ -208,13 +197,17 @@ const UniversalLedger = () => {
             className: "print:hidden",
             render: (row) => (
                 <div className="flex justify-center gap-2">
-                    <button onClick={() => handleEdit(row)} className="p-1 text-blue-600 hover:bg-blue-50 rounded transition-colors">
-                        <Edit3 size={14} />
-                    </button>
-                    {userRole === 'super-admin' && (
-                        <button onClick={() => handleDelete(row)} className="p-1 text-danger hover:bg-red-50 rounded transition-colors">
-                            <Trash size={14} />
-                        </button>
+                    {row.payment_id && (
+                        <>
+                                <button onClick={() => handleDelete(row)} className="btn btn-delete">
+                                    <Trash size={14} />
+                                </button>
+                            {userRole === 'super-admin' && (
+                            <button onClick={() => handleEdit(row)} className="p-1 text-blue-600 hover:bg-blue-50 rounded">
+                                <Edit3 size={14} />
+                            </button>
+                            )}
+                        </>
                     )}
                 </div>
             )
@@ -224,10 +217,9 @@ const UniversalLedger = () => {
     if (loading) return <div className="flex justify-center p-20"><BeatLoader color="var(--primary)" /></div>;
 
     return (
-        <div className="ui-card animate-in fade-in duration-500">
-            {/* Header, Print Area, and Table logic stays the same as your code */}
-            <div className="flex justify-between items-center mb-6 print:hidden">
-                <button className='text-sm font-bold flex items-center gap-1 hover:text-primary transition-colors' onClick={() => navigate(-1)}>
+        <div className="p-3 animate-in fade-in duration-500">
+            <div className="flex justify-between items-center mb-2 print:hidden">
+                <button className='back-btn' onClick={() => navigate(-1)}>
                     <ArrowLeft size={18} /> Back
                 </button>
                 <button onClick={() => window.print()} className="btn btn-primary flex items-center gap-2">
@@ -237,43 +229,36 @@ const UniversalLedger = () => {
 
             <div id="ledger-print-area">
                 <div className="text-center border-b-2 border-primary-dark pb-4 mb-6">
-                    <h1 className="text-2xl font-black text-primary-dark uppercase tracking-tight">{depotName}</h1>
+                    <h1 className="text-2xl font-black text-primary-dark uppercase">{depotName}</h1>
                     <p className="text-sm font-bold text-secondary uppercase tracking-widest">{config.title} Statement</p>
                 </div>
 
-                <div className="flex justify-between items-end mb-6">
+                <div className="flex justify-between items-end mb-2">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2">
                             <FileText size={20} className="text-primary" />
                             <h2 className="text-lg font-black text-primary-dark uppercase">
-                                {entityInfo?.[config.nameKey] || 'General Ledger'}
+                                {entityInfo?.[config.nameKey] || 'N/A'}
                             </h2>
                         </div>
                         <div className="text-xs font-medium text-gray-600 ml-7">
                             <p className="font-bold text-primary-dark">{entityInfo?.[config.subNameKey]}</p>
-                            <p>{entityInfo?.phone || entityInfo?.email || 'N/A'}</p>
-                            <p className="max-w-xs italic">{entityInfo?.address}</p>
+                            <p>{entityInfo?.phone || entityInfo?.email || ''}</p>
+                            <p className="">{entityInfo?.address}</p>
                         </div>
                     </div>
                     <div className="text-right">
-                        <div className="bg-primary-dark text-white px-3 py-1 rounded text-[10px] font-bold inline-block mb-1 uppercase">
-                            Period: {startDate || 'All'} to {endDate || 'Today'}
+                        <div className="">
+                            Period: {startDate || 'Start'} to {endDate || 'End'}
                         </div>
                         <p className="text-[10px] text-gray-500 italic">Generated: {new Date().toLocaleString()}</p>
                     </div>
                 </div>
 
-                <div className="flex justify-between font-bold bg-accent-soft p-3 rounded-t border-x border-t border-border text-sm">
-                    <span className="text-primary-dark uppercase tracking-wider">Opening Balance</span>
-                    <span className="font-black text-primary-dark">{formatCurrency(openingBalance)}</span>
-                </div>
+             
 
-                <div className="border-x border-border">
-                    <Table
-                        columns={columns}
-                        data={rows}
-                        showPagination={false}
-                    />
+                <div className="mt-5">
+                    <Table columns={columns} data={rows} showPagination={false} />
                 </div>
 
                 <div className="grid grid-cols-3 border-2 border-primary-dark bg-white mt-0 divide-x-2 divide-primary-dark">
@@ -287,7 +272,7 @@ const UniversalLedger = () => {
                     </div>
                     <div className="p-3 text-right bg-primary-dark">
                         <span className="text-[10px] uppercase font-black text-accent block mb-1">Final Balance</span>
-                        <span className="text-xl font-black text-white">{formatCurrency(finalBalance)}</span>
+                        <span className="font-black ">{formatCurrency(finalBalance)}</span>
                     </div>
                 </div>
             </div>

@@ -62,14 +62,12 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
 
     const viewLedger = () => {
         if (!filter.id || !filter.startDate || !filter.endDate) {
-            SweetAlert.error('Incomplete Selection', 'Please select a customer and choose both start and end dates.');
+            SweetAlert.error('Incomplete Selection', 'Please select a customer and choose dates.');
             return;
         }
 
-        let url = `/ledger?type=customer&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}&depot_id=${selectedDepot}`;
-        if (userRole === 'super-admin') {
-            url += `&depot_id=${selectedDepot}`;
-        }
+        const depotParam = (userRole === 'super-admin' && selectedDepot) ? `&depot_id=${selectedDepot}` : '';
+        let url = `/ledger?type=customer&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}${depotParam}`;
         navigate(url);
     };
 
