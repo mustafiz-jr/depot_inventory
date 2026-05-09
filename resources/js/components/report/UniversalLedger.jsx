@@ -137,7 +137,7 @@ const UniversalLedger = () => {
             const debit = Number(row.debit) || 0;
             const credit = Number(row.credit) || 0;
 
-            running = running + credit -debit  ;
+            running = running + credit - debit;
 
             return {
                 ...row,
@@ -151,7 +151,7 @@ const UniversalLedger = () => {
 
     const totalDebit = rows.reduce((sum, r) => sum + r.debit, 0);
     const totalCredit = rows.reduce((sum, r) => sum + r.credit, 0);
-    const finalBalance =  totalCredit -totalDebit ;
+    const finalBalance = totalCredit - totalDebit;
 
     const columns = [
         { header: "SL", render: (row) => <span className="text-xs">{row.sl}</span> },
@@ -191,6 +191,7 @@ const UniversalLedger = () => {
                 </span>
             )
         },
+
         {
             header: "Actions",
             align: "text-center",
@@ -199,13 +200,13 @@ const UniversalLedger = () => {
                 <div className="flex justify-center gap-2">
                     {row.payment_id && (
                         <>
-                                <button onClick={() => handleDelete(row)} className="btn btn-delete">
-                                    <Trash size={14} />
-                                </button>
-                            {userRole === 'super-admin' && (
-                            <button onClick={() => handleEdit(row)} className="p-1 text-blue-600 hover:bg-blue-50 rounded">
-                                <Edit3 size={14} />
+                            <button onClick={() => handleDelete(row)} className="btn btn-delete">
+                                <Trash size={14} />
                             </button>
+                            {userRole === 'super-admin' && (
+                                <button onClick={() => handleEdit(row)} className="p-1 text-blue-600 hover:bg-blue-50 rounded">
+                                    <Edit3 size={14} />
+                                </button>
                             )}
                         </>
                     )}
@@ -255,7 +256,7 @@ const UniversalLedger = () => {
                     </div>
                 </div>
 
-             
+
 
                 <div className="mt-5">
                     <Table columns={columns} data={rows} showPagination={false} />
