@@ -414,20 +414,18 @@
             </div>
             <div style="width: 40%; float: right;">
                 <table class="summary-table" style="width: 100%;">
-                    <tr>
-                        <td class="text-left">Previous Balance</td>
-                        <td class="text-right">{{ number_format($previousBalance, 2) }}</td>
-                    </tr>
-                    <tr>
-                        <td class="text-left">Current Invoice</td>
-                        <td class="text-right">{{ number_format($purchase->total_amount, 2) }}
-                        </td>
-                    </tr>
-                    <tr style="font-weight: bold;">
-                        <td class="text-left">Net Outstanding</td>
-                        <td class="text-right">
-                            {{ number_format($invoiceLedger->balance ?? 0, 2) }}</td>
-                    </tr>
+                 <tr>
+    <td>Previous Balance:</td>
+    <td>{{ number_format($purchase->prev_balance, 2) }}</td>
+</tr>
+<tr>
+    <td>Current Purchase:</td>
+    <td>{{ number_format($purchase->total_amount, 2) }}</td>
+</tr>
+<tr style="font-weight: bold;">
+    <td>Total Payable:</td>
+    <td>{{ number_format($purchase->prev_balance + $purchase->total_amount, 2) }}</td>
+</tr>
                 </table>
             </div>
         </div>

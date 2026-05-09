@@ -322,26 +322,28 @@ const PurchaseCreate = () => {
             </div>
         );
     return (
-        <div className="text-[#2F4156] bg-[#F4F7F9] min-h-screen">
-            <div className="p-4 flex justify-between items-center border-b border-[#D1DBE5] bg-white">
+        <div className="">
+            <div className="p-4 flex justify-between items-center">
                 <button
                     onClick={handleCancel}
-                    className="text-sm text-[#567C8D] flex items-center gap-1 hover:text-[#2F4156] font-semibold transition-colors"
+                    className="back-btn"
                 >
                     <ArrowLeft size={20} />
                     Back
                 </button>
-                <div className="flex items-center gap-2 text-[#2F4156]">
+                <div className="flex items-center gap-2">
                     <ShoppingCart size={20} />
-                    <h1 className="text-sm font-bold tracking-widest ">
-                        Purchase Order Management
+                    <h1 className="page-title">
+                        Purchase Order
                     </h1>
                 </div>
             </div>
 
             <div className="p-3 mx-auto">
+                <div className="bg-white p-2 mb-4 border rounded">
+
                 {/* Supplier Info */}
-                <div className="p-4 mb-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 bg-white rounded-lg border border-[#D1DBE5]">
+                <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 ">
                     <div className="flex flex-col border-l-2 border-[#567C8D] pl-3">
                         <span className="text-xs font-bold text-[#567C8D]">
                             Supplier
@@ -380,7 +382,8 @@ const PurchaseCreate = () => {
                 </div>
 
                 {/* Staging Area - Product Search & Setup */}
-                <div className="bg-white p-4 mb-3 rounded-lg border border-[#D1DBE5]">
+                <div className="p-4 mb-3 border-t-2">
+                    <label htmlFor="" className="form-label !mb-2">Search & Select Product</label>
                     <Select
                         options={products}
                         value={selectedProduct}
@@ -390,7 +393,7 @@ const PurchaseCreate = () => {
                     />
 
                     {selectedProduct && (
-                        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2 mt-4 p-3 rounded">
+                        <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-2 mt-4 p-3 rounded">
                             <div className="flex flex-col">
                                 <label className="text-xs font-bold">
                                     Ctn Qty
@@ -519,6 +522,7 @@ const PurchaseCreate = () => {
                             </button>
                         </div>
                     )}
+                </div>
                 </div>
 
                 {/* Table Section */}

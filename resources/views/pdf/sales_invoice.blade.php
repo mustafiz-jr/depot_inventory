@@ -113,12 +113,17 @@
         $colorIndex = ($depotId - 1) % 50;
         $selectedColor = $colors[$colorIndex];
 
-        $invoiceLedger = \App\Models\CustomerLedger::where('customer_id', $sale->customer_id)
-            ->where('created_at', '<=', $sale->created_at)
-            ->latest('id')
-            ->first();
+      $previousBalance = \App\Models\CustomerLedger::where('customer_id', $sale->customer_id)
+        ->where('id', '<', function($query) use ($sale) {
+            $query->select('id')
+                  ->from('customer_ledgers')
+                  ->where('reference_no', $sale->invoice_no)
+                  ->limit(1);
+        })
+        ->selectRaw('SUM(debit) - SUM(credit) as balance')
+        ->first()->balance ?? 0;
 
-        $previousBalance = $invoiceLedger ? (float) $invoiceLedger->balance - (float) $sale->due_amount : 0;
+    $netOutstanding = $previousBalance + $sale->due_amount;
 
         $chunks = $sale->items->chunk(23);
     @endphp
@@ -135,6 +140,7 @@
             color: #333;
             margin: 0;
             padding: 0;
+            line-height: 1.4;
         }
 
         .header-fixed {
@@ -409,21 +415,20 @@
                                         <p style="margin-top:5px;"><strong>Note:</strong> {{ $sale->note }}</p>
                                     </div>
                                     <div style="width: 40%; float: right;">
-                                        <table class="summary-table" style="width: 100%;">
-                                            <tr>
-                                                <td class="text-left">Previous Balance</td>
-                                                <td class="text-right">{{ number_format($previousBalance, 2) }}</td>
-                                            </tr>
-                                            <tr>
-                                                <td class="text-left">Current Invoice</td>
-                                                <td class="text-right">{{ number_format($sale->total_amount, 2) }}</td>
-                                            </tr>
-                                            <tr style="font-weight: bold;">
-                                                <td class="text-left">Net Outstanding</td>
-                                                <td class="text-right">
-                                                    {{ number_format($invoiceLedger->balance ?? 0, 2) }}</td>
-                                            </tr>
-                                        </table>
+                                      <table class="summary-table" style="width: 100%;">
+        <tr>
+            <td class="text-left">Previous Balance</td>
+            <td class="text-right">{{ number_format($previousBalance, 2) }}</td>
+        </tr>
+        <tr>
+            <td class="text-left">Current Invoice Due</td>
+            <td class="text-right">{{ number_format($sale->due_amount, 2) }}</td>
+        </tr>
+        <tr style="font-weight: bold; border-top: 1px solid #000;">
+            <td class="text-left">Net Outstanding</td>
+            <td class="text-right">{{ number_format($netOutstanding, 2) }}</td>
+        </tr>
+    </table>
                                     </div>
                                 </div>
                             @endif

@@ -274,7 +274,7 @@ const CustomerCollection = () => {
                                         : "none",
                             }}
                         >
-                            Collection
+                           Customer Collection
                         </button>
 
                         <button
@@ -292,7 +292,7 @@ const CustomerCollection = () => {
                                         : "none",
                             }}
                         >
-                            Adjustment
+                        Ledger Adjustment
                         </button>
                     </div>
                 </div>

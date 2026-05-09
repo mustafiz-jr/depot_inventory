@@ -17,6 +17,9 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class PurchaseController extends Controller
 {
+
+    // purchase functions 
+
     public function purchaseCreate(Request $request)
     {
         try {
@@ -60,16 +63,14 @@ class PurchaseController extends Controller
                     ->first();
 
                 if ($supplier) {
-
-                    $lastLedgerEntry = SupplierLedger::where('supplier_id', $selectedSupplierId)
+                    $totals = SupplierLedger::where('supplier_id', $selectedSupplierId)
                         ->where('depot_id', $depotId)
-                        ->latest('id')
+                        ->selectRaw('SUM(debit) - SUM(credit) as balance')
                         ->first();
 
-                    $supplier->current_balance = $lastLedgerEntry ? $lastLedgerEntry->balance : 0.00;
+                    $supplier->current_balance = $totals->balance ?? 0.00;
 
                     $data['selected_supplier'] = $supplier;
-
 
                     $data['products'] = Product::where('depot_id', $depotId)
                         ->where('supplier_id', $selectedSupplierId)
@@ -139,15 +140,12 @@ class PurchaseController extends Controller
                     ->increment('stock_in_pcs', ((float)$item['quantity'] + (float)($item['free_quantity'] ?? 0)));
             }
 
-
-            $lastLedger = SupplierLedger::where('supplier_id', $request->supplier_id)
+            $totals = SupplierLedger::where('supplier_id', $request->supplier_id)
                 ->where('depot_id', $request->depot_id)
-                ->orderBy('id', 'desc')
+                ->selectRaw(' SUM(debit) - SUM(credit) as balance')
                 ->first();
 
-            $previousBalance = $lastLedger ? (float)$lastLedger->balance : 0;
-            $currentPurchaseAmount = (float)$request->total_amount;
-            $newBalance = $previousBalance - $currentPurchaseAmount;
+            $previousBalance = $totals->balance ?? 0;
 
             SupplierLedger::create([
                 'depot_id'     => $request->depot_id,
@@ -155,8 +153,7 @@ class PurchaseController extends Controller
                 'type'         => 'purchase',
                 'reference_no' => $invoiceNo,
                 'debit'        => 0,
-                'credit'       => $currentPurchaseAmount,
-                'balance'      => $newBalance,
+                'credit'       => (float)$request->total_amount,
             ]);
 
             DB::commit();
@@ -204,11 +201,18 @@ class PurchaseController extends Controller
                 ->where('invoice_no', $invoice_no)
                 ->firstOrFail();
 
+            $prevBalance = SupplierLedger::where('supplier_id', $purchase->supplier_id)
+                ->where('depot_id', $purchase->depot_id)
+                ->where('reference_no', '<', $invoice_no)
+                ->selectRaw('SUM(credit) - SUM(debit) as balance')
+                ->first()
+                ->balance ?? 0;
+
+            $purchase->prev_balance = $prevBalance;
+            $purchase->current_total_balance = $prevBalance + $purchase->total_amount;
+
             return Pdf::view('pdf.purchase_invoice', compact('purchase'))
                 ->format('a4')
-                ->withBrowsershot(function ($browsershot) {
-                    $browsershot->noSandbox();
-                })
                 ->name("purchase_invoice_{$invoice_no}.pdf")
                 ->inline();
         } catch (Exception $e) {
@@ -218,6 +222,7 @@ class PurchaseController extends Controller
     }
 
 
+    // Purchase Return Functions
 
     public function purchaseReturnCreate(Request $request)
     {
@@ -263,12 +268,13 @@ class PurchaseController extends Controller
         $returnInvoiceNo = str_pad($serialNumber, 6, '0', STR_PAD_LEFT) . $datePart;
 
 
-        $currentLedger = SupplierLedger::where('supplier_id', $supplierId)
+
+        $totals = SupplierLedger::where('supplier_id', $supplierId)
             ->where('depot_id', $depotId)
-            ->latest()
+            ->selectRaw('SUM(debit) - SUM(credit) as balance')
             ->first();
 
-        $supplier->current_balance = $currentLedger ? $currentLedger->balance : 0;
+        $supplier->current_balance = $totals->balance ?? 0.00;
 
         return response()->json([
             'status' => 'success',
@@ -298,17 +304,14 @@ class PurchaseController extends Controller
                 'returned_by' => $request->returned_by,
             ]);
 
+
             foreach ($request->items as $item) {
-
-
                 $purchaseReturn->items()->create([
-                    'purchase_return_id' => $purchaseReturn->id,
                     'product_id' => $item['product_id'],
                     'quantity' => $item['quantity'],
                     'unit_price' => $item['unit_price'],
                     'total_price' => $item['total_price'],
                 ]);
-
 
                 $product = Product::lockForUpdate()->find($item['product_id']);
                 if ($product->stock_in_pcs < $item['quantity']) {
@@ -318,15 +321,6 @@ class PurchaseController extends Controller
             }
 
 
-            $lastLedger = SupplierLedger::where('supplier_id', $request->supplier_id)
-                ->where('depot_id', $depotId)
-                ->latest('id')
-                ->first();
-
-            $currentBalance = $lastLedger ? (float)$lastLedger->balance : 0;
-
-            $newBalance = $currentBalance + (float)$request->total_amount;
-
             SupplierLedger::create([
                 'depot_id' => $depotId,
                 'supplier_id' => $request->supplier_id,
@@ -334,17 +328,15 @@ class PurchaseController extends Controller
                 'reference_no' => $request->return_invoice_no,
                 'debit' => $request->total_amount,
                 'credit' => 0,
-                'balance' => $newBalance,
             ]);
 
             DB::commit();
-            return response()->json(['status' => 'success', 'message' => 'Return processed and stock updated.']);
+            return response()->json(['status' => 'success', 'message' => 'Return processed successfully.']);
         } catch (Exception $e) {
             DB::rollBack();
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
-
 
     public function returnInvoiceData($id)
     {
@@ -362,15 +354,31 @@ class PurchaseController extends Controller
     public function returnDownloadPdf($invoice_no)
     {
         try {
-            $purchaseReturn = PurchaseReturn::with(['supplier.ledgers', 'depot', 'items.product'])
+
+            $purchaseReturn = PurchaseReturn::with(['supplier', 'depot', 'items.product'])
                 ->where('return_invoice_no', $invoice_no)
                 ->firstOrFail();
 
-            return Pdf::view('pdf.purchase_return_invoice', compact('purchaseReturn'))
+            $currentLedger = SupplierLedger::where('reference_no', $invoice_no)
+                ->where('type', 'return')
+                ->first();
+
+            $query = SupplierLedger::where('supplier_id', $purchaseReturn->supplier_id)
+                ->where('depot_id', $purchaseReturn->depot_id);
+
+            if ($currentLedger) {
+                $query->where('id', '<', $currentLedger->id);
+            }
+
+            $prevTotals = $query->selectRaw('SUM(credit) - SUM(debit) as balance')->first();
+
+            $previousBalance = (float) ($prevTotals->balance ?? 0);
+            $returnAmount = (float) $purchaseReturn->total_amount;
+
+            $netOutstanding = $previousBalance - $returnAmount;
+
+            return Pdf::view('pdf.purchase_return_invoice', compact('purchaseReturn', 'previousBalance', 'netOutstanding'))
                 ->format('a4')
-                ->withBrowsershot(function ($browsershot) {
-                    $browsershot->noSandbox();
-                })
                 ->name("purchase_return_{$invoice_no}.pdf")
                 ->inline();
         } catch (Exception $e) {

@@ -2,125 +2,126 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\Depot;
-use App\Models\Supplier;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
+use App\Models\Supplier;
+use App\Models\SupplierLedger;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class PurchaseSeeder extends Seeder
 {
     public function run(): void
     {
-        DB::transaction(function () {
+     
+        $suppliers = Supplier::all();
 
-            $depot = Depot::first();
-            $supplier = Supplier::first();
+        if ($suppliers->isEmpty()) {
+            $this->command->error("No suppliers found! Please run DepotSeeder and SupplierSeeder first.");
+            return;
+        }
 
-            $products = Product::where('depot_id', $depot->id)
-                ->where('supplier_id', $supplier->id)
-                ->get();
+        foreach ($suppliers as $supplier) {
+            $this->command->info("Processing Supplier: {$supplier->company_name}");
 
+       
+            $pcs_list = [12, 24, 36, 48, 60, 72, 96, 100, 120, 144];
+            $products = [];
 
-            /* =========================
-               Purchase 1 (50 products)
-            ========================= */
+        
+            foreach ($pcs_list as $index => $pcs) {
+                $baseBuyPriceSmall = rand(10, 50); 
+                $baseSalePriceSmall = $baseBuyPriceSmall + 2;
 
-            $purchase1 = Purchase::create([
-                'depot_id' => $depot->id,
-                'supplier_id' => $supplier->id,
-                'invoice_no' => $this->generateInvoiceNo(),
-                'date' => now(),
-                'approved_by' => 'Md Roshid'
-            ]);
+                $buyPriceBig = $baseBuyPriceSmall * $pcs;
+                $salePriceBig = $baseSalePriceSmall * $pcs;
 
-            $subtotal = 0;
-
-            foreach ($products->take(50) as $product) {
-
-                $qty = rand(10, 100);
-                $price = $product->buy_price_small_unit;
-                $total = $qty * $price;
-
-                PurchaseItem::create([
-                    'purchase_id' => $purchase1->id,
-                    'product_id' => $product->id,
-                    'quantity' => $qty,
-                    'free_quantity' => rand(0, 5),
-                    'unit_price' => $price,
-                    'discount_amount' => 0,
-                    'net_unit_price' => $price,
-                    'total_price' => $total
+                $products[] = Product::create([
+                    'depot_id' => $supplier->depot_id,
+                    'supplier_id' => $supplier->id,
+                    'name' => "Product-{$pcs}-" . Str::random(5),
+                    'code' => 'P-' . $supplier->id . '-' . $pcs . '-' . Str::random(3),
+                    'pcs_per_carton' => $pcs,
+                    'stock_in_pcs' => 0,
+                    'buy_price_big_unit' => $buyPriceBig,
+                    'buy_price_small_unit' => $baseBuyPriceSmall,
+                    'sale_price_big_unit' => $salePriceBig,
+                    'sale_price_small_unit' => $baseSalePriceSmall,
+                    'big_unit_name' => 'Carton',
+                    'small_unit_name' => 'Pcs',
                 ]);
-
-                $subtotal += $total;
             }
 
-            $purchase1->update([
-                'subtotal_amount' => $subtotal,
-                'total_amount' => $subtotal,
-                'due_amount' => $subtotal
-            ]);
-
-
-            /* =========================
-               Purchase 2 (10 products)
-            ========================= */
-
-            $purchase2 = Purchase::create([
-                'depot_id' => $depot->id,
-                'supplier_id' => $supplier->id,
-                'invoice_no' => $this->generateInvoiceNo(),
-                'date' => now(),
-                'approved_by' => 'Md Zobbar'
-            ]);
-
-            $subtotal = 0;
-
-            foreach ($products->take(10) as $product) {
-
-                $qty = rand(5, 50);
-                $price = $product->buy_price_small_unit;
-                $total = $qty * $price;
-
-                PurchaseItem::create([
-                    'purchase_id' => $purchase2->id,
-                    'product_id' => $product->id,
-                    'quantity' => $qty,
-                    'free_quantity' => rand(0, 3),
-                    'unit_price' => $price,
-                    'discount_amount' => 0,
-                    'net_unit_price' => $price,
-                    'total_price' => $total
-                ]);
-
-                $subtotal += $total;
-            }
-
-            $purchase2->update([
-                'subtotal_amount' => $subtotal,
-                'total_amount' => $subtotal,
-                'due_amount' => $subtotal
-            ]);
-        });
+        
+            $this->createPurchaseForSupplier($supplier, $products);
+        }
     }
 
-
-    private function generateInvoiceNo()
+    private function createPurchaseForSupplier($supplier, $products)
     {
         $datePart = date('dmy');
+        $invoiceNo = $datePart . str_pad(rand(1, 999999), 6, '0', STR_PAD_LEFT);
+        
+        $totalAmount = 0;
+        $purchaseData = [];
 
-        $lastInvoice = Purchase::where('invoice_no', 'like', $datePart . '%')
-            ->orderBy('invoice_no', 'desc')
-            ->lockForUpdate()
-            ->first();
+        foreach ($products as $product) {
+            $orderQtyCarton = rand(5, 15);
+            $itemTotal = $orderQtyCarton * $product->buy_price_big_unit;
 
-        $serialNumber = $lastInvoice
-            ? (intval(substr($lastInvoice->invoice_no, -4)) + 1)
-            : 1;
+            $purchaseData[] = [
+                'product' => $product,
+                'qty_carton' => $orderQtyCarton,
+                'total_price' => $itemTotal
+            ];
 
-        return $datePart . str_pad($serialNumber, 4, '0', STR_PAD_LEFT);
+            $totalAmount += $itemTotal;
+        }
+
+    
+        $purchase = Purchase::create([
+            'depot_id' => $supplier->depot_id,
+            'supplier_id' => $supplier->id,
+            'invoice_no' => $invoiceNo,
+            'date' => now(),
+            'subtotal_amount' => $totalAmount,
+            'discount_percent' => 0,
+            'discount_amount' => 0,
+            'total_amount' => $totalAmount,
+            'paid_amount' => 0,
+            'due_amount' => $totalAmount,
+            'note' => 'Auto generated purchase for initial stock',
+            'approved_by' => 'System Admin',
+        ]);
+
+    
+        foreach ($purchaseData as $data) {
+            PurchaseItem::create([
+                'purchase_id' => $purchase->id,
+                'product_id' => $data['product']->id,
+                'quantity' => $data['qty_carton'],
+                'free_quantity' => 0,
+                'unit_price' => $data['product']->buy_price_big_unit,
+                'discount_amount' => 0,
+                'net_unit_price' => $data['product']->buy_price_big_unit,
+                'total_price' => $data['total_price'],
+            ]);
+
+         
+            $data['product']->increment('stock_in_pcs', ($data['qty_carton'] * $data['product']->pcs_per_carton));
+        }
+
+     
+        SupplierLedger::create([
+            'depot_id' => $supplier->depot_id,
+            'supplier_id' => $supplier->id,
+            'type' => 'purchase',
+            'reference_no' => $invoiceNo,
+            'debit' => 0,
+            'credit' => $totalAmount,
+        ]);
     }
 }
