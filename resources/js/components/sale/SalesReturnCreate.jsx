@@ -202,21 +202,21 @@ const SalesReturnCreate = () => {
 
         setLoading(true);
         try {
-        const payload = {
-        sale_id: saleId,
-        customer_id: customerData?.id,
-        return_invoice_no: returnInvoiceNo,
-        date: formData.date,
-        note: formData.note,
-        approved_by: formData.approved_by?.label || "N/A",
-        total_amount: totalReturnAmount,
-        items: items.map(i => ({
-            product_id: i.product_id,
-            sale_item_id: i.sale_item_id,
-            quantity: i.piece_qty,
-            unit_price: i.unit_price,
-            total_price: i.total_price,
-        }))
+            const payload = {
+                sale_id: saleId,
+                customer_id: customerData?.id,
+                return_invoice_no: returnInvoiceNo,
+                date: formData.date,
+                note: formData.note,
+                approved_by: formData.approved_by?.label || "N/A",
+                total_amount: totalReturnAmount,
+                items: items.map((i) => ({
+                    product_id: i.product_id,
+                    sale_item_id: i.sale_item_id,
+                    quantity: i.piece_qty,
+                    unit_price: i.unit_price,
+                    total_price: i.total_price,
+                })),
             };
 
             const response = await axios.post(
@@ -277,132 +277,129 @@ const SalesReturnCreate = () => {
     return (
         <div className="">
             <div className="p-3 flex justify-between items-center ">
-                <button
-                    onClick={() => navigate(-1)}
-                    className="text-sm text-gray-600 flex items-center gap-1 font-semibold hover:text-red-600"
-                >
+                <button onClick={() => navigate(-1)} className="back-btn">
                     <ArrowLeft size={20} /> Back
                 </button>
                 <div className="flex items-center gap-2 text-red-700">
                     <RotateCcw size={20} />
-                    <h1 className="text-sm font-bold tracking-widest ">
-                        Sales Return{" "}
-                    </h1>
+                    <h1 className="page-title !text-red-700">Sales Return </h1>
                 </div>
             </div>
 
             <div className="p-3 mx-auto">
                 {/* Customer Info Card */}
-                <div className="p-4 mb-3 grid grid-cols-1 md:grid-cols-4 gap-4 bg-white rounded-lg border border-[#D1DBE5]  ">
-                    <div className="border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-xs  font-bold text-gray-800">
-                            Customer
-                        </span>
-                        <p className="text-sm font-bold text-red-700">
-                            {customerData?.organization_name || "Loading..."}(
-                            <span className="text-[8px]"></span>
-                            {customerData?.owner_name})
-                        </p>
-                    </div>
-                    <div className="border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-xs font-bold text-gray-800">
-                            Address
-                        </span>
-                        <p className="text-sm font-bold text-red-700">
-                            {customerData?.address || "Generating..."}
-                        </p>
-                    </div>
-                    <div className="border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-xs font-bold text-gray-800">
-                            Sales Invoice No.
-                        </span>
-                        <p className="text-sm font-bold text-red-700">
-                            {invoiceNo}
-                        </p>
-                    </div>
-                    <div className="border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-xs font-bold text-gray-800">
-                            Current Balance
-                        </span>
-                        <p
-                            className={`text-sm font-bold ${customerData?.current_balance < 0 ? "text-red-700" : "text-green-600"}`}
-                        >
-                            {parseFloat(
-                                customerData?.current_balance || 0,
-                            ).toFixed(2)}{" "}
-                            /-
-                        </p>
-                    </div>
-                </div>
-
-                {/* Product Selection */}
-                <div className="p-3">
-                    <label htmlFor="" className="form-label ">
-                        Search & Select Product
-                    </label>
-                    <Select
-                        options={products}
-                        value={selectedProduct}
-                        onChange={handleProductSelect}
-                        isClearable
-                        placeholder="Search product..."
-                        theme={(theme) => ({
-                            ...theme,
-                            colors: { ...theme.colors, primary: "#ed8e8e" },
-                        })}
-                    />
-
-                    {selectedProduct && (
-                        <div className="grid grid-cols-2 md:grid-cols-5 items-center gap-4 mt-5 rounded animate-in fade-in duration-300">
-                            <Input
-                                label="Ctn Qty"
-                                type="text"
-                                value={stagedItem.carton_qty}
-                                onChange={(e) =>
-                                    updateStagedItem(
-                                        "carton_qty",
-                                        e.target.value,
-                                    )
-                                }
-                            />
-                            <Input
-                                label="Pcs Qty"
-                                type="text"
-                                value={stagedItem.piece_qty}
-                                onChange={(e) =>
-                                    updateStagedItem(
-                                        "piece_qty",
-                                        e.target.value,
-                                    )
-                                }
-                            />
-                            <Input
-                                label="Unit Price"
-                                type="text"
-                                value={stagedItem.piece_price}
-                                onChange={(e) =>
-                                    updateStagedItem(
-                                        "piece_price",
-                                        e.target.value,
-                                    )
-                                }
-                            />
-                            <Input
-                                label="Total Refund"
-                                type="text"
-                                value={stagedItem.total.toFixed(2)}
-                                readOnly
-                            />
-                            <button
-                                onClick={addItem}
-                                className=" bg-red-600 text-white btn rounded font-bold hover:bg-red-700 transition"
-                            >
-                                Add to Cart
-                            </button>
+                <div className="bg-white p-2 mb-4 border rounded">
+                    <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-xs  font-bold text-gray-800">
+                                Customer
+                            </span>
+                            <p className="text-sm font-bold text-red-700">
+                                {customerData?.organization_name ||
+                                    "Loading..."}
+                                (<span className="text-[8px]"></span>
+                                {customerData?.owner_name})
+                            </p>
                         </div>
-                    )}
-                </div>
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-xs font-bold text-gray-800">
+                                Address
+                            </span>
+                            <p className="text-sm font-bold text-red-700">
+                                {customerData?.address || "Generating..."}
+                            </p>
+                        </div>
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-xs font-bold text-gray-800">
+                                Sales Invoice No.
+                            </span>
+                            <p className="text-sm font-bold text-red-700">
+                                {invoiceNo}
+                            </p>
+                        </div>
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-xs font-bold text-gray-800">
+                                Current Balance
+                            </span>
+                            <p
+                                className={`text-sm font-bold ${customerData?.current_balance < 0 ? "text-red-700" : "text-green-600"}`}
+                            >
+                                {parseFloat(
+                                    customerData?.current_balance || 0,
+                                ).toFixed(2)}{" "}
+                                /-
+                            </p>
+                        </div>
+                    </div>
 
+                    {/* Product Selection */}
+                    <div className="p-3">
+                        <label htmlFor="" className="form-label ">
+                            Search & Select Product
+                        </label>
+                        <Select
+                            options={products}
+                            value={selectedProduct}
+                            onChange={handleProductSelect}
+                            isClearable
+                            placeholder="Search product..."
+                            theme={(theme) => ({
+                                ...theme,
+                                colors: { ...theme.colors, primary: "#ed8e8e" },
+                            })}
+                        />
+
+                        {selectedProduct && (
+                            <div className="grid grid-cols-2 md:grid-cols-5 items-center gap-4 mt-5 rounded animate-in fade-in duration-300">
+                                <Input
+                                    label="Ctn Qty"
+                                    type="text"
+                                    value={stagedItem.carton_qty}
+                                    onChange={(e) =>
+                                        updateStagedItem(
+                                            "carton_qty",
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                <Input
+                                    label="Pcs Qty"
+                                    type="text"
+                                    value={stagedItem.piece_qty}
+                                    onChange={(e) =>
+                                        updateStagedItem(
+                                            "piece_qty",
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                <Input
+                                    label="Unit Price"
+                                    type="text"
+                                    value={stagedItem.piece_price}
+                                    onChange={(e) =>
+                                        updateStagedItem(
+                                            "piece_price",
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                <Input
+                                    label="Total Refund"
+                                    type="text"
+                                    value={stagedItem.total.toFixed(2)}
+                                    readOnly
+                                />
+                                <button
+                                    onClick={addItem}
+                                    className=" bg-red-600 text-white btn rounded font-bold hover:bg-red-700 transition"
+                                >
+                                    Add to Cart
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
                 {/* Table Section */}
                 <div className="mb-3">
                     <Table
