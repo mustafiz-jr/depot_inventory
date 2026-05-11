@@ -1,20 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { useNavigate } from "react-router-dom";
 import {
-    TrendingUp, UserCircle, FileText,
-    ArrowRight, Package, Tag
+    TrendingUp, UserCircle, ArrowRight, Package, Tag, ArrowLeft
 } from 'lucide-react';
 import Select from 'react-select';
 
 const ProductReportSelection = () => {
-    const userRole = localStorage.getItem('user_role');
+    const navigate = useNavigate();
+
+    // LocalStorage থেকে ডাটা সংগ্রহ
+    const roleId = parseInt(localStorage.getItem('role_id')); // 1 = Super Admin, 2 = Admin
+    const authDepotId = localStorage.getItem('depot_id');
 
     const [depots, setDepots] = useState([]);
     const [suppliers, setSuppliers] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
 
-    const [selectedDepot, setSelectedDepot] = useState('');
-
+    // State management
+    const [selectedDepotOption, setSelectedDepotOption] = useState(null);
+    // যদি Admin হয় তবে ডিফল্টভাবে তার depot_id সেট হবে
+    const [selectedDepot, setSelectedDepot] = useState(roleId === 2 ? authDepotId : '');
 
     const [selectedSupplierOption, setSelectedSupplierOption] = useState(null);
     const [selectedSupplier, setSelectedSupplier] = useState('');
@@ -24,11 +30,7 @@ const ProductReportSelection = () => {
 
     const getAuthConfig = () => {
         const token = localStorage.getItem('token');
-        return {
-            headers: {
-                Authorization: `Bearer ${token}`
-            }
-        };
+        return { headers: { Authorization: `Bearer ${token}` } };
     };
 
     useEffect(() => {
@@ -37,20 +39,22 @@ const ProductReportSelection = () => {
             try {
                 const config = getAuthConfig();
 
-                if (userRole === 'super-admin' && depots.length === 0) {
+                if (roleId === 1 && depots.length === 0) {
                     const depotRes = await axios.get('/api/depot-list', config);
-                    setDepots(depotRes.data);
+                    setDepots(depotRes.data.map(d => ({ value: d.id, label: d.name })));
                 }
 
-                const supplierRes = await axios.get(`/api/supplier-list?depot_id=${selectedDepot}`, config);
-
-                // Format the API data into { value, label } for React-Select
-                const formattedSuppliers = supplierRes.data.map(s => ({
-                    value: s.id,
-                    label: s.company_name || s.name
-                }));
-
-                setSuppliers(formattedSuppliers);
+                if (selectedDepot) {
+                    const supplierRes = await axios.get(`/api/supplier-list?depot_id=${selectedDepot}`, config);
+                    setSuppliers(supplierRes.data.map(s => ({
+                        value: s.id,
+                        label: s.company_name || s.name
+                    })));
+                } else {
+                    setSuppliers([]);
+                    setSelectedSupplierOption(null);
+                    setSelectedSupplier('');
+                }
 
             } catch (error) {
                 console.error("Fetch Error:", error);
@@ -60,9 +64,14 @@ const ProductReportSelection = () => {
         };
 
         fetchData();
-    }, [userRole, selectedDepot]);
+    }, [roleId, selectedDepot]);
 
     const handleViewReport = (reportType) => {
+        if (!selectedDepot) {
+            alert("Please select a Depot first!");
+            return;
+        }
+
         if (!reportType) {
             alert("Please select a report type!");
             return;
@@ -71,7 +80,7 @@ const ProductReportSelection = () => {
         const token = localStorage.getItem("token");
         const query = new URLSearchParams({
             depot: selectedDepot,
-            supplier: selectedSupplier, // This uses the ID from our state
+            supplier: selectedSupplier, // optional
             type: reportType,
             token: token
         }).toString();
@@ -81,68 +90,61 @@ const ProductReportSelection = () => {
     };
 
     return (
-        <div className="mx-auto space-y-4 p-4 animate-in fade-in duration-500">
-            {/* HEADER */}
-            <div className="ui-card space-y-4">
-                <div className='flex items-center gap-2 ui-card'>
+        <div className="mx-auto space-y-2 p-4 animate-in fade-in duration-500">
+            <div className="page-header mb-2">
+                <button onClick={() => navigate(-1)} className="back-btn">
+                    <ArrowLeft size={14} /> Back
+                </button>
+                <div className='flex items-center mb-3 gap-2'>
                     <TrendingUp className="text-[#567C8D]" strokeWidth={3} size={22} />
                     <h1 className='text-[#2F4156] text-xl font-black '>
                         Product Report Control Panel
                     </h1>
                 </div>
+            </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {userRole === 'super-admin' && (
-                        <div className="flex flex-col space-y-1.5">
-                            <label className="text-[11px] font-black text-[#567C8D] ">
-                                Select Depot
-                            </label>
-                            <select
-                                className="border border-[#D1DBE5] p-3 text-sm rounded-md bg-[#F4F7F9] font-bold"
-                                value={selectedDepot}
-                                onChange={(e) => setSelectedDepot(e.target.value)}
-                            >
-                                <option value="">All Depots</option>
-                                {depots.map(d => (
-                                    <option key={d.id} value={d.id}>{d.name}</option>
-                                ))}
-                            </select>
-                        </div>
-                    )}
-
-                    <div className="flex flex-col space-y-1.5 ">
-                        <label className="text-[11px] font-black text-[#567C8D] flex items-center gap-2">
-                            <UserCircle size={14} />
-                            Select Supplier
-                        </label>
-
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {roleId === 1 && (
+                    <div className="flex flex-col space-y-1.5">
+                        <label className="text-xs font-black text-[#567C8D]">Select Depot</label>
                         <Select
-                            options={suppliers}
-                            value={selectedSupplierOption}
+                            options={depots}
+                            value={selectedDepotOption}
                             onChange={(option) => {
-                                setSelectedSupplierOption(option);
-                                setSelectedSupplier(option ? option.value : '');
+                                setSelectedDepotOption(option);
+                                setSelectedDepot(option ? option.value : '');
                             }}
                             isLoading={isLoading}
-                            placeholder="Search Company or Agent..."
+                            placeholder="Select a Depot..."
                             isClearable
-                            isSearchable
                             className="text-sm font-bold"
-                            theme={(theme) => ({
-                                ...theme,
-                                colors: {
-                                    ...theme.colors,
-                                    primary: '#567C8D',
-                                },
-                            })}
+                            theme={(theme) => ({ ...theme, colors: { ...theme.colors, primary: '#567C8D' } })}
                         />
                     </div>
+                )}
+
+                <div className="flex flex-col space-y-1.5">
+                    <label className="text-[11px] font-black text-[#567C8D] flex items-center gap-2">
+                        <UserCircle size={14} /> Select Supplier (Optional)
+                    </label>
+                    <Select
+                        options={suppliers}
+                        value={selectedSupplierOption}
+                        onChange={(option) => {
+                            setSelectedSupplierOption(option);
+                            setSelectedSupplier(option ? option.value : '');
+                        }}
+                        isLoading={isLoading}
+                        placeholder={selectedDepot ? "Search Supplier..." : "Select Depot First"}
+                        isClearable
+                        isDisabled={!selectedDepot}
+                        className="text-sm font-bold"
+                        theme={(theme) => ({ ...theme, colors: { ...theme.colors, primary: '#567C8D' } })}
+                    />
                 </div>
             </div>
 
-            {/* REPORT SECTION */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* STOCK REPORT */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                 <div className="p-6 ui-card flex flex-col justify-between">
                     <div>
                         <div className="flex items-center gap-2 mb-4 border-l-4 border-[#567C8D] pl-3">
@@ -167,11 +169,10 @@ const ProductReportSelection = () => {
                         disabled={!selectedStockReport}
                         className="btn btn-primary flex items-center justify-center mt-4"
                     >
-                        VIEW STOCK REPORT <ArrowRight className="ml-2" size={16} />
+                        View Stock Report <ArrowRight className="ml-2" size={16} />
                     </button>
                 </div>
 
-                {/* PRICE REPORT */}
                 <div className="p-6 ui-card flex flex-col justify-between gap-3">
                     <div>
                         <div className="flex items-center gap-2 mb-4 border-l-4 border-[#7A9FB0] pl-3">
@@ -186,7 +187,7 @@ const ProductReportSelection = () => {
                             <option value="">--- Choose Price Report ---</option>
                             <option value="buy-price">Purchase Price List</option>
                             <option value="sale-price">Selling Price List</option>
-                            <option value="combined-price">Master Price List</option>
+                            <option value="master-price-list">Master Price List</option>
                         </select>
                     </div>
                     <button
@@ -194,7 +195,7 @@ const ProductReportSelection = () => {
                         disabled={!selectedPriceReport}
                         className="btn btn-primary flex items-center justify-center mt-4"
                     >
-                        VIEW PRICE REPORT <ArrowRight className="ml-2" size={16} />
+                        View Price Report <ArrowRight className="ml-2" size={16} />
                     </button>
                 </div>
             </div>

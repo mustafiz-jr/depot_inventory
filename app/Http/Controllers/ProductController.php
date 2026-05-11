@@ -269,40 +269,54 @@ class ProductController extends Controller
         ]);
     }
 
-
     public function productPdf(Request $request)
     {
-        $depotId = $request->depot;
+        $user = auth()->user();
+
+        $depotId = ($user->role_id == 1) ? $request->depot : $user->depot_id;
         $supplierId = $request->supplier;
-        $reportType = $request->type ?? 'combined-price';
+        $reportType = $request->type;
 
-        $query = Product::query();
+        if (!$depotId) {
+            return response()->json(['error' => 'Depot selection is required.'], 400);
+        }
 
-        $query->when($depotId, fn($q) => $q->where('depot_id', $depotId))
-            ->when($supplierId, fn($q) => $q->where('supplier_id', $supplierId));
+        $query = Product::query()->where('depot_id', $depotId);
+
+        $query->when($supplierId, function ($q) use ($supplierId) {
+            return $q->where('supplier_id', $supplierId);
+        });
 
         switch ($reportType) {
-            case 'low-stock':
-                $query->whereBetween('stock_in_pcs', [1, 24]);
-                break;
             case 'stock-summary':
-                $query->where('stock_in_pcs', '>', 1);
+                $query->where('stock_in_pcs', '>', 0);
                 break;
+
+            case 'low-stock':
+                $query->where('stock_in_pcs', '<', 30);
+                break;
+
+            case 'non-moving':
+                $query->where('updated_at', '<', now()->subDays(15));
+                break;
+
             case 'out-of-stock':
                 $query->where('stock_in_pcs', '<=', 0);
                 break;
-            case 'non-moving':
-                $query->where('updated_at', '<', now()->subDays(30));
-                break;
+
             case 'stock-price-list':
-                $query->where('stock_in_pcs', '>', 1);
+                $query->where('stock_in_pcs', '>', 0);
+                break;
+
+            case 'buy-price':
+            case 'sale-price':
+            case 'master-price-list':
                 break;
         }
 
         $products = $query->get();
-
         $depot = Depot::find($depotId);
-        $supplier = Supplier::find($supplierId);
+        $supplier = $supplierId ? Supplier::find($supplierId) : null;
 
         $data = [
             'products'   => $products,

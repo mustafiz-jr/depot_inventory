@@ -6,7 +6,6 @@
     <title>Purchase Invoice - {{ $purchase->invoice_no }}</title>
 
     @php
-        // ১০০টি গাঢ় (Deep/Dark) কালারের লিস্ট
         $colors = [
             '#0d9488',
             '#1e40af',
