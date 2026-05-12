@@ -54,16 +54,16 @@ const LedgerSelect = () => {
             </div>
 
             <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
-                <div className="shadow-sm">
+                <div className="">
                     <CustomerLedgerSelect selectedDepot={selectedDepot} />
                 </div>
-                <div className="shadow-sm">
+                <div className="">
                     <SupplierLedgerSelect selectedDepot={selectedDepot} />
                 </div>
-                <div className="shadow-sm">
+                <div className="">
                     <EmployeeLedgerSelect selectedDepot={selectedDepot} />
                 </div>
-                <div className="shadow-sm">
+                <div className="">
                     <LoanLedgerSelect selectedDepot={selectedDepot} />
                 </div>
             </div>

@@ -8,13 +8,13 @@ const SalesPurchaseReport = () => {
     const [purchaseInv, setPurchaseInv] = useState("");
     const [purchaseReturnInv, setPurchaseReturnInv] = useState("");
 
-    // New states for Sales
+  
     const [salesInv, setSalesInv] = useState("");
     const [salesReturnInv, setSalesReturnInv] = useState("");
 
     const [loading, setLoading] = useState(false);
 
-    // Purchase Handlers
+  
     const handlePurchasePrint = () => {
         if (!purchaseInv.trim()) {
             return Swal.fire("Error", "Please enter a purchase invoice number", "error");
@@ -33,13 +33,13 @@ const SalesPurchaseReport = () => {
         window.open(pdfUrl, '_blank');
     };
 
-    // New Sales Handlers
+  
     const handleSalesPrint = () => {
         if (!salesInv.trim()) {
             return Swal.fire("Error", "Please enter a sales invoice number", "error");
         }
         const baseUrl = axios.defaults.baseURL || window.location.origin;
-        // Logic mapping to sales_invoice.blade.php
+    
         const pdfUrl = `${baseUrl}/api/sale-invoice-pdf/${salesInv.trim()}`;
         window.open(pdfUrl, '_blank');
     };
@@ -55,14 +55,14 @@ const SalesPurchaseReport = () => {
     };
 
     return (
-        <div className="p-4 bg-[var(--bg-main)]">
+        <div className="p-4">
             <div className="mb-6 p-2 border-b border-[var(--border)]">
                 <h1 className="text-title">Sales & Purchase Reports</h1>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Purchase Section (Existing) */}
-                <div className="ui-card p-6 rounded-lg shadow-sm border border-[var(--border)]">
+                <div className="ui-card p-6 rounded border border-[var(--border)]">
                     <h2 className="text-subtitle mb-4">Supplier Invoice Search</h2>
                     <p className="text-small mb-4">Enter the invoice number below to locate or print records.</p>
 
@@ -102,7 +102,7 @@ const SalesPurchaseReport = () => {
                 </div>
 
                 {/* Sales Section (New) */}
-                <div className="ui-card p-6 rounded-lg shadow-sm border border-[var(--border)]">
+                <div className="ui-card p-6 rounded border border-[var(--border)]">
                     <h2 className="text-subtitle mb-4">Customer Invoice Search</h2>
                     <p className="text-small mb-4">Enter the sales or return invoice number for customer records.</p>
 

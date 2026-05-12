@@ -78,7 +78,7 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
     };
 
     return (
-        <div ref={ref} className="ui-card p-4 rounded-lg">
+        <div ref={ref} className="ui-card p-6 rounded border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">
                 <h2 className="text-subtitle flex items-center gap-2">
                     <Truck size={18} className="text-[var(--primary)]" /> Supplier Ledger
