@@ -282,3 +282,6 @@ const UniversalLedger = () => {
 };
 
 export default UniversalLedger;
+
+
+// ami chai full website er moddhe customer, supplier, employee, loan er jonno ekta matro ledger component thakbe, api er request onujayi table er data show korbe api gulo ledger select er moddhe ase,   customer er jonno table data hobe-  SL(1,2,3),  Date from customer_payments particulars (note from customer_payments & reference_no from customer_ledgers) collection/credit from customer_ledgers sales/debit from customer_ledgers balance from debit & credit calculation  supplier er jonno  SL(1,2,3), Date from supplier_payments  particulars (note from supplier_payments & reference_no from supplier_ledgers) payment/debit from supplier_ledgers purchase/credit from supplier_ledgers balance from debit & credit calculation  Loan er jonno  Opening balance Total amount of loan full row  SL(1,2,3) Date from loan_ledgers  particulars(note from loan_payments & reference_no from loan_ledgers) Debit/interest from loan_ledgers Credit/Payment from loan_ledgers  Balance from calculation 
