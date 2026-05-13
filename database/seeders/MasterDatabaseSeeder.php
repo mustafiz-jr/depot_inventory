@@ -24,20 +24,34 @@ class MasterDatabaseSeeder extends Seeder
             'purchase_return'    => 1,
             'sales_invoice'      => 1,
             'sales_return'       => 1,
-            'supplier_ledger'    => 1,
-            'customer_ledger'    => 1,
+            'supplier_ledger'    => 1,   // for payments & returns (not purchases)
+            'customer_ledger'    => 1,   // for payments & returns (not sales)
             'employee_ledger'    => 1,
             'loan_ledger'        => 1,
         ];
 
-        // Helper to get next reference number: DDMMYY + 6‑digit global serial
+        // Helper to get next sequential number (DDMMYY + 6‑digit serial)
         $nextReference = function ($type, $date) use (&$counters) {
             $datePart = \Carbon\Carbon::parse($date)->format('dmy');
             $serial = str_pad($counters[$type]++, 6, '0', STR_PAD_LEFT);
             return $datePart . $serial;
         };
 
-        // Helper for product code (no global counter needed)
+        // Helper for purchase return invoice: 6‑digit serial + ddmmyy
+        $purchaseReturnInvoice = function ($date) use (&$counters) {
+            $serial = str_pad($counters['purchase_return']++, 6, '0', STR_PAD_LEFT);
+            $datePart = \Carbon\Carbon::parse($date)->format('dmy');
+            return $serial . $datePart;
+        };
+
+        // Helper for sales return invoice: 6‑digit serial + ddmmyy
+        $salesReturnInvoice = function ($date) use (&$counters) {
+            $serial = str_pad($counters['sales_return']++, 6, '0', STR_PAD_LEFT);
+            $datePart = \Carbon\Carbon::parse($date)->format('dmy');
+            return $serial . $datePart;
+        };
+
+        // Helper for product code
         $productCode = function ($supplierPrefix, $depotIdPadded, $supplierIdPadded, $serial) {
             return $supplierPrefix . '-' . $depotIdPadded . $supplierIdPadded . str_pad($serial, 6, '0', STR_PAD_LEFT);
         };
@@ -108,19 +122,59 @@ class MasterDatabaseSeeder extends Seeder
 
         // Bangladeshi food suppliers
         $bangladeshiSuppliers = [
-            'Pran Agro Ltd', 'Square Food & Beverage', 'Akij Food & Beverage', 'Partex Beverage', 'Meghna Group',
-            'Olympic Industries', 'Ifad Group', 'City Group', 'Kazi Farms', 'Aftab Foods',
-            'Golden Harvest', 'Rangpur Dairy', 'Milk Vita', 'Pran Dairy', 'Shwapno Agro',
-            'Bashundhara Food', 'Deshbandhu Food', 'Nabisco Bangladesh', 'Fresh Cooking Oil', 'Teer Group'
+            'Pran Agro Ltd',
+            'Square Food & Beverage',
+            'Akij Food & Beverage',
+            'Partex Beverage',
+            'Meghna Group',
+            'Olympic Industries',
+            'Ifad Group',
+            'City Group',
+            'Kazi Farms',
+            'Aftab Foods',
+            'Golden Harvest',
+            'Rangpur Dairy',
+            'Milk Vita',
+            'Pran Dairy',
+            'Shwapno Agro',
+            'Bashundhara Food',
+            'Deshbandhu Food',
+            'Nabisco Bangladesh',
+            'Fresh Cooking Oil',
+            'Teer Group'
         ];
 
         $productNames = [
-            'Miniket Rice', 'Swarna Rice', 'Nazirshail Rice', 'IRRI Rice', 'Chinigura Rice',
-            'Wheat Flour', 'Maida Flour', 'Semai', 'Lentil (Masur Dal)', 'Peanut Oil',
-            'Soybean Oil', 'Palm Oil', 'Sugar', 'Salt', 'Turmeric Powder',
-            'Chili Powder', 'Cumin Powder', 'Coriander Powder', 'Garam Masala', 'Biscuits (Marie)',
-            'Biscuits (Butter)', 'Chips (Potato)', 'Noodles (Instant)', 'Soft Drinks', 'Mineral Water',
-            'Ghee', 'Butter', 'Cheese', 'Yogurt', 'Ice Cream'
+            'Miniket Rice',
+            'Swarna Rice',
+            'Nazirshail Rice',
+            'IRRI Rice',
+            'Chinigura Rice',
+            'Wheat Flour',
+            'Maida Flour',
+            'Semai',
+            'Lentil (Masur Dal)',
+            'Peanut Oil',
+            'Soybean Oil',
+            'Palm Oil',
+            'Sugar',
+            'Salt',
+            'Turmeric Powder',
+            'Chili Powder',
+            'Cumin Powder',
+            'Coriander Powder',
+            'Garam Masala',
+            'Biscuits (Marie)',
+            'Biscuits (Butter)',
+            'Chips (Potato)',
+            'Noodles (Instant)',
+            'Soft Drinks',
+            'Mineral Water',
+            'Ghee',
+            'Butter',
+            'Cheese',
+            'Yogurt',
+            'Ice Cream'
         ];
 
         $sizeVariants = [6, 12, 24, 48, 60, 72, 80, 120];
@@ -230,7 +284,6 @@ class MasterDatabaseSeeder extends Seeder
             // ------------------- EMPLOYEES (5 per depot) -------------------
             $employees = [];
             for ($i = 0; $i < 5; $i++) {
-                // Joining date between 12 months ago and 6 months ago (so they have history)
                 $startRange = clone $sixMonthsAgo;
                 $joiningDate = $faker->dateTimeBetween($startRange->subMonths(12), $sixMonthsAgo)->format('Y-m-d');
                 $salary = $faker->randomFloat(2, 15000, 80000);
@@ -261,7 +314,7 @@ class MasterDatabaseSeeder extends Seeder
                 $numPurchases = $faker->numberBetween(5, 10);
                 for ($p = 0; $p < $numPurchases; $p++) {
                     $purchaseDate = $randomDate();
-                    $invoiceNo = $nextReference('purchase_invoice', $purchaseDate);
+                    $invoiceNo = $nextReference('purchase_invoice', $purchaseDate); // DDMMYY + serial
                     $subtotal = 0;
                     $items = [];
                     $numItems = $faker->numberBetween(1, 5);
@@ -313,12 +366,12 @@ class MasterDatabaseSeeder extends Seeder
                     }
                     DB::table('purchase_items')->insert($items);
 
-                    // Supplier ledger for purchase (credit)
+                    // Supplier ledger for purchase (credit) - use INVOICE NUMBER as reference_no
                     DB::table('supplier_ledgers')->insert([
                         'depot_id' => $depotId,
                         'supplier_id' => $supplierId,
                         'type' => 'purchase',
-                        'reference_no' => $nextReference('supplier_ledger', $purchaseDate),
+                        'reference_no' => $invoiceNo,  // use purchase invoice number
                         'payment_id' => null,
                         'debit' => 0,
                         'credit' => $totalAmount,
@@ -340,6 +393,7 @@ class MasterDatabaseSeeder extends Seeder
                             'created_at' => $now,
                             'updated_at' => $now,
                         ]);
+                        // Payment ledger uses separate sequential reference
                         DB::table('supplier_ledgers')->insert([
                             'depot_id' => $depotId,
                             'supplier_id' => $supplierId,
@@ -363,11 +417,7 @@ class MasterDatabaseSeeder extends Seeder
                 $returnDate = $faker->dateTimeBetween($purchase->date, $now)->format('Y-m-d');
                 $returnQty = $faker->randomFloat(2, 1, $item->quantity / 2);
                 $returnAmount = $returnQty * $item->unit_price;
-                $returnInvoiceNo = $nextReference('purchase_return', $returnDate); // serial + ddmmyy? Wait: format "serially 6 digit + day 2 digit + month 2 digit + year 2 digit" means 6-digit serial first then ddmmyy. Our $nextReference gives ddmmyy + serial. So we need a separate function.
-                // Fix: purchase return invoice no = 6‑digit serial + ddmmyy
-                $serialPart = str_pad($counters['purchase_return']++, 6, '0', STR_PAD_LEFT);
-                $datePart = \Carbon\Carbon::parse($returnDate)->format('dmy');
-                $returnInvoiceNo = $serialPart . $datePart;
+                $returnInvoiceNo = $purchaseReturnInvoice($returnDate); // serial+ddmmyy
 
                 $returnId = DB::table('purchase_returns')->insertGetId([
                     'depot_id' => $depotId,
@@ -389,11 +439,12 @@ class MasterDatabaseSeeder extends Seeder
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
+                // Supplier ledger for return - use return invoice number as reference_no
                 DB::table('supplier_ledgers')->insert([
                     'depot_id' => $depotId,
                     'supplier_id' => $purchase->supplier_id,
                     'type' => 'return',
-                    'reference_no' => $nextReference('supplier_ledger', $returnDate),
+                    'reference_no' => $returnInvoiceNo,
                     'payment_id' => null,
                     'debit' => $returnAmount,
                     'credit' => 0,
@@ -407,7 +458,7 @@ class MasterDatabaseSeeder extends Seeder
                 $numSales = $faker->numberBetween(5, 15);
                 for ($s = 0; $s < $numSales; $s++) {
                     $saleDate = $randomDate();
-                    $invoiceNo = $nextReference('sales_invoice', $saleDate); // ddmmyy + serial
+                    $invoiceNo = $nextReference('sales_invoice', $saleDate); // DDMMYY + serial
                     $subtotal = 0;
                     $items = [];
                     $numItems = $faker->numberBetween(1, 5);
@@ -459,11 +510,12 @@ class MasterDatabaseSeeder extends Seeder
                     }
                     DB::table('sales_items')->insert($items);
 
+                    // Customer ledger for sale (debit) - use SALES INVOICE NUMBER as reference_no
                     DB::table('customer_ledgers')->insert([
                         'depot_id' => $depotId,
                         'customer_id' => $customerId,
                         'type' => 'sale',
-                        'reference_no' => $nextReference('customer_ledger', $saleDate),
+                        'reference_no' => $invoiceNo,  // use sales invoice number
                         'payment_id' => null,
                         'date' => $saleDate,
                         'debit' => $totalAmount,
@@ -486,6 +538,7 @@ class MasterDatabaseSeeder extends Seeder
                             'created_at' => $now,
                             'updated_at' => $now,
                         ]);
+                        // Payment ledger uses separate sequential reference
                         DB::table('customer_ledgers')->insert([
                             'depot_id' => $depotId,
                             'customer_id' => $customerId,
@@ -510,10 +563,7 @@ class MasterDatabaseSeeder extends Seeder
                 $returnDate = $faker->dateTimeBetween($sale->date, $now)->format('Y-m-d');
                 $returnQty = $faker->randomFloat(2, 1, $item->quantity / 2);
                 $returnAmount = $returnQty * $item->unit_price;
-                // Sales return invoice no = 6‑digit serial + ddmmyy
-                $serialPart = str_pad($counters['sales_return']++, 6, '0', STR_PAD_LEFT);
-                $datePart = \Carbon\Carbon::parse($returnDate)->format('dmy');
-                $returnInvoiceNo = $serialPart . $datePart;
+                $returnInvoiceNo = $salesReturnInvoice($returnDate); // serial+ddmmyy
 
                 $returnId = DB::table('sales_returns')->insertGetId([
                     'sale_id' => $sale->id,
@@ -537,11 +587,12 @@ class MasterDatabaseSeeder extends Seeder
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
+                // Customer ledger for return - use return invoice number as reference_no
                 DB::table('customer_ledgers')->insert([
                     'depot_id' => $depotId,
                     'customer_id' => $sale->customer_id,
                     'type' => 'return',
-                    'reference_no' => $nextReference('customer_ledger', $returnDate),
+                    'reference_no' => $returnInvoiceNo,
                     'payment_id' => null,
                     'date' => $returnDate,
                     'debit' => 0,
