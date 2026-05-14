@@ -104,31 +104,6 @@ const UniversalLedger = () => {
                 let opening = Number(response.data.opening_balance) || 0;
                 const meta = response.data.meta || {};
                 setEntityInfo(meta[type] || null);
-
-                // Special handling for Loan: add principal amount as first row
-                if (type === 'loan' && config.showPrincipalRow) {
-                    const principalAmount = meta[type]?.principal_amount || 0;
-                    const loanStartDate = meta[type]?.start_date || startDate;
-                    
-                    if (principalAmount > 0) {
-                        const principalRow = {
-                            date: loanStartDate,
-                            reference_no: 'PRINCIPAL',
-                            description: `Loan Principal Amount (Full)`,
-                            debit: 0,
-                            credit: principalAmount,
-                            is_virtual: true,      // mark as virtual so no edit/delete actions
-                            payment_id: null,
-                        };
-                        // Prepend principal row to ledger entries
-                        entries = [principalRow, ...entries];
-                        // Set opening balance to 0 because principal row handles initial credit
-                        opening = 0;
-                    }
-                }
-
-                setLedgerEntries(entries);
-                setOpeningBalance(opening);
             }
         } catch (err) {
             console.error("Fetch error", err);
@@ -265,18 +240,11 @@ const UniversalLedger = () => {
             header: "Actions",
             align: "text-center",
             className: "print:hidden",
-            render: (row) => {
-                // Hide actions for virtual rows
-                if (row.is_virtual) return <span className="text-gray-400 text-xs">—</span>;
-                
-                // Check if row has valid ID for actions
-                const hasId = config.idField === 'salary_id' ? row.salary_id : row.payment_id;
-                if (!hasId) return <span className="text-gray-400 text-xs">—</span>;
-
-                return (
-                    <div className="flex justify-center gap-2">
-                        {showDelete && (
-                            <button onClick={() => handleDelete(row)} className="btn btn-delete p-1" title="Delete">
+            render: (row) => (
+                <div className="flex justify-center gap-2">
+                    {row.payment_id && (
+                        <>
+                            <button onClick={() => handleDelete(row)} className="btn btn-delete">
                                 <Trash size={14} />
                             </button>
                         )}
@@ -346,15 +314,7 @@ const UniversalLedger = () => {
                 </div>
 
                 <div className="mt-5">
-                    <Table 
-                        columns={columns} 
-                        data={rows} 
-                        showPagination={false} 
-                        itemsPerPage={rows.length}
-                        totalItems={rows.length}
-                        currentPage={1}
-                        setCurrentPage={() => {}}
-                    />
+                    <Table columns={columns} data={rows} showPagination={false} />
                 </div>
 
                 <div className="grid grid-cols-3 border-2 border-primary-dark bg-white mt-0 divide-x-2 divide-primary-dark">
