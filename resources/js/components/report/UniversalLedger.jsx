@@ -30,6 +30,7 @@ const UniversalLedger = () => {
     const [entityInfo, setEntityInfo] = useState(null);
     const [loading, setLoading] = useState(true);
 
+    // Configuration for each ledger type
     const config = useMemo(() => {
         const setups = {
             customer: {
@@ -41,7 +42,8 @@ const UniversalLedger = () => {
                 debitLabel: 'Debit (Sale/Due)',
                 creditLabel: 'Credit (Collection)',
                 deleteApi: '/api/customer-ledger-delete',
-                editPath: '/dashboard/customer-payment/edit'
+                editPath: '/dashboard/customer-payment/edit',
+                idField: 'payment_id',      // field name in row that holds the payment ID for edit/delete
             },
             supplier: {
                 api: '/api/supplier-ledger-show',
@@ -52,7 +54,8 @@ const UniversalLedger = () => {
                 debitLabel: 'Debit (Payment)',
                 creditLabel: 'Credit (Purchase)',
                 deleteApi: '/api/supplier-ledger-delete',
-                editPath: '/dashboard/supplier-payment/edit'
+                editPath: '/dashboard/supplier-payment/edit',
+                idField: 'payment_id',
             },
             employee: {
                 api: '/api/employee-ledger-show',
@@ -63,7 +66,8 @@ const UniversalLedger = () => {
                 debitLabel: 'Debit (Salary Pay)',
                 creditLabel: 'Credit (Salary Gen)',
                 deleteApi: '/api/employee-ledger-delete',
-                editPath: '/dashboard/employee-salary/edit'
+                editPath: '/dashboard/employee-salary/edit',
+                idField: 'salary_id',       // employee ledger uses salary_id from employee_payments
             },
             loan: {
                 api: '/api/loan-ledger-show',
@@ -71,15 +75,18 @@ const UniversalLedger = () => {
                 title: 'Loan Ledger',
                 nameKey: 'lender_name',
                 subNameKey: 'lender_type',
-                debitLabel: 'Debit (Repayment)',
-                creditLabel: 'Credit (Principal)',
+                debitLabel: 'Debit (Interest)',
+                creditLabel: 'Credit (Payment)',
                 deleteApi: '/api/loan-payment-delete',
-                editPath: '/dashboard/loan-payment/edit'
+                editPath: '/dashboard/loan-payment/edit',
+                idField: 'payment_id',
+                showPrincipalRow: true,     // flag to display principal amount as first row
             }
         };
         return setups[type] || setups.customer;
     }, [type]);
 
+    // Fetch ledger data from API
     const fetchLedgerData = async () => {
         setLoading(true);
         try {
@@ -93,12 +100,35 @@ const UniversalLedger = () => {
             const response = await axios.get(config.api, { params });
 
             if (response.data) {
-                setLedgerEntries(response.data.ledger_data || []);
-                setOpeningBalance(Number(response.data.opening_balance) || 0);
-
-
+                let entries = response.data.ledger_data || [];
+                let opening = Number(response.data.opening_balance) || 0;
                 const meta = response.data.meta || {};
                 setEntityInfo(meta[type] || null);
+
+                // Special handling for Loan: add principal amount as first row
+                if (type === 'loan' && config.showPrincipalRow) {
+                    const principalAmount = meta[type]?.principal_amount || 0;
+                    const loanStartDate = meta[type]?.start_date || startDate;
+                    
+                    if (principalAmount > 0) {
+                        const principalRow = {
+                            date: loanStartDate,
+                            reference_no: 'PRINCIPAL',
+                            description: `Loan Principal Amount (Full)`,
+                            debit: 0,
+                            credit: principalAmount,
+                            is_virtual: true,      // mark as virtual so no edit/delete actions
+                            payment_id: null,
+                        };
+                        // Prepend principal row to ledger entries
+                        entries = [principalRow, ...entries];
+                        // Set opening balance to 0 because principal row handles initial credit
+                        opening = 0;
+                    }
+                }
+
+                setLedgerEntries(entries);
+                setOpeningBalance(opening);
             }
         } catch (err) {
             console.error("Fetch error", err);
@@ -109,51 +139,91 @@ const UniversalLedger = () => {
     };
 
     useEffect(() => {
-        if (entityId && type) fetchLedgerData();
+        if (entityId && type) {
+            fetchLedgerData();
+        }
     }, [entityId, type, startDate, endDate, depotId]);
 
-    const handleDelete = async (row) => {
-        const confirmed = await SweetAlert.confirm('Are you sure?', "This transaction will be permanently deleted!", 'Yes, Delete it');
-        if (confirmed.isConfirmed) {
-            try {
-                const targetId = row.id;
-                await axios.delete(`${config.deleteApi}/${targetId}`);
-                SweetAlert.success('Deleted!', 'Transaction removed successfully.');
-                fetchLedgerData();
-            } catch (err) {
-                SweetAlert.error('Error!', 'Failed to delete transaction.');
-            }
-        }
-    };
-
-    const handleEdit = (row) => {
-        const targetId = row.payment_id || row.id;
-        navigate(`${config.editPath}/${targetId}`);
-    };
-
+    // Calculate running balance for each row
     const rows = useMemo(() => {
         let running = Number(openingBalance);
         return ledgerEntries.map((row, index) => {
             const debit = Number(row.debit) || 0;
             const credit = Number(row.credit) || 0;
-
             running = running + credit - debit;
-
             return {
                 ...row,
                 sl: index + 1,
                 debit,
                 credit,
-                balance: running
+                balance: running,
+                // preserve original id for actions if available
+                payment_id: row.payment_id || null,
+                salary_id: row.salary_id || null,
             };
         });
     }, [ledgerEntries, openingBalance]);
 
-    const totalDebit = rows.reduce((sum, r) => sum + r.debit, 0);
-    const totalCredit = rows.reduce((sum, r) => sum + r.credit, 0);
-    const finalBalance = totalCredit - totalDebit;
+    // Delete handler (supports payment_id for customer/supplier/loan, and salary_id for employee)
+    const handleDelete = async (row) => {
+        // Do not allow deletion of virtual rows (like loan principal row)
+        if (row.is_virtual) {
+            SweetAlert.error('Cannot Delete', 'This is a system generated entry.');
+            return;
+        }
 
-    const columns = [
+        let targetId = null;
+        if (config.idField === 'salary_id') {
+            targetId = row.salary_id;
+        } else {
+            targetId = row.payment_id;
+        }
+
+        if (!targetId) {
+            SweetAlert.error('Cannot Delete', 'No associated payment record found.');
+            return;
+        }
+
+        const confirmed = await SweetAlert.confirm('Are you sure?', "This transaction will be permanently deleted!", 'Yes, Delete it');
+        if (confirmed.isConfirmed) {
+            try {
+                await axios.delete(`${config.deleteApi}/${targetId}`);
+                SweetAlert.success('Deleted!', 'Transaction removed successfully.');
+                fetchLedgerData();  // refresh
+            } catch (err) {
+                console.error(err);
+                SweetAlert.error('Error!', 'Failed to delete transaction.');
+            }
+        }
+    };
+
+    // Edit handler – navigate to respective edit page
+    const handleEdit = (row) => {
+        if (row.is_virtual) {
+            SweetAlert.error('Cannot Edit', 'System generated entry cannot be edited.');
+            return;
+        }
+
+        let targetId = null;
+        if (config.idField === 'salary_id') {
+            targetId = row.salary_id;
+        } else {
+            targetId = row.payment_id;
+        }
+
+        if (!targetId) {
+            SweetAlert.error('Cannot Edit', 'No associated payment record found.');
+            return;
+        }
+        navigate(`${config.editPath}/${targetId}`);
+    };
+
+    // Determine action visibility based on user role (super-admin gets edit+delete, others only delete)
+    const showEdit = userRole === 'super-admin';
+    const showDelete = true;   // all roles can delete? as per requirement: non-super-admin only delete, super-admin both.
+
+    // Dynamic table columns based on ledger type
+    const columns = useMemo(() => [
         { header: "SL", render: (row) => <span className="text-xs">{row.sl}</span> },
         {
             header: "Date",
@@ -191,29 +261,40 @@ const UniversalLedger = () => {
                 </span>
             )
         },
-
         {
             header: "Actions",
             align: "text-center",
             className: "print:hidden",
-            render: (row) => (
-                <div className="flex justify-center gap-2">
-                    {row.payment_id && (
-                        <>
-                            <button onClick={() => handleDelete(row)} className="btn btn-delete">
+            render: (row) => {
+                // Hide actions for virtual rows
+                if (row.is_virtual) return <span className="text-gray-400 text-xs">—</span>;
+                
+                // Check if row has valid ID for actions
+                const hasId = config.idField === 'salary_id' ? row.salary_id : row.payment_id;
+                if (!hasId) return <span className="text-gray-400 text-xs">—</span>;
+
+                return (
+                    <div className="flex justify-center gap-2">
+                        {showDelete && (
+                            <button onClick={() => handleDelete(row)} className="btn btn-delete p-1" title="Delete">
                                 <Trash size={14} />
                             </button>
-                            {userRole === 'super-admin' && (
-                                <button onClick={() => handleEdit(row)} className="p-1 text-blue-600 hover:bg-blue-50 rounded">
-                                    <Edit3 size={14} />
-                                </button>
-                            )}
-                        </>
-                    )}
-                </div>
-            )
+                        )}
+                        {showEdit && (
+                            <button onClick={() => handleEdit(row)} className="p-1 text-blue-600 hover:bg-blue-50 rounded" title="Edit">
+                                <Edit3 size={14} />
+                            </button>
+                        )}
+                    </div>
+                );
+            }
         }
-    ];
+    ], [config, showEdit, showDelete]);
+
+    // Totals from displayed rows
+    const totalDebit = rows.reduce((sum, r) => sum + r.debit, 0);
+    const totalCredit = rows.reduce((sum, r) => sum + r.credit, 0);
+    const finalBalance = totalCredit - totalDebit;
 
     if (loading) return <div className="flex justify-center p-20"><BeatLoader color="var(--primary)" /></div>;
 
@@ -245,6 +326,14 @@ const UniversalLedger = () => {
                         <div className="text-xs font-medium text-gray-600 ml-7">
                             <p className="font-bold text-primary-dark">{entityInfo?.[config.subNameKey]}</p>
                             <p>{entityInfo?.phone || entityInfo?.email || ''}</p>
+                            {/* Show joining date for employees */}
+                            {type === 'employee' && entityInfo?.joining_date && (
+                                <p>Joining Date: {new Date(entityInfo.joining_date).toLocaleDateString('en-GB')}</p>
+                            )}
+                            {/* Show loan start date / end date for loans */}
+                            {type === 'loan' && entityInfo?.start_date && (
+                                <p>Loan Period: {new Date(entityInfo.start_date).toLocaleDateString('en-GB')} → {entityInfo.end_date ? new Date(entityInfo.end_date).toLocaleDateString('en-GB') : 'Ongoing'}</p>
+                            )}
                             <p className="">{entityInfo?.address}</p>
                         </div>
                     </div>
@@ -256,10 +345,16 @@ const UniversalLedger = () => {
                     </div>
                 </div>
 
-
-
                 <div className="mt-5">
-                    <Table columns={columns} data={rows} showPagination={false} />
+                    <Table 
+                        columns={columns} 
+                        data={rows} 
+                        showPagination={false} 
+                        itemsPerPage={rows.length}
+                        totalItems={rows.length}
+                        currentPage={1}
+                        setCurrentPage={() => {}}
+                    />
                 </div>
 
                 <div className="grid grid-cols-3 border-2 border-primary-dark bg-white mt-0 divide-x-2 divide-primary-dark">
@@ -282,6 +377,3 @@ const UniversalLedger = () => {
 };
 
 export default UniversalLedger;
-
-
-// ami chai full website er moddhe customer, supplier, employee, loan er jonno ekta matro ledger component thakbe, api er request onujayi table er data show korbe api gulo ledger select er moddhe ase,   customer er jonno table data hobe-  SL(1,2,3),  Date from customer_payments particulars (note from customer_payments & reference_no from customer_ledgers) collection/credit from customer_ledgers sales/debit from customer_ledgers balance from debit & credit calculation  supplier er jonno  SL(1,2,3), Date from supplier_payments  particulars (note from supplier_payments & reference_no from supplier_ledgers) payment/debit from supplier_ledgers purchase/credit from supplier_ledgers balance from debit & credit calculation  Loan er jonno  Opening balance Total amount of loan full row  SL(1,2,3) Date from loan_ledgers  particulars(note from loan_payments & reference_no from loan_ledgers) Debit/interest from loan_ledgers Credit/Payment from loan_ledgers  Balance from calculation 
