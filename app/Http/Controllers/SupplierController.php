@@ -310,44 +310,66 @@ class SupplierController extends Controller
         return response()->json(['status' => 'success', 'message' => 'Entry deleted']);
     }
 
-
     public function ledgerShow(Request $request)
     {
-        $request->validate(['supplier_id' => 'required|exists:suppliers,id']);
+        $request->validate([
+            'supplier_id' => 'required|exists:suppliers,id',
+            'start_date'  => 'required|date',
+            'end_date'    => 'required|date|after_or_equal:start_date',
+        ]);
 
         $user = auth()->user();
-        $supplierId = $request->supplier_id;
-        $fromDate = $request->from_date;
-        $toDate = $request->to_date;
+        $supplier = Supplier::findOrFail($request->supplier_id);
 
-        $openingBalance = SupplierLedger::where('supplier_id', $supplierId)
-            ->when($fromDate, function ($q) use ($fromDate) {
-                return $q->where('created_at', '<', $fromDate . ' 00:00:00');
-            })
-            ->selectRaw('SUM(credit) - SUM(debit) as balance')
+        if ($user->role_id == 1) {
+            $depotId = $supplier->depot_id;
+        } else {
+            $depotId = $user->depot_id;
+        }
+
+        $baseQuery = SupplierLedger::where('supplier_id', $request->supplier_id)
+            ->where('depot_id', $depotId);
+
+        // Opening balance (credit - debit because supplier owes us)
+        $openingBalance = (clone $baseQuery)
+            ->whereDate('created_at', '<', $request->start_date)
+            ->selectRaw('SUM(credit - debit) as balance')
             ->value('balance') ?? 0;
 
-        $query = SupplierLedger::with('payment')
-            ->where('supplier_id', $supplierId);
+        $ledgers = $baseQuery
+            ->whereBetween('created_at', [$request->start_date . ' 00:00:00', $request->end_date . ' 23:59:59'])
+            ->with('payment')
+            ->orderBy('created_at', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
 
-        if ($user->role_id != 1) {
-            $query->where('depot_id', $user->depot_id);
-        }
+        $ledgerData = $ledgers->map(function ($ledger) {
+            // Ensure date field exists (frontend uses row.date)
+            $ledger->date = $ledger->created_at->toDateString();
 
-        if ($fromDate && $toDate) {
-            $query->whereBetween('created_at', [$fromDate . ' 00:00:00', $toDate . ' 23:59:59']);
-        }
-
-        $data = $query->orderBy('id', 'asc')->get();
+            if ($ledger->type === 'payment' && $ledger->payment) {
+                $ledger->transaction_type = $ledger->payment->transaction_type;
+                $ledger->payment_method  = $ledger->payment->payment_method;
+                $ledger->note            = $ledger->payment->note;
+            } else {
+                // For purchase, return, adjustment
+                $ledger->transaction_type = $ledger->type;
+                $ledger->payment_method  = null;
+                $ledger->note            = null;
+            }
+            return $ledger;
+        });
 
         return response()->json([
-            'status' => 'success',
-            'supplier' => Supplier::find($supplierId, ['company_name', 'agent_name', 'phone', 'address', 'email']),
-            'opening_balance' => (float)$openingBalance,
-            'data' => $data
+            'status'          => 'success',
+            'opening_balance' => (float) $openingBalance,
+            'ledger_data'     => $ledgerData,
+            'meta'            => [
+                'supplier' => $supplier->only(['id', 'company_name', 'agent_name', 'phone', 'email', 'address']),
+                'period'   => $request->start_date . ' to ' . $request->end_date
+            ]
         ]);
     }
-
 
     public function ledgerSupplier(Request $request)
     {

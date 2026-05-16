@@ -63,10 +63,9 @@ const LoanLedgerSelect = ({ selectedDepot }) => {
             return;
         }
 
-
         let url = `/ledger?type=loan&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}`;
         if (userRole === 'super-admin' && selectedDepot) {
-            url += `&depot_id=${selectedDepot}`;
+            url += `&depot_id=${Number(selectedDepot)}`;
         }
         navigate(url);
     };

@@ -24,8 +24,8 @@ class MasterDatabaseSeeder extends Seeder
             'purchase_return'    => 1,
             'sales_invoice'      => 1,
             'sales_return'       => 1,
-            'supplier_ledger'    => 1,   // for payments & returns (not purchases)
-            'customer_ledger'    => 1,   // for payments & returns (not sales)
+            'supplier_ledger'    => 1,   
+            'customer_ledger'    => 1,   
             'employee_ledger'    => 1,
             'loan_ledger'        => 1,
         ];

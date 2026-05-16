@@ -72,8 +72,10 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
             return;
         }
 
-        let url = `ledger?type=supplier&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}`;
-        if (userRole === 'super-admin') url += `&depot_id=${selectedDepot}`;
+        let url = `/ledger?type=supplier&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}`;
+        if (userRole === 'super-admin' && selectedDepot) {
+            url += `&depot_id=${selectedDepot}`;
+        }
         navigate(url);
     };
 

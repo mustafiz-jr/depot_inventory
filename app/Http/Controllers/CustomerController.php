@@ -406,7 +406,6 @@ class CustomerController extends Controller
         ]);
 
         $user = auth()->user();
-
         $customer = Customer::find($request->customer_id);
 
         if ($user->role_id == 1) {
@@ -425,18 +424,31 @@ class CustomerController extends Controller
 
         $ledgers = $baseQuery
             ->whereBetween('date', [$request->start_date, $request->end_date])
-            ->with(['depot', 'payment'])
+            ->with('payment') 
             ->orderBy('date', 'asc')
             ->orderBy('id', 'asc')
             ->get();
 
+        $ledgerData = $ledgers->map(function ($ledger) {
+            if ($ledger->type === 'payment' && $ledger->payment) {
+                $ledger->transaction_type = $ledger->payment->transaction_type;
+                $ledger->payment_method  = $ledger->payment->payment_method;
+                $ledger->note            = $ledger->payment->note;
+            } else {
+                $ledger->transaction_type = $ledger->type; 
+                $ledger->payment_method  = null;
+                $ledger->note            = null;
+            }
+            return $ledger;
+        });
+
         return response()->json([
-            'status' => 'success',
+            'status'          => 'success',
             'opening_balance' => (float) $openingBalance,
-            'ledger_data' => $ledgers,
-            'meta' => [
-                'customer' => $customer->only(['id', 'organization_name', 'owner_name']),
-                'period' => $request->start_date . ' to ' . $request->end_date
+            'ledger_data'     => $ledgerData,
+            'meta'            => [
+                'customer' => $customer->only(['id', 'organization_name', 'owner_name', 'phone', 'email', 'address']),
+                'period'   => $request->start_date . ' to ' . $request->end_date
             ]
         ]);
     }

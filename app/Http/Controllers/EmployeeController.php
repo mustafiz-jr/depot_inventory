@@ -168,7 +168,7 @@ class EmployeeController extends Controller
         return DB::transaction(function () use ($request) {
             $datePart = now()->format('dmy');
 
-        
+
             $payment = EmployeePayment::create([
                 'employee_id'  => $request->employee_id,
                 'depot_id'     => $request->depot_id,
@@ -183,19 +183,19 @@ class EmployeeController extends Controller
                 'note'         => $request->note,
             ]);
 
-         
+
             $lastLedger = EmployeeLedger::where('reference_no', 'like', $datePart . '%')
                 ->orderBy('id', 'desc')->first();
             $newSerial = $lastLedger ? str_pad((int)substr($lastLedger->reference_no, 6) + 1, 6, '0', STR_PAD_LEFT) : '000001';
             $finalReferenceNo = $datePart . $newSerial;
 
-         
+
             if ($request->bonus > 0) {
                 EmployeeLedger::create([
                     'employee_id'  => $request->employee_id,
                     'depot_id'     => $request->depot_id,
                     'salary_id'    => $payment->id,
-                    'reference_no' => $finalReferenceNo, 
+                    'reference_no' => $finalReferenceNo,
                     'description'  => "Bonus credited for " . $request->month,
                     'debit'        => 0,
                     'credit'       => $request->bonus,
@@ -203,7 +203,7 @@ class EmployeeController extends Controller
                 ]);
             }
 
-        
+
             EmployeeLedger::create([
                 'employee_id'  => $request->employee_id,
                 'depot_id'     => $request->depot_id,
@@ -278,34 +278,56 @@ class EmployeeController extends Controller
     {
         $request->validate([
             'employee_id' => 'required|exists:employees,id',
-            'start_date'  => 'nullable|date',
-            'end_date'    => 'nullable|date',
+            'start_date'  => 'required|date',
+            'end_date'    => 'required|date|after_or_equal:start_date',
         ]);
 
-        $employeeId = $request->employee_id;
-        $fromDate = $request->start_date;
-        $toDate = $request->end_date;
+        $employee = Employee::findOrFail($request->employee_id);
 
-        $openingBalance = EmployeeLedger::where('employee_id', $employeeId)
-            ->when($fromDate, function ($q) use ($fromDate) {
-                return $q->where('date', '<', $fromDate);
-            })
-            ->selectRaw('SUM(credit) - SUM(debit) as balance')
+       
+        $openingBalance = EmployeeLedger::where('employee_id', $request->employee_id)
+            ->where('date', '<', $request->start_date)
+            ->selectRaw('SUM(debit) - SUM(credit) as balance')
             ->value('balance') ?? 0;
 
-        $query = EmployeeLedger::with(['salary'])->where('employee_id', $employeeId);
+       
+        $ledgers = EmployeeLedger::with('salary')
+            ->where('employee_id', $request->employee_id)
+            ->whereBetween('date', [$request->start_date, $request->end_date])
+            ->orderBy('date', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
 
-        if ($fromDate && $toDate) {
-            $query->whereBetween('date', [$fromDate, $toDate]);
-        }
 
-        $data = $query->orderBy('date', 'asc')->orderBy('id', 'asc')->get();
+        $ledgerData = $ledgers->map(function ($ledger) {
+
+            $ledger->date = $ledger->date; 
+
+            if ($ledger->salary) {
+                $ledger->payment_type = $ledger->salary->payment_type;
+                $ledger->note         = $ledger->salary->note;
+                $ledger->base_salary  = $ledger->salary->base_salary;
+                $ledger->bonus        = $ledger->salary->bonus;
+                $ledger->deduction    = $ledger->salary->deduction;
+            } else {
+              
+                $ledger->payment_type = null;
+                $ledger->note         = null;
+                $ledger->base_salary  = 0;
+                $ledger->bonus        = 0;
+                $ledger->deduction    = 0;
+            }
+            return $ledger;
+        });
 
         return response()->json([
-            'status' => 'success',
-            'employee' => Employee::find($employeeId),
-            'opening_balance' => (float)$openingBalance,
-            'data' => $data
+            'status'          => 'success',
+            'opening_balance' => (float) $openingBalance,
+            'ledger_data'     => $ledgerData,
+            'meta'            => [
+                'employee' => $employee->only(['id', 'name', 'designation', 'phone', 'email', 'address', 'joining_date']),
+                'period'   => $request->start_date . ' to ' . $request->end_date
+            ]
         ]);
     }
 
