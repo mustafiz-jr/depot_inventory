@@ -28,7 +28,7 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
             if (Array.isArray(res.data)) {
                 const options = res.data.map(cust => ({
                     value: cust.id,
-                    label: `${cust.organization_name} (${cust.owner_name})`,
+                    label: `${cust.organization_name} || ${cust.phone} || ${cust.owner_name}`,
                 }));
                 setCustomers(options);
             }

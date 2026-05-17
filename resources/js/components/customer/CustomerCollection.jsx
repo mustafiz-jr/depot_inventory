@@ -211,8 +211,8 @@ const CustomerCollection = () => {
                 ? `/api/customer-collection-update/${id}`
                 : `/api/customer-adjustment-update/${id}`
             : formData.transaction_type === "payment"
-              ? "/api/customer-ledger-collection"
-              : "/api/customer-ledger-adjustment";
+                ? "/api/customer-ledger-collection"
+                : "/api/customer-ledger-adjustment";
 
         try {
             const response = await axios.post(
@@ -262,11 +262,10 @@ const CustomerCollection = () => {
                         <button
                             type="button"
                             onClick={() => handleToggleType("payment")}
-                            className={`btn font-bold ${
-                                formData.transaction_type === "payment"
-                                    ? "!bg-green-800 text-white"
-                                    : ""
-                            }`}
+                            className={`btn font-bold ${formData.transaction_type === "payment"
+                                ? "!bg-green-800 text-white"
+                                : ""
+                                }`}
                             style={{
                                 border:
                                     formData.transaction_type !== "payment"
@@ -274,17 +273,16 @@ const CustomerCollection = () => {
                                         : "none",
                             }}
                         >
-                           Customer Collection
+                            Customer Collection
                         </button>
 
                         <button
                             type="button"
                             onClick={() => handleToggleType("adjustment")}
-                            className={`btn font-bold ${
-                                formData.transaction_type === "adjustment"
-                                    ? "!bg-red-600 text-white"
-                                    : ""
-                            }`}
+                            className={`btn font-bold ${formData.transaction_type === "adjustment"
+                                ? "!bg-red-600 text-white"
+                                : ""
+                                }`}
                             style={{
                                 border:
                                     formData.transaction_type !== "adjustment"
@@ -292,7 +290,7 @@ const CustomerCollection = () => {
                                         : "none",
                             }}
                         >
-                        Ledger Adjustment
+                            Ledger Adjustment
                         </button>
                     </div>
                 </div>
@@ -489,8 +487,8 @@ const CustomerCollection = () => {
                             {isSubmitting
                                 ? "Processing..."
                                 : isEditMode
-                                  ? "Update Collection"
-                                  : "Post Collection"}
+                                    ? "Update Collection"
+                                    : "Post Collection"}
                         </button>
                     </div>
                 </form>

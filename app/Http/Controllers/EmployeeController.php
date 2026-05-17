@@ -325,7 +325,7 @@ class EmployeeController extends Controller
             'opening_balance' => (float) $openingBalance,
             'ledger_data'     => $ledgerData,
             'meta'            => [
-                'employee' => $employee->only(['id', 'name', 'designation', 'phone', 'email', 'address', 'joining_date']),
+                'employee' => $employee->only(['id', 'name','salary', 'designation', 'phone', 'email', 'address', 'joining_date']),
                 'period'   => $request->start_date . ' to ' . $request->end_date
             ]
         ]);

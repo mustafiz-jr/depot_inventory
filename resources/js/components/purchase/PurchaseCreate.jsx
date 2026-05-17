@@ -638,7 +638,7 @@ const PurchaseCreate = () => {
                                 Net Payable (Invoice):
                             </span>
                             <span className="text-xs  font-black text-[#2F4156]">
-                                {afterDiscount.toFixed(2)}/-
+                                {afterDiscount.toFixed(2)}
                             </span>
                         </div>
 
@@ -651,7 +651,7 @@ const PurchaseCreate = () => {
                             <span
                                 className={`text-xs  font-black`}
                             >
-                                {outstanding.toFixed(2)}/-
+                                {outstanding.toFixed(2)}
                             </span>
                         </div>
 

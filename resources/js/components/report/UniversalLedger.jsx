@@ -3,9 +3,9 @@ import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Printer, FileText, ArrowLeft, Edit3, Trash2 } from 'lucide-react';
 import { BeatLoader } from 'react-spinners';
-import Table from '../table/Table';       // adjust path as needed
+import Table from '../table/Table';
 import SweetAlert from '../form/SweetAlert';
-
+import EntityInfoSection from './EntityInfoSection';
 const formatCurrency = (value) => {
     const v = Number(value) || 0;
     return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -16,7 +16,7 @@ const UniversalLedger = () => {
     const navigate = useNavigate();
     const queryParams = new URLSearchParams(location.search);
 
-    const type = queryParams.get('type');           // customer | supplier | employee | loan
+    const type = queryParams.get('type');
     const entityId = queryParams.get('id');
     const startDate = queryParams.get('start_date');
     const endDate = queryParams.get('end_date');
@@ -46,10 +46,17 @@ const UniversalLedger = () => {
                 idField: 'payment_id',
                 particularsBuilder: (entry) => {
                     const parts = [];
-                    if (entry?.transaction_type) parts.push(`Type: ${entry.transaction_type}`);
-                    if (entry.payment_method) parts.push(`Method: ${entry.payment_method}`);
-                    if (entry.note) parts.push(`Note: ${entry.note}`);
-                    return parts.join(' | ') || '—';
+
+                    if (entry?.transaction_type)
+                        parts.push(<><strong>Type:</strong> {entry.transaction_type}</>);
+                    if (entry.payment_method)
+                        parts.push(<><strong>Method:</strong> {entry.payment_method}</>);
+                    if (entry.note)
+                        parts.push(<><strong>Note:</strong> {entry.note}</>);
+
+                    return parts.length
+                        ? parts.flatMap((part, i) => i === 0 ? part : [<br key={i} />, part])
+                        : '—';
                 }
             },
             supplier: {
@@ -65,10 +72,16 @@ const UniversalLedger = () => {
                 idField: 'payment_id',
                 particularsBuilder: (entry) => {
                     const parts = [];
-                    if (entry.transaction_type) parts.push(`Type: ${entry.transaction_type}`);
-                    if (entry.payment_method) parts.push(`Method: ${entry.payment_method}`);
-                    if (entry.note) parts.push(`Note: ${entry.note}`);
-                    return parts.join(' | ') || '—';
+                    if (entry.transaction_type)
+                        parts.push(<><strong>Type:</strong> {entry.transaction_type}</>);
+                    if (entry.payment_method)
+                        parts.push(<><strong>Method:</strong> {entry.payment_method}</>);
+                    if (entry.note)
+                        parts.push(<><strong>Note:</strong> {entry.note}</>);
+
+                    return parts.length
+                        ? parts.flatMap((part, i) => i === 0 ? part : [<br key={i} />, part])
+                        : '—';
                 }
             },
             employee: {
@@ -84,12 +97,25 @@ const UniversalLedger = () => {
                 idField: 'salary_id',
                 particularsBuilder: (entry) => {
                     const parts = [];
-                    if (entry.payment_type) parts.push(`Type: ${entry.payment_type}`);
-                    if (entry.note) parts.push(`Note: ${entry.note}`);
-                    if (entry.base_salary) parts.push(`Base: ${formatCurrency(entry.base_salary)}`);
-                    if (entry.bonus) parts.push(`Bonus: ${formatCurrency(entry.bonus)}`);
-                    if (entry.deduction) parts.push(`Deduction: ${formatCurrency(entry.deduction)}`);
-                    return parts.join(' | ') || '—';
+                    if (entry.payment_type)
+                        parts.push(<><strong>Type:</strong> {entry.payment_type}</>);
+                    if (entry.note)
+                        parts.push(<><strong>Note:</strong> {entry.note}</>);
+                    if (entry.base_salary)
+                        parts.push(<><strong>Base:</strong> {formatCurrency(entry.base_salary)}</>);
+                    if (entry.bonus)
+                        parts.push(<><strong>Bonus:</strong> {formatCurrency(entry.bonus)}</>);
+                    if (entry.deduction)
+                        parts.push(<><strong>Deduction:</strong> {formatCurrency(entry.deduction)}</>);
+
+                    return parts.length
+                        ? parts.map((part, idx) => (
+                            <React.Fragment key={idx}>
+                                {part}
+                                {idx < parts.length - 1 && <br />}
+                            </React.Fragment>
+                        ))
+                        : '—';
                 }
             },
             loan: {
@@ -105,11 +131,23 @@ const UniversalLedger = () => {
                 idField: 'payment_id',
                 particularsBuilder: (entry) => {
                     const parts = [];
-                    if (entry.payment_method) parts.push(`Method: ${entry.payment_method}`);
-                    if (entry.note) parts.push(`Note: ${entry.note}`);
-                    if (entry.principal_paid) parts.push(`Principal: ${formatCurrency(entry.principal_paid)}`);
-                    if (entry.interest_paid) parts.push(`Interest: ${formatCurrency(entry.interest_paid)}`);
-                    return parts.join(' | ') || '—';
+                    if (entry.payment_method)
+                        parts.push(<><strong>Method:</strong> {entry.payment_method}</>);
+                    if (entry.note)
+                        parts.push(<><strong>Note:</strong> {entry.note}</>);
+                    if (entry.principal_paid)
+                        parts.push(<><strong>Principal:</strong> {formatCurrency(entry.principal_paid)}</>);
+                    if (entry.interest_paid)
+                        parts.push(<><strong>Interest:</strong> {formatCurrency(entry.interest_paid)}</>);
+
+                    return parts.length
+                        ? parts.map((part, idx) => (
+                            <React.Fragment key={idx}>
+                                {part}
+                                {idx < parts.length - 1 && <br />}
+                            </React.Fragment>
+                        ))
+                        : '—';
                 }
             }
         };
@@ -117,7 +155,6 @@ const UniversalLedger = () => {
     }, [type]);
 
     // ================= FETCH LEDGER DATA =================
-    // Inside UniversalLedger.jsx, replace the fetchLedgerData function
 
     const fetchLedgerData = async () => {
         if (!entityId || !type) return;
@@ -159,21 +196,26 @@ const UniversalLedger = () => {
         return ledgerEntries.map((entry, idx) => {
             const debit = Number(entry.debit) || 0;
             const credit = Number(entry.credit) || 0;
-            // For employee: note that employee_ledgers already have debit/credit.
-            // For others: same calculation.
-            running = running + credit - debit;
+
+            if (type === 'supplier') {
+                running = running + debit - credit;
+            } else if (type === 'employee') {
+                running = running + debit - credit;
+            } else {
+                running = running + credit - debit;
+            }
+
             return {
                 ...entry,
                 sl: idx + 1,
                 debit,
                 credit,
                 balance: running,
-                // ensure id fields are accessible
                 payment_id: entry.payment_id || null,
                 salary_id: entry.salary_id || null,
             };
         });
-    }, [ledgerEntries, openingBalance]);
+    }, [ledgerEntries, openingBalance, type]);
 
     // ================= DELETE HANDLER =================
     const handleDelete = async (row) => {
@@ -198,7 +240,7 @@ const UniversalLedger = () => {
             try {
                 await axios.delete(`${config.deleteApi}/${targetId}`);
                 SweetAlert.success('Deleted!', 'Transaction removed successfully.');
-                fetchLedgerData(); // refresh
+                fetchLedgerData();
             } catch (err) {
                 console.error(err);
                 SweetAlert.error('Error!', 'Failed to delete transaction.');
@@ -224,11 +266,11 @@ const UniversalLedger = () => {
     // ================= TABLE COLUMNS =================
     const columns = useMemo(() => {
         const cols = [
-            { header: "SL", render: (row) => <span className="text-xs font-medium">{row.sl}</span> },
+            { header: "SL", render: (row) => <span className="text-xs">{row.sl}</span> },
             {
                 header: "Date",
                 render: (row) => (
-                    <span className="text-xs whitespace-nowrap">
+                    <span className="text-sm ">
                         {new Date(row.date).toLocaleDateString('en-GB')}
                     </span>
                 )
@@ -236,7 +278,7 @@ const UniversalLedger = () => {
             {
                 header: "Reference No.",
                 render: (row) => (
-                    <span className="text-xs font-semibold text-primary-dark">
+                    <span className="text-sm font-bold">
                         {row.reference_no || '—'}
                     </span>
                 )
@@ -244,7 +286,7 @@ const UniversalLedger = () => {
             {
                 header: "Particulars",
                 render: (row) => (
-                    <div className="text-xs text-gray-700 max-w-xs break-words">
+                    <div className="text-xs">
                         {config.particularsBuilder(row)}
                     </div>
                 )
@@ -252,25 +294,24 @@ const UniversalLedger = () => {
             {
                 header: config.debitLabel,
                 align: "text-right",
-                render: (row) => <span className="text-danger font-bold">{formatCurrency(row.debit)}</span>
+                render: (row) => <span className="text-sm">{formatCurrency(row.debit)}</span>
             },
             {
                 header: config.creditLabel,
                 align: "text-right",
-                render: (row) => <span className="text-success font-bold">{formatCurrency(row.credit)}</span>
+                render: (row) => <span className="">{formatCurrency(row.credit)}</span>
             },
             {
                 header: "Balance",
                 align: "text-right",
                 render: (row) => (
-                    <span className={`font-black ${row.balance >= 0 ? 'text-primary-dark' : 'text-danger'}`}>
+                    <span className={`font-semibold text-sm ${row.balance >= 0 ? 'text-green-700' : 'text-red-700'}`}>
                         {formatCurrency(row.balance)}
                     </span>
                 )
             }
         ];
 
-        // Actions column (only if there is an id to act upon)
         if (rows.some(r => r.payment_id || r.salary_id)) {
             cols.push({
                 header: "Actions",
@@ -308,7 +349,8 @@ const UniversalLedger = () => {
     // ================= TOTALS =================
     const totalDebit = rows.reduce((sum, r) => sum + r.debit, 0);
     const totalCredit = rows.reduce((sum, r) => sum + r.credit, 0);
-    const finalBalance = totalCredit - totalDebit;
+
+    const finalBalance = rows.length > 0 ? rows[rows.length - 1].balance : openingBalance;
 
     if (loading) {
         return (
@@ -322,7 +364,7 @@ const UniversalLedger = () => {
         <div className="p-4 animate-in fade-in duration-500">
             {/* Header Buttons */}
             <div className="flex justify-between items-center mb-4 print:hidden">
-                <button className="back-btn flex items-center gap-1" onClick={() => navigate(-1)}>
+                <button className="back-btn" onClick={() => navigate(-1)}>
                     <ArrowLeft size={18} /> Back
                 </button>
                 <button onClick={() => window.print()} className="btn btn-primary flex items-center gap-2">
@@ -333,58 +375,38 @@ const UniversalLedger = () => {
             {/* Printable Area */}
             <div id="ledger-print-area">
                 {/* Depot Header */}
-                <div className="text-center border-b-2 border-primary-dark pb-4 mb-6">
-                    <h1 className="text-2xl font-black text-primary-dark uppercase">{depotName || 'ERP System'}</h1>
-                    <p className="text-sm font-bold text-secondary uppercase tracking-widest">
+                <div className="text-center border-b-2 border-[var(--primary)] pb-4 mb-6">
+                    <h1 className="text-title uppercase">{depotName || 'ERP System'}</h1>
+                    <p className="text-subtitle ">
                         {config.title} Statement
                     </p>
                 </div>
 
                 {/* Entity Info & Period */}
-                <div className="flex justify-between items-end mb-4">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <FileText size={20} className="text-primary" />
-                            <h2 className="text-lg font-black text-primary-dark uppercase">
-                                {entityInfo?.[config.nameKey] || 'N/A'}
-                            </h2>
-                        </div>
-                        <div className="text-xs font-medium text-gray-600 ml-7">
-                            <p className="font-bold text-primary-dark">{entityInfo?.[config.subNameKey]}</p>
-                            <p>{entityInfo?.phone || entityInfo?.email || ''}</p>
-                            {type === 'employee' && entityInfo?.joining_date && (
-                                <p>Joining: {new Date(entityInfo.joining_date).toLocaleDateString('en-GB')}</p>
-                            )}
-                            {type === 'loan' && entityInfo?.start_date && (
-                                <p>Period: {new Date(entityInfo.start_date).toLocaleDateString('en-GB')} → {entityInfo.end_date ? new Date(entityInfo.end_date).toLocaleDateString('en-GB') : 'Ongoing'}</p>
-                            )}
-                            <p>{entityInfo?.address}</p>
-                        </div>
-                    </div>
-                    <div className="text-right text-sm">
-                        <div>Period: {startDate || 'Start'} to {endDate || 'End'}</div>
-                        <p className="text-[10px] text-gray-500">Generated: {new Date().toLocaleString()}</p>
-                    </div>
-                </div>
+                <EntityInfoSection
+                    type={type}
+                    entityInfo={entityInfo}
+                    startDate={startDate}
+                    endDate={endDate}
+                    authUserName={localStorage.getItem('user_name')}
+                />
 
                 {/* Ledger Table */}
-                <div className="mt-5">
-                    <Table columns={columns} data={rows} showPagination={false} />
-                </div>
+                <Table columns={columns} data={rows} showPagination={false} />
 
                 {/* Summary Footer */}
-                <div className="grid grid-cols-3 border-2 border-primary-dark bg-white mt-0 divide-x-2 divide-primary-dark">
-                    <div className="p-3">
-                        <span className="text-[10px] uppercase font-black text-secondary block mb-1">Total {config.debitLabel}</span>
-                        <span className="text-lg font-black text-danger">{formatCurrency(totalDebit)}</span>
+                <div className="grid grid-cols-3 ">
+                    <div className="p-3 flex flex-col">
+                        <span className="font-bold">Total {config.debitLabel}</span>
+                        <span className="text-red-700">{formatCurrency(totalDebit)}</span>
                     </div>
-                    <div className="p-3">
-                        <span className="text-[10px] uppercase font-black text-secondary block mb-1">Total {config.creditLabel}</span>
-                        <span className="text-lg font-black text-success">{formatCurrency(totalCredit)}</span>
+                    <div className="p-3 p-3 flex flex-col">
+                        <span className="font-bold">Total {config.creditLabel}</span>
+                        <span className="text-green-700">{formatCurrency(totalCredit)}</span>
                     </div>
-                    <div className="p-3 text-right bg-primary-dark">
-                        <span className="text-[10px] uppercase font-black text-accent block mb-1">Final Balance</span>
-                        <span className="font-black text-white">{formatCurrency(finalBalance)}</span>
+                    <div className="p-3 flex flex-col">
+                        <span className="font-bold">Final Balance</span>
+                        <span className="text-[var(--primary)]">{formatCurrency(finalBalance)}</span>
                     </div>
                 </div>
             </div>

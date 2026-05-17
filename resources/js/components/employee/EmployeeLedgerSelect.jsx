@@ -30,7 +30,7 @@ const EmployeeLedgerSelect = ({ selectedDepot }) => {
             if (Array.isArray(res.data)) {
                 const options = res.data.map(emp => ({
                     value: emp.id,
-                    label: `${emp.name} (${emp.designation})`,
+                    label: `${emp.name} || ${emp.phone} || ${emp.designation}`,
                 }));
                 setEmployees(options);
             } else {

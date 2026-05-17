@@ -67,8 +67,7 @@ axios.interceptors.response.use(
     (error) => {
         if (error.response && (error.response.status === 401 || error.response.status === 403)) {
             localStorage.clear();
-            const message = error.response.data.message || "Session expired or Account deactivated.";
-            alert(message);
+
             window.location.href = "/login";
         }
         return Promise.reject(error);

@@ -327,7 +327,7 @@ const SalesReturnCreate = () => {
                                 {parseFloat(
                                     customerData?.current_balance || 0,
                                 ).toFixed(2)}{" "}
-                                /-
+                                
                             </p>
                         </div>
                     </div>
@@ -449,7 +449,7 @@ const SalesReturnCreate = () => {
                                 Total Amount:
                             </span>
                             <span className="text-sm text-red-700">
-                                {totalReturnAmount.toFixed(2)}/-
+                                {totalReturnAmount.toFixed(2)}
                             </span>
                         </div>
                         <button

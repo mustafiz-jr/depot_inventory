@@ -229,7 +229,7 @@ const EmployeeList = () => {
             align: "text-right",
             render: (emp) => (
                 <span className="font-bold text-[var(--primary-dark)]">
-                    {parseFloat(emp.salary || 0).toLocaleString()}/-
+                    {parseFloat(emp.salary || 0).toLocaleString()}
                 </span>
             ),
         },
