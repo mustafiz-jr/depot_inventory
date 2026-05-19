@@ -311,6 +311,7 @@ class ProductController extends Controller
             case 'buy-price':
             case 'sale-price':
             case 'master-price-list':
+            case 'profit-margin':
                 break;
         }
 

@@ -204,7 +204,6 @@ const UniversalLedger = () => {
             } else {
                 running = running + credit - debit;
             }
-
             return {
                 ...entry,
                 sl: idx + 1,
