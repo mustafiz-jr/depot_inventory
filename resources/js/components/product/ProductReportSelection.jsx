@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import {
@@ -25,6 +25,7 @@ const ProductReportSelection = () => {
     const [depots, setDepots] = useState([]);
     const [suppliers, setSuppliers] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
+    const [allProducts, setAllProducts] = useState([]); // সব প্রোডাক্ট এখানে রাখব
 
     const [selectedDepotOption, setSelectedDepotOption] = useState(null);
     const [selectedDepot, setSelectedDepot] = useState(
@@ -37,15 +38,32 @@ const ProductReportSelection = () => {
     const [selectedStockReport, setSelectedStockReport] = useState("");
     const [selectedPriceReport, setSelectedPriceReport] = useState("");
 
-    const [products, setProducts] = useState([]);
-    const [selectedProductOption, setSelectedProductOption] = useState(null);
-    const [selectedProduct, setSelectedProduct] = useState("");
+    // প্রতিটি রিপোর্ট কার্ডের নিজস্ব প্রোডাক্ট সিলেক্ট স্টেট
+    const [movementProductOption, setMovementProductOption] = useState(null);
+    const [movementProduct, setMovementProduct] = useState("");
+    const [bonusProductOption, setBonusProductOption] = useState(null);
+    const [bonusProduct, setBonusProduct] = useState("");
+    const [damageProductOption, setDamageProductOption] = useState(null);
+    const [damageProduct, setDamageProduct] = useState("");
+    const [performanceProductOption, setPerformanceProductOption] = useState(null);
+    const [performanceProduct, setPerformanceProduct] = useState("");
+
+    // ডেট রেঞ্জের স্টেট
+    const [movementStartDate, setMovementStartDate] = useState("");
+    const [movementEndDate, setMovementEndDate] = useState("");
+    const [bonusStartDate, setBonusStartDate] = useState("");
+    const [bonusEndDate, setBonusEndDate] = useState("");
+    const [damageStartDate, setDamageStartDate] = useState("");
+    const [damageEndDate, setDamageEndDate] = useState("");
+    const [performanceStartDate, setPerformanceStartDate] = useState("");
+    const [performanceEndDate, setPerformanceEndDate] = useState("");
 
     const getAuthConfig = () => {
         const token = localStorage.getItem("token");
         return { headers: { Authorization: `Bearer ${token}` } };
     };
 
+    // ১. ডিপো লিস্ট (সুপার অ্যাডমিনের জন্য) ও সাপ্লায়ার লিস্ট fetch
     useEffect(() => {
         const fetchData = async () => {
             setIsLoading(true);
@@ -88,7 +106,52 @@ const ProductReportSelection = () => {
         fetchData();
     }, [roleId, selectedDepot]);
 
-    const handleViewReport = (reportType) => {
+    // ২. সব প্রোডাক্ট একবার fetch করে নাও (ব্যাকএন্ডে রোল অনুযায়ী ফিল্টার হয়ে আসবে)
+    useEffect(() => {
+        const fetchAllProducts = async () => {
+            try {
+                const config = getAuthConfig();
+                const response = await axios.get("/api/product-list", config);
+                setAllProducts(response.data);
+            } catch (error) {
+                console.error("Error fetching all products:", error);
+            }
+        };
+        fetchAllProducts();
+    }, []);
+
+    // ৩. ফ্রন্টএন্ডে ডিপো ও সাপ্লায়ার অনুযায়ী প্রোডাক্ট ফিল্টার করা
+    const filteredProductOptions = useMemo(() => {
+        let filtered = [...allProducts];
+
+        // সুপার অ্যাডমিন হলে এবং ডিপো সিলেক্ট করা থাকলে ডিপো দিয়ে ফিল্টার
+        if (roleId === 1 && selectedDepot) {
+            filtered = filtered.filter(p => p.depot_id == selectedDepot);
+        }
+        // সাপ্লায়ার সিলেক্ট করা থাকলে সাপ্লায়ার দিয়ে ফিল্টার
+        if (selectedSupplier) {
+            filtered = filtered.filter(p => p.supplier_id == selectedSupplier);
+        }
+
+        return filtered.map(p => ({
+            value: p.id,
+            label: `${p.name} (${p.code})`,
+        }));
+    }, [allProducts, roleId, selectedDepot, selectedSupplier]);
+
+    // ৪. ডিপো বা সাপ্লায়ার পরিবর্তন হলে সব প্রোডুপ্ট সিলেক্ট ক্লিয়ার
+    useEffect(() => {
+        setMovementProductOption(null);
+        setMovementProduct("");
+        setBonusProductOption(null);
+        setBonusProduct("");
+        setDamageProductOption(null);
+        setDamageProduct("");
+        setPerformanceProductOption(null);
+        setPerformanceProduct("");
+    }, [selectedDepot, selectedSupplier]);
+
+    const handleViewReport = (reportType, productId = null, startDate = "", endDate = "") => {
         if (!selectedDepot) {
             alert("Please select a Depot first!");
             return;
@@ -99,46 +162,28 @@ const ProductReportSelection = () => {
             return;
         }
 
+        // যে রিপোর্টগুলোর জন্য প্রোডাক্ট আবশ্যক, সেগুলো চেক করি
+        if (["product-movement", "bonus-tracking", "damage-return", "performance"].includes(reportType) && !productId) {
+            alert("Please select a product for this report!");
+            return;
+        }
+
         const token = localStorage.getItem("token");
         const query = new URLSearchParams({
             depot: selectedDepot,
             supplier: selectedSupplier,
             type: reportType,
             token: token,
-        }).toString();
+        });
 
-        const url = `/api/reports/product-pdf?${query}`;
+        if (productId) query.append("product_id", productId);
+        if (startDate) query.append("start_date", startDate);
+        if (endDate) query.append("end_date", endDate);
+
+        const url = `/api/reports/product-pdf?${query.toString()}`;
         window.open(url, "_blank");
     };
 
-    useEffect(() => {
-        const fetchProducts = async () => {
-            if (selectedDepot) {
-                try {
-                    const config = getAuthConfig();
-
-                    const productRes = await axios.get(
-                        `/api/products-by-filter?depot_id=${selectedDepot}&supplier_id=${selectedSupplier}`,
-                        config,
-                    );
-                    setProducts(
-                        productRes.data.map((p) => ({
-                            value: p.id,
-                            label: `${p.name} (${p.code})`,
-                        })),
-                    );
-                } catch (error) {
-                    console.error("Product Fetch Error:", error);
-                }
-            } else {
-                setProducts([]);
-                setSelectedProductOption(null);
-                setSelectedProduct("");
-            }
-        };
-
-        fetchProducts();
-    }, [selectedDepot, selectedSupplier]);
     return (
         <div className="mx-auto space-y-2 p-4 animate-in fade-in duration-500">
             <div className="page-header mb-2">
@@ -211,7 +256,7 @@ const ProductReportSelection = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                {/* stock report */}
+                {/* Stock Report Card */}
                 <div className="ui-card p-6 rounded border border-[var(--border)]">
                     <div>
                         <div className="flex items-center gap-2 mb-4 border-l-4 border-[#567C8D] pl-3">
@@ -223,21 +268,13 @@ const ProductReportSelection = () => {
                         <select
                             className="w-full p-3 bg-[#F4F7F9] border border-[#D1DBE5] text-sm font-bold rounded-md"
                             value={selectedStockReport}
-                            onChange={(e) =>
-                                setSelectedStockReport(e.target.value)
-                            }
+                            onChange={(e) => setSelectedStockReport(e.target.value)}
                         >
-                            <option value="">
-                                --- Choose Stock Report ---
-                            </option>
-                            <option value="stock-summary">
-                                Current Stock Summary
-                            </option>
+                            <option value="">--- Choose Stock Report ---</option>
+                            <option value="stock-summary">Current Stock Summary</option>
                             <option value="low-stock">Low Stock Alert</option>
                             <option value="non-moving">Non Moving Items</option>
-                            <option value="stock-price-list">
-                                Stock With Price
-                            </option>
+                            <option value="stock-price-list">Stock With Price</option>
                             <option value="out-of-stock">Out Of Stock</option>
                         </select>
                     </div>
@@ -246,12 +283,11 @@ const ProductReportSelection = () => {
                         disabled={!selectedStockReport}
                         className="btn btn-primary flex items-center justify-center mt-4"
                     >
-                        View Stock Report{" "}
-                        <ArrowRight className="ml-2" size={16} />
+                        View Stock Report <ArrowRight className="ml-2" size={16} />
                     </button>
                 </div>
 
-                {/* Price report */}
+                {/* Price Report Card */}
                 <div className="ui-card p-6 rounded border border-[var(--border)]">
                     <div>
                         <div className="flex items-center gap-2 mb-4 border-l-4 border-[#7A9FB0] pl-3">
@@ -263,22 +299,12 @@ const ProductReportSelection = () => {
                         <select
                             className="w-full p-3 bg-[#F4F7F9] border border-[#D1DBE5] text-sm font-bold rounded-md"
                             value={selectedPriceReport}
-                            onChange={(e) =>
-                                setSelectedPriceReport(e.target.value)
-                            }
+                            onChange={(e) => setSelectedPriceReport(e.target.value)}
                         >
-                            <option value="">
-                                --- Choose Price Report ---
-                            </option>
-                            <option value="buy-price">
-                                Purchase Price List
-                            </option>
-                            <option value="sale-price">
-                                Selling Price List
-                            </option>
-                            <option value="master-price-list">
-                                Master Price List
-                            </option>
+                            <option value="">--- Choose Price Report ---</option>
+                            <option value="buy-price">Purchase Price List</option>
+                            <option value="sale-price">Selling Price List</option>
+                            <option value="master-price-list">Master Price List</option>
                             <option value="profit-margin">Profit Margin</option>
                         </select>
                     </div>
@@ -287,8 +313,7 @@ const ProductReportSelection = () => {
                         disabled={!selectedPriceReport}
                         className="btn btn-primary flex items-center justify-center mt-4"
                     >
-                        View Price Report{" "}
-                        <ArrowRight className="ml-2" size={16} />
+                        View Price Report <ArrowRight className="ml-2" size={16} />
                     </button>
                 </div>
 
@@ -298,9 +323,7 @@ const ProductReportSelection = () => {
                         <MoveIcon className="text-[#7A9FB0]" size={20} />
                         <h2 className="text-lg font-bold text-[#2F4156]">
                             Product Movement Report{" "}
-                            <span className="text-xs">
-                                (Sale/Purchase/Return)
-                            </span>
+                            <span className="text-xs">(Sale/Purchase/Return)</span>
                         </h2>
                     </div>
 
@@ -309,37 +332,40 @@ const ProductReportSelection = () => {
                             <Package size={14} /> Select Specific Product
                         </label>
                         <Select
-                            options={products}
-                            value={selectedProductOption}
+                            options={filteredProductOptions}
+                            value={movementProductOption}
                             onChange={(option) => {
-                                setSelectedProductOption(option);
-                                setSelectedProduct(option ? option.value : "");
+                                setMovementProductOption(option);
+                                setMovementProduct(option ? option.value : "");
                             }}
-                            placeholder={
-                                selectedDepot
-                                    ? "Search Product..."
-                                    : "Select Depot First"
-                            }
+                            placeholder={selectedDepot ? "Search Product..." : "Select Depot First"}
                             isClearable
-                            isDisabled={!selectedDepot}
+                            isDisabled={!selectedDepot || filteredProductOptions.length === 0}
                             className="text-sm font-bold"
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-4 mt-2">
                         <Input
                             label="Start Date"
-                            name="start_date"
                             type="date"
+                            value={movementStartDate}
+                            onChange={(e) => setMovementStartDate(e.target.value)}
                         />
-                        <Input label="End Date" type="date" name="end_date" />
+                        <Input
+                            label="End Date"
+                            type="date"
+                            value={movementEndDate}
+                            onChange={(e) => setMovementEndDate(e.target.value)}
+                        />
                     </div>
                     <button
-                        onClick={() => handleViewReport("product-movement")}
-                        disabled={!selectedProduct}
+                        onClick={() =>
+                            handleViewReport("product-movement", movementProduct, movementStartDate, movementEndDate)
+                        }
+                        disabled={!movementProduct}
                         className="btn btn-primary flex items-center justify-center mt-4"
                     >
-                        View Movement Ledger{" "}
-                        <ArrowRight className="ml-2" size={16} />
+                        View Movement Ledger <ArrowRight className="ml-2" size={16} />
                     </button>
                 </div>
 
@@ -348,7 +374,7 @@ const ProductReportSelection = () => {
                     <div className="flex items-center gap-2 mb-4 border-l-4 border-[#7A9FB0] pl-3">
                         <GiftIcon className="text-[#7A9FB0]" size={20} />
                         <h2 className="text-lg font-bold text-[#2F4156]">
-                            Bonust Tracking Report{" "}
+                            Bonus Tracking Report{" "}
                             <span className="text-xs">(Sale/Purchase)</span>
                         </h2>
                     </div>
@@ -358,37 +384,40 @@ const ProductReportSelection = () => {
                             <Package size={14} /> Select Specific Product
                         </label>
                         <Select
-                            options={products}
-                            value={selectedProductOption}
+                            options={filteredProductOptions}
+                            value={bonusProductOption}
                             onChange={(option) => {
-                                setSelectedProductOption(option);
-                                setSelectedProduct(option ? option.value : "");
+                                setBonusProductOption(option);
+                                setBonusProduct(option ? option.value : "");
                             }}
-                            placeholder={
-                                selectedDepot
-                                    ? "Search Product..."
-                                    : "Select Depot First"
-                            }
+                            placeholder={selectedDepot ? "Search Product..." : "Select Depot First"}
                             isClearable
-                            isDisabled={!selectedDepot}
+                            isDisabled={!selectedDepot || filteredProductOptions.length === 0}
                             className="text-sm font-bold"
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-4 mt-2">
                         <Input
                             label="Start Date"
-                            name="start_date"
                             type="date"
+                            value={bonusStartDate}
+                            onChange={(e) => setBonusStartDate(e.target.value)}
                         />
-                        <Input label="End Date" type="date" name="end_date" />
+                        <Input
+                            label="End Date"
+                            type="date"
+                            value={bonusEndDate}
+                            onChange={(e) => setBonusEndDate(e.target.value)}
+                        />
                     </div>
                     <button
-                        onClick={() => handleViewReport("product-movement")}
-                        disabled={!selectedProduct}
+                        onClick={() =>
+                            handleViewReport("bonus-tracking", bonusProduct, bonusStartDate, bonusEndDate)
+                        }
+                        disabled={!bonusProduct}
                         className="btn btn-primary flex items-center justify-center mt-4"
                     >
-                        View Bonus Ledger{" "}
-                        <ArrowRight className="ml-2" size={16} />
+                        View Bonus Ledger <ArrowRight className="ml-2" size={16} />
                     </button>
                 </div>
 
@@ -407,48 +436,49 @@ const ProductReportSelection = () => {
                             <Package size={14} /> Select Specific Product
                         </label>
                         <Select
-                            options={products}
-                            value={selectedProductOption}
+                            options={filteredProductOptions}
+                            value={damageProductOption}
                             onChange={(option) => {
-                                setSelectedProductOption(option);
-                                setSelectedProduct(option ? option.value : "");
+                                setDamageProductOption(option);
+                                setDamageProduct(option ? option.value : "");
                             }}
-                            placeholder={
-                                selectedDepot
-                                    ? "Search Product..."
-                                    : "Select Depot First"
-                            }
+                            placeholder={selectedDepot ? "Search Product..." : "Select Depot First"}
                             isClearable
-                            isDisabled={!selectedDepot}
+                            isDisabled={!selectedDepot || filteredProductOptions.length === 0}
                             className="text-sm font-bold"
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-4 mt-2">
                         <Input
                             label="Start Date"
-                            name="start_date"
                             type="date"
+                            value={damageStartDate}
+                            onChange={(e) => setDamageStartDate(e.target.value)}
                         />
-                        <Input label="End Date" type="date" name="end_date" />
+                        <Input
+                            label="End Date"
+                            type="date"
+                            value={damageEndDate}
+                            onChange={(e) => setDamageEndDate(e.target.value)}
+                        />
                     </div>
                     <button
-                        onClick={() => handleViewReport("product-movement")}
-                        disabled={!selectedProduct}
+                        onClick={() =>
+                            handleViewReport("damage-return", damageProduct, damageStartDate, damageEndDate)
+                        }
+                        disabled={!damageProduct}
                         className="btn btn-primary flex items-center justify-center mt-4"
                     >
-                        View Return Ledger{" "}
-                        <ArrowRight className="ml-2" size={16} />
+                        View Return Ledger <ArrowRight className="ml-2" size={16} />
                     </button>
                 </div>
-
 
                 {/* Performance Report Card */}
                 <div className="ui-card p-6 rounded border border-[var(--border)]">
                     <div className="flex items-center gap-2 mb-4 border-l-4 border-[#7A9FB0] pl-3">
                         <Move3dIcon className="text-[#7A9FB0]" size={20} />
                         <h2 className="text-lg font-bold text-[#2F4156]">
-                            Performance Report{" "}
-                            <span className="text-xs"></span>
+                            Performance Report
                         </h2>
                     </div>
 
@@ -457,37 +487,40 @@ const ProductReportSelection = () => {
                             <Package size={14} /> Select Specific Product
                         </label>
                         <Select
-                            options={products}
-                            value={selectedProductOption}
+                            options={filteredProductOptions}
+                            value={performanceProductOption}
                             onChange={(option) => {
-                                setSelectedProductOption(option);
-                                setSelectedProduct(option ? option.value : "");
+                                setPerformanceProductOption(option);
+                                setPerformanceProduct(option ? option.value : "");
                             }}
-                            placeholder={
-                                selectedDepot
-                                    ? "Search Product..."
-                                    : "Select Depot First"
-                            }
+                            placeholder={selectedDepot ? "Search Product..." : "Select Depot First"}
                             isClearable
-                            isDisabled={!selectedDepot}
+                            isDisabled={!selectedDepot || filteredProductOptions.length === 0}
                             className="text-sm font-bold"
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-4 mt-2">
                         <Input
                             label="Start Date"
-                            name="start_date"
                             type="date"
+                            value={performanceStartDate}
+                            onChange={(e) => setPerformanceStartDate(e.target.value)}
                         />
-                        <Input label="End Date" type="date" name="end_date" />
+                        <Input
+                            label="End Date"
+                            type="date"
+                            value={performanceEndDate}
+                            onChange={(e) => setPerformanceEndDate(e.target.value)}
+                        />
                     </div>
                     <button
-                        onClick={() => handleViewReport("product-movement")}
-                        disabled={!selectedProduct}
+                        onClick={() =>
+                            handleViewReport("performance", performanceProduct, performanceStartDate, performanceEndDate)
+                        }
+                        disabled={!performanceProduct}
                         className="btn btn-primary flex items-center justify-center mt-4"
                     >
-                        View Product Performance{" "}
-                        <ArrowRight className="ml-2" size={16} />
+                        View Product Performance <ArrowRight className="ml-2" size={16} />
                     </button>
                 </div>
             </div>
