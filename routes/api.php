@@ -63,8 +63,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/product-delete/{id}', [ProductController::class, 'destroy']);
     Route::get('/reports/product-stock', [ProductController::class, 'getProducStockReport']);
     Route::get('/reports/product-price', [ProductController::class, 'getProductPriceReport']);
+    Route::get('/reports/product-movement', [ProductController::class, 'getProductMovementReport']);
     Route::get('/reports/product-pdf', [ProductController::class, 'productPdf']);
-
+    Route::get('/reports/bonus-tracking', [ProductController::class, 'getBonusTrackingReport']);
+    Route::get('/reports/damage-tracking', [ProductController::class, 'getDamageTrackingReport']);
+    Route::get('/reports/performance', [ProductController::class, 'getPerformanceReport']);
 
     // Employee Routes
     Route::get('/employee-list', [EmployeeController::class, 'index']);

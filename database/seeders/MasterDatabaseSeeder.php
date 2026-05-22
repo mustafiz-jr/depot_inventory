@@ -6,6 +6,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Faker\Factory as Faker;
+use Carbon\Carbon;
 
 class MasterDatabaseSeeder extends Seeder
 {
@@ -16,7 +17,16 @@ class MasterDatabaseSeeder extends Seeder
     {
         $faker = Faker::create();
         $now = now();
-        $sixMonthsAgo = $now->copy()->subMonths(6);
+
+        // ------------------- FIXED DATE RANGE FOR BUSINESS TRANSACTIONS -------------------
+        $startDate = '2026-01-01';
+        $endDate   = '2026-05-31';
+        $start = Carbon::parse($startDate);
+        $end   = Carbon::parse($endDate);
+
+        $randomDate = function () use ($start, $end, $faker) {
+            return $faker->dateTimeBetween($start, $end)->format('Y-m-d');
+        };
 
         // ------------------- GLOBAL COUNTERS (sequential across all depots) -------------------
         $counters = [
@@ -24,34 +34,30 @@ class MasterDatabaseSeeder extends Seeder
             'purchase_return'    => 1,
             'sales_invoice'      => 1,
             'sales_return'       => 1,
-            'supplier_ledger'    => 1,   
-            'customer_ledger'    => 1,   
+            'supplier_ledger'    => 1,
+            'customer_ledger'    => 1,
             'employee_ledger'    => 1,
             'loan_ledger'        => 1,
         ];
 
-        // Helper to get next sequential number (DDMMYY + 6‑digit serial)
         $nextReference = function ($type, $date) use (&$counters) {
-            $datePart = \Carbon\Carbon::parse($date)->format('dmy');
+            $datePart = Carbon::parse($date)->format('dmy');
             $serial = str_pad($counters[$type]++, 6, '0', STR_PAD_LEFT);
             return $datePart . $serial;
         };
 
-        // Helper for purchase return invoice: 6‑digit serial + ddmmyy
         $purchaseReturnInvoice = function ($date) use (&$counters) {
             $serial = str_pad($counters['purchase_return']++, 6, '0', STR_PAD_LEFT);
-            $datePart = \Carbon\Carbon::parse($date)->format('dmy');
+            $datePart = Carbon::parse($date)->format('dmy');
             return $serial . $datePart;
         };
 
-        // Helper for sales return invoice: 6‑digit serial + ddmmyy
         $salesReturnInvoice = function ($date) use (&$counters) {
             $serial = str_pad($counters['sales_return']++, 6, '0', STR_PAD_LEFT);
-            $datePart = \Carbon\Carbon::parse($date)->format('dmy');
+            $datePart = Carbon::parse($date)->format('dmy');
             return $serial . $datePart;
         };
 
-        // Helper for product code
         $productCode = function ($supplierPrefix, $depotIdPadded, $supplierIdPadded, $serial) {
             return $supplierPrefix . '-' . $depotIdPadded . $supplierIdPadded . str_pad($serial, 6, '0', STR_PAD_LEFT);
         };
@@ -257,9 +263,9 @@ class MasterDatabaseSeeder extends Seeder
             for ($i = 0; $i < 5; $i++) {
                 $principal = $faker->randomFloat(2, 50000, 500000);
                 $annualRate = $faker->randomFloat(3, 5, 15);
-                $startDate = $faker->dateTimeBetween($sixMonthsAgo, $now)->format('Y-m-d');
+                $loanStart = $faker->dateTimeBetween('2025-01-01', $end->copy()->subMonths(1))->format('Y-m-d');
                 $durationMonths = $faker->numberBetween(6, 36);
-                $endDate = date('Y-m-d', strtotime("+{$durationMonths} months", strtotime($startDate)));
+                $loanEnd = date('Y-m-d', strtotime("+{$durationMonths} months", strtotime($loanStart)));
 
                 $loanId = DB::table('loans')->insertGetId([
                     'depot_id' => $depotId,
@@ -271,8 +277,8 @@ class MasterDatabaseSeeder extends Seeder
                     'interest_type' => $faker->randomElement(['flat', 'reducing']),
                     'loan_duration_value' => $durationMonths,
                     'loan_duration_unit' => 'months',
-                    'start_date' => $startDate,
-                    'end_date' => $endDate,
+                    'start_date' => $loanStart,
+                    'end_date' => $loanEnd,
                     'status' => $faker->randomElement(['active', 'inactive', 'completed']),
                     'note' => $faker->sentence,
                     'created_at' => $now,
@@ -284,8 +290,7 @@ class MasterDatabaseSeeder extends Seeder
             // ------------------- EMPLOYEES (5 per depot) -------------------
             $employees = [];
             for ($i = 0; $i < 5; $i++) {
-                $startRange = clone $sixMonthsAgo;
-                $joiningDate = $faker->dateTimeBetween($startRange->subMonths(12), $sixMonthsAgo)->format('Y-m-d');
+                $joiningDate = $faker->dateTimeBetween('2025-01-01', '2026-04-30')->format('Y-m-d');
                 $salary = $faker->randomFloat(2, 15000, 80000);
                 $employeeId = DB::table('employees')->insertGetId([
                     'depot_id' => $depotId,
@@ -303,18 +308,12 @@ class MasterDatabaseSeeder extends Seeder
                 $employees[] = $employeeId;
             }
 
-            // Helper for random date within last 6 months
-            $randomDate = function () use ($sixMonthsAgo, $now, $faker) {
-                $start = clone $sixMonthsAgo;
-                return $faker->dateTimeBetween($start, $now)->format('Y-m-d');
-            };
-
             // ---------- PURCHASES & SUPPLIER LEDGERS ----------
             foreach ($suppliers as $supplierId) {
                 $numPurchases = $faker->numberBetween(5, 10);
                 for ($p = 0; $p < $numPurchases; $p++) {
                     $purchaseDate = $randomDate();
-                    $invoiceNo = $nextReference('purchase_invoice', $purchaseDate); // DDMMYY + serial
+                    $invoiceNo = $nextReference('purchase_invoice', $purchaseDate);
                     $subtotal = 0;
                     $items = [];
                     $numItems = $faker->numberBetween(1, 5);
@@ -366,12 +365,11 @@ class MasterDatabaseSeeder extends Seeder
                     }
                     DB::table('purchase_items')->insert($items);
 
-                    // Supplier ledger for purchase (credit) - use INVOICE NUMBER as reference_no
                     DB::table('supplier_ledgers')->insert([
                         'depot_id' => $depotId,
                         'supplier_id' => $supplierId,
                         'type' => 'purchase',
-                        'reference_no' => $invoiceNo,  // use purchase invoice number
+                        'reference_no' => $invoiceNo,
                         'payment_id' => null,
                         'debit' => 0,
                         'credit' => $totalAmount,
@@ -393,7 +391,6 @@ class MasterDatabaseSeeder extends Seeder
                             'created_at' => $now,
                             'updated_at' => $now,
                         ]);
-                        // Payment ledger uses separate sequential reference
                         DB::table('supplier_ledgers')->insert([
                             'depot_id' => $depotId,
                             'supplier_id' => $supplierId,
@@ -414,10 +411,10 @@ class MasterDatabaseSeeder extends Seeder
             foreach ($purchaseItems->random(min(20, $purchaseItems->count())) as $item) {
                 $purchase = DB::table('purchases')->find($item->purchase_id);
                 if (!$purchase) continue;
-                $returnDate = $faker->dateTimeBetween($purchase->date, $now)->format('Y-m-d');
+                $returnDate = $faker->dateTimeBetween($purchase->date, $end)->format('Y-m-d');
                 $returnQty = $faker->randomFloat(2, 1, $item->quantity / 2);
                 $returnAmount = $returnQty * $item->unit_price;
-                $returnInvoiceNo = $purchaseReturnInvoice($returnDate); // serial+ddmmyy
+                $returnInvoiceNo = $purchaseReturnInvoice($returnDate);
 
                 $returnId = DB::table('purchase_returns')->insertGetId([
                     'depot_id' => $depotId,
@@ -439,7 +436,6 @@ class MasterDatabaseSeeder extends Seeder
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
-                // Supplier ledger for return - use return invoice number as reference_no
                 DB::table('supplier_ledgers')->insert([
                     'depot_id' => $depotId,
                     'supplier_id' => $purchase->supplier_id,
@@ -458,7 +454,7 @@ class MasterDatabaseSeeder extends Seeder
                 $numSales = $faker->numberBetween(5, 15);
                 for ($s = 0; $s < $numSales; $s++) {
                     $saleDate = $randomDate();
-                    $invoiceNo = $nextReference('sales_invoice', $saleDate); // DDMMYY + serial
+                    $invoiceNo = $nextReference('sales_invoice', $saleDate);
                     $subtotal = 0;
                     $items = [];
                     $numItems = $faker->numberBetween(1, 5);
@@ -510,12 +506,11 @@ class MasterDatabaseSeeder extends Seeder
                     }
                     DB::table('sales_items')->insert($items);
 
-                    // Customer ledger for sale (debit) - use SALES INVOICE NUMBER as reference_no
                     DB::table('customer_ledgers')->insert([
                         'depot_id' => $depotId,
                         'customer_id' => $customerId,
                         'type' => 'sale',
-                        'reference_no' => $invoiceNo,  // use sales invoice number
+                        'reference_no' => $invoiceNo,
                         'payment_id' => null,
                         'date' => $saleDate,
                         'debit' => $totalAmount,
@@ -538,7 +533,6 @@ class MasterDatabaseSeeder extends Seeder
                             'created_at' => $now,
                             'updated_at' => $now,
                         ]);
-                        // Payment ledger uses separate sequential reference
                         DB::table('customer_ledgers')->insert([
                             'depot_id' => $depotId,
                             'customer_id' => $customerId,
@@ -560,10 +554,10 @@ class MasterDatabaseSeeder extends Seeder
             foreach ($saleItems->random(min(15, $saleItems->count())) as $item) {
                 $sale = DB::table('sales')->find($item->sale_id);
                 if (!$sale) continue;
-                $returnDate = $faker->dateTimeBetween($sale->date, $now)->format('Y-m-d');
+                $returnDate = $faker->dateTimeBetween($sale->date, $end)->format('Y-m-d');
                 $returnQty = $faker->randomFloat(2, 1, $item->quantity / 2);
                 $returnAmount = $returnQty * $item->unit_price;
-                $returnInvoiceNo = $salesReturnInvoice($returnDate); // serial+ddmmyy
+                $returnInvoiceNo = $salesReturnInvoice($returnDate);
 
                 $returnId = DB::table('sales_returns')->insertGetId([
                     'sale_id' => $sale->id,
@@ -587,7 +581,6 @@ class MasterDatabaseSeeder extends Seeder
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
-                // Customer ledger for return - use return invoice number as reference_no
                 DB::table('customer_ledgers')->insert([
                     'depot_id' => $depotId,
                     'customer_id' => $sale->customer_id,
@@ -669,14 +662,13 @@ class MasterDatabaseSeeder extends Seeder
                 }
             }
 
-            // ---------- EMPLOYEE SALARIES & LEDGERS (6 months cycle) ----------
+            // ---------- EMPLOYEE SALARIES & LEDGERS (Jan 2026 - May 2026) ----------
             foreach ($employees as $employeeId) {
                 $employee = DB::table('employees')->find($employeeId);
-                $current = clone $sixMonthsAgo;
-                $current->startOfMonth();
-                $end = clone $now;
-                $end->startOfMonth();
-                while ($current <= $end) {
+                $current = Carbon::parse('2026-01-01')->startOfMonth();
+                $endMonth = Carbon::parse('2026-05-01')->startOfMonth();
+
+                while ($current <= $endMonth) {
                     $monthStr = $current->format('Y-m');
                     $salaryGenDate = (clone $current)->endOfMonth()->format('Y-m-d');
                     if ($employee->joining_date > $salaryGenDate) {
@@ -717,7 +709,7 @@ class MasterDatabaseSeeder extends Seeder
                     ]);
 
                     $paymentDate = (clone $current)->endOfMonth()->addDays(5)->format('Y-m-d');
-                    if ($paymentDate <= $now->format('Y-m-d')) {
+                    if ($paymentDate <= $end->format('Y-m-d')) {
                         $salaryPayId = DB::table('employee_payments')->insertGetId([
                             'employee_id' => $employeeId,
                             'depot_id' => $depotId,
@@ -751,49 +743,53 @@ class MasterDatabaseSeeder extends Seeder
                         $extraType = $faker->randomElement(['advance', 'bonus']);
                         $extraAmount = $faker->randomFloat(2, 1000, 10000);
                         $extraDate = $faker->dateTimeBetween($current->startOfMonth(), $current->endOfMonth())->format('Y-m-d');
-                        $extraPaymentId = DB::table('employee_payments')->insertGetId([
-                            'employee_id' => $employeeId,
-                            'depot_id' => $depotId,
-                            'month' => $monthStr,
-                            'base_salary' => 0,
-                            'bonus' => $extraType == 'bonus' ? $extraAmount : 0,
-                            'deduction' => 0,
-                            'net_salary' => $extraAmount,
-                            'payment_date' => $extraDate,
-                            'payment_type' => $extraType,
-                            'status' => 'paid',
-                            'note' => ucfirst($extraType) . " given for {$monthStr}",
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ]);
-                        DB::table('employee_ledgers')->insert([
-                            'employee_id' => $employeeId,
-                            'depot_id' => $depotId,
-                            'reference_no' => $nextReference('employee_ledger', $extraDate),
-                            'salary_id' => $extraPaymentId,
-                            'description' => ucfirst($extraType) . " payment",
-                            'debit' => $extraAmount,
-                            'credit' => 0,
-                            'date' => $extraDate,
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ]);
+                        if ($extraDate <= $end->format('Y-m-d')) {
+                            $extraPaymentId = DB::table('employee_payments')->insertGetId([
+                                'employee_id' => $employeeId,
+                                'depot_id' => $depotId,
+                                'month' => $monthStr,
+                                'base_salary' => 0,
+                                'bonus' => $extraType == 'bonus' ? $extraAmount : 0,
+                                'deduction' => 0,
+                                'net_salary' => $extraAmount,
+                                'payment_date' => $extraDate,
+                                'payment_type' => $extraType,
+                                'status' => 'paid',
+                                'note' => ucfirst($extraType) . " given for {$monthStr}",
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ]);
+                            DB::table('employee_ledgers')->insert([
+                                'employee_id' => $employeeId,
+                                'depot_id' => $depotId,
+                                'reference_no' => $nextReference('employee_ledger', $extraDate),
+                                'salary_id' => $extraPaymentId,
+                                'description' => ucfirst($extraType) . " payment",
+                                'debit' => $extraAmount,
+                                'credit' => 0,
+                                'date' => $extraDate,
+                                'created_at' => $now,
+                                'updated_at' => $now,
+                            ]);
+                        }
                     }
                     $current->addMonth();
                 }
             }
 
-            // ---------- LOAN PAYMENTS & LEDGERS ----------
+            // ---------- LOAN PAYMENTS & LEDGERS (only within Jan-May 2026) ----------
             foreach ($loans as $loanId) {
                 $loan = DB::table('loans')->find($loanId);
                 $principal = $loan->principal_amount;
                 $annualRate = $loan->annual_interest_rate;
                 $startDate = $loan->start_date;
                 $endDate = $loan->end_date;
-                $currentPayDate = \Carbon\Carbon::parse($startDate)->startOfMonth();
-                $limit = \Carbon\Carbon::parse($now);
+                $currentPayDate = Carbon::parse($startDate)->startOfMonth();
+                $limit = $end->copy();
+
                 while ($currentPayDate <= $limit && $currentPayDate->format('Y-m') <= $endDate) {
-                    if ($currentPayDate->diffInMonths($startDate) > 6) break;
+                    if ($currentPayDate->diffInMonths(Carbon::parse($startDate)) > 6) break;
+
                     $monthlyInterestRate = ($annualRate / 100) / 12;
                     $interestThisMonth = $principal * $monthlyInterestRate;
                     $principalPaid = $faker->randomFloat(2, 1000, min(50000, $principal * 0.2));
@@ -802,7 +798,7 @@ class MasterDatabaseSeeder extends Seeder
                     if ($principal <= 0) break;
 
                     $paymentDate = (clone $currentPayDate)->endOfMonth()->format('Y-m-d');
-                    if ($paymentDate > $now->format('Y-m-d')) break;
+                    if ($paymentDate > $end->format('Y-m-d')) break;
 
                     $paymentId = DB::table('loan_payments')->insertGetId([
                         'loan_id' => $loanId,
@@ -817,7 +813,6 @@ class MasterDatabaseSeeder extends Seeder
                         'updated_at' => $now,
                     ]);
 
-                    // Loan ledger for interest (debit)
                     DB::table('loan_ledgers')->insert([
                         'loan_id' => $loanId,
                         'depot_id' => $depotId,
@@ -829,7 +824,6 @@ class MasterDatabaseSeeder extends Seeder
                         'created_at' => $now,
                         'updated_at' => $now,
                     ]);
-                    // Loan ledger for principal payment (credit)
                     DB::table('loan_ledgers')->insert([
                         'loan_id' => $loanId,
                         'depot_id' => $depotId,
