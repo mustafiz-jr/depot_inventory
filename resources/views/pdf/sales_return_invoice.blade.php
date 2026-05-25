@@ -141,7 +141,6 @@
             float: right;
         }
 
-
         .summary-box table {
             width: 100%;
             border-collapse: collapse;

@@ -358,7 +358,7 @@
                                                     <td>{{ number_format($product->buy_price_small_unit, 2) }}</td>
                                                     <td>{{ number_format($product->sale_price_big_unit, 2) }}</td>
                                                     <td>{{ number_format($product->sale_price_small_unit, 2) }}</td>
-                                                    <td>B: {{ number_format($rowTotalBuy, 2) }} <br> S:
+                                                    <td style="font-size: 12px;">B: {{ number_format($rowTotalBuy, 2) }} <br> S:
                                                         {{ number_format($rowTotalSale, 2) }}</td>
                                                 @elseif($reportType == 'buy-price')
                                                     <td>{{ number_format($product->buy_price_big_unit, 2) }}</td>
@@ -419,7 +419,7 @@
                                                     <td>.</td>
                                                     <td>.</td>
                                                     <td>.</td>
-                                                    <td style="background: #e5e7eb;">B:
+                                                    <td style="background: #e5e7eb; font-size: 12px;">B:
                                                         {{ number_format($grandTotalBuy, 2) }} <br> S:
                                                         {{ number_format($grandTotalSale, 2) }}</td>
                                                 @elseif($reportType == 'buy-price')

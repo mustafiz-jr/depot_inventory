@@ -601,7 +601,6 @@ class ProductController extends Controller
             ->name("bonus-{$product->code}.pdf");
     }
 
-
     public function getDamageTrackingReport(Request $request)
     {
         $user = auth()->user();
@@ -614,7 +613,11 @@ class ProductController extends Controller
             return response()->json(['error' => 'Depot and Product are required'], 400);
         }
 
-        $product = Product::where('id', $productId)->where('depot_id', $depotId)->first();
+        $product = Product::with(['depot', 'supplier'])
+            ->where('id', $productId)
+            ->where('depot_id', $depotId)
+            ->first();
+
         if (!$product) {
             return response()->json(['error' => 'Product not found'], 404);
         }
@@ -628,13 +631,14 @@ class ProductController extends Controller
                 if ($endDate) $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->map(function ($item, $idx) use ($product) {
+            ->map(function ($item) use ($product) {
                 return (object)[
-                    'sl'         => $idx + 1,
                     'type'       => 'Purchase Return',
                     'invoice_no' => $item->purchaseReturn->return_invoice_no,
                     'date'       => $item->purchaseReturn->date,
-                    'return_pcs' => $item->quantity,
+                    'quantity'   => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'total_price' => $item->total_price,
                     'product'    => $product->name . ' (' . $product->code . ')',
                 ];
             });
@@ -648,33 +652,48 @@ class ProductController extends Controller
                 if ($endDate) $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->map(function ($item, $idx) use ($product) {
+            ->map(function ($item) use ($product) {
                 return (object)[
-                    'sl'         => $idx + 1,
                     'type'       => 'Sales Return',
                     'invoice_no' => $item->salesReturn->return_invoice_no,
                     'date'       => $item->salesReturn->date,
-                    'return_pcs' => $item->quantity,
+                    'quantity'   => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'total_price' => $item->total_price,
                     'product'    => $product->name . ' (' . $product->code . ')',
                 ];
             });
 
-        $damages = $purchaseReturns->concat($salesReturns)->sortBy('date');
+        // Merge, sort by date, add serial number
+        $damages = $purchaseReturns->concat($salesReturns)->sortBy('date')->values();
+        foreach ($damages as $index => $item) {
+            $item->sl = $index + 1;
+        }
+
+        // Calculate totals
+        $totals = [
+            'purchase_qty'   => $purchaseReturns->sum('quantity'),
+            'purchase_amount' => $purchaseReturns->sum('total_price'),
+            'sales_qty'      => $salesReturns->sum('quantity'),
+            'sales_amount'   => $salesReturns->sum('total_price'),
+            'grand_qty'      => $damages->sum('quantity'),
+            'grand_amount'   => $damages->sum('total_price'),
+        ];
 
         $data = [
-            'product'   => $product,
-            'depot'     => $product->depot,
-            'damages'   => $damages,
+            'product'    => $product,
+            'depot'      => $product->depot,
+            'supplier'   => $product->supplier,
+            'damages'    => $damages,
+            'totals'     => $totals,
             'start_date' => $startDate,
-            'end_date'  => $endDate,
+            'end_date'   => $endDate,
         ];
 
         return Pdf::view('pdf.product_damage_report', $data)
             ->format('A4')
-            ->margins(10, 10, 10, 10)
             ->name("damage-{$product->code}.pdf");
     }
-
 
 
 
