@@ -118,7 +118,7 @@
         }
 
         body {
-        font-family: "Inter", sans-serif;
+            font-family: "Inter", sans-serif;
         }
 
         h1 {
@@ -222,7 +222,7 @@
             <tr>
                 <th>Date</th>
                 <th>Invoice No</th>
-                <th>CTN</th>
+                <th>Ctn</th>
                 <th>Pcs</th>
                 <th>Price/Pcs</th>
                 <th>Total</th>
@@ -234,9 +234,9 @@
                 <tr>
                     <td>{{ date('d-m-Y', strtotime($pi->purchase->date)) }}</td>
                     <td>{{ $pi->purchase->invoice_no }}</td>
-                    <td>{{ $qty['ctn'] }}</td>
-                    <td>{{ $qty['pcs'] }}</td>
-                    <td>{{ number_format($pi->net_unit_price, 2) }}</td>
+                    <td>{{ $pi->quantity / $product->pcs_per_carton }}</td>
+                    <td>{{ $pi->quantity }}</td>
+                    <td>{{ number_format($pi->net_unit_price / $product->pcs_per_carton, 2) }}</td>
                     <td>{{ number_format($pi->total_price, 2) }}</td>
                 </tr>
             @empty
@@ -254,7 +254,7 @@
             <tr>
                 <th>Date</th>
                 <th>Return Invoice</th>
-                <th>CTN</th>
+                <th>Ctn</th>
                 <th>Pcs</th>
                 <th>Price/Pcs</th>
                 <th>Total</th>
@@ -266,8 +266,8 @@
                 <tr>
                     <td>{{ date('d-m-Y', strtotime($pri->purchaseReturn->date)) }}</td>
                     <td>{{ $pri->purchaseReturn->invoice_no }}</td>
-                    <td>{{ $qty['ctn'] }}</td>
-                    <td>{{ $qty['pcs'] }}</td>
+                    <td>{{ $pri->quantity / $product->pcs_per_carton }}</td>
+                    <td>{{ $pri->quantity }}</td>
                     <td>{{ number_format($pri->unit_price, 2) }}</td>
                     <td>{{ number_format($pri->total_price, 2) }}</td>
                 </tr>
@@ -289,7 +289,7 @@
                     <tr>
                         <th>Date</th>
                         <th>Invoice No</th>
-                        <th>CTN</th>
+                        <th>Ctn</th>
                         <th>Pcs</th>
                         <th>Price/Pcs</th>
                         <th>Total</th>
@@ -300,9 +300,9 @@
                         <tr>
                             <td>{{ date('d-m-Y', strtotime($inv->date)) }}</td>
                             <td>{{ $inv->invoice_no }}</td>
-                            <td>{{ $inv->ctn_qty }}</td>
-                            <td>{{ $inv->pcs_qty }}</td>
-                            <td>{{ number_format($inv->unit_price, 2) }}</td>
+                            <td>{{ $inv->quantity / $product->pcs_per_carton }}</td>
+                            <td>{{ $inv->quantity }}</td>
+                            <td>{{ number_format($inv->unit_price / $product->pcs_per_carton, 2) }}</td>
                             <td>{{ number_format($inv->total_price, 2) }}</td>
                         </tr>
                     @endforeach
@@ -320,7 +320,7 @@
                         <tr>
                             <th>Return Date</th>
                             <th>Return Invoice</th>
-                            <th>CTN</th>
+                            <th>Ctn</th>
                             <th>Pcs</th>
                             <th>Price/Pcs</th>
                             <th>Total</th>
@@ -331,8 +331,8 @@
                             <tr>
                                 <td>{{ date('d-m-Y', strtotime($ret->date)) }}</td>
                                 <td>{{ $ret->return_invoice_no }}</td>
-                                <td>{{ $ret->ctn_qty }}</td>
-                                <td>{{ $ret->pcs_qty }}</td>
+                                <td>{{ $ret->quantity / $product->pcs_per_carton }}</td>
+                                <td>{{ $ret->quantity }}</td>
                                 <td>{{ number_format($ret->unit_price, 2) }}</td>
                                 <td>{{ number_format($ret->total_price, 2) }}</td>
                             </tr>
@@ -356,15 +356,18 @@
         <strong style="background:#f3f4f6;display:block;padding:3px;">📊 Summary for {{ $product->name }}</strong><br>
         <table class="summary-table">
             <tr>
-                <td style="width:50%"><strong>Total Purchase:</strong> {{ number_format($totals['totalPurchaseQty'], 2) }} pcs
+                <td style="width:50%"><strong>Total Purchase:</strong>
+                    {{ number_format($totals['totalPurchaseQty'], 2) }} pcs
                     ({{ number_format($totals['totalPurchaseAmount'], 2) }} TK)</td>
             </tr>
             <tr>
-                <td><strong>Total Purchase Return:</strong> {{ number_format($totals['totalPurchaseReturnQty'], 2) }} pcs
+                <td><strong>Total Purchase Return:</strong> {{ number_format($totals['totalPurchaseReturnQty'], 2) }}
+                    pcs
                     ({{ number_format($totals['totalPurchaseReturnAmount'], 2) }} TK)</td>
             </tr>
             <tr>
-                <td><strong>Net Purchase (after returns):</strong> {{ number_format($totals['netPurchasedQty'], 2) }} pcs
+                <td><strong>Net Purchase (after returns):</strong> {{ number_format($totals['netPurchasedQty'], 2) }}
+                    pcs
                     ({{ number_format($totals['netPurchasedAmount'], 2) }} TK)</td>
             </tr>
             <tr>
@@ -376,7 +379,8 @@
                     ({{ number_format($totals['totalSaleReturnAmount'], 2) }} TK)</td>
             </tr>
             <tr>
-                <td><strong>Net Sale (after returns):</strong> {{ number_format($totals['netSoldQty'], 2) }} pcs ({{ number_format($totals['netRevenue'], 2) }}
+                <td><strong>Net Sale (after returns):</strong> {{ number_format($totals['netSoldQty'], 2) }} pcs
+                    ({{ number_format($totals['netRevenue'], 2) }}
                     TK)</td>
             </tr>
             <tr>
@@ -390,7 +394,8 @@
                     TK</td>
             </tr>
             <tr>
-                <td><strong>Pending Return to Supplier:</strong> {{ number_format($totals['pendingReturnQty'], 2) }} pcs
+                <td><strong>Pending Return to Supplier:</strong> {{ number_format($totals['pendingReturnQty'], 2) }}
+                    pcs
                     ({{ number_format($totals['pendingReturnValue'], 2) }} TK)</td>
             </tr>
         </table>
