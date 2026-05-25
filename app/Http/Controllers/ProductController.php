@@ -517,15 +517,6 @@ class ProductController extends Controller
 
 
 
-
-
-
-
-
-
-
-
-
     public function getBonusTrackingReport(Request $request)
     {
         $user = auth()->user();
@@ -538,13 +529,16 @@ class ProductController extends Controller
             return response()->json(['error' => 'Depot and Product are required'], 400);
         }
 
-        $product = Product::where('id', $productId)->where('depot_id', $depotId)->first();
+        $product = Product::with(['depot', 'supplier'])
+            ->where('id', $productId)
+            ->where('depot_id', $depotId)
+            ->first();
+
         if (!$product) {
             return response()->json(['error' => 'Product not found'], 404);
         }
 
-        // Purchase bonus (free_quantity)
-        $purchaseBonuses = PurchaseItem::with('purchase')
+        $purchaseBonuses = PurchaseItem::with(['purchase', 'purchase.supplier'])
             ->where('product_id', $productId)
             ->whereHas('purchase', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
@@ -553,19 +547,21 @@ class ProductController extends Controller
             })
             ->where('free_quantity', '>', 0)
             ->get()
-            ->map(function ($item, $idx) use ($product) {
+            ->map(function ($item) use ($product) {
+                $bonusValue = $item->free_quantity * $item->unit_price;
                 return (object)[
-                    'sl'         => $idx + 1,
-                    'type'       => 'Purchase',
-                    'invoice_no' => $item->purchase->invoice_no,
-                    'date'       => $item->purchase->date,
-                    'free_pcs'   => $item->free_quantity,
-                    'product'    => $product->name . ' (' . $product->code . ')',
+                    'type'            => 'Purchase Bonus',
+                    'invoice_no'      => $item->purchase->invoice_no,
+                    'supplier_customer' => $item->purchase->supplier->company_name ?? 'N/A',
+                    'date'            => $item->purchase->date,
+                    'free_pcs'        => $item->free_quantity,
+                    'unit_price'      => $item->unit_price,
+                    'total_value'     => $bonusValue,
+                    'product'         => $product->name . ' (' . $product->code . ')',
                 ];
             });
 
-        // Sale bonus (free_quantity)
-        $saleBonuses = SalesItem::with('sale')
+        $saleBonuses = SalesItem::with(['sale', 'sale.customer'])
             ->where('product_id', $productId)
             ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
@@ -574,30 +570,46 @@ class ProductController extends Controller
             })
             ->where('free_quantity', '>', 0)
             ->get()
-            ->map(function ($item, $idx) use ($product) {
+            ->map(function ($item) use ($product) {
+                $bonusValue = $item->free_quantity * ($item->net_unit_price / $product->pcs_per_carton);
                 return (object)[
-                    'sl'         => $idx + 1,
-                    'type'       => 'Sale',
-                    'invoice_no' => $item->sale->invoice_no,
-                    'date'       => $item->sale->date,
-                    'free_pcs'   => $item->free_quantity,
-                    'product'    => $product->name . ' (' . $product->code . ')',
+                    'type'            => 'Sales Bonus',
+                    'invoice_no'      => $item->sale->invoice_no,
+                    'supplier_customer' => $item->sale->customer->organization_name ?? 'N/A',
+                    'date'            => $item->sale->date,
+                    'free_pcs'        => $item->free_quantity,
+                    'unit_price'      => $item->net_unit_price,
+                    'total_value'     =>  $bonusValue,
+                    'product'         => $product->name . ' (' . $product->code . ')',
                 ];
             });
 
-        $bonuses = $purchaseBonuses->concat($saleBonuses)->sortBy('date');
+        $bonuses = $purchaseBonuses->concat($saleBonuses)->sortBy('date')->values();
+        foreach ($bonuses as $index => $item) {
+            $item->sl = $index + 1;
+        }
+
+        $totals = [
+            'purchase_qty'   => $purchaseBonuses->sum('free_pcs'),
+            'purchase_value' => $purchaseBonuses->sum('total_value'),
+            'sales_qty'      => $saleBonuses->sum('free_pcs'),
+            'sales_value'    => $saleBonuses->sum('total_value'),
+            'grand_qty'      => $bonuses->sum('free_pcs'),
+            'grand_value'    => $bonuses->sum('total_value'),
+        ];
 
         $data = [
-            'product'   => $product,
-            'depot'     => $product->depot,
-            'bonuses'   => $bonuses,
+            'product'    => $product,
+            'depot'      => $product->depot,
+            'supplier'   => $product->supplier,
+            'bonuses'    => $bonuses,
+            'totals'     => $totals,
             'start_date' => $startDate,
-            'end_date'  => $endDate,
+            'end_date'   => $endDate,
         ];
 
         return Pdf::view('pdf.product_bonus_report', $data)
             ->format('A4')
-            ->margins(10, 10, 10, 10)
             ->name("bonus-{$product->code}.pdf");
     }
 
@@ -694,8 +706,6 @@ class ProductController extends Controller
             ->format('A4')
             ->name("damage-{$product->code}.pdf");
     }
-
-
 
     public function getPerformanceReport(Request $request)
     {
