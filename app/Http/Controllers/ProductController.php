@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\Depot;
@@ -10,6 +11,7 @@ use App\Models\PurchaseReturnItem;
 use App\Models\SalesItem;
 use App\Models\SalesReturnItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Spatie\LaravelPdf\Facades\Pdf;
 
 class ProductController extends Controller
@@ -50,6 +52,7 @@ class ProductController extends Controller
             'name'                  => 'required|string|max:255',
             'pcs_per_carton'        => 'required|numeric|min:0.01',
             'stock_in_pcs'          => 'required|numeric|min:0',
+            'low_stock_level'       => 'required|numeric|min:0',
             'buy_price_big_unit'    => 'required|numeric|min:0',
             'sale_price_big_unit'   => 'required|numeric|min:0',
             'buy_price_small_unit'  => 'required|numeric|min:0',
@@ -85,6 +88,7 @@ class ProductController extends Controller
             'code'                  => $productCode,
             'pcs_per_carton'        => $request->pcs_per_carton,
             'stock_in_pcs'          => $request->stock_in_pcs,
+            'low_stock_level'       => $request->low_stock_level,
             'buy_price_big_unit'    => $request->buy_price_big_unit,
             'sale_price_big_unit'   => $request->sale_price_big_unit,
             'buy_price_small_unit'  => $request->buy_price_small_unit,
@@ -110,6 +114,7 @@ class ProductController extends Controller
             'name'                  => 'required|string|max:255',
             'pcs_per_carton'        => 'required|numeric|min:0.01',
             'stock_in_pcs'          => 'required|numeric|min:0',
+            'low_stock_level'       => 'required|numeric|min:0',
             'buy_price_big_unit'    => 'required|numeric|min:0',
             'sale_price_big_unit'   => 'required|numeric|min:0',
             'buy_price_small_unit'  => 'required|numeric|min:0',
@@ -142,6 +147,7 @@ class ProductController extends Controller
             'code'                  => $productCode,
             'pcs_per_carton'        => $request->pcs_per_carton,
             'stock_in_pcs'          => $request->stock_in_pcs,
+            'low_stock_level'       => $request->low_stock_level,
             'buy_price_big_unit'    => $request->buy_price_big_unit,
             'sale_price_big_unit'   => $request->sale_price_big_unit,
             'buy_price_small_unit'  => $request->buy_price_small_unit,
@@ -208,11 +214,11 @@ class ProductController extends Controller
 
         switch ($reportType) {
             case 'low-stock':
-                $query->whereRaw('small_unit_stock <= 10');
+                $query->whereRaw('stock_in_pcs <= low_stock_level');
                 break;
 
             case 'out-of-stock':
-                $query->where('small_unit_stock', '<=', 0);
+                $query->where('stock_in_pcs', '<=', 0);
                 break;
 
             case 'non-moving':
@@ -595,9 +601,7 @@ class ProductController extends Controller
             ->name("bonus-{$product->code}.pdf");
     }
 
-    /**
-     * Damage Tracking Report (Purchase Returns + Sales Returns)
-     */
+
     public function getDamageTrackingReport(Request $request)
     {
         $user = auth()->user();
@@ -671,129 +675,498 @@ class ProductController extends Controller
             ->name("damage-{$product->code}.pdf");
     }
 
-    /**
-     * Performance Report – Supplier Wise (all products of a supplier) or Product Wise (customers)
-     */
+
+
+
     public function getPerformanceReport(Request $request)
     {
-        $user = auth()->user();
-        $depotId = ($user->role_id == 1) ? $request->depot : $user->depot_id;
-        $performanceType = $request->performance_type; // 'supplier_wise' or 'product_wise'
-        $supplierId = $request->supplier_id;
-        $productId = $request->product_id;
-        $startDate = $request->start_date;
-        $endDate = $request->end_date;
+        $request->validate([
+            'performance_type' => 'required|in:product_wise,supplier_wise',
+            'supplier_id'      => 'required_if:performance_type,supplier_wise|exists:suppliers,id',
+            'product_id'       => 'required_if:performance_type,product_wise|exists:products,id',
+            'start_date'       => 'required|date',
+            'end_date'         => 'required|date|after_or_equal:start_date',
+        ]);
 
-        if (!$depotId) {
-            return response()->json(['error' => 'Depot is required'], 400);
-        }
+        $performanceType = $request->performance_type;
+        $startDate  = $request->start_date;
+        $endDate    = $request->end_date;
 
-        if ($performanceType === 'supplier_wise') {
-            if (!$supplierId) {
-                return response()->json(['error' => 'Supplier is required for supplier wise report'], 400);
+        // Helper to split pieces into cartons + pieces
+        $formatQty = function ($pieces, $pcsPerCarton) {
+            if ($pcsPerCarton <= 0) {
+                return ['ctn' => 0, 'pcs' => $pieces];
             }
-            // Get all products of the supplier
-            $products = Product::where('depot_id', $depotId)
-                ->where('supplier_id', $supplierId)
-                ->get();
+            return [
+                'ctn' => floor($pieces / $pcsPerCarton),
+                'pcs' => $pieces % $pcsPerCarton,
+            ];
+        };
+
+        // --------------------------------------------------------------
+        // SUPPLIER-WISE REPORT
+        // --------------------------------------------------------------
+        if ($performanceType === 'supplier_wise') {
+            $supplier = Supplier::with('depot')->findOrFail($request->supplier_id);
+            $depot = $supplier->depot;
+            if (!$depot) abort(400, 'Supplier does not belong to any depot.');
+
+            $depotId = $depot->id;
+            $products = Product::where('supplier_id', $supplier->id)
+                ->where('depot_id', $depotId)
+                ->get(['id', 'name', 'code', 'pcs_per_carton']);
+
+            if ($products->isEmpty()) {
+                $pdf = Pdf::view('pdf.supplier_performance_detailed', [
+                    'depot'      => $depot,
+                    'supplier'   => $supplier,
+                    'startDate'  => $startDate,
+                    'endDate'    => $endDate,
+                    'reportData' => [],
+                    'formatQty'  => $formatQty,
+                ]);
+                return $pdf->format('A4')->name("supplier_performance_{$supplier->id}.pdf");
+            }
+
+            $productIds = $products->pluck('id')->toArray();
+
+            // Purchase Items
+            $purchaseItems = DB::table('purchase_items as pi')
+                ->join('purchases as pu', 'pu.id', '=', 'pi.purchase_id')
+                ->join('products as p', 'p.id', '=', 'pi.product_id')
+                ->whereIn('pi.product_id', $productIds)
+                ->where('pu.depot_id', $depotId)
+                ->whereBetween('pu.date', [$startDate, $endDate])
+                ->select(
+                    'pi.product_id',
+                    'pi.quantity',
+                    'pi.net_unit_price',
+                    'pi.total_price',
+                    'pu.date as purchase_date',
+                    'pu.invoice_no',
+                    'p.pcs_per_carton'
+                )->get();
+
+            // Purchase Return Items
+            $purchaseReturnItems = DB::table('purchase_return_items as pri')
+                ->join('purchase_returns as pr', 'pr.id', '=', 'pri.purchase_return_id')
+                ->join('products as p', 'p.id', '=', 'pri.product_id')
+                ->whereIn('pri.product_id', $productIds)
+                ->where('pr.depot_id', $depotId)
+                ->whereBetween('pr.date', [$startDate, $endDate])
+                ->select(
+                    'pri.product_id',
+                    'pri.quantity',
+                    'pri.unit_price',
+                    'pri.total_price',
+                    'pr.date as return_date',
+                    'pr.return_invoice_no',
+                    'p.pcs_per_carton'
+                )->get();
+
+            // Sales Items
+            $salesItems = DB::table('sales_items as si')
+                ->join('sales as s', 's.id', '=', 'si.sale_id')
+                ->join('customers as c', 'c.id', '=', 's.customer_id')
+                ->join('products as p', 'p.id', '=', 'si.product_id')
+                ->whereIn('si.product_id', $productIds)
+                ->where('s.depot_id', $depotId)
+                ->where('c.depot_id', $depotId)
+                ->whereBetween('s.date', [$startDate, $endDate])
+                ->select(
+                    'si.product_id',
+                    'si.quantity',
+                    'si.net_unit_price',
+                    'si.total_price',
+                    's.date as sale_date',
+                    's.invoice_no',
+                    'c.id as customer_id',
+                    'c.organization_name',
+                    'c.owner_name',
+                    'p.pcs_per_carton'
+                )->get();
+
+            // Sales Return Items
+            $salesReturnItems = DB::table('sales_return_items as sri')
+                ->join('sales_returns as sr', 'sr.id', '=', 'sri.sales_return_id')
+                ->join('customers as c', 'c.id', '=', 'sr.customer_id')
+                ->join('products as p', 'p.id', '=', 'sri.product_id')
+                ->whereIn('sri.product_id', $productIds)
+                ->where('sr.depot_id', $depotId)
+                ->where('c.depot_id', $depotId)
+                ->whereBetween('sr.date', [$startDate, $endDate])
+                ->select(
+                    'sri.product_id',
+                    'sri.quantity',
+                    'sri.unit_price',
+                    'sri.total_price',
+                    'sr.date as return_date',
+                    'sr.return_invoice_no',
+                    'c.id as customer_id',
+                    'c.organization_name',
+                    'c.owner_name',
+                    'p.pcs_per_carton'
+                )->get();
 
             $reportData = [];
             foreach ($products as $product) {
-                // total purchase quantity
-                $purchaseQty = PurchaseItem::where('product_id', $product->id)
-                    ->whereHas('purchase', function ($q) use ($depotId, $startDate, $endDate) {
-                        $q->where('depot_id', $depotId);
-                        if ($startDate) $q->whereDate('date', '>=', $startDate);
-                        if ($endDate) $q->whereDate('date', '<=', $endDate);
-                    })->sum('quantity');
+                $pid = $product->id;
+                $prodPurchaseItems = $purchaseItems->where('product_id', $pid);
+                $prodPurchaseReturnItems = $purchaseReturnItems->where('product_id', $pid);
+                $prodSalesItems = $salesItems->where('product_id', $pid);
+                $prodSalesReturnItems = $salesReturnItems->where('product_id', $pid);
 
-                // total sale quantity
-                $saleQty = SalesItem::where('product_id', $product->id)
-                    ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
-                        $q->where('depot_id', $depotId);
-                        if ($startDate) $q->whereDate('date', '>=', $startDate);
-                        if ($endDate) $q->whereDate('date', '<=', $endDate);
-                    })->sum('quantity');
+                // Build sales_by_customer
+                $salesByCustomer = [];
+                foreach ($prodSalesItems as $sale) {
+                    $cid = $sale->customer_id;
+                    if (!isset($salesByCustomer[$cid])) {
+                        $salesByCustomer[$cid] = [
+                            'customer' => (object)[
+                                'id' => $cid,
+                                'organization_name' => $sale->organization_name,
+                                'owner_name' => $sale->owner_name,
+                            ],
+                            'invoices' => [],
+                            'total_qty' => 0,
+                            'total_amount' => 0,
+                        ];
+                    }
+                    $qty = $formatQty($sale->quantity, $product->pcs_per_carton);
+                    $salesByCustomer[$cid]['invoices'][] = (object)[
+                        'date' => $sale->sale_date,
+                        'invoice_no' => $sale->invoice_no,
+                        'quantity' => $sale->quantity,
+                        'ctn_qty' => $qty['ctn'],
+                        'pcs_qty' => $qty['pcs'],
+                        'unit_price' => $sale->net_unit_price,
+                        'total_price' => $sale->total_price,
+                    ];
+                    $salesByCustomer[$cid]['total_qty'] += $sale->quantity;
+                    $salesByCustomer[$cid]['total_amount'] += $sale->total_price;
+                }
 
-                $totalMovement = $purchaseQty + $saleQty;
-                $reportData[] = (object)[
-                    'product_name' => $product->name . ' (' . $product->code . ')',
-                    'purchase_qty' => $purchaseQty,
-                    'sale_qty'     => $saleQty,
-                    'total_movement' => $totalMovement,
+                // Build sales_returns_by_customer
+                $salesReturnsByCustomer = [];
+                foreach ($prodSalesReturnItems as $ret) {
+                    $cid = $ret->customer_id;
+                    if (!isset($salesReturnsByCustomer[$cid])) {
+                        $salesReturnsByCustomer[$cid] = [
+                            'customer' => (object)[
+                                'id' => $cid,
+                                'organization_name' => $ret->organization_name,
+                                'owner_name' => $ret->owner_name,
+                            ],
+                            'returns' => [],
+                            'total_qty' => 0,
+                            'total_amount' => 0,
+                        ];
+                    }
+                    $qty = $formatQty($ret->quantity, $product->pcs_per_carton);
+                    $salesReturnsByCustomer[$cid]['returns'][] = (object)[
+                        'date' => $ret->return_date,
+                        'return_invoice_no' => $ret->return_invoice_no,
+                        'quantity' => $ret->quantity,
+                        'ctn_qty' => $qty['ctn'],
+                        'pcs_qty' => $qty['pcs'],
+                        'unit_price' => $ret->unit_price,
+                        'total_price' => $ret->total_price,
+                    ];
+                    $salesReturnsByCustomer[$cid]['total_qty'] += $ret->quantity;
+                    $salesReturnsByCustomer[$cid]['total_amount'] += $ret->total_price;
+                }
+
+                // Totals
+                $totalPurchaseQty = $prodPurchaseItems->sum('quantity');
+                $totalPurchaseAmount = $prodPurchaseItems->sum('total_price');
+                $totalPurchaseReturnQty = $prodPurchaseReturnItems->sum('quantity');
+                $totalPurchaseReturnAmount = $prodPurchaseReturnItems->sum('total_price');
+                $totalSaleQty = $prodSalesItems->sum('quantity');
+                $totalSaleAmount = $prodSalesItems->sum('total_price');
+                $totalSaleReturnQty = $prodSalesReturnItems->sum('quantity');
+                $totalSaleReturnAmount = $prodSalesReturnItems->sum('total_price');
+
+                $netPurchasedQty = $totalPurchaseQty - $totalPurchaseReturnQty;
+                $netPurchasedAmount = $totalPurchaseAmount - $totalPurchaseReturnAmount;
+                $netSoldQty = $totalSaleQty - $totalSaleReturnQty;
+                $netRevenue = $totalSaleAmount - $totalSaleReturnAmount;
+
+                $avgCost = $netPurchasedQty > 0 ? $netPurchasedAmount / $netPurchasedQty : 0;
+                $cogs = $netSoldQty * $avgCost;
+                $profit = $netRevenue - $cogs;
+
+                $pendingReturnQty = max(0, $totalSaleReturnQty - $totalPurchaseReturnQty);
+                $pendingReturnValue = $pendingReturnQty * $avgCost;
+
+                $totals = compact(
+                    'totalPurchaseQty',
+                    'totalPurchaseAmount',
+                    'totalPurchaseReturnQty',
+                    'totalPurchaseReturnAmount',
+                    'totalSaleQty',
+                    'totalSaleAmount',
+                    'totalSaleReturnQty',
+                    'totalSaleReturnAmount',
+                    'netPurchasedQty',
+                    'netPurchasedAmount',
+                    'netSoldQty',
+                    'netRevenue',
+                    'avgCost',
+                    'cogs',
+                    'profit',
+                    'pendingReturnQty',
+                    'pendingReturnValue'
+                );
+
+                $purchaseItemsColl = $prodPurchaseItems->map(fn($item) => (object)[
+                    'quantity' => $item->quantity,
+                    'net_unit_price' => $item->net_unit_price,
+                    'total_price' => $item->total_price,
+                    'purchase' => (object)[
+                        'date' => $item->purchase_date,
+                        'invoice_no' => $item->invoice_no,
+                    ],
+                ]);
+
+                $purchaseReturnItemsColl = $prodPurchaseReturnItems->map(fn($item) => (object)[
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'total_price' => $item->total_price,
+                    'purchaseReturn' => (object)[
+                        'date' => $item->return_date,
+                        'invoice_no' => $item->return_invoice_no,
+                    ],
+                ]);
+
+                $reportData[] = [
+                    'product' => $product,
+                    'purchase_items' => $purchaseItemsColl,
+                    'purchase_return_items' => $purchaseReturnItemsColl,
+                    'sales_by_customer' => $salesByCustomer,
+                    'sales_returns_by_customer' => $salesReturnsByCustomer,
+                    'totals' => $totals,
                 ];
             }
-            // Sort by total movement descending
-            usort($reportData, fn($a, $b) => $b->total_movement <=> $a->total_movement);
 
-            $data = [
-                'type'          => 'supplier_wise',
-                'supplier'      => Supplier::find($supplierId),
-                'report_data'   => $reportData,
-                'start_date'    => $startDate,
-                'end_date'      => $endDate,
-                'depot'         => Depot::find($depotId),
-            ];
-        } else { // product_wise
-            if (!$productId) {
-                return response()->json(['error' => 'Product is required for product wise report'], 400);
-            }
-            $product = Product::where('id', $productId)->where('depot_id', $depotId)->first();
-            if (!$product) {
-                return response()->json(['error' => 'Product not found'], 404);
-            }
-
-            // Get all customers who bought this product (via sales items)
-            $customerIds = SalesItem::where('product_id', $productId)
-                ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
-                    $q->where('depot_id', $depotId);
-                    if ($startDate) $q->whereDate('date', '>=', $startDate);
-                    if ($endDate) $q->whereDate('date', '<=', $endDate);
-                })->with('sale')->get()->pluck('sale.customer_id')->unique();
-
-            $customers = Customer::whereIn('id', $customerIds)->get();
-            $reportData = [];
-            foreach ($customers as $customer) {
-                // total sale quantity to this customer
-                $saleQty = SalesItem::where('product_id', $productId)
-                    ->whereHas('sale', function ($q) use ($depotId, $customer, $startDate, $endDate) {
-                        $q->where('depot_id', $depotId)->where('customer_id', $customer->id);
-                        if ($startDate) $q->whereDate('date', '>=', $startDate);
-                        if ($endDate) $q->whereDate('date', '<=', $endDate);
-                    })->sum('quantity');
-
-                // total sales return quantity from this customer
-                $returnQty = SalesReturnItem::where('product_id', $productId)
-                    ->whereHas('salesReturn', function ($q) use ($depotId, $customer, $startDate, $endDate) {
-                        $q->where('depot_id', $depotId)->where('customer_id', $customer->id);
-                        if ($startDate) $q->whereDate('date', '>=', $startDate);
-                        if ($endDate) $q->whereDate('date', '<=', $endDate);
-                    })->sum('quantity');
-
-                $netSale = $saleQty - $returnQty;
-                $reportData[] = (object)[
-                    'customer_name' => $customer->name,
-                    'sale_qty'      => $saleQty,
-                    'return_qty'    => $returnQty,
-                    'net_sale'      => $netSale,
-                ];
-            }
-            // Sort by net sale descending (highest net sale first)
-            usort($reportData, fn($a, $b) => $b->net_sale <=> $a->net_sale);
-
-            $data = [
-                'type'          => 'product_wise',
-                'product'       => $product,
-                'report_data'   => $reportData,
-                'start_date'    => $startDate,
-                'end_date'      => $endDate,
-                'depot'         => Depot::find($depotId),
-            ];
+            $pdf = Pdf::view('pdf.supplier_performance_detailed', [
+                'depot' => $depot,
+                'supplier' => $supplier,
+                'startDate' => $startDate,
+                'endDate' => $endDate,
+                'reportData' => $reportData,
+                'formatQty' => $formatQty,
+            ]);
+            return $pdf->format('A4')->name("supplier_performance_{$supplier->id}.pdf");
         }
 
-        return Pdf::view('pdf.product_performance_report', $data)
-            ->format('A4')
-            ->margins(10, 10, 10, 10)
-            ->name("performance-{$performanceType}.pdf");
+        // --------------------------------------------------------------
+        // PRODUCT-WISE REPORT
+        // --------------------------------------------------------------
+        $product = Product::with('supplier.depot')->findOrFail($request->product_id);
+        $depot = $product->supplier->depot;
+        if (!$depot) abort(400, 'Product\'s supplier does not belong to any depot.');
+
+        $depotId = $depot->id;
+        $pcsPerCarton = $product->pcs_per_carton;
+
+        // Purchase Items
+        $purchaseItems = DB::table('purchase_items as pi')
+            ->join('purchases as pu', 'pu.id', '=', 'pi.purchase_id')
+            ->where('pi.product_id', $product->id)
+            ->where('pu.depot_id', $depotId)
+            ->whereBetween('pu.date', [$startDate, $endDate])
+            ->select('pi.*', 'pu.date as purchase_date', 'pu.invoice_no')
+            ->get()
+            ->map(fn($item) => (object)[
+                'quantity' => $item->quantity,
+                'total_price' => $item->total_price,
+                'net_unit_price' => $item->net_unit_price,
+                'purchase' => (object)[
+                    'date' => $item->purchase_date,
+                    'invoice_no' => $item->invoice_no,
+                ],
+                'formatted_qty' => $formatQty($item->quantity, $pcsPerCarton),
+            ]);
+
+        // Purchase Return Items
+        $purchaseReturnItems = DB::table('purchase_return_items as pri')
+            ->join('purchase_returns as pr', 'pr.id', '=', 'pri.purchase_return_id')
+            ->where('pri.product_id', $product->id)
+            ->where('pr.depot_id', $depotId)
+            ->whereBetween('pr.date', [$startDate, $endDate])
+            ->select('pri.*', 'pr.date as return_date', 'pr.return_invoice_no')
+            ->get()
+            ->map(fn($item) => (object)[
+                'quantity' => $item->quantity,
+                'total_price' => $item->total_price,
+                'unit_price' => $item->unit_price,
+                'purchaseReturn' => (object)[
+                    'date' => $item->return_date,
+                    'invoice_no' => $item->return_invoice_no,
+                ],
+                'formatted_qty' => $formatQty($item->quantity, $pcsPerCarton),
+            ]);
+
+        // Sales Items (customer wise)
+        $salesItemsRaw = DB::table('sales_items as si')
+            ->join('sales as s', 's.id', '=', 'si.sale_id')
+            ->join('customers as c', 'c.id', '=', 's.customer_id')
+            ->where('si.product_id', $product->id)
+            ->where('s.depot_id', $depotId)
+            ->where('c.depot_id', $depotId)
+            ->whereBetween('s.date', [$startDate, $endDate])
+            ->select(
+                'si.*',
+                's.date as sale_date',
+                's.invoice_no',
+                'c.id as customer_id',
+                'c.organization_name',
+                'c.owner_name'
+            )->get();
+
+        $salesByCustomer = [];
+        foreach ($salesItemsRaw as $sale) {
+            $cid = $sale->customer_id;
+            if (!isset($salesByCustomer[$cid])) {
+                $salesByCustomer[$cid] = [
+                    'customer' => (object)[
+                        'id' => $cid,
+                        'organization_name' => $sale->organization_name,
+                        'owner_name' => $sale->owner_name,
+                    ],
+                    'invoices' => [],
+                    'total_qty' => 0,
+                    'total_amount' => 0,
+                ];
+            }
+            $qty = $formatQty($sale->quantity, $pcsPerCarton);
+            $salesByCustomer[$cid]['invoices'][] = (object)[
+                'date' => $sale->sale_date,
+                'invoice_no' => $sale->invoice_no,
+                'quantity' => $sale->quantity,
+                'ctn_qty' => $qty['ctn'],
+                'pcs_qty' => $qty['pcs'],
+                'unit_price' => $sale->net_unit_price,
+                'total_price' => $sale->total_price,
+            ];
+            $salesByCustomer[$cid]['total_qty'] += $sale->quantity;
+            $salesByCustomer[$cid]['total_amount'] += $sale->total_price;
+        }
+
+        // Sales Return Items (customer wise)
+        $salesReturnItemsRaw = DB::table('sales_return_items as sri')
+            ->join('sales_returns as sr', 'sr.id', '=', 'sri.sales_return_id')
+            ->join('customers as c', 'c.id', '=', 'sr.customer_id')
+            ->where('sri.product_id', $product->id)
+            ->where('sr.depot_id', $depotId)
+            ->where('c.depot_id', $depotId)
+            ->whereBetween('sr.date', [$startDate, $endDate])
+            ->select(
+                'sri.*',
+                'sr.date as return_date',
+                'sr.return_invoice_no',
+                'c.id as customer_id',
+                'c.organization_name',
+                'c.owner_name'
+            )->get();
+
+        $salesReturnsByCustomer = [];
+        foreach ($salesReturnItemsRaw as $ret) {
+            $cid = $ret->customer_id;
+            if (!isset($salesReturnsByCustomer[$cid])) {
+                $salesReturnsByCustomer[$cid] = [
+                    'customer' => (object)[
+                        'id' => $cid,
+                        'organization_name' => $ret->organization_name,
+                        'owner_name' => $ret->owner_name,
+                    ],
+                    'returns' => [],
+                    'total_qty' => 0,
+                    'total_amount' => 0,
+                ];
+            }
+            $qty = $formatQty($ret->quantity, $pcsPerCarton);
+            $salesReturnsByCustomer[$cid]['returns'][] = (object)[
+                'date' => $ret->return_date,
+                'return_invoice_no' => $ret->return_invoice_no,
+                'quantity' => $ret->quantity,
+                'ctn_qty' => $qty['ctn'],
+                'pcs_qty' => $qty['pcs'],
+                'unit_price' => $ret->unit_price,
+                'total_price' => $ret->total_price,
+            ];
+            $salesReturnsByCustomer[$cid]['total_qty'] += $ret->quantity;
+            $salesReturnsByCustomer[$cid]['total_amount'] += $ret->total_price;
+        }
+
+        // Totals
+        $totalPurchaseQty = $purchaseItems->sum('quantity');
+        $totalPurchaseAmount = $purchaseItems->sum('total_price');
+        $totalPurchaseReturnQty = $purchaseReturnItems->sum('quantity');
+        $totalPurchaseReturnAmount = $purchaseReturnItems->sum('total_price');
+        $totalSaleQty = $salesItemsRaw->sum('quantity');
+        $totalSaleAmount = $salesItemsRaw->sum('total_price');
+        $totalSaleReturnQty = $salesReturnItemsRaw->sum('quantity');
+        $totalSaleReturnAmount = $salesReturnItemsRaw->sum('total_price');
+
+        $netPurchasedQty = $totalPurchaseQty - $totalPurchaseReturnQty;
+        $netPurchasedAmount = $totalPurchaseAmount - $totalPurchaseReturnAmount;
+        $netSoldQty = $totalSaleQty - $totalSaleReturnQty;
+        $netRevenue = $totalSaleAmount - $totalSaleReturnAmount;
+
+        $avgCost = $netPurchasedQty > 0 ? $netPurchasedAmount / $netPurchasedQty : 0;
+        $cogs = $netSoldQty * $avgCost;
+        $profit = $netRevenue - $cogs;
+
+        $pendingReturnQty = max(0, $totalSaleReturnQty - $totalPurchaseReturnQty);
+        $pendingReturnValue = $pendingReturnQty * $avgCost;
+        $uniqueCustomers = collect($salesByCustomer)->keys()
+            ->merge(collect($salesReturnsByCustomer)->keys())
+            ->unique()->count();
+
+        $totals = compact(
+            'uniqueCustomers',
+            'totalPurchaseQty',
+            'totalPurchaseAmount',
+            'totalPurchaseReturnQty',
+            'totalPurchaseReturnAmount',
+            'totalSaleQty',
+            'totalSaleAmount',
+            'totalSaleReturnQty',
+            'totalSaleReturnAmount',
+            'netPurchasedQty',
+            'netPurchasedAmount',
+            'netSoldQty',
+            'netRevenue',
+            'avgCost',
+            'cogs',
+            'profit',
+            'pendingReturnQty',
+            'pendingReturnValue'
+        );
+
+        $pdf = Pdf::view('pdf.product_performance_detailed', [
+            'depot' => $depot,
+            'product' => $product,
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'purchaseItems' => $purchaseItems,
+            'purchaseReturnItems' => $purchaseReturnItems,
+            'salesByCustomer' => $salesByCustomer,
+            'salesReturnsByCustomer' => $salesReturnsByCustomer,
+            'totals' => $totals,
+            'formatQty' => $formatQty,
+        ]);
+        return $pdf->format('A4')->name("product_performance_{$product->id}.pdf");
+    }
+    private function formatQtyHelper($pieces, $pcsPerCarton)
+    {
+        if ($pcsPerCarton <= 0) {
+            return ['ctn' => 0, 'pcs' => $pieces];
+        }
+        return [
+            'ctn' => floor($pieces / $pcsPerCarton),
+            'pcs' => $pieces % $pcsPerCarton,
+        ];
     }
 }

@@ -26,6 +26,7 @@ const ProductForm = () => {
         small_unit_name: 'Pcs',
         pcs_per_carton: '1',
         stock_in_pcs: '0',
+        low_stock_level: '0',
         big_unit_stock: '0',
         buy_price_big_unit: '0',
         buy_price_small_unit: '0',
@@ -70,7 +71,8 @@ const ProductForm = () => {
                 supplier_id: String(p.supplier_id),
                 big_unit_stock: String(bigStock),
                 pcs_per_carton: String(p.pcs_per_carton),
-                stock_in_pcs: String(p.stock_in_pcs)
+                stock_in_pcs: String(p.stock_in_pcs),
+                low_stock_level: String(p.low_stock_level)
             });
             fetchSuppliers(p.depot_id);
         } catch (error) {
@@ -230,6 +232,14 @@ const ProductForm = () => {
                                 type="text"
                                 inputMode="decimal"
                                 value={formData.pcs_per_carton}
+                                onChange={handleChange}
+                                required />
+                            <Input
+                                label="Low Stock Level (in pcs)"
+                                name="low_stock_level"
+                                type="text"
+                                inputMode="decimal"
+                                value={formData.low_stock_level}
                                 onChange={handleChange}
                                 required />
 

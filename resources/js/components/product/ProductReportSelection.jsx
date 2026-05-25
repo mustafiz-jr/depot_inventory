@@ -169,7 +169,7 @@ const ProductReportSelection = () => {
             url = `/api/reports/damage-tracking?${params.toString()}`;
         } else if (reportKey === "performance") {
             params.append("performance_type", "product_wise");
-            url = `/api/reports/performance?${params.toString()}`;
+            url = `/api/reports/product-performance?${params.toString()}`;
         } else {
             alert("Invalid report type");
             return;
@@ -215,7 +215,7 @@ const ProductReportSelection = () => {
         } else if (reportKey === "performance") {
             params.append("performance_type", "supplier_wise");
             params.append("supplier_id", selectedSupplierId);
-            url = `/api/reports/performance?${params.toString()}`;
+            url = `/api/reports/product-performance?${params.toString()}`;
         } else {
             alert("Invalid report type");
             return;

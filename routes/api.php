@@ -67,7 +67,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/reports/product-pdf', [ProductController::class, 'productPdf']);
     Route::get('/reports/bonus-tracking', [ProductController::class, 'getBonusTrackingReport']);
     Route::get('/reports/damage-tracking', [ProductController::class, 'getDamageTrackingReport']);
-    Route::get('/reports/performance', [ProductController::class, 'getPerformanceReport']);
+    Route::get('/reports/product-performance', [ProductController::class, 'getPerformanceReport']);
 
     // Employee Routes
     Route::get('/employee-list', [EmployeeController::class, 'index']);

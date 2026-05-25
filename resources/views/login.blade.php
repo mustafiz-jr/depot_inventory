@@ -18,7 +18,7 @@
             @import url('https://fonts.googleapis.com/css2?family=Enriqueta:wght@400;500;600;700&family=Open+Sans:ital,wght@0,300..800;1,300..800&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap');
 
             * {
-                font-family: "Enriqueta", serif;
+               font-family: "Inter", sans-serif;
             }
         </style>
         <title>Login | Admin</title>

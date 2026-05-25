@@ -18,9 +18,9 @@ return new class extends Migration
             $table->string('name');
             $table->string('code')->unique();
 
-
             $table->decimal('pcs_per_carton', 10, 2)->default(1);
             $table->decimal('stock_in_pcs', 10, 2)->default(0);
+            $table->decimal('low_stock_level', 10, 2)->default(0);
 
             $table->decimal('buy_price_big_unit', 15, 2)->default(0);
             $table->decimal('sale_price_big_unit', 15, 2)->default(0);

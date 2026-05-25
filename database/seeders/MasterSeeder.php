@@ -8,19 +8,16 @@ use Illuminate\Support\Facades\Hash;
 use Faker\Factory as Faker;
 use Carbon\Carbon;
 
-class MasterDatabaseSeeder extends Seeder
+class MasterSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $faker = Faker::create();
         $now = now();
 
-        // ------------------- FIXED DATE RANGE FOR BUSINESS TRANSACTIONS -------------------
+     
         $startDate = '2026-01-01';
-        $endDate   = '2026-05-31';
+        $endDate   = '2026-04-30';
         $start = Carbon::parse($startDate);
         $end   = Carbon::parse($endDate);
 
@@ -73,9 +70,9 @@ class MasterDatabaseSeeder extends Seeder
         }
         $roleIds = DB::table('roles')->pluck('id', 'name');
 
-        // ------------------- DEPOTS -------------------
+        // ------------------- DEPOTS (3 depots) -------------------
         $depots = [];
-        for ($i = 1; $i <= 5; $i++) {
+        for ($i = 1; $i <= 3; $i++) {
             $depot = [
                 'name' => "Depot " . $faker->city,
                 'username' => $faker->unique()->userName,
@@ -126,7 +123,7 @@ class MasterDatabaseSeeder extends Seeder
             }
         }
 
-        // Bangladeshi food suppliers
+        // ------------------- SUPPLIER NAMES -------------------
         $bangladeshiSuppliers = [
             'Pran Agro Ltd',
             'Square Food & Beverage',
@@ -183,15 +180,15 @@ class MasterDatabaseSeeder extends Seeder
             'Ice Cream'
         ];
 
-        $sizeVariants = [6, 12, 24, 48, 60, 72, 80, 120];
+        $sizeVariants = [6, 12, 24, 48, 60, 72, 80, 120, 144, 200];
 
         foreach ($depots as $depotIdx => $depot) {
             $depotId = $depot['id'];
             $depotIdPadded = str_pad($depotId, 2, '0', STR_PAD_LEFT);
 
-            // ------------------- SUPPLIERS (10 per depot) -------------------
+            // ------------------- SUPPLIERS (8 per depot) -------------------
             $suppliers = [];
-            $selectedSuppliers = $faker->randomElements($bangladeshiSuppliers, 10);
+            $selectedSuppliers = $faker->randomElements($bangladeshiSuppliers, 8);
             foreach ($selectedSuppliers as $supplierName) {
                 $supplierId = DB::table('suppliers')->insertGetId([
                     'depot_id' => $depotId,
@@ -206,21 +203,24 @@ class MasterDatabaseSeeder extends Seeder
                 $suppliers[] = $supplierId;
             }
 
-            // ------------------- PRODUCTS (20 per supplier) -------------------
+            // ------------------- PRODUCTS (25 per supplier) – includes low_stock_level -------------------
             $products = [];
             foreach ($suppliers as $supplierId) {
                 $supplier = DB::table('suppliers')->find($supplierId);
                 $supplierPrefix = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $supplier->company_name), 0, 2));
                 if (strlen($supplierPrefix) < 2) $supplierPrefix = str_pad($supplierPrefix, 2, 'X');
                 $supplierIdPadded = str_pad($supplierId, 2, '0', STR_PAD_LEFT);
-                for ($i = 1; $i <= 20; $i++) {
+                for ($i = 1; $i <= 25; $i++) {
                     $pcsPerCarton = $faker->randomElement($sizeVariants);
-                    $buyPriceSmall = $faker->randomFloat(2, 20, 500);
-                    $salePriceSmall = $buyPriceSmall + 2;
+                    $buyPriceSmall = $faker->randomFloat(2, 15, 600);
+                    $salePriceSmall = $buyPriceSmall + $faker->randomFloat(2, 2, 20);
                     $buyPriceBig = $buyPriceSmall * $pcsPerCarton;
                     $salePriceBig = $salePriceSmall * $pcsPerCarton;
                     $code = $productCode($supplierPrefix, $depotIdPadded, $supplierIdPadded, $i);
                     $productName = $faker->randomElement($productNames) . ' ' . $faker->word;
+
+                    $stockInPcs = $faker->randomFloat(2, 200, 8000);
+                    $lowStockLevel = $faker->randomFloat(2, 3, 10); // default low stock threshold in cartons
 
                     $productId = DB::table('products')->insertGetId([
                         'depot_id' => $depotId,
@@ -228,7 +228,8 @@ class MasterDatabaseSeeder extends Seeder
                         'name' => $productName,
                         'code' => $code,
                         'pcs_per_carton' => $pcsPerCarton,
-                        'stock_in_pcs' => $faker->randomFloat(2, 100, 5000),
+                        'stock_in_pcs' => $stockInPcs,
+                        'low_stock_level' => $lowStockLevel,
                         'buy_price_big_unit' => $buyPriceBig,
                         'sale_price_big_unit' => $salePriceBig,
                         'buy_price_small_unit' => $buyPriceSmall,
@@ -242,9 +243,9 @@ class MasterDatabaseSeeder extends Seeder
                 }
             }
 
-            // ------------------- CUSTOMERS (20 per depot) -------------------
+            // ------------------- CUSTOMERS (30 per depot) -------------------
             $customers = [];
-            for ($i = 0; $i < 20; $i++) {
+            for ($i = 0; $i < 30; $i++) {
                 $customerId = DB::table('customers')->insertGetId([
                     'depot_id' => $depotId,
                     'organization_name' => $faker->company,
@@ -258,13 +259,13 @@ class MasterDatabaseSeeder extends Seeder
                 $customers[] = $customerId;
             }
 
-            // ------------------- LOANS (5 per depot) -------------------
+            // ------------------- LOANS (8 per depot) -------------------
             $loans = [];
-            for ($i = 0; $i < 5; $i++) {
-                $principal = $faker->randomFloat(2, 50000, 500000);
-                $annualRate = $faker->randomFloat(3, 5, 15);
+            for ($i = 0; $i < 8; $i++) {
+                $principal = $faker->randomFloat(2, 100000, 2000000);
+                $annualRate = $faker->randomFloat(3, 6, 18);
                 $loanStart = $faker->dateTimeBetween('2025-01-01', $end->copy()->subMonths(1))->format('Y-m-d');
-                $durationMonths = $faker->numberBetween(6, 36);
+                $durationMonths = $faker->numberBetween(12, 48);
                 $loanEnd = date('Y-m-d', strtotime("+{$durationMonths} months", strtotime($loanStart)));
 
                 $loanId = DB::table('loans')->insertGetId([
@@ -279,7 +280,7 @@ class MasterDatabaseSeeder extends Seeder
                     'loan_duration_unit' => 'months',
                     'start_date' => $loanStart,
                     'end_date' => $loanEnd,
-                    'status' => $faker->randomElement(['active', 'inactive', 'completed']),
+                    'status' => 'active',
                     'note' => $faker->sentence,
                     'created_at' => $now,
                     'updated_at' => $now,
@@ -287,11 +288,11 @@ class MasterDatabaseSeeder extends Seeder
                 $loans[] = $loanId;
             }
 
-            // ------------------- EMPLOYEES (5 per depot) -------------------
+            // ------------------- EMPLOYEES (8 per depot) -------------------
             $employees = [];
-            for ($i = 0; $i < 5; $i++) {
-                $joiningDate = $faker->dateTimeBetween('2025-01-01', '2026-04-30')->format('Y-m-d');
-                $salary = $faker->randomFloat(2, 15000, 80000);
+            for ($i = 0; $i < 8; $i++) {
+                $joiningDate = $faker->dateTimeBetween('2025-01-01', '2026-03-31')->format('Y-m-d');
+                $salary = $faker->randomFloat(2, 18000, 90000);
                 $employeeId = DB::table('employees')->insertGetId([
                     'depot_id' => $depotId,
                     'name' => $faker->name,
@@ -308,19 +309,19 @@ class MasterDatabaseSeeder extends Seeder
                 $employees[] = $employeeId;
             }
 
-            // ---------- PURCHASES & SUPPLIER LEDGERS ----------
+            // ======================= PURCHASES & SUPPLIER LEDGERS (large quantities) =======================
             foreach ($suppliers as $supplierId) {
-                $numPurchases = $faker->numberBetween(5, 10);
+                $numPurchases = $faker->numberBetween(12, 20);
                 for ($p = 0; $p < $numPurchases; $p++) {
                     $purchaseDate = $randomDate();
                     $invoiceNo = $nextReference('purchase_invoice', $purchaseDate);
                     $subtotal = 0;
                     $items = [];
-                    $numItems = $faker->numberBetween(1, 5);
+                    $numItems = $faker->numberBetween(2, 8);
                     $purchaseProducts = $faker->randomElements($products, $numItems);
                     foreach ($purchaseProducts as $productId) {
                         $product = DB::table('products')->find($productId);
-                        $quantity = $faker->randomFloat(2, 1, 100);
+                        $quantity = $faker->randomFloat(2, 50, 500); // large purchase qty
                         $unitPrice = $product->buy_price_small_unit;
                         $total = $quantity * $unitPrice;
                         $subtotal += $total;
@@ -328,7 +329,7 @@ class MasterDatabaseSeeder extends Seeder
                             'purchase_id' => null,
                             'product_id' => $productId,
                             'quantity' => $quantity,
-                            'free_quantity' => 0,
+                            'free_quantity' => $faker->randomFloat(2, 0, 10),
                             'unit_price' => $unitPrice,
                             'discount_amount' => 0,
                             'net_unit_price' => $unitPrice,
@@ -337,7 +338,7 @@ class MasterDatabaseSeeder extends Seeder
                             'updated_at' => $now,
                         ];
                     }
-                    $discountPercent = $faker->optional(0.3, 0)->randomFloat(2, 0, 10);
+                    $discountPercent = $faker->optional(0.4, 0)->randomFloat(2, 0, 12);
                     $discountAmount = $subtotal * ($discountPercent / 100);
                     $totalAmount = $subtotal - $discountAmount;
                     $paidAmount = $faker->randomFloat(2, 0, $totalAmount);
@@ -406,13 +407,14 @@ class MasterDatabaseSeeder extends Seeder
                 }
             }
 
-            // ---------- PURCHASE RETURNS ----------
+            // ======================= PURCHASE RETURNS (many) =======================
             $purchaseItems = DB::table('purchase_items')->whereIn('product_id', $products)->get();
-            foreach ($purchaseItems->random(min(20, $purchaseItems->count())) as $item) {
+            $returnCount = (int) ceil($purchaseItems->count() * 0.3);
+            foreach ($purchaseItems->random($returnCount) as $item) {
                 $purchase = DB::table('purchases')->find($item->purchase_id);
                 if (!$purchase) continue;
                 $returnDate = $faker->dateTimeBetween($purchase->date, $end)->format('Y-m-d');
-                $returnQty = $faker->randomFloat(2, 1, $item->quantity / 2);
+                $returnQty = $faker->randomFloat(2, $item->quantity * 0.1, $item->quantity * 0.4);
                 $returnAmount = $returnQty * $item->unit_price;
                 $returnInvoiceNo = $purchaseReturnInvoice($returnDate);
 
@@ -449,19 +451,19 @@ class MasterDatabaseSeeder extends Seeder
                 ]);
             }
 
-            // ---------- SALES & CUSTOMER LEDGERS ----------
+            // ======================= SALES & CUSTOMER LEDGERS (large quantities) =======================
             foreach ($customers as $customerId) {
-                $numSales = $faker->numberBetween(5, 15);
+                $numSales = $faker->numberBetween(15, 25);
                 for ($s = 0; $s < $numSales; $s++) {
                     $saleDate = $randomDate();
                     $invoiceNo = $nextReference('sales_invoice', $saleDate);
                     $subtotal = 0;
                     $items = [];
-                    $numItems = $faker->numberBetween(1, 5);
+                    $numItems = $faker->numberBetween(2, 6);
                     $saleProducts = $faker->randomElements($products, $numItems);
                     foreach ($saleProducts as $productId) {
                         $product = DB::table('products')->find($productId);
-                        $quantity = $faker->randomFloat(2, 1, 50);
+                        $quantity = $faker->randomFloat(2, 20, 200); // large sale qty
                         $unitPrice = $product->sale_price_small_unit;
                         $total = $quantity * $unitPrice;
                         $subtotal += $total;
@@ -469,9 +471,9 @@ class MasterDatabaseSeeder extends Seeder
                             'sale_id' => null,
                             'product_id' => $productId,
                             'quantity' => $quantity,
-                            'free_quantity' => 0,
+                            'free_quantity' => $faker->randomFloat(2, 0, 5),
                             'unit_price' => $unitPrice,
-                            'discount_percent' => 0,
+                            'discount_percent' => $faker->optional(0.3, 0)->randomFloat(2, 0, 8),
                             'discount_amount' => 0,
                             'net_unit_price' => $unitPrice,
                             'total_price' => $total,
@@ -479,7 +481,7 @@ class MasterDatabaseSeeder extends Seeder
                             'updated_at' => $now,
                         ];
                     }
-                    $discountPercent = $faker->optional(0.3, 0)->randomFloat(2, 0, 5);
+                    $discountPercent = $faker->optional(0.3, 0)->randomFloat(2, 0, 8);
                     $discountAmount = $subtotal * ($discountPercent / 100);
                     $totalAmount = $subtotal - $discountAmount;
                     $paidAmount = $faker->randomFloat(2, 0, $totalAmount);
@@ -549,13 +551,14 @@ class MasterDatabaseSeeder extends Seeder
                 }
             }
 
-            // ---------- SALES RETURNS ----------
+            // ======================= SALES RETURNS (many) =======================
             $saleItems = DB::table('sales_items')->whereIn('product_id', $products)->get();
-            foreach ($saleItems->random(min(15, $saleItems->count())) as $item) {
+            $returnCountSales = (int) ceil($saleItems->count() * 0.25);
+            foreach ($saleItems->random($returnCountSales) as $item) {
                 $sale = DB::table('sales')->find($item->sale_id);
                 if (!$sale) continue;
                 $returnDate = $faker->dateTimeBetween($sale->date, $end)->format('Y-m-d');
-                $returnQty = $faker->randomFloat(2, 1, $item->quantity / 2);
+                $returnQty = $faker->randomFloat(2, $item->quantity * 0.05, $item->quantity * 0.3);
                 $returnAmount = $returnQty * $item->unit_price;
                 $returnInvoiceNo = $salesReturnInvoice($returnDate);
 
@@ -595,12 +598,12 @@ class MasterDatabaseSeeder extends Seeder
                 ]);
             }
 
-            // ---------- ADDITIONAL CUSTOMER PAYMENTS (adjustments) ----------
+            // ======================= EXTRA CUSTOMER PAYMENTS =======================
             foreach ($customers as $customerId) {
-                $numPayments = $faker->numberBetween(2, 5);
+                $numPayments = $faker->numberBetween(4, 10);
                 for ($p = 0; $p < $numPayments; $p++) {
                     $paymentDate = $randomDate();
-                    $amount = $faker->randomFloat(2, 500, 20000);
+                    $amount = $faker->randomFloat(2, 1000, 40000);
                     $paymentId = DB::table('customer_payments')->insertGetId([
                         'depot_id' => $depotId,
                         'customer_id' => $customerId,
@@ -629,12 +632,12 @@ class MasterDatabaseSeeder extends Seeder
                 }
             }
 
-            // ---------- ADDITIONAL SUPPLIER PAYMENTS (adjustments) ----------
+            // ======================= EXTRA SUPPLIER PAYMENTS =======================
             foreach ($suppliers as $supplierId) {
-                $numPayments = $faker->numberBetween(2, 5);
+                $numPayments = $faker->numberBetween(4, 10);
                 for ($p = 0; $p < $numPayments; $p++) {
                     $paymentDate = $randomDate();
-                    $amount = $faker->randomFloat(2, 1000, 50000);
+                    $amount = $faker->randomFloat(2, 2000, 80000);
                     $paymentId = DB::table('supplier_payments')->insertGetId([
                         'depot_id' => $depotId,
                         'supplier_id' => $supplierId,
@@ -662,11 +665,11 @@ class MasterDatabaseSeeder extends Seeder
                 }
             }
 
-            // ---------- EMPLOYEE SALARIES & LEDGERS (Jan 2026 - May 2026) ----------
+            // ======================= EMPLOYEE SALARIES & LEDGERS (Jan–Apr 2026) =======================
             foreach ($employees as $employeeId) {
                 $employee = DB::table('employees')->find($employeeId);
                 $current = Carbon::parse('2026-01-01')->startOfMonth();
-                $endMonth = Carbon::parse('2026-05-01')->startOfMonth();
+                $endMonth = Carbon::parse('2026-04-01')->startOfMonth();
 
                 while ($current <= $endMonth) {
                     $monthStr = $current->format('Y-m');
@@ -676,8 +679,8 @@ class MasterDatabaseSeeder extends Seeder
                         continue;
                     }
                     $baseSalary = $employee->salary;
-                    $bonus = $faker->optional(0.2)->randomFloat(2, 500, 5000) ?: 0;
-                    $deduction = $faker->optional(0.1)->randomFloat(2, 200, 2000) ?: 0;
+                    $bonus = $faker->optional(0.3)->randomFloat(2, 1000, 8000) ?: 0;
+                    $deduction = $faker->optional(0.2)->randomFloat(2, 300, 3000) ?: 0;
                     $netSalary = $baseSalary + $bonus - $deduction;
 
                     $salaryGenId = DB::table('employee_payments')->insertGetId([
@@ -739,9 +742,9 @@ class MasterDatabaseSeeder extends Seeder
                         ]);
                     }
 
-                    if ($faker->boolean(20)) {
+                    if ($faker->boolean(25)) {
                         $extraType = $faker->randomElement(['advance', 'bonus']);
-                        $extraAmount = $faker->randomFloat(2, 1000, 10000);
+                        $extraAmount = $faker->randomFloat(2, 2000, 15000);
                         $extraDate = $faker->dateTimeBetween($current->startOfMonth(), $current->endOfMonth())->format('Y-m-d');
                         if ($extraDate <= $end->format('Y-m-d')) {
                             $extraPaymentId = DB::table('employee_payments')->insertGetId([
@@ -777,7 +780,7 @@ class MasterDatabaseSeeder extends Seeder
                 }
             }
 
-            // ---------- LOAN PAYMENTS & LEDGERS (only within Jan-May 2026) ----------
+            // ======================= LOAN PAYMENTS & LEDGERS (Jan–Apr 2026) =======================
             foreach ($loans as $loanId) {
                 $loan = DB::table('loans')->find($loanId);
                 $principal = $loan->principal_amount;
@@ -792,7 +795,7 @@ class MasterDatabaseSeeder extends Seeder
 
                     $monthlyInterestRate = ($annualRate / 100) / 12;
                     $interestThisMonth = $principal * $monthlyInterestRate;
-                    $principalPaid = $faker->randomFloat(2, 1000, min(50000, $principal * 0.2));
+                    $principalPaid = $faker->randomFloat(2, 2000, min(80000, $principal * 0.25));
                     $totalPayment = $principalPaid + $interestThisMonth;
                     $principal -= $principalPaid;
                     if ($principal <= 0) break;

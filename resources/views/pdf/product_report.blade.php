@@ -123,9 +123,7 @@
         }
 
         body {
-            font-family: 'Arial', sans-serif;
-            font-size: 11px;
-            color: #333;
+          font-family: "Inter", sans-serif;
             margin: 0;
             padding: 0;
             line-height: 1.4;

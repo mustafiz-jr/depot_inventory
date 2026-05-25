@@ -420,7 +420,8 @@
                 }
 
                 body {
-                    line-height: inherit
+                    line-height: inherit;
+                    font-family: "Inter", sans-serif;
                 }
 
                 hr {
