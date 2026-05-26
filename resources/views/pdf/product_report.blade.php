@@ -123,7 +123,7 @@
         }
 
         body {
-          font-family: "Inter", sans-serif;
+            font-family: "Inter", sans-serif;
             margin: 0;
             padding: 0;
             line-height: 1.4;
@@ -181,14 +181,16 @@
         table.data-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 5px;
+            margin-top: 10px;
+            font-size: 9px;
         }
 
         table.data-table th {
             background-color: #f3f4f6;
             border: 1px solid #999;
             padding: 5px;
-            font-size: 10px;
+            font-weight: 700;
+            text-align: center;
         }
 
         table.data-table td {
@@ -204,6 +206,7 @@
         .text-right {
             text-align: right !important;
         }
+
 
         .signature-container {
             width: 100%;
@@ -337,7 +340,7 @@
                                         @foreach ($items as $product)
                                             <tr>
                                                 <td>{{ $globalSerial++ }}</td>
-                                                <td class="text-left">{{ $product->name }} ({{ $product->code }}) -
+                                                <td class="text-left">{{ $product->name }} -
                                                     {{ number_format($product->pcs_per_carton, 0) }}/Ctn</td>
 
                                                 @if (in_array($reportType, ['stock-summary', 'low-stock', 'non-moving', 'out-of-stock']))
@@ -358,7 +361,8 @@
                                                     <td>{{ number_format($product->buy_price_small_unit, 2) }}</td>
                                                     <td>{{ number_format($product->sale_price_big_unit, 2) }}</td>
                                                     <td>{{ number_format($product->sale_price_small_unit, 2) }}</td>
-                                                    <td style="font-size: 12px;">B: {{ number_format($rowTotalBuy, 2) }} <br> S:
+                                                    <td style="font-size: 12px;">B:
+                                                        {{ number_format($rowTotalBuy, 2) }} <br> S:
                                                         {{ number_format($rowTotalSale, 2) }}</td>
                                                 @elseif($reportType == 'buy-price')
                                                     <td>{{ number_format($product->buy_price_big_unit, 2) }}</td>

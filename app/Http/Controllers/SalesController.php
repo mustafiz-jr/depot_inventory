@@ -161,7 +161,7 @@ class SalesController extends Controller
             ->first();
 
         $serial = $lastReturn ? (int) substr($lastReturn->return_invoice_no, 0, -6) + 1 : 1;
-        $generatedReturnInvoice = str_pad($serial, 4, '0', STR_PAD_LEFT) . $today;
+        $generatedReturnInvoice = str_pad($serial, 6, '0', STR_PAD_LEFT) . $today;
 
         return response()->json([
             'status' => 'success',

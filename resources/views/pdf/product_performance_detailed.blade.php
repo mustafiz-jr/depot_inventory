@@ -130,8 +130,8 @@
 
         .header-info {
             margin-bottom: 20px;
-            border-bottom: 1px solid {{ $selectedColor }};
-            padding-bottom: 10px;
+            border-top: 2px solid {{ $selectedColor }};
+            padding-top: 10px;
             display: flex;
             justify-content: space-between;
         }
@@ -152,16 +152,16 @@
         }
 
         th {
-            background: #e5e7eb;
+            background-color: #f3f4f6;
             font-weight: bold;
         }
 
         .summary-box {
-            padding: 8px;
             margin-top: 15px;
-            border-radius: 4px;
+            background: #f9fafb;
+            border: 1px solid #ddd;
+            padding: 8px;
             font-size: 10px;
-            line-height: 1.4;
         }
 
         .footer {
@@ -353,54 +353,59 @@
 
     <!-- Enhanced Overall Financial Summary -->
     <div class="summary-box">
-        <strong style="background:#f3f4f6;display:block;padding:3px;">📊 Summary for {{ $product->name }}</strong><br>
-        <table class="summary-table">
-            <tr>
-                <td style="width:50%"><strong>Total Purchase:</strong>
-                    {{ number_format($totals['totalPurchaseQty'], 2) }} pcs
-                    ({{ number_format($totals['totalPurchaseAmount'], 2) }} TK)</td>
-            </tr>
-            <tr>
-                <td><strong>Total Purchase Return:</strong> {{ number_format($totals['totalPurchaseReturnQty'], 2) }}
-                    pcs
-                    ({{ number_format($totals['totalPurchaseReturnAmount'], 2) }} TK)</td>
-            </tr>
-            <tr>
-                <td><strong>Net Purchase (after returns):</strong> {{ number_format($totals['netPurchasedQty'], 2) }}
-                    pcs
-                    ({{ number_format($totals['netPurchasedAmount'], 2) }} TK)</td>
-            </tr>
-            <tr>
-                <td><strong>Total Sale:</strong> {{ number_format($totals['totalSaleQty'], 2) }} pcs
-                    ({{ number_format($totals['totalSaleAmount'], 2) }} TK)</td>
-            </tr>
-            <tr>
-                <td><strong>Total Sale Return:</strong> {{ number_format($totals['totalSaleReturnQty'], 2) }} pcs
-                    ({{ number_format($totals['totalSaleReturnAmount'], 2) }} TK)</td>
-            </tr>
-            <tr>
-                <td><strong>Net Sale (after returns):</strong> {{ number_format($totals['netSoldQty'], 2) }} pcs
-                    ({{ number_format($totals['netRevenue'], 2) }}
-                    TK)</td>
-            </tr>
-            <tr>
-                <td><strong>Average Purchase Cost / Unit:</strong> {{ number_format($totals['avgCost'], 2) }} TK</td>
-            </tr>
-            <tr>
-                <td><strong>COGS (Cost of Goods Sold):</strong> {{ number_format($totals['cogs'], 2) }} TK</td>
-            </tr>
-            <tr>
-                <td><strong>Gross Profit / Loss:</strong> {{ number_format($totals['profit'], 2) }}
-                    TK</td>
-            </tr>
-            <tr>
-                <td><strong>Pending Return to Supplier:</strong> {{ number_format($totals['pendingReturnQty'], 2) }}
-                    pcs
-                    ({{ number_format($totals['pendingReturnValue'], 2) }} TK)</td>
-            </tr>
-        </table>
-        <small>*Pending Return = Sale Return not yet returned to supplier. Positive value means you owe stock to
-            supplier.</small>
+        <div class="summary-line">
+            <strong>Total Purchase (Paid):</strong>
+            {{ number_format($totals['totalPurchaseQty'] ?? 0, 2) }} Pcs |
+            Value: {{ number_format($totals['totalPurchaseAmount'] ?? 0, 2) }}
+        </div>
+        <div class="summary-line">
+            <strong>Total Purchase Return:</strong>
+            {{ number_format($totals['totalPurchaseReturnQty'] ?? 0, 2) }} Pcs |
+            Value: {{ number_format($totals['totalPurchaseReturnAmount'] ?? 0, 2) }}
+        </div>
+        <div class="summary-line" style="border-bottom: 1px dashed #aaa; padding-bottom: 4px;">
+            <strong>Net Purchase (after returns):</strong>
+            {{ number_format($totals['netPurchasedQty'] ?? 0, 2) }} Pcs |
+            Value: {{ number_format($totals['netPurchasedAmount'] ?? 0, 2) }}
+        </div>
+
+        <div class="summary-line">
+            <strong>Total Sale (Paid):</strong>
+            {{ number_format($totals['totalSaleQty'] ?? 0, 2) }} Pcs |
+            Value: {{ number_format($totals['totalSaleAmount'] ?? 0, 2) }}
+        </div>
+        <div class="summary-line">
+            <strong>Total Sale Return:</strong>
+            {{ number_format($totals['totalSaleReturnQty'] ?? 0, 2) }} Pcs |
+            Value: {{ number_format($totals['totalSaleReturnAmount'] ?? 0, 2) }}
+        </div>
+        <div class="summary-line" style="border-bottom: 1px dashed #aaa; padding-bottom: 4px;">
+            <strong>Net Sale (after returns):</strong>
+            {{ number_format($totals['netSoldQty'] ?? 0, 2) }} Pcs |
+            Value (Revenue): {{ number_format($totals['netRevenue'] ?? 0, 2) }}
+        </div>
+
+        <div class="summary-line">
+            <strong>Average Purchase Cost / Unit:</strong>
+            {{ number_format($totals['avgCost'] ?? 0, 2) }} TK
+        </div>
+        <div class="summary-line">
+            <strong>COGS (Cost of Goods Sold):</strong>
+            {{ number_format($totals['cogs'] ?? 0, 2) }} TK
+        </div>
+        <div class="summary-line" style="border-bottom: 1px dashed #aaa; padding-bottom: 4px;">
+            <strong>Gross Profit / Loss:</strong>
+            {{ number_format($totals['profit'] ?? 0, 2) }} TK
+        </div>
+
+        <div class="summary-line">
+            <strong>Pending Return to Supplier:</strong>
+            {{ number_format($totals['pendingReturnQty'] ?? 0, 2) }} Pcs |
+            Value: {{ number_format($totals['pendingReturnValue'] ?? 0, 2) }} TK
+        </div>
+        <div class="summary-line" style="font-size: 9px; color: #555; margin-top: 5px;">
+            *Pending Return = Sale Return not yet returned to supplier. Positive value means you owe stock to supplier.
+        </div>
     </div>
 
     <div class="footer">Generated by: {{ $depot->owner_name ?? 'Admin' }}</div>

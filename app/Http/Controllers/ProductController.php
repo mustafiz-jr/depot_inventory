@@ -283,39 +283,36 @@ class ProductController extends Controller
     public function getProductMovementReport(Request $request)
     {
         $user = auth()->user();
-
-        if ($user->role_id == 1) {
-            $depotId = $request->depot;
-        } else {
-            $depotId = $user->depot_id;
-        }
-
+        $depotId = ($user->role_id == 1) ? $request->depot : $user->depot_id;
         $supplierId = $request->supplier;
         $productId  = $request->product_id;
         $startDate  = $request->start_date;
         $endDate    = $request->end_date;
 
-        if (!$depotId) {
-            return response()->json(['error' => 'Depot selection is required.'], 400);
-        }
-        if (!$productId) {
-            return response()->json(['error' => 'Select a Product to view movement report.'], 400);
+        if (!$depotId || !$productId) {
+            return response()->json(['error' => 'Depot and Product are required.'], 400);
         }
 
-        $product = Product::with(['depot', 'supplier'])
+        $product = Product::with('depot', 'supplier')
             ->where('id', $productId)
             ->where('depot_id', $depotId)
             ->when($supplierId, fn($q) => $q->where('supplier_id', $supplierId))
             ->first();
 
         if (!$product) {
-            return response()->json(['error' => 'Product not found or does not belong to your depot/supplier.'], 404);
+            return response()->json(['error' => 'Product not found.'], 404);
         }
 
         $pcsPerCarton = $product->pcs_per_carton ?: 1;
 
-        // ------------------- 1. Purchase Items -------------------
-        $purchases = PurchaseItem::with('purchase')
+        // ---------- Opening Stock (strictly before start_date) ----------
+        $openingStockPcs = $this->calculateStockUpToDate($productId, $depotId, $supplierId, $startDate, true);
+
+        // ---------- Collect all transactions within date range ----------
+        $transactions = collect();
+
+        // 1. Purchase Items (paid quantity)
+        PurchaseItem::with('purchase.supplier')
             ->where('product_id', $productId)
             ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
@@ -324,28 +321,47 @@ class ProductController extends Controller
                 if ($endDate)   $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->map(function ($item, $index) use ($product, $pcsPerCarton) {
-                $quantityPcs = $item->quantity;
-                $quantityCtn = $quantityPcs / $pcsPerCarton;
-                $pricePerPcs = $item->unit_price;
-                $pricePerCtn = $pricePerPcs * $pcsPerCarton;
-                $totalPrice = $item->total_price;
-
-                return (object) [
-                    'sl'            => $index + 1,
-                    'product_name'  => $product->name . ' (' . $product->code . ')',
-                    'invoice_no'    => $item->purchase->invoice_no,
-                    'pcs'           => $quantityPcs,
-                    'ctn'           => $quantityCtn,
-                    'price_per_pcs' => $pricePerPcs,
-                    'price_per_ctn' => $pricePerCtn,
-                    'total_price'   => $totalPrice,
-                    'date'          => $item->purchase->date,
-                ];
+            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+                if ($item->quantity > 0) {
+                    $transactions->push((object)[
+                        'date'          => $item->purchase->date,
+                        'type'          => 'Purchase',
+                        'invoice_no'    => $item->purchase->invoice_no,
+                        'party'         => $item->purchase->supplier->company_name ?? 'N/A',
+                        'qty_in_pcs'    => $item->quantity,
+                        'qty_out_pcs'   => 0,
+                        'unit_price'    => $item->unit_price,
+                        'total_value'   => $item->total_price,
+                    ]);
+                }
             });
 
-        // ------------------- 2. Purchase Return Items -------------------
-        $purchaseReturns = PurchaseReturnItem::with('purchaseReturn')
+        // 2. Purchase Bonus (free quantity)
+        PurchaseItem::with('purchase.supplier')
+            ->where('product_id', $productId)
+            ->where('free_quantity', '>', 0)
+            ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $startDate, $endDate) {
+                $q->where('depot_id', $depotId);
+                if ($supplierId) $q->where('supplier_id', $supplierId);
+                if ($startDate) $q->whereDate('date', '>=', $startDate);
+                if ($endDate)   $q->whereDate('date', '<=', $endDate);
+            })
+            ->get()
+            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+                $transactions->push((object)[
+                    'date'          => $item->purchase->date,
+                    'type'          => 'Purchase Bonus',
+                    'invoice_no'    => $item->purchase->invoice_no,
+                    'party'         => $item->purchase->supplier->company_name ?? 'N/A',
+                    'qty_in_pcs'    => $item->free_quantity,
+                    'qty_out_pcs'   => 0,
+                    'unit_price'    => 0,
+                    'total_value'   => 0,
+                ]);
+            });
+
+        // 3. Purchase Return
+        PurchaseReturnItem::with('purchaseReturn.supplier')
             ->where('product_id', $productId)
             ->whereHas('purchaseReturn', function ($q) use ($depotId, $supplierId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
@@ -354,28 +370,23 @@ class ProductController extends Controller
                 if ($endDate)   $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->map(function ($item, $index) use ($product, $pcsPerCarton) {
-                $quantityPcs = $item->quantity;
-                $quantityCtn = $quantityPcs / $pcsPerCarton;
-                $pricePerPcs = $item->unit_price;
-                $pricePerCtn = $pricePerPcs * $pcsPerCarton;
-                $totalPrice = $item->total_price;
-
-                return (object) [
-                    'sl'            => $index + 1,
-                    'product_name'  => $product->name . ' (' . $product->code . ')',
-                    'invoice_no'    => $item->purchaseReturn->return_invoice_no,
-                    'pcs'           => $quantityPcs,
-                    'ctn'           => $quantityCtn,
-                    'price_per_pcs' => $pricePerPcs,
-                    'price_per_ctn' => $pricePerCtn,
-                    'total_price'   => $totalPrice,
-                    'date'          => $item->purchaseReturn->date,
-                ];
+            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+                if ($item->quantity > 0) {
+                    $transactions->push((object)[
+                        'date'          => $item->purchaseReturn->date,
+                        'type'          => 'Purchase Return',
+                        'invoice_no'    => $item->purchaseReturn->return_invoice_no,
+                        'party'         => $item->purchaseReturn->supplier->company_name ?? 'N/A',
+                        'qty_in_pcs'    => 0,
+                        'qty_out_pcs'   => $item->quantity,
+                        'unit_price'    => $item->unit_price,
+                        'total_value'   => $item->total_price,
+                    ]);
+                }
             });
 
-        // ------------------- 3. Sale Items -------------------
-        $sales = SalesItem::with('sale')
+        // 4. Sale (paid quantity)
+        SalesItem::with('sale.customer')
             ->where('product_id', $productId)
             ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
@@ -383,28 +394,46 @@ class ProductController extends Controller
                 if ($endDate)   $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->map(function ($item, $index) use ($product, $pcsPerCarton) {
-                $quantityPcs = $item->quantity;
-                $quantityCtn = $quantityPcs / $pcsPerCarton;
-                $pricePerPcs = $item->unit_price;
-                $pricePerCtn = $pricePerPcs * $pcsPerCarton;
-                $totalPrice = $item->total_price;
-
-                return (object) [
-                    'sl'            => $index + 1,
-                    'product_name'  => $product->name . ' (' . $product->code . ')',
-                    'invoice_no'    => $item->sale->invoice_no,
-                    'pcs'           => $quantityPcs,
-                    'ctn'           => $quantityCtn,
-                    'price_per_pcs' => $pricePerPcs,
-                    'price_per_ctn' => $pricePerCtn,
-                    'total_price'   => $totalPrice,
-                    'date'          => $item->sale->date,
-                ];
+            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+                if ($item->quantity > 0) {
+                    $transactions->push((object)[
+                        'date'          => $item->sale->date,
+                        'type'          => 'Sale',
+                        'invoice_no'    => $item->sale->invoice_no,
+                        'party'         => $item->sale->customer->organization_name ?? 'N/A',
+                        'qty_in_pcs'    => 0,
+                        'qty_out_pcs'   => $item->quantity,
+                        'unit_price'    => $item->unit_price,
+                        'total_value'   => $item->total_price,
+                    ]);
+                }
             });
 
-        // ------------------- 4. Sales Return Items -------------------
-        $salesReturns = SalesReturnItem::with('salesReturn')
+        // 5. Sales Bonus (free quantity given to customer)
+        SalesItem::with('sale.customer')
+            ->where('product_id', $productId)
+            ->where('free_quantity', '>', 0)
+            ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
+                $q->where('depot_id', $depotId);
+                if ($startDate) $q->whereDate('date', '>=', $startDate);
+                if ($endDate)   $q->whereDate('date', '<=', $endDate);
+            })
+            ->get()
+            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+                $transactions->push((object)[
+                    'date'          => $item->sale->date,
+                    'type'          => 'Sales Bonus',
+                    'invoice_no'    => $item->sale->invoice_no,
+                    'party'         => $item->sale->customer->organization_name ?? 'N/A',
+                    'qty_in_pcs'    => 0,
+                    'qty_out_pcs'   => $item->free_quantity,
+                    'unit_price'    => 0,
+                    'total_value'   => 0,
+                ]);
+            });
+
+        // 6. Sales Return
+        SalesReturnItem::with('salesReturn.customer')
             ->where('product_id', $productId)
             ->whereHas('salesReturn', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
@@ -412,45 +441,148 @@ class ProductController extends Controller
                 if ($endDate)   $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->map(function ($item, $index) use ($product, $pcsPerCarton) {
-                $quantityPcs = $item->quantity;
-                $quantityCtn = $quantityPcs / $pcsPerCarton;
-                $pricePerPcs = $item->unit_price;
-                $pricePerCtn = $pricePerPcs * $pcsPerCarton;
-                $totalPrice = $item->total_price;
-
-                return (object) [
-                    'sl'            => $index + 1,
-                    'product_name'  => $product->name . ' (' . $product->code . ')',
-                    'invoice_no'    => $item->salesReturn->return_invoice_no,
-                    'pcs'           => $quantityPcs,
-                    'ctn'           => $quantityCtn,
-                    'price_per_pcs' => $pricePerPcs,
-                    'price_per_ctn' => $pricePerCtn,
-                    'total_price'   => $totalPrice,
-                    'date'          => $item->salesReturn->date,
-                ];
+            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+                if ($item->quantity > 0) {
+                    $transactions->push((object)[
+                        'date'          => $item->salesReturn->date,
+                        'type'          => 'Sales Return',
+                        'invoice_no'    => $item->salesReturn->return_invoice_no,
+                        'party'         => $item->salesReturn->customer->organization_name ?? 'N/A',
+                        'qty_in_pcs'    => $item->quantity,
+                        'qty_out_pcs'   => 0,
+                        'unit_price'    => $item->unit_price,
+                        'total_value'   => $item->total_price,
+                    ]);
+                }
             });
 
+        // Sort by date
+        $transactions = $transactions->sortBy('date')->values();
+
+        // Calculate running stock (including all bonuses)
+        $runningStock = $openingStockPcs;
+        $transactions->transform(function ($tx) use (&$runningStock, $pcsPerCarton) {
+            $netChange = $tx->qty_in_pcs - $tx->qty_out_pcs;
+            $runningStock += $netChange;
+            $tx->running_stock_pcs = $runningStock;
+            $tx->running_stock_ctn = $runningStock / $pcsPerCarton;
+
+            $tx->qty_in_ctn  = $tx->qty_in_pcs / $pcsPerCarton;
+            $tx->qty_out_ctn = $tx->qty_out_pcs / $pcsPerCarton;
+            return $tx;
+        });
+
+        $closingStockPcs = $runningStock;
+        $closingStockCtn = $closingStockPcs / $pcsPerCarton;
+
+        // Totals for summary
+        $totalPurchaseQtyPcs     = $transactions->where('type', 'Purchase')->sum('qty_in_pcs');
+        $totalPurchaseBonusPcs   = $transactions->where('type', 'Purchase Bonus')->sum('qty_in_pcs');
+        $totalPurchaseReturnPcs  = $transactions->where('type', 'Purchase Return')->sum('qty_out_pcs');
+        $totalPurchaseValue      = $transactions->where('type', 'Purchase')->sum('total_value');
+
+        $totalSalesQtyPcs        = $transactions->where('type', 'Sale')->sum('qty_out_pcs');
+        $totalSalesBonusPcs      = $transactions->where('type', 'Sales Bonus')->sum('qty_out_pcs');
+        $totalSalesReturnPcs     = $transactions->where('type', 'Sales Return')->sum('qty_in_pcs');
+        $totalSalesValue         = $transactions->where('type', 'Sale')->sum('total_value');
+
         $data = [
-            'product'         => $product,
-            'depot'           => $product->depot,
-            'supplier'        => $supplierId ? Supplier::find($supplierId) : null,
-            'purchases'       => $purchases,
-            'purchaseReturns' => $purchaseReturns,
-            'sales'           => $sales,
-            'salesReturns'    => $salesReturns,
-            'start_date'      => $startDate,
-            'end_date'        => $endDate,
-            'pcsPerCarton'    => $pcsPerCarton,
+            'product'                 => $product,
+            'depot'                   => $product->depot,
+            'supplier'                => $supplierId ? Supplier::find($supplierId) : null,
+            'start_date'              => $startDate,
+            'end_date'                => $endDate,
+            'pcs_per_carton'          => $pcsPerCarton,
+            'opening_stock_pcs'       => $openingStockPcs,
+            'opening_stock_ctn'       => $openingStockPcs / $pcsPerCarton,
+            'closing_stock_pcs'       => $closingStockPcs,
+            'closing_stock_ctn'       => $closingStockCtn,
+            'transactions'            => $transactions,
+            'total_purchase_qty_pcs'  => $totalPurchaseQtyPcs,
+            'total_purchase_qty_ctn'  => $totalPurchaseQtyPcs / $pcsPerCarton,
+            'total_purchase_bonus_pcs' => $totalPurchaseBonusPcs,
+            'total_purchase_bonus_ctn' => $totalPurchaseBonusPcs / $pcsPerCarton,
+            'total_purchase_return_pcs' => $totalPurchaseReturnPcs,
+            'total_purchase_return_ctn' => $totalPurchaseReturnPcs / $pcsPerCarton,
+            'total_purchase_value'    => $totalPurchaseValue,
+            'total_sales_qty_pcs'     => $totalSalesQtyPcs,
+            'total_sales_qty_ctn'     => $totalSalesQtyPcs / $pcsPerCarton,
+            'total_sales_bonus_pcs'   => $totalSalesBonusPcs,
+            'total_sales_bonus_ctn'   => $totalSalesBonusPcs / $pcsPerCarton,
+            'total_sales_return_pcs'  => $totalSalesReturnPcs,
+            'total_sales_return_ctn'  => $totalSalesReturnPcs / $pcsPerCarton,
+            'total_sales_value'       => $totalSalesValue,
         ];
 
         return Pdf::view('pdf.product_movement_report', $data)
             ->format('A4')
-            ->margins(10, 10, 10, 10)
             ->name("product-movement-{$product->code}.pdf");
     }
 
+
+    private function calculateStockUpToDate($productId, $depotId, $supplierId, $date, $before = true)
+    {
+        $operator = $before ? '<' : '<=';
+        $queryDate = $date;
+
+        // Purchases (paid)
+        $purchaseQty = PurchaseItem::where('product_id', $productId)
+            ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $operator, $queryDate) {
+                $q->where('depot_id', $depotId)
+                    ->whereDate('date', $operator, $queryDate);
+                if ($supplierId) $q->where('supplier_id', $supplierId);
+            })
+            ->sum('quantity');
+
+        // Purchase Bonuses (free)
+        $purchaseBonus = PurchaseItem::where('product_id', $productId)
+            ->where('free_quantity', '>', 0)
+            ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $operator, $queryDate) {
+                $q->where('depot_id', $depotId)
+                    ->whereDate('date', $operator, $queryDate);
+                if ($supplierId) $q->where('supplier_id', $supplierId);
+            })
+            ->sum('free_quantity');
+
+        // Purchase Returns (outgoing)
+        $purchaseReturns = PurchaseReturnItem::where('product_id', $productId)
+            ->whereHas('purchaseReturn', function ($q) use ($depotId, $supplierId, $operator, $queryDate) {
+                $q->where('depot_id', $depotId)
+                    ->whereDate('date', $operator, $queryDate);
+                if ($supplierId) $q->where('supplier_id', $supplierId);
+            })
+            ->sum('quantity');
+
+        // Sales (paid, outgoing)
+        $salesQty = SalesItem::where('product_id', $productId)
+            ->whereHas('sale', function ($q) use ($depotId, $operator, $queryDate) {
+                $q->where('depot_id', $depotId)
+                    ->whereDate('date', $operator, $queryDate);
+            })
+            ->sum('quantity');
+
+        // Sales Bonuses (free outgoing)
+        $salesBonus = SalesItem::where('product_id', $productId)
+            ->where('free_quantity', '>', 0)
+            ->whereHas('sale', function ($q) use ($depotId, $operator, $queryDate) {
+                $q->where('depot_id', $depotId)
+                    ->whereDate('date', $operator, $queryDate);
+            })
+            ->sum('free_quantity');
+
+        // Sales Returns (incoming)
+        $salesReturns = SalesReturnItem::where('product_id', $productId)
+            ->whereHas('salesReturn', function ($q) use ($depotId, $operator, $queryDate) {
+                $q->where('depot_id', $depotId)
+                    ->whereDate('date', $operator, $queryDate);
+            })
+            ->sum('quantity');
+
+        $totalIn  = $purchaseQty + $purchaseBonus + $salesReturns;
+        $totalOut = $purchaseReturns + $salesQty + $salesBonus;
+
+        return $totalIn - $totalOut;
+    }
 
     public function productPdf(Request $request)
     {
