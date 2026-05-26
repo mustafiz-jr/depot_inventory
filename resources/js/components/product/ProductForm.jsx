@@ -60,7 +60,7 @@ const ProductForm = () => {
         if (!id) return;
         setLoading(true);
         try {
-            const res = await axios.get(`/api/products/${id}`);
+            const res = await axios.get(`/api/product-show/${id}`);
             const p = res.data;
             const ratio = parseFloat(p.pcs_per_carton) || 1;
             const bigStock = (parseFloat(p.stock_in_pcs) / ratio).toFixed(2);

@@ -166,8 +166,6 @@
         .fw-bold {
             font-weight: bold;
         }
-
-       
     </style>
 </head>
 
@@ -177,7 +175,7 @@
         <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
             <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
             <p style="text-align:center; margin: 2px 0; font-weight: bold;">
-                Product Movement Ledger (with Bonuses)
+                Product Movement Ledger
             </p>
         </div>
         <div style="width:90%; margin: 10px auto 0 auto;" class="clearfix">
@@ -193,7 +191,7 @@
                 to
                 {{ $end_date ? date('d-m-Y', strtotime($end_date)) : 'All' }}<br>
                 <span class="info-label">Generated:</span> {{ now()->format('d-m-Y h:i A') }}<br>
-                <span class="info-label">By:</span> {{ auth()->user()->name ?? 'System' }}
+                <span class="info-label">By:</span> {{ auth()->user()->depot->owner_name ?? 'System' }}
             </div>
         </div>
     </div>
@@ -292,7 +290,7 @@
                                 </div>
                                 <div class="summary-line"
                                     style="margin-top:8px; border-top:1px dashed #aaa; padding-top:4px;">
-                                    <strong>Purchase (Paid):</strong>
+                                    <strong>Purchase:</strong>
                                     {{ number_format($total_purchase_qty_ctn, 2) }} Ctn /
                                     {{ number_format($total_purchase_qty_pcs, 2) }} Pcs |
                                     Value: {{ number_format($total_purchase_value, 2) }}
@@ -308,13 +306,13 @@
                                     {{ number_format($total_purchase_return_pcs, 2) }} Pcs
                                 </div>
                                 <div class="summary-line">
-                                    <strong>Sale (Paid):</strong>
+                                    <strong>Sale:</strong>
                                     - {{ number_format($total_sales_qty_ctn, 2) }} Ctn /
                                     {{ number_format($total_sales_qty_pcs, 2) }} Pcs |
                                     Value: {{ number_format($total_sales_value, 2) }}
                                 </div>
                                 <div class="summary-line">
-                                    <strong>Sales Bonus (Free given):</strong>
+                                    <strong>Sales Bonus (Free):</strong>
                                     - {{ number_format($total_sales_bonus_ctn, 2) }} Ctn /
                                     {{ number_format($total_sales_bonus_pcs, 2) }} Pcs
                                 </div>
