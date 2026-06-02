@@ -540,8 +540,8 @@ const PurchaseCreate = () => {
                 </div>
 
                 {/* Footer Calculations */}
-                <div className="flex flex-col md:flex-row justify-between gap-4 mt-2">
-                    <div className="w-full md:w-1/3 space-y-3 p-4 bg-white  shadow-sm">
+                <div className="flex flex-col md:flex-row justify-between gap-4 mt-2 ">
+                    <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-[var(--border)]">
                         <div className="grid grid-cols-1 gap-4 border-b border-[#D1DBE5] pb-3">
                             <div className="flex flex-col gap-1">
                                 <label className="text-xs  text-[#567C8D]">
@@ -670,7 +670,7 @@ const PurchaseCreate = () => {
                             Note / Remarks
                         </label>
                         <textarea
-                            className="w-full p-4 text-sm outline-none focus:border-0 bg-white flex-grow shadow-sm"
+                            className="w-full p-4 text-sm outline-none bg-white flex-grow rounded border border-[var(--border)]"
                             placeholder="Enter additional details or remarks here..."
                             value={formData.note}
                             onChange={(e) =>

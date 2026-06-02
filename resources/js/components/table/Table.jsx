@@ -124,7 +124,7 @@ const Table = ({
             <style dangerouslySetInnerHTML={{
                 __html: `
                     .table-container { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--bg-card); }
-                    .ui-table th, .ui-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+                    .ui-table th, .ui-table td { padding: 8px 10px; }
                     .view-mobile { display: none; }
                     @media (max-width: 768px) {
                         .view-desktop { display: none; }

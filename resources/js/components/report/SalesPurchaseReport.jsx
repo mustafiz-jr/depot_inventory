@@ -72,7 +72,7 @@ const SalesPurchaseReport = () => {
                             <input
                                 type="text"
                                 className="form-control"
-                                placeholder="e.g. 1910240001"
+                                placeholder="enter here purchase invoice number"
                                 value={purchaseInv}
                                 onChange={(e) => setPurchaseInv(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handlePurchasePrint()}
@@ -89,7 +89,7 @@ const SalesPurchaseReport = () => {
                             <input
                                 type="text"
                                 className="form-control"
-                                placeholder="e.g. 0001191025"
+                                placeholder="enter here purchase return invoice number"
                                 value={purchaseReturnInv}
                                 onChange={(e) => setPurchaseReturnInv(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handlePurchaseReturnPrint()}
@@ -112,7 +112,7 @@ const SalesPurchaseReport = () => {
                             <input
                                 type="text"
                                 className="form-control"
-                                placeholder="e.g. INV-1001"
+                                placeholder="enter here sales invoice number"
                                 value={salesInv}
                                 onChange={(e) => setSalesInv(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleSalesPrint()}
@@ -129,7 +129,7 @@ const SalesPurchaseReport = () => {
                             <input
                                 type="text"
                                 className="form-control"
-                                placeholder="e.g. RET-1001"
+                                placeholder="enter here sales return invoice number"
                                 value={salesReturnInv}
                                 onChange={(e) => setSalesReturnInv(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && handleSalesReturnPrint()}
