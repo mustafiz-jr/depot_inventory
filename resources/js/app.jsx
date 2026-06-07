@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import ReactDOM from "react-dom/client";
 import axios from "axios";
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate } from "react-router-dom";
@@ -48,6 +48,8 @@ import PurchaseReturnCreate from "./components/purchase/PurchaseReturnCreate";
 import SalesCreate from "./components/sale/SalesCreate";
 import SalesReturn from "./components/sale/SalesReturn";
 import SalesReturnCreate from "./components/sale/SalesReturnCreate";
+
+
 const handleLogout = async () => {
     try {
         const response = await axios.post('/api/logout');
@@ -67,7 +69,6 @@ axios.interceptors.response.use(
     (error) => {
         if (error.response && (error.response.status === 401 || error.response.status === 403)) {
             localStorage.clear();
-
             window.location.href = "/login";
         }
         return Promise.reject(error);
@@ -97,9 +98,7 @@ const sidebarGroups = [
             { id: 'purchase-supplier-select', name: 'Purchase', icon: ShoppingBag, component: <Purchase /> },
             { id: 'purchase-return', name: 'Purchase Return', icon: RotateCcw, component: <PurchaseReturn /> },
             { id: 'sale', name: 'Sale', icon: BadgeDollarSign, component: <Sale /> },
-            {
-                id: 'sales-return', name: 'Sales Return', icon: Undo2, component: <SalesReturn />
-            },
+            { id: 'sales-return', name: 'Sales Return', icon: Undo2, component: <SalesReturn /> },
         ]
     }] : []),
     {
@@ -127,12 +126,65 @@ const sidebarGroups = [
     }
 ].filter(Boolean);
 
+const SidebarAccordionGroup = ({ group, isOpen, toggleOpen, isSidebarOpen, currentPathId }) => {
+    const contentRef = useRef(null);
+    const [maxHeight, setMaxHeight] = useState('0px');
+
+    const updateMaxHeight = useCallback(() => {
+        if (isOpen && contentRef.current) {
+            setMaxHeight(`${contentRef.current.scrollHeight}px`);
+        } else {
+            setMaxHeight('0px');
+        }
+    }, [isOpen]);
+
+    useEffect(() => {
+        updateMaxHeight();
+        window.addEventListener('resize', updateMaxHeight);
+        return () => window.removeEventListener('resize', updateMaxHeight);
+    }, [updateMaxHeight]);
+
+    return (
+        <div className="mt-1">
+            <button
+                onClick={() => toggleOpen(group.title)}
+                className={`w-full flex items-center py-2 ${isSidebarOpen ? "px-3 justify-between text-[12px] md:text-sm" : "justify-center"} sidebar-item`}
+            >
+                <div className="flex items-center gap-2">
+                    <group.icon size={20} />
+                    {isSidebarOpen && <span>{group.title}</span>}
+                </div>
+                {isSidebarOpen && (
+                    <ChevronRight size={14} className={`transition-transform duration-300 ${isOpen ? "rotate-90" : ""}`} />
+                )}
+            </button>
+            <div
+                ref={contentRef}
+                className="overflow-hidden transition-all duration-300 ease-in-out"
+                style={{ maxHeight }}
+            >
+                <div className="sidebar-group-bg py-1">
+                    {group.items.map((item) => (
+                        <Link
+                            key={item.id}
+                            to={`/${item.id}`}
+                            className={`flex items-center gap-2 py-1.5 px-4 text-[11px] md:text-[13px] sidebar-item ${currentPathId === item.id ? "active font-bold" : ""}`}
+                        >
+                            <item.icon size={14} />
+                            <span className="truncate">{item.name}</span>
+                        </Link>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const App = () => {
     const location = useLocation();
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [openGroups, setOpenGroups] = useState({ Setup: false, Accounting: false, Analytics: false });
     const [loading, setLoading] = useState(false);
-
 
     const onIdle = () => {
         console.log('User is idle. Initiating auto logout...');
@@ -162,10 +214,8 @@ const App = () => {
         };
 
         const statusInterval = setInterval(checkUserStatus, 60000);
-
         return () => clearInterval(statusInterval);
     }, []);
-
 
     useEffect(() => {
         setLoading(true);
@@ -186,74 +236,78 @@ const App = () => {
 
     return (
         <div className="h-screen flex flex-col overflow-hidden antialiased">
+            {isSidebarOpen && (
+                <div
+                    className="fixed inset-0 bg-black/50 z-30 md:hidden transition-opacity duration-300"
+                    onClick={() => setIsSidebarOpen(false)}
+                />
+            )}
+
             <div className="flex flex-1 relative overflow-hidden">
                 <aside
                     className={`
-                        print:hidden sidebar transition-all duration-300 ease-in-out border-r border-white/5 overflow-hidden
-                        fixed md:relative inset-y-0 left-0
-                        ${isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
-                        z-40 md:z-10
-                        ${isSidebarOpen ? "w-[40%] sm:w-[60%] md:w-60" : "w-[75%] sm:w-[60%] md:w-20"}
+                       print:hidden sidebar transition-all duration-300 ease-in-out border-r border-white/5
+        fixed md:relative inset-y-0 left-0 flex flex-col h-full
+        ${isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+        z-40 md:z-10
+        ${isSidebarOpen ? "w-[40%] sm:w-[60%] md:w-60" : "w-[75%] sm:w-[60%] md:w-20"}
                     `}
                 >
-                    <div className={`p-3 border-b border-white/10 flex items-center gap-2 ${isSidebarOpen ? "flex-row" : "flex-col"}`}>
+                    <div className={`p-3 border-b border-white/10 flex items-center gap-2 flex-shrink-0 ${isSidebarOpen ? "flex-row" : "flex-col"}`}>
                         {isSidebarOpen ? (
                             <div className="transition-opacity duration-300">
-                                <h4 className="font-bold text-[11px] md:text-xs  truncate text-white">{userName}</h4>
+                                <h4 className="font-bold text-[11px] md:text-xs truncate text-white">{userName}</h4>
                                 <p className="text-[9px] md:text-xs truncate text-white/60">{userEmail}</p>
                             </div>
                         ) : (
-                            <div className="w-7 h-7 rounded-full flex items-center justify-center bg-teal-600/30 text-white text-xs  font-bold border border-white/20">
+                            <div className="w-7 h-7 rounded-full flex items-center justify-center bg-teal-600/30 text-white text-xs font-bold border border-white/20">
                                 {userName.charAt(0)}
                             </div>
                         )}
-                        <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="hidden md:block p-2 rounded-lg active:scale-95">
+                        <button
+                            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                            className="hidden md:block p-2 rounded-lg active:scale-95"
+                        >
                             <Menu size={22} className="text-[var(--accent)]" />
+                        </button>
+                        <button
+                            onClick={() => setIsSidebarOpen(false)}
+                            className="md:hidden p-2 rounded-lg active:scale-95 ml-auto"
+                        >
+                            <svg className="size-5 text-white" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M18 6 6 18" /><path d="m6 6 12 12" />
+                            </svg>
                         </button>
                     </div>
 
-                    <nav className="py-3">
-                        <Link to="/dashboard" className={`flex items-center gap-2 py-2 ${isSidebarOpen ? "px-3 text-[12px] md:text-sm" : "justify-center"} sidebar-item ${currentPathId === "dashboard" ? "active" : ""}`}>
+                    <nav className="py-2 flex-1 overflow-y-auto">
+                        <Link
+                            to="/dashboard"
+                            className={`flex items-center gap-2 py-2 ${isSidebarOpen ? "px-3 text-[12px] md:text-sm" : "justify-center"} sidebar-item ${currentPathId === "dashboard" ? "active" : ""}`}
+                        >
                             <LayoutDashboard size={20} />
                             {isSidebarOpen && <span>Dashboard</span>}
                         </Link>
 
                         {sidebarGroups.map((group, idx) => (
-                            <div key={idx} className="mt-1">
-                                <button
-                                    onClick={() => handleGroupClick(group.title)}
-                                    className={`w-full flex items-center py-2 ${isSidebarOpen ? "px-3 justify-between text-[12px] md:text-sm" : "justify-center"} sidebar-item`}
-                                >
-                                    <div className="flex items-center gap-2">
-                                        <group.icon size={20} />
-                                        {isSidebarOpen && <span>{group.title}</span>}
-                                    </div>
-                                    {isSidebarOpen && (
-                                        <ChevronRight size={14} className={`transition-transform duration-300 ${openGroups[group.title] ? "rotate-90" : ""}`} />
-                                    )}
-                                </button>
-                                {isSidebarOpen && openGroups[group.title] && (
-                                    <div className="sidebar-group-bg py-1">
-                                        {group.items.map((item) => (
-                                            <Link
-                                                key={item.id}
-                                                to={`/${item.id}`}
-                                                className={`flex items-center gap-2 py-1.5 px-4 text-[11px] md:text-[13px] sidebar-item ${currentPathId === item.id ? "active font-bold" : ""}`}
-                                            >
-                                                <item.icon size={14} />
-                                                <span className="truncate">{item.name}</span>
-                                            </Link>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
+                            <SidebarAccordionGroup
+                                key={idx}
+                                group={group}
+                                isOpen={openGroups[group.title] || false}
+                                toggleOpen={handleGroupClick}
+                                isSidebarOpen={isSidebarOpen}
+                                currentPathId={currentPathId}
+                            />
                         ))}
                     </nav>
                 </aside>
 
                 <div className="flex-1 flex flex-col min-w-0 transition-all duration-300 main-bg">
                     <header className="print:hidden h-14 sm:h-16 flex justify-between items-center px-3 sm:px-6 header z-40">
-                        <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="md:hidden p-2 rounded-lg active:scale-95">
+                        <button
+                            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                            className="md:hidden p-2 rounded-lg active:scale-95"
+                        >
                             <Menu size={22} className="text-[var(--text-primary)]" />
                         </button>
                         <div className="flex items-center gap-4">
@@ -272,7 +326,7 @@ const App = () => {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <div className="hidden sm:block text-right">
-                                        <p className="text-xs  font-bold leading-none capitalize text-[var(--text-primary)]">{userRole}</p>
+                                        <p className="text-xs font-bold leading-none capitalize text-[var(--text-primary)]">{userRole}</p>
                                         <p className="text-xs text-slate-500">Welcome back!</p>
                                     </div>
                                     <button onClick={handleLogout} className="logout-btn flex items-center justify-center">
@@ -330,9 +384,11 @@ const App = () => {
                         </div>
                     </main>
 
-                    <footer className=" h-10 px-6 shrink-0 bg-white border-t flex items-center justify-between">
+                    <footer className="h-10 px-6 shrink-0 bg-white border-t flex items-center justify-between">
                         <div className="flex gap-4 text-xs text-slate-400 tracking-widest"></div>
-                        <p className="text-[11px] text-slate-500 font-medium">Developed by <strong className="text-[#567C8D] hover:underline cursor-pointer transition-colors">Torvex</strong> &copy; 2026</p>
+                        <p className="text-[11px] text-slate-500 font-medium">
+                            Developed by <strong className="text-[#567C8D] hover:underline cursor-pointer transition-colors">Torvex</strong> &copy; 2026
+                        </p>
                     </footer>
                 </div>
             </div>
@@ -349,4 +405,4 @@ if (rootElement) {
             </BrowserRouter>
         </React.StrictMode>
     );
-}
+}   

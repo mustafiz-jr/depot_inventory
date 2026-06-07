@@ -295,6 +295,33 @@ class SupplierController extends Controller
         }
     }
 
+
+    public function getBalance(Request $request)
+    {
+        $request->validate([
+            'supplier_id' => 'required|exists:suppliers,id',
+        ]);
+
+        $user = auth()->user();
+        $supplier = Supplier::findOrFail($request->supplier_id);
+
+        if ($user->role_id == 1) {
+            $depotId = $supplier->depot_id;
+        } else {
+            $depotId = $user->depot_id;
+        }
+
+        $balance = SupplierLedger::where('supplier_id', $request->supplier_id)
+            ->where('depot_id', $depotId)
+            ->selectRaw('SUM(credit - debit) as balance')
+            ->value('balance') ?? 0;
+
+        return response()->json([
+            'status'  => 'success',
+            'balance' => (float) $balance,
+        ]);
+    }
+
     public function destroyLedger($id)
     {
         $ledger = SupplierLedger::findOrFail($id);

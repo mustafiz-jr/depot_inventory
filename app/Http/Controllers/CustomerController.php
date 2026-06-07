@@ -396,6 +396,31 @@ class CustomerController extends Controller
     }
 
 
+    public function getBalance(Request $request)
+    {
+        $request->validate([
+            'customer_id' => 'required|exists:customers,id',
+        ]);
+
+        $user = auth()->user();
+        $customer = Customer::find($request->customer_id);
+
+        if ($user->role_id == 1) {
+            $depotId = $customer->depot_id;
+        } else {
+            $depotId = $user->depot_id;
+        }
+
+        $balance = CustomerLedger::where('customer_id', $request->customer_id)
+            ->where('depot_id', $depotId)
+            ->selectRaw('SUM(debit - credit) as balance')
+            ->value('balance') ?? 0;
+
+        return response()->json([
+            'status'  => 'success',
+            'balance' => (float) $balance,
+        ]);
+    }
 
     public function ledgerShow(Request $request)
     {
@@ -424,7 +449,7 @@ class CustomerController extends Controller
 
         $ledgers = $baseQuery
             ->whereBetween('date', [$request->start_date, $request->end_date])
-            ->with('payment') 
+            ->with('payment')
             ->orderBy('date', 'asc')
             ->orderBy('id', 'asc')
             ->get();
@@ -435,7 +460,7 @@ class CustomerController extends Controller
                 $ledger->payment_method  = $ledger->payment->payment_method;
                 $ledger->note            = $ledger->payment->note;
             } else {
-                $ledger->transaction_type = $ledger->type; 
+                $ledger->transaction_type = $ledger->type;
                 $ledger->payment_method  = null;
                 $ledger->note            = null;
             }

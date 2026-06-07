@@ -90,20 +90,12 @@ const CustomerCollection = () => {
     const fetchPresentBalance = async (customerId) => {
         setIsBalanceLoading(true);
         try {
-            const response = await axios.get("/api/customer-ledger", {
+            const response = await axios.get("/api/customer-balance", {
                 params: { customer_id: customerId },
                 ...getAuthConfig(),
             });
-            const ledgerData = response.data.data;
-            const totalDebit = ledgerData.reduce(
-                (sum, item) => sum + parseFloat(item.debit || 0),
-                0,
-            );
-            const totalCredit = ledgerData.reduce(
-                (sum, item) => sum + parseFloat(item.credit || 0),
-                0,
-            );
-            setPresentBalance(totalDebit - totalCredit);
+            const balance = response.data.balance; 
+            setPresentBalance(balance);
         } catch (error) {
             setPresentBalance(0);
         } finally {

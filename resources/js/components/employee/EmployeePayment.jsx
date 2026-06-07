@@ -20,16 +20,16 @@ const EmployeePayment = () => {
     const isEditMode = !!id;
     const navigate = useNavigate();
 
-    // User details from localStorage
     const userRole = localStorage.getItem("user_role");
     const userDepotId = localStorage.getItem("depot_id");
 
     const [employees, setEmployees] = useState([]);
-    const [depots, setDepots] = useState([]); // Depot state
-    const [selectedDepot, setSelectedDepot] = useState(""); // Selected Depot ID
+    const [depots, setDepots] = useState([]);
+    const [selectedDepot, setSelectedDepot] = useState("");
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [currentBalance, setCurrentBalance] = useState(0);
+    const [currentBalance, setCurrentBalance] = useState(null);
+    const [isBalanceLoading, setIsBalanceLoading] = useState(false);
 
     const [formData, setFormData] = useState({
         employee_id: "",
@@ -50,12 +50,10 @@ const EmployeePayment = () => {
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
     });
 
-    // --- Fetch Data on Load ---
     useEffect(() => {
         const fetchData = async () => {
             try {
                 const config = getAuthConfig();
-                // Fetch employees and depots based on role
                 const [empRes, depotRes] = await Promise.all([
                     axios.get("/api/employee-list", config),
                     userRole === "super-admin"
@@ -86,24 +84,27 @@ const EmployeePayment = () => {
             }
         };
         fetchData();
-    }, [id, isEditMode, userRole]);
+    }, [id, userRole]);
 
-    const fetchBalance = (empId) => {
-        axios
-            .get(`/api/employee-current-balance/${empId}`, getAuthConfig())
-            .then((res) => {
-                setCurrentBalance(parseFloat(res.data.balance || 0));
-            })
-            .catch(() => setCurrentBalance(0));
+    const fetchBalance = async (empId) => {
+        if (!empId) return;
+        setIsBalanceLoading(true);
+        try {
+            const response = await axios.get(`/api/employee-current-balance/${empId}`, getAuthConfig());
+            const balance = parseFloat(response.data.balance || 0);
+            setCurrentBalance(balance);
+        } catch (error) {
+            setCurrentBalance(0);
+        } finally {
+            setIsBalanceLoading(false);
+        }
     };
 
-    // --- Filter Logic ---
     const depotOptions = depots.map((d) => ({
         value: d.id,
         label: d.name,
     }));
 
-    // Filter employees based on selected depot
     const filteredEmployeeOptions = employees
         .filter((emp) => !selectedDepot || emp.depot_id === parseInt(selectedDepot))
         .map((emp) => ({
@@ -112,7 +113,6 @@ const EmployeePayment = () => {
             emp_data: emp,
         }));
 
-    // --- Handlers ---
     const handleEmployeeChange = (selected) => {
         if (!selected) {
             setFormData((prev) => ({
@@ -123,7 +123,7 @@ const EmployeePayment = () => {
                 base_salary: "",
                 net_salary: "0",
             }));
-            setCurrentBalance(0);
+            setCurrentBalance(null);
             return;
         }
 
@@ -149,7 +149,7 @@ const EmployeePayment = () => {
         }
     };
 
-    // Calculate Net Salary
+    // Auto calculate net salary
     useEffect(() => {
         const base = parseFloat(formData.base_salary || 0);
         const bonus = parseFloat(formData.bonus || 0);
@@ -158,6 +158,11 @@ const EmployeePayment = () => {
         setFormData((prev) => ({ ...prev, net_salary: net.toString() }));
     }, [formData.base_salary, formData.bonus, formData.deduction]);
 
+    const formatCurrency = (num) => {
+        if (!num) return "";
+        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
 
@@ -165,10 +170,12 @@ const EmployeePayment = () => {
 
         if (!finalDepotId) return SweetAlert.error("Error", "Please select a depot.");
         if (!formData.employee_id) return SweetAlert.error("Error", "Select an employee.");
+        if (!formData.net_salary || parseFloat(formData.net_salary) <= 0)
+            return SweetAlert.error("Invalid Amount", "Net payable must be positive.");
 
         const result = await SweetAlert.confirm(
             isEditMode ? "Update Record?" : "Confirm Payment?",
-            `Confirming for ${formData.employee_name} - ${formData.net_salary} TK`
+            `Confirming for ${formData.employee_name} - ${formatCurrency(formData.net_salary)} TK`
         );
 
         if (!result.isConfirmed) return;
@@ -191,6 +198,7 @@ const EmployeePayment = () => {
 
     return (
         <div className="p-4 w-full m-auto md:w-[80%]">
+            {/* Header */}
             <div className="page-header mb-2">
                 <button onClick={() => navigate(-1)} className="back-btn">
                     <ArrowLeft size={14} /> Back
@@ -200,86 +208,207 @@ const EmployeePayment = () => {
                 </h1>
             </div>
 
-            {/* Balance Display */}
-            <div className="flex justify-end mb-4">
-                <div className="text-right">
-                    <span className="text-small font-semibold">
-                        {currentBalance < 0 ? <span className="text-red-500">Advance/Overpaid</span> : <span className="text-gray-600">Net Payable</span>}
-                    </span>
-                    <h2 className={`text-metric font-bold ${currentBalance < 0 ? "text-red-600" : "text-green-600"}`}>
-                        {Math.abs(currentBalance).toLocaleString()} <span className="text-sm">TK</span>
-                    </h2>
+            {/* Balance & Entry Type (like SupplierPayment) */}
+            <div className="flex flex-col lg:flex-row justify-end gap-4 mb-1">
+
+
+
+                {/* Current Balance Display */}
+                <div className="text-left lg:text-right">
+                    <span className="text-small font-bold ">Current Balance</span>
+                    <div className="mt-1">
+                        {isBalanceLoading ? (
+                            <span className="text-muted font-bold">Checking...</span>
+                        ) : currentBalance !== null ? (
+                            <div>
+                                <h2
+                                    className="text-metric m-0"
+                                    style={{
+                                        color:
+                                            currentBalance < 0
+                                                ? "var(--danger)"
+                                                : "var(--success)",
+                                    }}
+                                >
+                                    {Math.abs(currentBalance).toLocaleString()}{" "}
+                                    <span className="text-sm"> TK</span>
+                                </h2>
+                                <span
+                                    className="text-xs font-bold px-2 py-[2px] rounded-full"
+                                    style={{
+                                        background:
+                                            currentBalance < 0
+                                                ? "#FEE2E2"
+                                                : "#DCFCE7",
+                                        color:
+                                            currentBalance < 0
+                                                ? "var(--danger)"
+                                                : "var(--success)",
+                                    }}
+                                >
+                                    {currentBalance < 0
+                                        ? "ADVANCE PAID"
+                                        : "NET PAYABLE"}
+                                </span>
+                            </div>
+                        ) : (
+                            <h2 className="text-metric text-gray-400">0.00</h2>
+                        )}
+                    </div>
                 </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-                {/* Depot Selection for Super Admin */}
-                {userRole === "super-admin" && (
+            {/* Form Grid like SupplierPayment */}
+            <form onSubmit={handleSubmit}>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
+                    {/* Depot Selection for Super Admin */}
+                    {userRole === "super-admin" && (
+                        <div className="lg:col-span-2 form-group">
+                            <label className="text-label flex items-center gap-2 mb-1">
+                                <Building2 size={14} /> Select Depot
+                            </label>
+                            <Select
+                                options={depotOptions}
+                                value={depotOptions.find(
+                                    (opt) => opt.value === parseInt(selectedDepot)
+                                )}
+                                onChange={(s) => {
+                                    setSelectedDepot(s ? s.value : "");
+                                    setFormData((p) => ({ ...p, employee_id: "" }));
+                                    setCurrentBalance(null);
+                                }}
+                                isClearable
+                                placeholder="Search & Select Depot..."
+                            />
+                        </div>
+                    )}
+
+                    {/* Employee Select (full width on large) */}
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
-                            <Building2 size={14} /> Search & Select Depot
+                            <User size={14} /> Search & Select Employee
                         </label>
                         <Select
-                            options={depotOptions}
-                            value={depotOptions.find((opt) => opt.value === parseInt(selectedDepot))}
-                            onChange={(s) => {
-                                setSelectedDepot(s ? s.value : "");
-                                setFormData((p) => ({ ...p, employee_id: "" }));
-                            }}
+                            options={filteredEmployeeOptions}
+                            value={filteredEmployeeOptions.find(
+                                (e) => e.value === formData.employee_id
+                            )}
+                            onChange={handleEmployeeChange}
+                            isLoading={isLoading}
                             isClearable
-                            placeholder="Select Depot..."
+                            placeholder="Type name or contact..."
                         />
                     </div>
-                )}
 
-                {/* Employee Select */}
-                <div className="lg:col-span-2 form-group">
-                    <label className="text-label flex items-center gap-2 mb-1">
-                        <User size={14} /> Search & Select Employee
-                    </label>
-                    <Select
-                        options={filteredEmployeeOptions}
-                        value={filteredEmployeeOptions.find((e) => e.value === formData.employee_id)}
-                        onChange={handleEmployeeChange}
-                        isLoading={isLoading}
-                        isClearable
-                        placeholder="Type name or contact..."
+                    {/* Two-column fields */}
+                    <Input
+                        label="Salary Month"
+                        name="month"
+                        type="month"
+                        icon={Calendar}
+                        value={formData.month}
+                        onChange={handleChange}
+                        required
                     />
+                    <Input
+                        label="Payment Date"
+                        name="payment_date"
+                        type="date"
+                        icon={Calendar}
+                        value={formData.payment_date}
+                        onChange={handleChange}
+                        required
+                    />
+                    <Input
+                        label="Base Salary"
+                        name="base_salary"
+                        type="text"
+                        icon={DollarSign}
+                        value={formatCurrency(formData.base_salary)}
+                        onChange={handleChange}
+                        required
+                    />
+                    <Input
+                        label="Bonus"
+                        name="bonus"
+                        type="text"
+                        icon={DollarSign}
+                        value={formatCurrency(formData.bonus)}
+                        onChange={handleChange}
+                    />
+                    <Input
+                        label="Deduction"
+                        name="deduction"
+                        type="text"
+                        icon={Hash}
+                        value={formatCurrency(formData.deduction)}
+                        onChange={handleChange}
+                    />
+
+                    <div className="form-group">
+                        <label className="text-label flex items-center gap-2 mb-1">
+                            <CheckCircle2 size={14} /> Entry Type
+                        </label>
+                        <select
+                            name="payment_type"
+                            className="form-control font-bold"
+                            value={formData.payment_type}
+                            onChange={handleChange}
+                            required
+                        >
+                            <option value="">Select Type</option>
+                            <option value="salary pay">Salary</option>
+                            <option value="advance">Advance</option>
+                            <option value="bonus">Bonus</option>
+                        </select>
+                    </div>
+
+                    {/* Net Payable (full width) */}
+                    <div className="lg:col-span-2">
+                        <Input
+                            label="Net Payable Amount"
+                            readOnly
+                            className="font-bold text-primary"
+                            value={formatCurrency(formData.net_salary)}
+                        />
+                    </div>
+
+                    {/* Note */}
+                    <div className="lg:col-span-2 form-group">
+                        <label className="text-label flex items-center gap-2 mb-1">
+                            <FileText size={14} /> Remarks / Note
+                        </label>
+                        <textarea
+                            rows="3"
+                            name="note"
+                            className="form-control"
+                            value={formData.note}
+                            onChange={handleChange}
+                            placeholder="Notes..."
+                        />
+                    </div>
                 </div>
 
-                <Input label="Salary Month" name="month" type="month" icon={Calendar} value={formData.month} onChange={handleChange} required />
-                <Input label="Payment Date" name="payment_date" type="date" icon={Calendar} value={formData.payment_date} onChange={handleChange} required />
-                <Input label="Base Salary" name="base_salary" type="text" icon={DollarSign} value={formData.base_salary} onChange={handleChange} required />
-                <Input label="Bonus" name="bonus" type="text" icon={DollarSign} value={formData.bonus} onChange={handleChange} />
-                <Input label="Deduction" name="deduction" type="text" icon={Hash} value={formData.deduction} onChange={handleChange} />
-
-                <div className="form-group">
-                    <label className="text-label flex items-center gap-2 mb-1">
-                        <CheckCircle2 size={14} /> Payment Type
-                    </label>
-                    <select name="payment_type" className="form-control font-bold" value={formData.payment_type} onChange={handleChange} required>
-                        <option value="">Select Type</option>
-                        <option value="salary pay">Salary</option>
-                        <option value="advance">Advance</option>
-                        <option value="bonus">Bonus</option>
-                    </select>
-                </div>
-
-                <div className="lg:col-span-2">
-                    <Input label="Net Payable Amount" readOnly className="font-bold text-primary" value={parseFloat(formData.net_salary).toLocaleString()} />
-                </div>
-
-                <div className="lg:col-span-2 form-group">
-                    <label className="text-label flex items-center gap-2 mb-1">
-                        <FileText size={14} /> Remarks / Note
-                    </label>
-                    <textarea rows="3" name="note" className="form-control" value={formData.note} onChange={handleChange} placeholder="Notes..." />
-                </div>
-
-                <div className="lg:col-span-2 flex gap-3 mt-4">
-                    <button type="button" onClick={() => navigate(-1)} className="btn btn-delete border w-1/4">Discard</button>
-                    <button type="submit" disabled={isSubmitting} className="btn btn-primary w-3/4 font-bold">
-                        {isSubmitting ? "Processing..." : isEditMode ? "Update Salary" : "Pay Salary"}
+                {/* Action Buttons */}
+                <div className="flex flex-col sm:flex-row col-span-2 gap-3 pt-2 mt-1">
+                    <button
+                        type="button"
+                        onClick={() => navigate(-1)}
+                        className="btn btn-delete border-red-500 border"
+                    >
+                        Discard
+                    </button>
+                    <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="btn btn-primary w-full"
+                        style={{ fontWeight: "bold" }}
+                    >
+                        {isSubmitting
+                            ? "Processing..."
+                            : isEditMode
+                                ? "Update Salary"
+                                : "Pay Salary"}
                     </button>
                 </div>
             </form>

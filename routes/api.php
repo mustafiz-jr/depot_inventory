@@ -96,6 +96,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/supplier-ledger-adjustment', [SupplierController::class, 'adjustment']);
     Route::get('/supplier-ledger-show', [SupplierController::class, 'ledgerShow']);
     Route::get('ledgerSupplier', [SupplierController::class, 'ledgerSupplier']);
+    Route::get('/supplier-balance', [SupplierController::class, 'getBalance']);
     Route::get('/supplier-payment-details/{id}', [SupplierController::class, 'getPaymentDetails']);
     Route::post('/supplier-payment-update/{id}', [SupplierController::class, 'updatePayment']);
     Route::post('/supplier-adjustment-update/{id}', [SupplierController::class, 'updateAdjustment']);
@@ -112,6 +113,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/customer-ledger', [CustomerController::class, 'ledger']);
     Route::get('/customer-ledger-show', [CustomerController::class, 'ledgerShow']);
     Route::get('ledgerCustomer', [CustomerController::class, 'ledgerCustomer']);
+    Route::get('/customer-balance', [CustomerController::class, 'getBalance']);
     Route::get('/customer-collection-details/{id}', [CustomerController::class, 'getCollectionDetails']);
     Route::post('/customer-collection-update/{id}', [CustomerController::class, 'updateCollection']);
     Route::post('/customer-adjustment-update/{id}', [CustomerController::class, 'updateAdjustment']);

@@ -88,15 +88,12 @@ const SupplierPayment = () => {
         if (!supplierId) return;
         setIsBalanceLoading(true);
         try {
-            const response = await axios.get('/api/supplier-ledger', {
+            const response = await axios.get('/api/supplier-balance', {
                 params: { supplier_id: supplierId },
                 ...getAuthConfig()
             });
-            const ledgerData = response.data.data;
-            const totalDebit = ledgerData.reduce((sum, item) => sum + parseFloat(item.debit || 0), 0);
-            const totalCredit = ledgerData.reduce((sum, item) => sum + parseFloat(item.credit || 0), 0);
-
-            setPresentBalance(totalCredit - totalDebit);
+            const balance = response.data.balance;
+            setPresentBalance(balance);
         } catch (error) {
             setPresentBalance(0);
         } finally {
