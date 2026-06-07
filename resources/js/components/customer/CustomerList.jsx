@@ -1,6 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Building2 } from 'lucide-react';
+import { 
+    Plus, 
+    Search, 
+    Building2, 
+    Phone, 
+    Mail, 
+    MapPin, 
+    Hash,
+    Edit,
+    Trash2
+} from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
@@ -76,26 +86,37 @@ const CustomerList = () => {
         fetchData();
     }, []);
 
+    // Updated columns with proper icons in headers and cell content
     const columns = [
         {
-            header: "SL",
-            width: '3%',
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Hash size={14} className="text-primary" />
+                    <span>SL</span>
+                </div>
+            ),
+            width: '5%',
             align: 'text-center',
-            render: (_, index) => <span className="font-bold text-muted">{(currentPage - 1) * itemsPerPage + index + 1}</span>
+            render: (_, index) => <span className="font-semibold text-muted">{(currentPage - 1) * itemsPerPage + index + 1}</span>
         },
         {
-            header: "Entity & Stakeholder",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Building2 size={14} className="text-primary" />
+                    <span>Entity & Stakeholder</span>
+                </div>
+            ),
             width: "30%",
             render: (row) => (
                 <div className="flex items-center gap-3">
-                    <div className=" ui-card-soft text-primary rounded-md">
+                    <div className="ui-card-soft text-primary rounded-md p-1.5 bg-primary/10">
                         <Building2 size={16} />
                     </div>
                     <div>
-                        <div className=" tracking-tight">
+                        <div className="font-semibold tracking-tight text-body">
                             {row.organization_name}
                         </div>
-                        <div className="text-small font-medium">
+                        <div className="text-small text-muted-foreground">
                             {row.owner_name}
                         </div>
                     </div>
@@ -103,20 +124,41 @@ const CustomerList = () => {
             )
         },
         {
-            header: "Contact Details",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Phone size={14} className="text-primary" />
+                    <Mail size={14} className="text-primary" />
+                    <span>Contact Details</span>
+                </div>
+            ),
             width: "30%",
             render: (row) => (
-                <div className="">
-                    <div className="font-bold text-body">{row.phone || 'N/A'}</div>
-                    <div className="text-small lowercase opacity-70">{row.email || 'no-email@store.com'}</div>
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                        <Phone size={12} className="text-muted-foreground" />
+                        <span className="font-medium text-body">{row.phone || 'N/A'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Mail size={12} className="text-muted-foreground" />
+                        <span className="text-small text-muted-foreground lowercase">{row.email || 'no-email@store.com'}</span>
+                    </div>
                 </div>
             )
         },
         {
-            header: "Location",
-            width: "20%",
-            key: "address",
-           
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <MapPin size={14} className="text-primary" />
+                    <span>Location</span>
+                </div>
+            ),
+            width: "25%",
+            render: (row) => (
+                <div className="flex items-start gap-2">
+                    <MapPin size={14} className="text-muted-foreground shrink-0 mt-0.5" />
+                    <span className="text-body break-words">{row.address || 'No address provided'}</span>
+                </div>
+            )
         }
     ];
 
@@ -136,14 +178,16 @@ const CustomerList = () => {
                 setCustomers(customers.filter(c => c.id !== id));
                 SweetAlert.success('Deleted!', 'Record removed successfully.');
             } catch (error) {
-                SweetAlert.error('ERROR!', 'Deletation failed.');
+                SweetAlert.error('ERROR!', 'Deletion failed.');
             }
         }
     };
 
     const filteredCustomers = customers.filter(c => {
         const matchesSearch = (c.organization_name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
-            (c.owner_name?.toLowerCase() || "").includes(searchTerm.toLowerCase());
+            (c.owner_name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+            (c.phone?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+            (c.email?.toLowerCase() || "").includes(searchTerm.toLowerCase());
         const matchesDepot = selectedDepot === "all" || String(c.depot_id) === selectedDepot;
         return matchesSearch && matchesDepot;
     });
@@ -160,7 +204,7 @@ const CustomerList = () => {
                 <div>
                     <h2 className="page-title">Customer Registry</h2>
                     <p className="text-xs mt-1 text-[var(--primary)]">
-                        Active Database Records: <span className="">{filteredCustomers.length}</span>
+                        Active Database Records: <span className="font-semibold">{filteredCustomers.length}</span>
                     </p>
                 </div>
                 <button
@@ -174,12 +218,12 @@ const CustomerList = () => {
             <div className="flex flex-col flex-1 overflow-hidden shadow-sm px-4">
                 {/* Filter & Search Bar */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
-                    <div className="flex-1 flex items-center gap-3 px-4 border border-[var(--border)] rounded bg-slate-50  transition-all">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-[var(--border)] focus-within:border-[var(--primary)] transition-all">
                         <Search className="text-secondary" size={18} />
                         <input
                             type="text"
                             placeholder="Search by company, agent, email or phone..."
-                            className="w-full py-2.5 outline-none text-body bg-transparent"
+                            className="w-full bg-transparent outline-none text-[13px]"
                             value={searchTerm}
                             onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                         />

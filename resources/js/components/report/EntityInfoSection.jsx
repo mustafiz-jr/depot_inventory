@@ -84,7 +84,7 @@ const EntityInfoSection = ({ type, entityInfo, startDate, endDate, authUserName 
                         </div>
                         <div className=" text-gray-600">
                           <strong>Start/End Date:</strong> {formatDate(entityInfo?.start_date)}
-                            {entityInfo?.end_date && ` |➡️| ${formatDate(entityInfo.end_date)}`}
+                            {entityInfo?.end_date && ` || ${formatDate(entityInfo.end_date)}`}
                         </div>
                         {entityInfo?.note && (
                             <div className=" text-gray-600"> <strong>Note:</strong> {entityInfo.note}</div>

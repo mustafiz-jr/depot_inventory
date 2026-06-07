@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, UserCircle, Building2, ShieldCheck, Mail } from 'lucide-react';
+import { 
+    Plus, Search, User, Mail, Building2, ShieldCheck, 
+    Hash, Activity, Users 
+} from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
@@ -21,7 +24,6 @@ const UserList = () => {
     const [depotOptions, setDepotOptions] = useState([]);
     const [selectedDepot, setSelectedDepot] = useState("all");
 
-   
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -53,7 +55,6 @@ const UserList = () => {
             
             setUsers(userRes.data || []);
 
-          
             const formattedDepots = [
                 { value: "all", label: "ALL DEPOTS" },
                 ...(depotRes.data || []).map(d => ({
@@ -79,42 +80,71 @@ const UserList = () => {
 
     const columns = [
         {
-            header: "SL",
-            width: '3%',
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Hash size={14} className="text-primary" />
+                    <span>SL</span>
+                </div>
+            ),
+            width: '5%',
             align: 'text-center',
-            render: (_, index) => (currentPage - 1) * itemsPerPage + index + 1
+            render: (_, index) => (
+                <span className="text-muted-foreground">
+                    {(currentPage - 1) * itemsPerPage + index + 1}
+                </span>
+            )
         },
         {
-            header: "User Identity",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <User size={14} className="text-primary" />
+                    <span>User Identity</span>
+                </div>
+            ),
             width: "35%",
             render: (row) => (
                 <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-center w-7 h-7 rounded-full bg-primary/10 text-primary">
+                        <User size={14} />
+                    </div>
                     <div className="truncate">
-                        <div className="font-medium text-sm">
+                        <div className="font-medium text-sm flex items-center gap-1">
                             {row.name}
                         </div>
                         <div className="text-xs flex gap-1 items-center text-gray-500">
-                            <Mail size={9} /> {row.email}
+                            <Mail size={10} /> {row.email}
                         </div>
                     </div>
                 </div>
             )
         },
         {
-            header: isSuperAdmin ? "Role & Depot" : 'Role',
+            header: (
+                <div className="flex items-center gap-1.5">
+                    {isSuperAdmin ? (
+                        <>
+                            <ShieldCheck size={14} className="text-primary" />
+                            <Building2 size={14} className="text-primary" />
+                        </>
+                    ) : (
+                        <ShieldCheck size={14} className="text-primary" />
+                    )}
+                    <span>{isSuperAdmin ? "Role & Depot" : "Role"}</span>
+                </div>
+            ),
             width: "35%",
             render: (row) => (
-                <div className="flex flex-col">
-                    <div className="flex items-center gap-1">
-                        <ShieldCheck size={10} className="text-gray-400" />
+                <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-1.5">
+                        <ShieldCheck size={12} className="text-muted-foreground" />
                         <span className="text-xs">
                             {row.role?.name || 'No Role'}
                         </span>
                     </div>
                     {isSuperAdmin && (
-                        <div className="flex items-center gap-1">
-                            <Building2 size={10} className="text-gray-400" />
-                            <span className="text-xs text-gray-500">
+                        <div className="flex items-center gap-1.5">
+                            <Building2 size={12} className="text-muted-foreground" />
+                            <span className="text-xs text-muted-foreground">
                                 {row.depot?.name || 'Global Access'}
                             </span>
                         </div>
@@ -123,11 +153,23 @@ const UserList = () => {
             )
         },
         {
-            header: "Status",
+            header: (
+                <div className="flex items-center justify-center gap-1.5">
+                    <Activity size={14} className="text-primary" />
+                    <span>Status</span>
+                </div>
+            ),
             width: "80px",
             align: 'text-center',
             render: (row) => (
-                <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${row.status == 1 ? 'bg-[var(--success)] text-white' : 'bg-[var(--danger)] text-white'}`}>
+              <span
+                        className={`text-xs font-bold py-1 px-2 rounded-full inline-flex items-center gap-1 w-fit
+                        ${
+                            row.status === 1
+                                ? "bg-green-50 text-[var(--primary)] border border-green-200"
+                                : "bg-red-50 text-[var(--danger)] border border-red-200"
+                        }`}>
+                    <Activity size={9} />
                     {row.status == 1 ? 'ACTIVE' : 'LOCKED'}
                 </span>
             )
@@ -168,9 +210,12 @@ const UserList = () => {
             <div className="p-3 ">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 p-2">
                     <div>
-                        <h2 className="page-title">User Management</h2>
+                        <h2 className="page-title flex items-center gap-2">
+                            <Users size={18} className="text-primary" />
+                            User Management
+                        </h2>
                         <p className="text-xs mt-1 text-[var(--primary)]">
-                            Total: {filteredUsers.length} Users
+                            Total: <span className="font-bold">{filteredUsers.length}</span> Users
                         </p>
                     </div>
 
@@ -187,7 +232,7 @@ const UserList = () => {
                 {/* Filter Section */}
                 <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 px-4">
                     <div className="flex items-center gap-2 px-2 border border-[var(--border)] rounded-sm transition-all bg-white">
-                        <Search className="" size={14} />
+                        <Search className="text-muted-foreground" size={14} />
                         <input
                             type="text"
                             placeholder="Search users..."
@@ -208,7 +253,7 @@ const UserList = () => {
                                 }}
                                 styles={customSelectStyles}
                                 isSearchable={true}
-                                isClearable = {true}
+                                isClearable={true}
                                 placeholder="Filter by Depot"
                             />
                         </div>

@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\GeneralController;
+use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
@@ -150,7 +151,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/sales-return-invoice-pdf/{invoice_no}', [SalesController::class, 'returnDownloadPdf']);
 
 
-
+    Route::get('/ledger-print', [LedgerController::class, 'print'])->name('ledger.print');
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);
     Route::post('/logout', [AuthController::class, 'logout']);
 });

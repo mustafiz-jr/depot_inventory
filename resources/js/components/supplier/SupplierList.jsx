@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { Plus, Search, Truck, User, Phone, Mail, MapPin, Building2 } from 'lucide-react';
+import { Plus, Search, Truck, User, Phone, Mail, MapPin, Building2, Hash, Navigation } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import { useNavigate } from 'react-router-dom';
@@ -20,7 +20,6 @@ const SupplierList = () => {
     const isSuperAdmin = userRole === 'super-admin' || localStorage.getItem("role_id") === "1";
     const userDepotId = localStorage.getItem('depot_id');
 
-   
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -51,7 +50,6 @@ const SupplierList = () => {
             ]);
             setSuppliers(Array.isArray(supplierRes.data) ? supplierRes.data : []);
             
-       
             const formattedDepots = [
                 { value: "all", label: "ALL DEPOTS" },
                 ...(Array.isArray(depotRes.data) ? depotRes.data : []).map(d => ({
@@ -114,56 +112,87 @@ const SupplierList = () => {
         }
     };
 
+    // Table columns with icons in headers and cell content
     const columns = [
         {
-            header: "SL",
-            width: '3%',
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Hash size={14} className="text-primary" />
+                    <span>SL</span>
+                </div>
+            ),
+            width: '5%',
             align: 'text-center',
-            render: (_, index) =>{(currentPage - 1) * itemsPerPage + index + 1}
+            render: (_, index) => (
+                <span className="font-semibold text-muted">
+                    {(currentPage - 1) * itemsPerPage + index + 1}
+                </span>
+            )
         },
         {
-            header: "Supplier",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Truck size={14} className="text-primary" />
+                    <span>Supplier</span>
+                </div>
+            ),
+            width: '30%',
             render: (row) => (
-                <div className="flex flex-col">
-                   <div className="flex gap-1 items-center">
-                    
-                        <Truck size={14} />
-                  
-                        <div className="">{row.company_name}</div>
-                   </div>
-                    <div>
-                        <div className="flex gap-1 items-center">
-                            <User size={10} className="" /> {row.agent_name}
+                <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                        <Building2 size={14} className="text-primary/70" />
+                        <span className="font-semibold text-body">{row.company_name}</span>
+                    </div>
+                    <div className="flex items-center gap-2 ml-5">
+                        <User size={12} className="text-muted-foreground" />
+                        <span className="text-small text-muted-foreground">{row.agent_name}</span>
+                    </div>
+                </div>
+            )
+        },
+        {
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Phone size={14} className="text-primary" />
+                    <Mail size={14} className="text-primary" />
+                    <span>Contact Info</span>
+                </div>
+            ),
+            width: '25%',
+            render: (row) => (
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                        <Phone size={12} className="text-muted-foreground" />
+                        <span className="text-body">{row.phone || 'N/A'}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Mail size={12} className="text-muted-foreground" />
+                        <span className="text-small text-muted-foreground lowercase">{row.email || 'N/A'}</span>
+                    </div>
+                </div>
+            )
+        },
+        {
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <MapPin size={14} className="text-primary" />
+                    <span>Location</span>
+                </div>
+            ),
+            width: '30%',
+            render: (row) => (
+                <div className="space-y-1.5">
+                    <div className="flex items-start gap-2">
+                        <MapPin size={12} className="text-muted-foreground shrink-0 mt-0.5" />
+                        <span className="text-body break-words">{row.address || 'N/A'}</span>
+                    </div>
+                    {isSuperAdmin && row.depot?.name && (
+                        <div className="flex items-center gap-2">
+                            <Building2 size={12} className="text-primary/70" />
+                            <span className="text-xs bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full border">
+                                {row.depot.name}
+                            </span>
                         </div>
-                    </div>
-                </div>
-            )
-        },
-        {
-            header: "Contact Info",
-            render: (row) => (
-                <div className="">
-                    <div className="flex items-center gap-1">
-                        <Phone size={12} className="" /> {row.phone || 'N/A'}
-                    </div>
-                    <div className="flex items-center gap-1">
-                        <Mail size={12} /> {row.email || 'N/A'}
-                    </div>
-                </div>
-            )
-        },
-        {
-            header: "Location",
-            render: (row) => (
-                <div className="">
-                    <div className=" flex items-start gap-1">
-                        <MapPin size={12} className="" />
-                        <span className="">{row.address || 'N/A'}</span>
-                    </div>
-                    {isSuperAdmin && (
-                        <span className="border rounded p-1 bg-teal-50">
-                            {row.depot?.name || 'Central'}
-                        </span>
                     )}
                 </div>
             )
@@ -173,7 +202,6 @@ const SupplierList = () => {
     return (
         <div className="p-3">
             <div className="mx-auto space-y-2">
-
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
                     <div>
                         <h2 className="page-title">Suppliers List</h2>
@@ -183,7 +211,7 @@ const SupplierList = () => {
                     </div>
                     <button
                         onClick={() => navigate('/supplier-create')}
-                        className="btn btn-primary flex items-center justify-center gap-2 py-2 text-xs "
+                        className="btn btn-primary flex items-center justify-center gap-2 py-2 text-xs"
                     >
                         <Plus size={16} /> Register New Supplier
                     </button>
@@ -219,7 +247,7 @@ const SupplierList = () => {
                     )}
                 </div>
 
-                <div className="">
+                <div>
                     <Table
                         columns={columns}
                         data={paginatedData}

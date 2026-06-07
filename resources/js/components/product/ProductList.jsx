@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Building2, Package, Search, X, Users } from "lucide-react";
+import { 
+    Plus, Building2, Package, Search, X, Users, 
+    Hash, Barcode, DollarSign, TrendingUp, 
+    Layers, ShoppingBag, Warehouse, 
+    QrCode
+} from "lucide-react";
 import axios from "axios";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
@@ -11,12 +16,10 @@ const ProductList = () => {
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
 
-
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedDepot, setSelectedDepot] = useState("all");
     const [selectedSupplier, setSelectedSupplier] = useState("all");
 
-  
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(10);
 
@@ -24,7 +27,6 @@ const ProductList = () => {
     const isSuperAdmin =
         userRole === "super-admin" || localStorage.getItem("role_id") === "1";
 
- 
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -122,7 +124,6 @@ const ProductList = () => {
         setCurrentPage(1);
     }, [searchQuery, selectedDepot, selectedSupplier]);
 
-   
     const depotOptions = [
         { value: "all", label: "All Depots" },
         ...[...new Map(products.map((p) => [p.depot?.id, p.depot])).values()]
@@ -141,33 +142,58 @@ const ProductList = () => {
             .map((s) => ({ value: String(s.id), label: s.company_name })),
     ];
 
+    // Updated columns with icons in headers and cells
     const columns = [
         {
-            header: "SL",
-            width: "3%",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Hash size={14} className="text-primary" />
+                    <span>SL</span>
+                </div>
+            ),
+            width: "4%",
             align: "text-center",
             render: (_, index) => (
-                <span className="text-body">
+                <span className="text-muted-foreground">
                     {(currentPage - 1) * effectiveItemsPerPage + index + 1}
                 </span>
             ),
         },
         {
-            header: "Code",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <QrCode size={14} className="text-primary" />
+                    <span>Code</span>
+                </div>
+            ),
             width: "10%",
-            render: (p) => <span className="text-xs">{p.code}</span>,
+            render: (p) => (
+                <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-mono">{p.code}</span>
+                </div>
+            ),
         },
         {
-            header: "Product & Supplier",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Package size={14} className="text-primary" />
+                    <span>Product & Supplier</span>
+                </div>
+            ),
             width: isSuperAdmin ? "30%" : "40%",
             render: (p) => (
                 <div>
-                    <div className="text-sm font-semibold">{p.name}</div>
-                    <div className="text-xs flex items-center gap-1 mt-1">
-                        <span className="opacity-70">
+                    <div className="flex items-center gap-1.5 text-sm font-semibold">
+                        <ShoppingBag size={12} className="text-primary/70" />
+                        {p.name}
+                    </div>
+                    <div className="text-xs flex items-center gap-2 mt-1">
+                        <span className="flex items-center gap-1 opacity-70">
+                            <Layers size={10} />
                             ({p.pcs_per_carton}/Ctn)
                         </span>
-                        <span className="text-[var(--primary)] font-medium">
+                        <span className="flex items-center gap-1 text-[var(--primary)] font-medium">
+                            <Users size={10} />
                             {p.supplier?.company_name}
                         </span>
                     </div>
@@ -177,50 +203,69 @@ const ProductList = () => {
         ...(isSuperAdmin
             ? [
                   {
-                      header: "Depot",
+                      header: (
+                          <div className="flex items-center gap-1.5">
+                              <Building2 size={14} className="text-primary" />
+                              <span>Depot</span>
+                          </div>
+                      ),
                       width: "15%",
                       render: (p) => (
-                          <span className="text-sm">
-                              {p.depot?.name || "N/A"}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                              <Warehouse size={12} className="text-muted-foreground" />
+                              <span className="text-sm">{p.depot?.name || "N/A"}</span>
+                          </div>
                       ),
                   },
               ]
             : []),
         {
-            header: "Pricing (BDT)",
+            header: (
+                <div className="flex items-center justify-end gap-1.5">
+                    <DollarSign size={14} className="text-primary" />
+                    <span>Pricing (BDT)</span>
+                </div>
+            ),
             width: "20%",
             align: "text-right",
             render: (p) => (
-                <div className="flex flex-col">
-                    <div className="text-sm text-[var(--primary-dark)] font-bold">
-                        Sale: {p.sale_price_big_unit} /{" "}
-                        {p.sale_price_small_unit}
+                <div className="flex flex-col items-end">
+                    <div className="flex items-center gap-1 text-sm text-[var(--primary-dark)] font-bold">
+                        <DollarSign size={12} />
+                        Sale: {p.sale_price_big_unit} / {p.sale_price_small_unit}
                     </div>
-                    <div className="text-xs opacity-80">
+                    <div className="flex items-center gap-1 text-xs opacity-80">
+                        <DollarSign size={10} />
                         Buy: {p.buy_price_big_unit} / {p.buy_price_small_unit}
                     </div>
                 </div>
             ),
         },
         {
-            header: "Stock Status",
+            header: (
+                <div className="flex items-center justify-center gap-1.5">
+                    <TrendingUp size={14} className="text-primary" />
+                    <span>Stock Status</span>
+                </div>
+            ),
             width: "20%",
-            align: "text-center",
+            align: "center",
             render: (p) => {
                 const totalPcs = Number(p.stock_in_pcs || 0);
                 const pcsPerCtn = Number(p.pcs_per_carton || 1);
                 const cartons = Math.floor(totalPcs / pcsPerCtn);
 
                 return (
-                    <div className="">
-                        <div className="text-sm text-[var(--primary-dark)] font-bold">
+                    <div className="space-y-1">
+                        <div className="flex items-center justify-center gap-1 text-sm text-[var(--primary-dark)] font-bold">
+                            <Package size={12} />
                             {cartons}{" "}
                             <span className="text-[10px] font-normal uppercase">
                                 {p.big_unit_name}
                             </span>
                         </div>
-                        <div className="text-sm border-t border-[var(--border)] mt-1">
+                        <div className="flex items-center justify-center gap-1 text-sm border-t border-[var(--border)] pt-1">
+                            <Layers size={10} />
                             {p.stock_in_pcs}{" "}
                             <span className="text-[10px] opacity-70 uppercase">
                                 {p.small_unit_name}
@@ -235,10 +280,10 @@ const ProductList = () => {
     return (
         <div className="">
             <div className="space-y-2">
-              
+                {/* Header */}
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-2">
                     <div className="flex items-center gap-3">
-                        <div className=" bg-blue-50 rounded text-[var(--primary)]">
+                        <div className="bg-blue-50 rounded text-[var(--primary)]">
                             <Package size={32} />
                         </div>
                         <div>
@@ -258,10 +303,9 @@ const ProductList = () => {
                     </button>
                 </div>
 
-              
+                {/* Filters */}
                 <div className="">
                     <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                        {/* Search Input */}
                         <div className="md:col-span-2 relative">
                             <Search
                                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -276,7 +320,6 @@ const ProductList = () => {
                             />
                         </div>
 
-                    
                         {isSuperAdmin && (
                             <div className="w-full">
                                 <Select
@@ -297,7 +340,6 @@ const ProductList = () => {
                             </div>
                         )}
 
-                      
                         <div className="w-full">
                             <Select
                                 options={supplierOptions}
@@ -314,7 +356,6 @@ const ProductList = () => {
                             />
                         </div>
 
-                    
                         <div className="flex items-center gap-2">
                             <select
                                 value={itemsPerPage}
@@ -339,7 +380,7 @@ const ProductList = () => {
                     </div>
                 </div>
 
-     
+                {/* Table */}
                 <div className="">
                     <Table
                         columns={columns}

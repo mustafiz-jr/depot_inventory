@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Search, ShieldCheck } from "lucide-react";
+import { 
+    Plus, Search, ShieldCheck, Hash, FileText, 
+    Activity, Users, AlertCircle 
+} from "lucide-react";
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
@@ -33,38 +36,69 @@ const RoleList = () => {
 
     const columns = [
         {
-            header: "SL",
-            width: "3%",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Hash size={14} className="text-primary" />
+                    <span>SL</span>
+                </div>
+            ),
+            width: "5%",
             align: "text-center",
-            render: (_, index) => {
-                (currentPage - 1) * itemsPerPage + index + 1;
-            },
+            render: (_, index) => (
+                <span className="text-muted-foreground">
+                    {(currentPage - 1) * itemsPerPage + index + 1}
+                </span>
+            ),
         },
         {
-            header: "Role Name",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <ShieldCheck size={14} className="text-primary" />
+                    <span>Role Name</span>
+                </div>
+            ),
             width: "30%",
             render: (row) => (
                 <div className="flex items-center gap-2">
-                    <div className="">{row.name}</div>
+                    <ShieldCheck size={14} className="text-primary/70" />
+                    <span className="font-medium">{row.name}</span>
                 </div>
             ),
         },
         {
-            header: "Description",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <FileText size={14} className="text-primary" />
+                    <span>Description</span>
+                </div>
+            ),
             width: "50%",
             render: (row) => (
-                <div className="text-xs">
-                    {row.description || "No description provided"}
+                <div className="flex items-start gap-1.5 text-xs">
+                    <FileText size={12} className="text-muted-foreground shrink-0 mt-0.5" />
+                    <span className="text-muted-foreground">
+                        {row.description || "No description provided"}
+                    </span>
                 </div>
             ),
         },
         {
-            header: "Status",
+            header: (
+                <div className="flex items-center justify-center gap-1.5">
+                    <Activity size={14} className="text-primary" />
+                    <span>Status</span>
+                </div>
+            ),
             align: "text-center",
             render: (row) => (
                 <span
-                    className={`px-1.5 py-0.5 rounded text-xs ${row.is_active ? "bg-[var(--success)] text-white" : "bg-[var(--danger)] text-white"}`}
+                    className={`px-2 py-0.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 ${
+                        row.is_active 
+                            ? "bg-green-50 text-green-700 border border-green-200" 
+                            : "bg-red-50 text-red-700 border border-red-200"
+                    }`}
                 >
+                    <Activity size={10} />
                     {row.is_active ? "Active" : "Inactive"}
                 </span>
             ),
@@ -102,37 +136,35 @@ const RoleList = () => {
 
     return (
         <div className="flex flex-col">
-        
             <div className="p-3">
                 <div className="grid grid-cols-1 lg:grid-cols-1 gap-3 items-center">
-             
                     <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
                         <div>
-                            <h2 className="page-title">
+                            <h2 className="page-title flex items-center gap-2">
+                                <Users size={18} className="text-primary" />
                                 Role Management
                             </h2>
                             <p className="text-xs mt-1 text-[var(--primary)]">
-                                Total: {filteredRoles.length} Roles
+                                Total: <span className="font-bold">{filteredRoles.length}</span> Roles
                             </p>
                         </div>
-                    
+
                         <div>
                             <button
                                 onClick={() => navigate("/role-create")}
-                                className="btn btn-primary flex items-center gap-1"
+                                className="btn btn-primary flex items-center gap-2"
                             >
                                 <Plus size={14} strokeWidth={3} /> Add New Role
                             </button>
                         </div>
                     </div>
 
-               
-                    <div className="">
-                        <div className="flex items-center gap-2 form-control">
-                            <Search className="" size={14} />
+                    <div className="px-4">
+                        <div className="flex items-center gap-2 px-2 border border-[var(--border)] rounded-sm transition-all bg-white">
+                            <Search className="text-muted-foreground" size={14} />
                             <input
                                 type="text"
-                                placeholder="Search users..."
+                                placeholder="Search roles..."
                                 className="w-full py-1.5 outline-none text-xs"
                                 value={searchTerm}
                                 onChange={(e) => {
@@ -145,7 +177,6 @@ const RoleList = () => {
                 </div>
             </div>
 
-        
             <div className="">
                 <Table
                     columns={columns}

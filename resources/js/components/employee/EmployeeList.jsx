@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Search, Building2, Users } from "lucide-react";
+import { 
+    Plus, Search, Building2, Users, User, Phone, Mail, 
+    Briefcase, DollarSign, Activity, FileText, RefreshCw 
+} from "lucide-react";
 import axios from "axios";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
@@ -19,6 +22,7 @@ const EmployeeList = () => {
     const userRole = localStorage.getItem("user_role");
     const isSuperAdmin = userRole === "super-admin";
     const [generating, setGenerating] = useState(false);
+    
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -185,38 +189,63 @@ const EmployeeList = () => {
         currentPage * itemsPerPage,
     );
 
+    // Table columns with icons
     const columns = [
         {
-            header: "#",
-            width: "3%",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <span className="font-bold">#</span>
+                </div>
+            ),
+            width: "4%",
             align: "text-center",
             render: (_, index) => (
-                <span className="">
+                <span className="text-muted-foreground">
                     {(currentPage - 1) * itemsPerPage + index + 1}
                 </span>
             ),
         },
         {
-            header: "Employee",
-            width: "25%",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <User size={14} className="text-primary" />
+                    <span>Employee</span>
+                </div>
+            ),
+            width: "28%",
             render: (emp) => (
                 <div className="flex flex-col">
-                    <span className="font-semibold">{emp.name}</span>
-                    <div>
-                        <span className="text-small">{emp.phone}</span> |{" "}
-                        <span className="text-small">{emp.email}</span>
+                    <div className="flex items-center gap-2">
+                        <User size={14} className="text-primary/70" />
+                        <span className="font-semibold">{emp.name}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Phone size={10} /> {emp.phone || 'N/A'}
+                        </div>
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Mail size={10} /> {emp.email || 'N/A'}
+                        </div>
                     </div>
                 </div>
             ),
         },
         {
-            header: "Role & Depot",
-            width: "20%",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Briefcase size={14} className="text-primary" />
+                    <span>Role & Depot</span>
+                </div>
+            ),
+            width: "22%",
             render: (emp) => (
                 <div className="flex flex-col">
-                    <span className="text-body">{emp.designation}</span>
+                    <div className="flex items-center gap-2">
+                        <Briefcase size={12} className="text-muted-foreground" />
+                        <span className="text-body">{emp.designation}</span>
+                    </div>
                     {isSuperAdmin && (
-                        <div className="flex items-center gap-1 text-xs">
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
                             <Building2 size={12} /> {emp.depot?.name || "N/A"}
                         </div>
                     )}
@@ -224,39 +253,51 @@ const EmployeeList = () => {
             ),
         },
         {
-            header: "Salary",
+            header: (
+                <div className="flex items-center justify-end gap-1.5">
+                    <DollarSign size={14} className="text-primary" />
+                    <span>Salary</span>
+                </div>
+            ),
             width: "15%",
             align: "text-right",
             render: (emp) => (
-                <span className="font-bold text-[var(--primary-dark)]">
+                <span className="font-bold text-[var(--primary-dark)] flex items-center justify-end gap-1">
+                    <DollarSign size={12} />
                     {parseFloat(emp.salary || 0).toLocaleString()}
                 </span>
             ),
         },
         {
-            header: "Status",
-            width: "10%",
-            align: "text-center",
+            header: (
+                <div className="flex items-center justify-center gap-1.5">
+                    <Activity size={14} className="text-primary" />
+                    <span>Status</span>
+                </div>
+            ),
+            width: "20%",
+            align: "center",
             render: (emp) => (
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1 items-center">
                     <span
-                        className={`text-xs text-center font-bold py-1 rounded-full border 
+                        className={`text-xs font-bold py-1 px-2 rounded-full inline-flex items-center gap-1 w-fit
                         ${
                             emp.status === "active"
-                                ? "bg-green-50 text-[var(--primary)] border-green-200"
-                                : "bg-red-50 text-[var(--danger)] border-red-200"
+                                ? "bg-green-50 text-[var(--primary)] border border-green-200"
+                                : "bg-red-50 text-[var(--danger)] border border-red-200"
                         }`}
                     >
+                        <Activity size={10} />
                         {emp.status}
                     </span>
                     {emp.status === "active" && (
                         <button
                             onClick={() => handleGenerateSingleSalary(emp)}
                             disabled={emp.status !== "active"}
-                            className="btn btn-delete border-red-500 border !p-1"
+                            className="btn btn-delete border-red-500 border !p-1 text-xs flex items-center gap-1"
                             title="Generate Monthly Salary"
                         >
-                            Generate Salary
+                            <FileText size={12} /> Generate Salary
                         </button>
                     )}
                 </div>
@@ -266,13 +307,16 @@ const EmployeeList = () => {
 
     return (
         <div className="">
-            <div className=" space-y-2">
+            <div className="space-y-2">
                 {/* PAGE HEADER */}
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-3">
                     <div>
-                        <h2 className="page-title">Employee Registry</h2>
+                        <h2 className="page-title flex items-center gap-2">
+                            <Users size={20} className="text-primary" />
+                            Employee Registry
+                        </h2>
                         <p className="text-xs mt-1 text-[var(--primary)]">
-                            Total Employees: {filteredEmployees.length}
+                            Total Employees: <span className="font-bold">{filteredEmployees.length}</span>
                         </p>
                     </div>
                     <button
@@ -284,12 +328,12 @@ const EmployeeList = () => {
                 </div>
 
                 {/* FILTERS CARD */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     <div className="flex items-center gap-2 px-4 border border-[var(--border)] rounded bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)] transition-all">
-                        <Search className="" size={18} />
+                        <Search className="text-muted-foreground" size={18} />
                         <input
                             type="text"
-                            placeholder="Search by name, Designation..."
+                            placeholder="Search by name, designation..."
                             className="w-full py-2.5 outline-none text-body bg-transparent"
                             value={searchTerm}
                             onChange={(e) => {
@@ -319,12 +363,23 @@ const EmployeeList = () => {
                             />
                         </div>
                     )}
+                    
                     <button
                         onClick={handleGenerateAllSalary}
                         disabled={generating}
-                        className="btn btn-delete border-red-500 border !p-1"
+                        className="btn btn-delete border-red-500 border !p-2 flex items-center justify-center gap-2"
                     >
-                        {generating ? "Processing..." : "Generate All Salaries"}
+                        {generating ? (
+                            <>
+                                <RefreshCw size={16} className="animate-spin" />
+                                Processing...
+                            </>
+                        ) : (
+                            <>
+                                <FileText size={16} />
+                                Generate All Salaries
+                            </>
+                        )}
                     </button>
                 </div>
 

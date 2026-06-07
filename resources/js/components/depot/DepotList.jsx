@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, Building2, MapPin, Phone, User, Hash } from 'lucide-react';
+import { 
+    Plus, Search, Building2, MapPin, Phone, User, Hash, 
+    Home, Users, Activity 
+} from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
@@ -31,28 +34,38 @@ const DepotList = () => {
 
     const columns = [
         {
-            header: "SL",
-            width: '3%',
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Hash size={14} className="text-primary" />
+                    <span>SL</span>
+                </div>
+            ),
+            width: '5%',
             align: 'text-center',
             render: (_, index) => (
-                <span className="text-small">
+                <span className="text-muted-foreground">
                     {(currentPage - 1) * itemsPerPage + index + 1}
                 </span>
             )
         },
         {
-            header: "Depot Details",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Building2 size={14} className="text-primary" />
+                    <span>Depot Details</span>
+                </div>
+            ),
             width: "35%",
             render: (row) => (
                 <div className="flex items-center gap-2">
-                    <div className="">
-                        <Building2 size={16} />
+                    <div className="bg-primary/10 p-1.5 rounded-md text-primary">
+                        <Home size={16} />
                     </div>
                     <div>
-                        <div className="">
+                        <div className="font-semibold text-body">
                             {row.name}
                         </div>
-                        <div className=" flex items-center gap-1">
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">
                             <Hash size={10} /> ID: {row.username}
                         </div>
                     </div>
@@ -60,28 +73,38 @@ const DepotList = () => {
             )
         },
         {
-            header: "Management",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Users size={14} className="text-primary" />
+                    <span>Management</span>
+                </div>
+            ),
             width: "25%",
             render: (row) => (
                 <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-1 ">
-                        <User size={12} />
-                        {row.owner_name}
+                    <div className="flex items-center gap-1.5">
+                        <User size={12} className="text-muted-foreground" />
+                        <span className="text-body">{row.owner_name}</span>
                     </div>
-                    <div className="flex items-center gap-1 ">
-                        <Phone size={11} />
-                        {row.phone}
+                    <div className="flex items-center gap-1.5">
+                        <Phone size={11} className="text-muted-foreground" />
+                        <span className="text-small">{row.phone}</span>
                     </div>
                 </div>
             )
         },
         {
-            header: "Location",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <MapPin size={14} className="text-primary" />
+                    <span>Location</span>
+                </div>
+            ),
             width: "25%",
             render: (row) => (
-                <div className="flex items-start gap-1 ">
-                    <MapPin size={12} />
-                    <span>
+                <div className="flex items-start gap-1.5">
+                    <MapPin size={12} className="text-muted-foreground shrink-0 mt-0.5" />
+                    <span className="text-body break-words">
                         {row.address || 'No Address Provided'}
                     </span>
                 </div>
@@ -94,7 +117,6 @@ const DepotList = () => {
     };
 
     const handleDelete = async (id) => {
-
         const result = await SweetAlert.confirm(
             'Delete Depot?',
             'This will remove all associated records!'
@@ -104,15 +126,13 @@ const DepotList = () => {
             try {
                 await axios.delete(`/api/depot-delete/${id}`);
                 setDepots(depots.filter(d => d.id !== id));
-
-
                 SweetAlert.success('Deleted!', 'Depot removed.');
             } catch (error) {
-
                 SweetAlert.error('Error!', 'Failed to delete depot.');
             }
         }
     };
+
     const filteredDepots = depots.filter(d =>
         (d.name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
         (d.username?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
@@ -127,13 +147,15 @@ const DepotList = () => {
 
     return (
         <div className="">
-
             {/* Header */}
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
                 <div>
-                    <h2 className="page-title">Depot Management</h2>
+                    <h2 className="page-title flex items-center gap-2">
+                        <Building2 size={18} className="text-primary" />
+                        Depot Management
+                    </h2>
                     <p className="text-xs mt-1 text-[var(--primary)]">
-                        Registered Depots: {filteredDepots.length}
+                        Registered Depots: <span className="font-bold">{filteredDepots.length}</span>
                     </p>
                 </div>
 
@@ -146,9 +168,9 @@ const DepotList = () => {
             </div>
 
             {/* Search */}
-            <div className="form-group">
-                <div className="flex items-center gap-2 form-control">
-                    <Search size={16} />
+            <div className="form-group px-4">
+                <div className="flex items-center gap-2 form-control border border-[var(--border)] rounded px-3 py-1.5 bg-white">
+                    <Search size={16} className="text-muted-foreground" />
                     <input
                         type="text"
                         placeholder="Search depot, owner, phone..."

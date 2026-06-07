@@ -366,9 +366,26 @@ const UniversalLedger = () => {
                 <button className="back-btn" onClick={() => navigate(-1)}>
                     <ArrowLeft size={18} /> Back
                 </button>
-                <button onClick={() => window.print()} className="btn btn-primary flex items-center gap-2">
-                    <Printer size={16} /> Print Statement
-                </button>
+                <div className="flex gap-2">
+                    <button
+                        onClick={() => {
+                            const params = new URLSearchParams({
+                                type: type,
+                                id: entityId,
+                                start_date: startDate,
+                                end_date: endDate,
+                            });
+                            if (depotId && depotId !== 'null') {
+                                params.append('depot_id', depotId);
+                            }
+                            const url = `/api/ledger-print?${params.toString()}`;
+                            window.open(url, '_blank');
+                        }}
+                        className="btn btn-primary flex items-center gap-2"
+                    >
+                        <Printer size={16} /> Print Report
+                    </button>
+                </div>
             </div>
 
             {/* Printable Area */}

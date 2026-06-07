@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from "react";
-import { Search, Building2, Filter } from "lucide-react";
+import { 
+    Search, Building2, Filter, Plus, User, Mail, DollarSign, 
+    Calendar, CreditCard, TrendingUp, CheckCircle, XCircle, 
+    Percent, Clock, Hash, Briefcase, Activity, RefreshCw 
+} from "lucide-react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import SweetAlert from "../form/SweetAlert";
 import Select from "react-select";
-
 import Table from "../table/Table";
 
 const LoanList = () => {
@@ -203,73 +206,95 @@ const LoanList = () => {
 
     const columns = [
         {
-            header: "SL",
-            width: "3%",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Hash size={14} className="text-primary" />
+                    <span>SL</span>
+                </div>
+            ),
+            width: "4%",
             align: "text-center",
-            render: (_, index) => <span className="">{index + 1}</span>,
+            render: (_, index) => (
+                <span className="text-muted-foreground">{index + 1}</span>
+            ),
         },
         {
-            header: "Loan Identity",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <User size={14} className="text-primary" />
+                    <span>Loan Identity</span>
+                </div>
+            ),
             width: "20%",
             render: (row) => (
                 <div className="flex flex-col">
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
+                        <User size={14} className="text-primary/70" />
                         <span className="text-sm font-semibold">
                             {row.lender_name}
                         </span>
                     </div>
-                    <span className="text-xs">{row.lender_email || "N/A"}</span>
+                    <div className="flex items-center gap-1.5 mt-1">
+                        <Mail size={12} className="text-muted-foreground" />
+                        <span className="text-xs">{row.lender_email || "N/A"}</span>
+                    </div>
                 </div>
             ),
         },
         {
-            header: "Amount Details",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <DollarSign size={14} className="text-primary" />
+                    <span>Amount Details</span>
+                </div>
+            ),
             width: "18%",
             render: (row) => (
-                <div className="text-xs">
-                    <div className="flex flex-col gap-2">
-                        <span>
-                            Principal:{" "}
-                            {Number(row.principal_amount).toLocaleString()}
-                        </span>
-                        <span>
-                            Payable:{" "}
-                            {Number(
-                                row.total_payable_computed,
-                            ).toLocaleString()}
-                        </span>
+                <div className="text-xs space-y-1">
+                    <div className="flex items-center gap-1.5">
+                        <DollarSign size={12} className="text-muted-foreground" />
+                        <span>Principal: {Number(row.principal_amount).toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        <CreditCard size={12} className="text-muted-foreground" />
+                        <span>Payable: {Number(row.total_payable_computed).toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                        <Percent size={12} className="text-muted-foreground" />
                         <span>Interest/Year: {row.annual_interest_rate}%</span>
                     </div>
                 </div>
             ),
         },
         {
-            header: "Paid & Due",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <CheckCircle size={14} className="text-primary" />
+                    <span>Paid & Due</span>
+                </div>
+            ),
             width: "18%",
             render: (row) => {
                 const paid = Number(row.total_paid_amount) || 0;
                 const due = Number(row.current_balance_due) || 0;
                 return (
-                    <div className="flex flex-col text-xs">
-                        <div>
-                            Paid:{" "}
-                            <b className="text-green-600">
-                                {paid.toLocaleString()}
-                            </b>
+                    <div className="flex flex-col text-xs space-y-1">
+                        <div className="flex items-center gap-1.5">
+                            <CheckCircle size={12} className="text-green-600" />
+                            <span>Paid: <b className="text-green-600">{paid.toLocaleString()}</b></span>
                         </div>
-                        <div>
-                            Due:{" "}
-                            <b className="text-red-600">
-                                {due.toLocaleString()}
-                            </b>
+                        <div className="flex items-center gap-1.5">
+                            <XCircle size={12} className="text-red-600" />
+                            <span>Due: <b className="text-red-600">{due.toLocaleString()}</b></span>
                         </div>
                         <span
-                            className={`text-xs py-0.5 rounded-full text-center ${
+                            className={`text-xs py-0.5 px-2 rounded-full text-center inline-flex items-center justify-center gap-1 w-fit ${
                                 row.lender_type === "bank"
                                     ? "bg-green-50 text-green-700 border-green-50"
                                     : "bg-red-50 text-red-700 border-green-50"
                             }`}
                         >
+                            <Building2 size={10} />
                             {row.lender_type?.toUpperCase()}
                         </span>
                     </div>
@@ -277,57 +302,73 @@ const LoanList = () => {
             },
         },
         {
-            header: "Duration & Dates",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Calendar size={14} className="text-primary" />
+                    <span>Duration & Dates</span>
+                </div>
+            ),
             width: "15%",
             render: (row) => (
-                <div className="flex flex-col">
-                    <div className="font-bold text-xs">
-                        {row.loan_duration_value} {row.loan_duration_unit}
+                <div className="flex flex-col space-y-1">
+                    <div className="flex items-center gap-1.5">
+                        <Clock size={12} className="text-muted-foreground" />
+                        <span className="font-bold text-xs">
+                            {row.loan_duration_value} {row.loan_duration_unit}
+                        </span>
                     </div>
                     <div className="flex flex-col text-xs">
-                        <span>Start: {row.start_date}</span>
-                        <span className="">End: {row.end_date || "N/A"}</span>
+                        <div className="flex items-center gap-1">
+                            <Calendar size={10} className="text-muted-foreground" />
+                            <span>Start: {row.start_date}</span>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <Calendar size={10} className="text-muted-foreground" />
+                            <span>End: {row.end_date || "N/A"}</span>
+                        </div>
                     </div>
                 </div>
             ),
         },
         {
-            header: isSuperAdmin ? "Depot & Status" : "Status",
+            header: (
+                <div className="flex items-center gap-1.5">
+                    {isSuperAdmin ? <Building2 size={14} className="text-primary" /> : <Activity size={14} className="text-primary" />}
+                    <span>{isSuperAdmin ? "Depot & Status" : "Status"}</span>
+                </div>
+            ),
             width: "15%",
             render: (row) => (
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1 items-center">
                     {isSuperAdmin && (
-                        <span className="text-xs font-semibold text-center">
-                            {row.depot?.name || "N/A"}
-                        </span>
+                        <div className="flex items-center gap-1 text-xs font-semibold">
+                            <Building2 size={12} className="text-primary/70" />
+                            <span>{row.depot?.name || "N/A"}</span>
+                        </div>
                     )}
-
                     <span
-                        className={`text-xs py-0.5 rounded-full text-center ${
+                        className={`text-xs py-0.5 px-2 rounded-full flex items-center gap-1 w-fit ${
                             row.status === "active"
                                 ? "bg-green-50 text-green-700 border-green-50"
-                                : "bg-red-50 text-red-700 border-green-50"
+                                : row.status === "completed"
+                                ? "bg-blue-50 text-blue-700 border-blue-50"
+                                : "bg-red-50 text-red-700 border-red-50"
                         }`}
                     >
+                        <Activity size={10} />
                         {row.status.toUpperCase()}
                     </span>
-
-                    <div className="flex items-center justify-center gap-2">
-                        {row.lender_type === "private_investor" && (
-                            <button
-                                onClick={() =>
-                                    handleGenerateSingleInterest(row.id)
-                                }
-                                disabled={loading}
-                                className="btn btn-delete border-red-500 border !p-1"
-                                title="Generate Monthly Interest"
-                            >
-                                <span className="text-xs text-center">
-                                    {loading ? "..." : "+ Interest/Month"}
-                                </span>
-                            </button>
-                        )}
-                    </div>
+                    {row.lender_type === "private_investor" && (
+                        <button
+                            onClick={() => handleGenerateSingleInterest(row.id)}
+                            disabled={loading}
+                            className="btn btn-delete border-red-500 border !p-1 flex items-center gap-1 text-xs"
+                            title="Generate Monthly Interest"
+                        >
+                            <TrendingUp size={12} />
+                            {loading ? "..." : "+ Interest/Month"}
+                        </button>
+                    )}
                 </div>
             ),
         },
@@ -335,14 +376,17 @@ const LoanList = () => {
 
     return (
         <div className="">
-            <div className=" flex flex-col space-y-2">
+            <div className="flex flex-col space-y-2">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
-                    <h1 className="page-title">Loan Registry</h1>
+                    <h1 className="page-title flex items-center gap-2">
+                        <CreditCard size={20} className="text-primary" />
+                        Loan Registry
+                    </h1>
                     <button
                         onClick={() => navigate("/loan-create")}
-                        className="btn btn-primary"
+                        className="btn btn-primary flex items-center gap-2"
                     >
-                        + Add New Loan
+                        <Plus size={16} /> Add New Loan
                     </button>
                 </div>
 
@@ -408,12 +452,20 @@ const LoanList = () => {
                         <button
                             onClick={() => handleGenerateAllInterest()}
                             disabled={loading}
-                            className="btn btn-delete border-red-500 border !p-1"
+                            className="btn btn-delete border-red-500 border !p-2 flex items-center justify-center gap-2"
                             title="Generate Monthly Interest for Private Investors"
                         >
-                            <span className="text-xs text-center">
-                                {loading ? "..." : "All Interests/Month"}
-                            </span>
+                            {loading ? (
+                                <>
+                                    <RefreshCw size={14} className="animate-spin" />
+                                    Processing...
+                                </>
+                            ) : (
+                                <>
+                                    <TrendingUp size={14} />
+                                    All Interests/Month
+                                </>
+                            )}
                         </button>
                     </div>
                 </div>
