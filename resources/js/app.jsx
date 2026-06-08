@@ -13,6 +13,7 @@ import {
 import { BeatLoader } from "react-spinners";
 
 import "../css/app.css";
+import "../css/index.css";
 
 import UserList from "./components/user/UserList";
 import UserForm from "./components/user/UserForm";
@@ -253,7 +254,7 @@ const App = () => {
         ${isSidebarOpen ? "w-[40%] sm:w-[60%] md:w-60" : "w-[75%] sm:w-[60%] md:w-20"}
                     `}
                 >
-                    <div className={`p-3 border-b border-white/10 flex items-center gap-2 flex-shrink-0 ${isSidebarOpen ? "flex-row" : "flex-col"}`}>
+                    <div className={`p-3 border-b border-white/10 flex items-center gap-2 shrink-0 ${isSidebarOpen ? "flex-row" : "flex-col"}`}>
                         {isSidebarOpen ? (
                             <div className="transition-opacity duration-300">
                                 <h4 className="font-bold text-[11px] md:text-xs truncate text-white">{userName}</h4>
@@ -268,7 +269,7 @@ const App = () => {
                             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
                             className="hidden md:block p-2 rounded-lg active:scale-95"
                         >
-                            <Menu size={22} className="text-[var(--accent)]" />
+                            <Menu size={22} className="text-(--accent)" />
                         </button>
                         <button
                             onClick={() => setIsSidebarOpen(false)}
@@ -308,13 +309,13 @@ const App = () => {
                             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
                             className="md:hidden p-2 rounded-lg active:scale-95"
                         >
-                            <Menu size={22} className="text-[var(--text-primary)]" />
+                            <Menu size={22} className="text-(--text-primary)" />
                         </button>
                         <div className="flex items-center gap-4">
-                            <div className="md:hidden text-sm sm:text-base font-semibold text-[var(--text-primary)]">
+                            <div className="md:hidden text-sm sm:text-base font-semibold text-(--text-primary)">
                                 {new Date().toLocaleTimeString()}
                             </div>
-                            <Link to="/dashboard" className="hidden md:block text-lg lg:text-xl font-bold text-[var(--text-primary)]">
+                            <Link to="/dashboard" className="hidden md:block text-lg lg:text-xl font-bold text-(--text-primary)">
                                 {depotName}
                             </Link>
                         </div>
@@ -326,7 +327,7 @@ const App = () => {
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <div className="hidden sm:block text-right">
-                                        <p className="text-xs font-bold leading-none capitalize text-[var(--text-primary)]">{userRole}</p>
+                                        <p className="text-xs font-bold leading-none capitalize text-(--text-primary)">{userRole}</p>
                                         <p className="text-xs text-slate-500">Welcome back!</p>
                                     </div>
                                     <button onClick={handleLogout} className="logout-btn flex items-center justify-center">
@@ -339,7 +340,7 @@ const App = () => {
 
                     <main className="flex-1 overflow-y-auto p-2 relative" style={{ background: "var(--bg-main)" }}>
                         {loading && (
-                            <div className="absolute inset-0 z-[9999] flex items-center justify-center bg-white/60 backdrop-blur-sm">
+                            <div className="absolute inset-0 z-9999 flex items-center justify-center bg-white/60 backdrop-blur-sm">
                                 <BeatLoader color="#567C8D" size={15} margin={2} />
                             </div>
                         )}

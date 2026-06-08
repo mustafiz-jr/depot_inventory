@@ -9,7 +9,7 @@ import Select from 'react-select';
 const SupplierList = () => {
     const navigate = useNavigate();
     const [suppliers, setSuppliers] = useState([]);
-    const [depotOptions, setDepotOptions] = useState([]); 
+    const [depotOptions, setDepotOptions] = useState([]);
     const [currentPage, setCurrentPage] = useState(1);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedDepot, setSelectedDepot] = useState("all");
@@ -49,7 +49,7 @@ const SupplierList = () => {
                 axios.get('/api/depot-list')
             ]);
             setSuppliers(Array.isArray(supplierRes.data) ? supplierRes.data : []);
-            
+
             const formattedDepots = [
                 { value: "all", label: "ALL DEPOTS" },
                 ...(Array.isArray(depotRes.data) ? depotRes.data : []).map(d => ({
@@ -218,7 +218,7 @@ const SupplierList = () => {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-[var(--border)] focus-within:border-[var(--primary)] transition-all">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-(--border) focus-within:border-[var(--primary)] transition-all">
                         <Search className="text-[var(--text-secondary)]" size={16} />
                         <input
                             type="text"

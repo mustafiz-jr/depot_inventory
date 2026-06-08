@@ -28,7 +28,7 @@ const SweetAlert = {
             color: colors.primaryDark,
             iconColor: colors.warning,
             customClass: {
-                popup: 'rounded-lg border-2 border-[var(--border)] font-[Poppins,sans-serif]',
+                popup: 'rounded-lg border-2 border-(--border) font-[Poppins,sans-serif]',
                 title: 'font-black text-lg text-[var(--primary-dark)]',
                 confirmButton: 'px-6 py-2 font-bold text-xs ',
                 cancelButton: 'px-6 py-2 font-bold text-xs '

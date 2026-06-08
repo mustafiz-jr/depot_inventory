@@ -94,7 +94,7 @@ const CustomerCollection = () => {
                 params: { customer_id: customerId },
                 ...getAuthConfig(),
             });
-            const balance = response.data.balance; 
+            const balance = response.data.balance;
             setPresentBalance(balance);
         } catch (error) {
             setPresentBalance(0);

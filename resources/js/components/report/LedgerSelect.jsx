@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import Select from 'react-select'; 
+import Select from 'react-select';
 import CustomerLedgerSelect from '../customer/CustomerLedgerSelect';
 import SupplierLedgerSelect from '../supplier/SupplierLedgerSelect';
 import SweetAlert from '../form/SweetAlert';
@@ -35,7 +35,7 @@ const LedgerSelect = () => {
 
     return (
         <div className="p-4">
-            <div className="flex justify-between items-center mb-6 p-2 border-b border-[var(--border)]">
+            <div className="flex justify-between items-center mb-6 p-2 border-b border-(--border)">
                 <h1 className="text-title">Ledger Reports</h1>
 
                 {userRole === 'super-admin' && (

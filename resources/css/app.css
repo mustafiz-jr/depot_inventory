@@ -38,7 +38,6 @@
     background-color: rgba(0, 0, 0, 0.2);
     font-size: 0.75rem;
     font-weight: 700;
-    text-transform: ;
     letter-spacing: 0.1em;
     color: var(--accent);
 }
@@ -54,9 +53,8 @@
 }
 
 .sidebar-item:hover {
-    background-color: var(--primary);
-    color: white;
-    transform: scale(1.01);
+    background-color: var(--primary-dark);
+    font-weight: 600;
 }
 
 .sidebar-item.active {
@@ -228,7 +226,7 @@
 }
 
 .form-label {
-    
+
     font-size: 0.8rem;
     font-weight: 500;
     color: var(--text-secondary);

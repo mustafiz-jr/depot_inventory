@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-    Plus, Search, Building2, Users, User, Phone, Mail, 
-    Briefcase, DollarSign, Activity, FileText, RefreshCw 
+import {
+    Plus, Search, Building2, Users, User, Phone, Mail,
+    Briefcase, DollarSign, Activity, FileText, RefreshCw
 } from "lucide-react";
 import axios from "axios";
 import Select from "react-select";
@@ -22,7 +22,7 @@ const EmployeeList = () => {
     const userRole = localStorage.getItem("user_role");
     const isSuperAdmin = userRole === "super-admin";
     const [generating, setGenerating] = useState(false);
-    
+
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -41,8 +41,8 @@ const EmployeeList = () => {
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                  ? "#f1f5f9"
-                  : "white",
+                    ? "#f1f5f9"
+                    : "white",
             color: state.isSelected ? "white" : "black",
             cursor: "pointer",
         }),
@@ -132,7 +132,7 @@ const EmployeeList = () => {
                 SweetAlert.error(
                     "Failed!",
                     err.response?.data?.message ||
-                        "Error occurred while generating salary.",
+                    "Error occurred while generating salary.",
                 );
             }
         }
@@ -281,11 +281,10 @@ const EmployeeList = () => {
                 <div className="flex flex-col gap-1 items-center">
                     <span
                         className={`text-xs font-bold py-1 px-2 rounded-full inline-flex items-center gap-1 w-fit
-                        ${
-                            emp.status === "active"
+                        ${emp.status === "active"
                                 ? "bg-green-50 text-[var(--primary)] border border-green-200"
                                 : "bg-red-50 text-[var(--danger)] border border-red-200"
-                        }`}
+                            }`}
                     >
                         <Activity size={10} />
                         {emp.status}
@@ -329,7 +328,7 @@ const EmployeeList = () => {
 
                 {/* FILTERS CARD */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                    <div className="flex items-center gap-2 px-4 border border-[var(--border)] rounded bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)] transition-all">
+                    <div className="flex items-center gap-2 px-4 border border-(--border) rounded bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)] transition-all">
                         <Search className="text-muted-foreground" size={18} />
                         <input
                             type="text"
@@ -344,7 +343,7 @@ const EmployeeList = () => {
                     </div>
 
                     {isSuperAdmin && (
-                        <div className="border border-[var(--border)] rounded">
+                        <div className="border border-(--border) rounded">
                             <Select
                                 options={depotOptions}
                                 value={depotOptions.find(
@@ -363,7 +362,7 @@ const EmployeeList = () => {
                             />
                         </div>
                     )}
-                    
+
                     <button
                         onClick={handleGenerateAllSalary}
                         disabled={generating}

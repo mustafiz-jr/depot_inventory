@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-    Plus, Building2, Package, Search, X, Users, 
-    Hash, Barcode, DollarSign, TrendingUp, 
-    Layers, ShoppingBag, Warehouse, 
+import {
+    Plus, Building2, Package, Search, X, Users,
+    Hash, Barcode, DollarSign, TrendingUp,
+    Layers, ShoppingBag, Warehouse,
     QrCode
 } from "lucide-react";
 import axios from "axios";
@@ -45,8 +45,8 @@ const ProductList = () => {
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                  ? "#f1f5f9"
-                  : "white",
+                    ? "#f1f5f9"
+                    : "white",
             color: state.isSelected ? "white" : "black",
             cursor: "pointer",
         }),
@@ -202,22 +202,22 @@ const ProductList = () => {
         },
         ...(isSuperAdmin
             ? [
-                  {
-                      header: (
-                          <div className="flex items-center gap-1.5">
-                              <Building2 size={14} className="text-primary" />
-                              <span>Depot</span>
-                          </div>
-                      ),
-                      width: "15%",
-                      render: (p) => (
-                          <div className="flex items-center gap-1.5">
-                              <Warehouse size={12} className="text-muted-foreground" />
-                              <span className="text-sm">{p.depot?.name || "N/A"}</span>
-                          </div>
-                      ),
-                  },
-              ]
+                {
+                    header: (
+                        <div className="flex items-center gap-1.5">
+                            <Building2 size={14} className="text-primary" />
+                            <span>Depot</span>
+                        </div>
+                    ),
+                    width: "15%",
+                    render: (p) => (
+                        <div className="flex items-center gap-1.5">
+                            <Warehouse size={12} className="text-muted-foreground" />
+                            <span className="text-sm">{p.depot?.name || "N/A"}</span>
+                        </div>
+                    ),
+                },
+            ]
             : []),
         {
             header: (
@@ -264,7 +264,7 @@ const ProductList = () => {
                                 {p.big_unit_name}
                             </span>
                         </div>
-                        <div className="flex items-center justify-center gap-1 text-sm border-t border-[var(--border)] pt-1">
+                        <div className="flex items-center justify-center gap-1 text-sm border-t border-(--border) pt-1">
                             <Layers size={10} />
                             {p.stock_in_pcs}{" "}
                             <span className="text-[10px] opacity-70 uppercase">
@@ -314,7 +314,7 @@ const ProductList = () => {
                             <input
                                 type="text"
                                 placeholder="Search by name, code or supplier..."
-                                className="form-control !pl-10 w-full"
+                                className="form-control pl-10! w-full"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
@@ -362,7 +362,7 @@ const ProductList = () => {
                                 onChange={(e) =>
                                     setItemsPerPage(e.target.value)
                                 }
-                                className="form-control h-[38px] text-sm"
+                                className="form-control h-9.5 text-sm"
                             >
                                 <option value="10">10 Rows</option>
                                 <option value="20">20 Rows</option>

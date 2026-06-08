@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-    Plus, Search, ShieldCheck, Hash, FileText, 
-    Activity, Users, AlertCircle 
+import {
+    Plus, Search, ShieldCheck, Hash, FileText,
+    Activity, Users, AlertCircle
 } from "lucide-react";
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
@@ -92,11 +92,10 @@ const RoleList = () => {
             align: "text-center",
             render: (row) => (
                 <span
-                    className={`px-2 py-0.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 ${
-                        row.is_active 
-                            ? "bg-green-50 text-green-700 border border-green-200" 
-                            : "bg-red-50 text-red-700 border border-red-200"
-                    }`}
+                    className={`px-2 py-0.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 ${row.is_active
+                        ? "bg-green-50 text-green-700 border border-green-200"
+                        : "bg-red-50 text-red-700 border border-red-200"
+                        }`}
                 >
                     <Activity size={10} />
                     {row.is_active ? "Active" : "Inactive"}
@@ -160,7 +159,7 @@ const RoleList = () => {
                     </div>
 
                     <div className="px-4">
-                        <div className="flex items-center gap-2 px-2 border border-[var(--border)] rounded-sm transition-all bg-white">
+                        <div className="flex items-center gap-2 px-2 border border-(--border) rounded-sm transition-all bg-white">
                             <Search className="text-muted-foreground" size={14} />
                             <input
                                 type="text"

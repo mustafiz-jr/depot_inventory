@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-    Plus, 
-    Search, 
-    Building2, 
-    Phone, 
-    Mail, 
-    MapPin, 
+import {
+    Plus,
+    Search,
+    Building2,
+    Phone,
+    Mail,
+    MapPin,
     Hash,
     Edit,
     Trash2
@@ -31,7 +31,7 @@ const CustomerList = () => {
     const [selectedDepot, setSelectedDepot] = useState("all");
     const [loading, setLoading] = useState(true);
 
-   
+
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -61,8 +61,8 @@ const CustomerList = () => {
                 axios.get('/api/depot-list')
             ]);
             setCustomers(customerRes.data || []);
-            
-          
+
+
             const formattedDepots = [
                 { value: "all", label: "ALL DEPOTS" },
                 ...(depotRes.data || []).map(d => ({
@@ -199,7 +199,7 @@ const CustomerList = () => {
 
     return (
         <div className="flex flex-col animate-in fade-in duration-500">
-          
+
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-3">
                 <div>
                     <h2 className="page-title">Customer Registry</h2>
@@ -218,7 +218,7 @@ const CustomerList = () => {
             <div className="flex flex-col flex-1 overflow-hidden shadow-sm px-4">
                 {/* Filter & Search Bar */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
-                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-[var(--border)] focus-within:border-[var(--primary)] transition-all">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-(--border) focus-within:border-[var(--primary)] transition-all">
                         <Search className="text-secondary" size={18} />
                         <input
                             type="text"
@@ -247,7 +247,7 @@ const CustomerList = () => {
                     )}
                 </div>
 
-            
+
                 <div className="">
                     <Table
                         columns={columns}

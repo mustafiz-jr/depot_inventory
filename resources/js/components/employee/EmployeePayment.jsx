@@ -234,7 +234,7 @@ const EmployeePayment = () => {
                                     <span className="text-sm"> TK</span>
                                 </h2>
                                 <span
-                                    className="text-xs font-bold px-2 py-[2px] rounded-full"
+                                    className="text-xs font-bold px-2 py-0.5 rounded-full"
                                     style={{
                                         background:
                                             currentBalance < 0

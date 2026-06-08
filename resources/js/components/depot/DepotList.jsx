@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-    Plus, Search, Building2, MapPin, Phone, User, Hash, 
-    Home, Users, Activity 
+import {
+    Plus, Search, Building2, MapPin, Phone, User, Hash,
+    Home, Users, Activity
 } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
@@ -169,7 +169,7 @@ const DepotList = () => {
 
             {/* Search */}
             <div className="form-group px-4">
-                <div className="flex items-center gap-2 form-control border border-[var(--border)] rounded px-3 py-1.5 bg-white">
+                <div className="flex items-center gap-2 form-control border border-(--border) rounded px-3 py-1.5 bg-white">
                     <Search size={16} className="text-muted-foreground" />
                     <input
                         type="text"

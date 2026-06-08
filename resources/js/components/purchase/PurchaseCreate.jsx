@@ -342,187 +342,187 @@ const PurchaseCreate = () => {
             <div className="p-3 mx-auto">
                 <div className="bg-white p-2 mb-4 border rounded">
 
-                {/* Supplier Info */}
-                <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 ">
-                    <div className="flex flex-col border-l-2 border-[#567C8D] pl-3">
-                        <span className="text-xs font-bold text-[#567C8D]">
-                            Supplier
-                        </span>
-                        <p className="text-sm font-bold text-[#2F4156]">
-                            {supplierData?.company_name || "N/A"}
-                        </p>
-                    </div>
-                    <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-xs font-bold text-[#567C8D]">
-                            Phone
-                        </span>
-                        <p className="text-sm font-bold text-[#2F4156]">
-                            {supplierData?.phone || "N/A"}
-                        </p>
-                    </div>
-                    <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
-                        <span className="text-xs font-bold text-[#567C8D]">
-                            Address
-                        </span>
-                        <p className="text-sm font-medium text-[#567C8D] truncate">
-                            {supplierData?.address || "N/A"}
-                        </p>
-                    </div>
-                    <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3 col-span-2">
-                        <span className="text-xs font-bold text-[#567C8D]">
-                            Ledger Balance
-                        </span>
-                        <p className={`text-sm font-bold ${balanceColor}`}>
-                            BDT{" "}
-                            {prevBalance.toLocaleString(undefined, {
-                                minimumFractionDigits: 2,
-                            })}
-                        </p>
-                    </div>
-                </div>
-
-                {/* Staging Area - Product Search & Setup */}
-                <div className="p-4 mb-3 border-t-2">
-                    <label htmlFor="" className="form-label !mb-2">Search & Select Product</label>
-                    <Select
-                        options={products}
-                        value={selectedProduct}
-                        onChange={handleProductSelect}
-                        isClearable
-                        placeholder="Search Product..."
-                    />
-
-                    {selectedProduct && (
-                        <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-2 mt-4 p-3 rounded">
-                            <div className="flex flex-col">
-                                <label className="text-xs font-bold">
-                                    Ctn Qty
-                                </label>
-                                <input
-                                    type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
-                                    value={stagedItem.carton_qty}
-                                    onChange={(e) =>
-                                        updateStagedItem(
-                                            "carton_qty",
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </div>
-                            <div className="flex flex-col">
-                                <label className="text-xs font-bold">
-                                    Pcs Qty
-                                </label>
-                                <input
-                                    type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
-                                    value={stagedItem.piece_qty}
-                                    onChange={(e) =>
-                                        updateStagedItem(
-                                            "piece_qty",
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </div>
-                            <div className="flex flex-col">
-                                <label className="text-xs font-bold">
-                                    Ctn Price
-                                </label>
-                                <input
-                                    type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
-                                    value={stagedItem.carton_price}
-                                    onChange={(e) =>
-                                        updateStagedItem(
-                                            "carton_price",
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </div>
-                            <div className="flex flex-col">
-                                <label className="text-xs font-bold">
-                                    Pcs Price
-                                </label>
-                                <input
-                                    type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
-                                    value={stagedItem.piece_price}
-                                    onChange={(e) =>
-                                        updateStagedItem(
-                                            "piece_price",
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </div>
-                            <div className="flex flex-col">
-                                <label className="text-xs font-bold">
-                                    Bonus
-                                </label>
-                                <input
-                                    type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
-                                    value={stagedItem.bonus_piece}
-                                    onChange={(e) =>
-                                        updateStagedItem(
-                                            "bonus_piece",
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </div>
-                            <div className="flex flex-col">
-                                <label className="text-xs font-bold">
-                                    Disc/Ctn
-                                </label>
-                                <input
-                                    type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
-                                    value={stagedItem.discount_per_ctn}
-                                    onChange={(e) =>
-                                        updateStagedItem(
-                                            "discount_per_ctn",
-                                            e.target.value,
-                                        )
-                                    }
-                                />
-                            </div>
-                            <div className="flex flex-col">
-                                <label className="text-xs font-bold ">
-                                    Net/Ctn
-                                </label>
-                                <input
-                                    type="text"
-                                    disabled
-                                    className="p-1 border rounded text-center bg-gray-50"
-                                    value={stagedItem.net_carton_price.toFixed(
-                                        2,
-                                    )}
-                                />
-                            </div>
-                            <div className="flex flex-col">
-                                <label className="text-xs font-bold text-[#567C8D]">
-                                    Total Amount
-                                </label>
-                                <input
-                                    type="text"
-                                    disabled
-                                    className="p-1 border rounded text-center font-bold bg-gray-100"
-                                    value={stagedItem.total.toFixed(2)}
-                                />
-                            </div>
-                            <button
-                                onClick={addItem}
-                                className="btn btn-primary flex items-center justify-center gap-1"
-                            >
-                                <PlusCircle size={14} /> Add
-                            </button>
+                    {/* Supplier Info */}
+                    <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 ">
+                        <div className="flex flex-col border-l-2 border-[#567C8D] pl-3">
+                            <span className="text-xs font-bold text-[#567C8D]">
+                                Supplier
+                            </span>
+                            <p className="text-sm font-bold text-[#2F4156]">
+                                {supplierData?.company_name || "N/A"}
+                            </p>
                         </div>
-                    )}
-                </div>
+                        <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-xs font-bold text-[#567C8D]">
+                                Phone
+                            </span>
+                            <p className="text-sm font-bold text-[#2F4156]">
+                                {supplierData?.phone || "N/A"}
+                            </p>
+                        </div>
+                        <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-xs font-bold text-[#567C8D]">
+                                Address
+                            </span>
+                            <p className="text-sm font-medium text-[#567C8D] truncate">
+                                {supplierData?.address || "N/A"}
+                            </p>
+                        </div>
+                        <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3 col-span-2">
+                            <span className="text-xs font-bold text-[#567C8D]">
+                                Ledger Balance
+                            </span>
+                            <p className={`text-sm font-bold ${balanceColor}`}>
+                                BDT{" "}
+                                {prevBalance.toLocaleString(undefined, {
+                                    minimumFractionDigits: 2,
+                                })}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Staging Area - Product Search & Setup */}
+                    <div className="p-4 mb-3 border-t-2">
+                        <label htmlFor="" className="form-label mb-2!">Search & Select Product</label>
+                        <Select
+                            options={products}
+                            value={selectedProduct}
+                            onChange={handleProductSelect}
+                            isClearable
+                            placeholder="Search Product..."
+                        />
+
+                        {selectedProduct && (
+                            <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-2 mt-4 p-3 rounded">
+                                <div className="flex flex-col">
+                                    <label className="text-xs font-bold">
+                                        Ctn Qty
+                                    </label>
+                                    <input
+                                        type="text"
+                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
+                                        value={stagedItem.carton_qty}
+                                        onChange={(e) =>
+                                            updateStagedItem(
+                                                "carton_qty",
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className="flex flex-col">
+                                    <label className="text-xs font-bold">
+                                        Pcs Qty
+                                    </label>
+                                    <input
+                                        type="text"
+                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
+                                        value={stagedItem.piece_qty}
+                                        onChange={(e) =>
+                                            updateStagedItem(
+                                                "piece_qty",
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className="flex flex-col">
+                                    <label className="text-xs font-bold">
+                                        Ctn Price
+                                    </label>
+                                    <input
+                                        type="text"
+                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
+                                        value={stagedItem.carton_price}
+                                        onChange={(e) =>
+                                            updateStagedItem(
+                                                "carton_price",
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className="flex flex-col">
+                                    <label className="text-xs font-bold">
+                                        Pcs Price
+                                    </label>
+                                    <input
+                                        type="text"
+                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
+                                        value={stagedItem.piece_price}
+                                        onChange={(e) =>
+                                            updateStagedItem(
+                                                "piece_price",
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className="flex flex-col">
+                                    <label className="text-xs font-bold">
+                                        Bonus
+                                    </label>
+                                    <input
+                                        type="text"
+                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
+                                        value={stagedItem.bonus_piece}
+                                        onChange={(e) =>
+                                            updateStagedItem(
+                                                "bonus_piece",
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className="flex flex-col">
+                                    <label className="text-xs font-bold">
+                                        Disc/Ctn
+                                    </label>
+                                    <input
+                                        type="text"
+                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
+                                        value={stagedItem.discount_per_ctn}
+                                        onChange={(e) =>
+                                            updateStagedItem(
+                                                "discount_per_ctn",
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className="flex flex-col">
+                                    <label className="text-xs font-bold ">
+                                        Net/Ctn
+                                    </label>
+                                    <input
+                                        type="text"
+                                        disabled
+                                        className="p-1 border rounded text-center bg-gray-50"
+                                        value={stagedItem.net_carton_price.toFixed(
+                                            2,
+                                        )}
+                                    />
+                                </div>
+                                <div className="flex flex-col">
+                                    <label className="text-xs font-bold text-[#567C8D]">
+                                        Total Amount
+                                    </label>
+                                    <input
+                                        type="text"
+                                        disabled
+                                        className="p-1 border rounded text-center font-bold bg-gray-100"
+                                        value={stagedItem.total.toFixed(2)}
+                                    />
+                                </div>
+                                <button
+                                    onClick={addItem}
+                                    className="btn btn-primary flex items-center justify-center gap-1"
+                                >
+                                    <PlusCircle size={14} /> Add
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 </div>
 
                 {/* Table Section */}
@@ -541,7 +541,7 @@ const PurchaseCreate = () => {
 
                 {/* Footer Calculations */}
                 <div className="flex flex-col md:flex-row justify-between gap-4 mt-2 ">
-                    <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-[var(--border)]">
+                    <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-(--border)">
                         <div className="grid grid-cols-1 gap-4 border-b border-[#D1DBE5] pb-3">
                             <div className="flex flex-col gap-1">
                                 <label className="text-xs  text-[#567C8D]">
@@ -670,7 +670,7 @@ const PurchaseCreate = () => {
                             Note / Remarks
                         </label>
                         <textarea
-                            className="w-full p-4 text-sm outline-none bg-white flex-grow rounded border border-[var(--border)]"
+                            className="w-full p-4 text-sm outline-none bg-white flex-grow rounded border border-(--border)"
                             placeholder="Enter additional details or remarks here..."
                             value={formData.note}
                             onChange={(e) =>

@@ -289,7 +289,7 @@ const ProductReportSelection = () => {
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="ui-card p-6 rounded border border-[var(--border)]">
+                <div className="ui-card p-6 rounded border border-(--border)">
                     <div className="flex items-center gap-2 mb-5 border-l-4 border-[#567C8D] pl-3">
                         <Package className="text-[#567C8D]" size={22} />
                         <h2 className="page-title">
@@ -365,7 +365,7 @@ const ProductReportSelection = () => {
                 </div>
 
 
-                <div className="ui-card p-6 rounded border border-[var(--border)]">
+                <div className="ui-card p-6 rounded border border-(--border)">
                     <div className="flex items-center gap-2 mb-5 border-l-4 border-[#7A9FB0] pl-3">
                         <UserCircle className="text-[#7A9FB0]" size={22} />
                         <h2 className="page-title">

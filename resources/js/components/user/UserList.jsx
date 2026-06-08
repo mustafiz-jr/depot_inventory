@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-    Plus, Search, User, Mail, Building2, ShieldCheck, 
-    Hash, Activity, Users 
+import {
+    Plus, Search, User, Mail, Building2, ShieldCheck,
+    Hash, Activity, Users
 } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
@@ -52,7 +52,7 @@ const UserList = () => {
                 axios.get('/api/user-list'),
                 axios.get('/api/depot-list')
             ]);
-            
+
             setUsers(userRes.data || []);
 
             const formattedDepots = [
@@ -162,12 +162,11 @@ const UserList = () => {
             width: "80px",
             align: 'text-center',
             render: (row) => (
-              <span
-                        className={`text-xs font-bold py-1 px-2 rounded-full inline-flex items-center gap-1 w-fit
-                        ${
-                            row.status === 1
-                                ? "bg-green-50 text-[var(--primary)] border border-green-200"
-                                : "bg-red-50 text-[var(--danger)] border border-red-200"
+                <span
+                    className={`text-xs font-bold py-1 px-2 rounded-full inline-flex items-center gap-1 w-fit
+                        ${row.status === 1
+                            ? "bg-green-50 text-[var(--primary)] border border-green-200"
+                            : "bg-red-50 text-[var(--danger)] border border-red-200"
                         }`}>
                     <Activity size={9} />
                     {row.status == 1 ? 'ACTIVE' : 'LOCKED'}
@@ -231,7 +230,7 @@ const UserList = () => {
 
                 {/* Filter Section */}
                 <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 px-4">
-                    <div className="flex items-center gap-2 px-2 border border-[var(--border)] rounded-sm transition-all bg-white">
+                    <div className="flex items-center gap-2 px-2 border border-(--border) rounded-sm transition-all bg-white">
                         <Search className="text-muted-foreground" size={14} />
                         <input
                             type="text"
