@@ -325,7 +325,7 @@ const ProductReportSelection = () => {
                                 Select Report Type
                             </label>
                             <select
-                                className="w-full p-2 border-2 text-sm  rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
+                                className="w-full p-2 border border-[var(--border)] text-sm  rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
                                 value={productReportType}
                                 onChange={(e) => setProductReportType(e.target.value)}
                             >
@@ -401,7 +401,7 @@ const ProductReportSelection = () => {
                                 Select Report Type
                             </label>
                             <select
-                                className="w-full p-2 border-2 text-sm  rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
+                                className="w-full p-2 border border-[var(--border)] text-sm  rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
                                 value={supplierReportType}
                                 onChange={(e) => setSupplierReportType(e.target.value)}
                             >
