@@ -169,12 +169,12 @@ const DepotList = () => {
 
             {/* Search */}
             <div className="form-group px-4">
-                <div className="flex items-center gap-2 form-control border border-(--border) rounded px-3 py-1.5 bg-white">
+                <div className="flex items-center gap-2 w-full pl-2 pr-4 py-2 border border-[var(--border)] rounded-sm text-sm bg-white outline-none">
                     <Search size={16} className="text-muted-foreground" />
                     <input
                         type="text"
                         placeholder="Search depot, owner, phone..."
-                        className="w-full outline-none bg-transparent text-xs"
+                        className="w-full focus:outline-0"
                         value={searchTerm}
                         onChange={(e) => {
                             setSearchTerm(e.target.value);

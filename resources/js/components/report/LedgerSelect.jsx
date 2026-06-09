@@ -7,7 +7,7 @@ import SupplierLedgerSelect from '../supplier/SupplierLedgerSelect';
 import SweetAlert from '../form/SweetAlert';
 import EmployeeLedgerSelect from '../employee/EmployeeLedgerSelect';
 import LoanLedgerSelect from '../loan/LoanLedgerSelect';
-
+import DueReportButtons from './DueReportButtons';
 
 
 const LedgerSelect = () => {
@@ -35,7 +35,8 @@ const LedgerSelect = () => {
 
     return (
         <div className="p-4">
-            <div className="flex justify-between items-center mb-6 p-2 border-b border-(--border)">
+
+            <div className="flex justify-between items-center mb-6 p-2 border-b border-[var(--border)]">
                 <h1 className="text-title">Ledger Reports</h1>
 
                 {userRole === 'super-admin' && (
@@ -53,7 +54,7 @@ const LedgerSelect = () => {
                 )}
             </div>
 
-            <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
+            <div className='grid grid-cols-1 md:grid-cols-2 gap-6 mb-6'>
                 <div className="">
                     <CustomerLedgerSelect selectedDepot={selectedDepot} />
                 </div>
@@ -66,6 +67,12 @@ const LedgerSelect = () => {
                 <div className="">
                     <LoanLedgerSelect selectedDepot={selectedDepot} />
                 </div>
+            </div>
+            <div className='p-2 border-b border-[var(--border)] mb-2'>
+                <h1 className="text-title">Due Reports</h1>
+            </div>
+            <div className='mb-6'>
+                <DueReportButtons />
             </div>
         </div>
     );

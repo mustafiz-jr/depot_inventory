@@ -385,7 +385,7 @@ const App = () => {
                         </div>
                     </main>
 
-                    <footer className="h-10 px-6 shrink-0 bg-white border-t flex items-center justify-between">
+                    <footer className="h-10 px-6 shrink-0 bg-white shadow flex items-center justify-between">
                         <div className="flex gap-4 text-xs text-slate-400 tracking-widest"></div>
                         <p className="text-[11px] text-slate-500 font-medium">
                             Developed by <strong className="text-[#567C8D] hover:underline cursor-pointer transition-colors">Torvex</strong> &copy; 2026

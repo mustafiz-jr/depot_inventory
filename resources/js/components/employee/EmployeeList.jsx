@@ -25,14 +25,15 @@ const EmployeeList = () => {
 
     const customSelectStyles = {
         control: (base, state) => ({
-            ...base,
-            backgroundColor: "transparent",
-            border: "none",
-            boxShadow: "none",
+           ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "#07508f" : "#e2e8f0",
+            borderRadius: "0.125rem",
+            padding: "1px",
             fontSize: "0.875rem",
-            fontWeight: "600",
-            cursor: "pointer",
-            minHeight: "40px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "#07508f" },
+            minHeight: "45px",
         }),
         menu: (base) => ({ ...base, zIndex: 50 }),
         option: (base, state) => ({
@@ -328,7 +329,7 @@ const EmployeeList = () => {
 
                 {/* FILTERS CARD */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                    <div className="flex items-center gap-2 px-4 border border-(--border) rounded bg-slate-50 focus-within:bg-white focus-within:border-[var(--primary)] transition-all">
+                    <div className="flex items-center gap-2 px-4 border border-(--border) rounded bg-white transition-all">
                         <Search className="text-muted-foreground" size={18} />
                         <input
                             type="text"
@@ -343,7 +344,7 @@ const EmployeeList = () => {
                     </div>
 
                     {isSuperAdmin && (
-                        <div className="border border-(--border) rounded">
+                        <div className="">
                             <Select
                                 options={depotOptions}
                                 value={depotOptions.find(

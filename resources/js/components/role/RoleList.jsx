@@ -159,7 +159,7 @@ const RoleList = () => {
                     </div>
 
                     <div className="px-4">
-                        <div className="flex items-center gap-2 px-2 border border-(--border) rounded-sm transition-all bg-white">
+                        <div className="flex items-center justify-center w-full gap-2 pl-2 pr-4 border border-[var(--border)] rounded-sm text-sm bg-white outline-none">
                             <Search className="text-muted-foreground" size={14} />
                             <input
                                 type="text"

@@ -215,7 +215,7 @@ const CustomerList = () => {
                 </button>
             </div>
 
-            <div className="flex flex-col flex-1 overflow-hidden shadow-sm px-4">
+            <div className="flex flex-col flex-1">
                 {/* Filter & Search Bar */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
                     <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-(--border) focus-within:border-[var(--primary)] transition-all">

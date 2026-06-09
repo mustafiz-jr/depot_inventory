@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { 
-    Search, Building2, Filter, Plus, User, Mail, DollarSign, 
-    Calendar, CreditCard, TrendingUp, CheckCircle, XCircle, 
-    Percent, Clock, Hash, Briefcase, Activity, RefreshCw 
+import {
+    Search, Building2, Filter, Plus, User, Mail, DollarSign,
+    Calendar, CreditCard, TrendingUp, CheckCircle, XCircle,
+    Percent, Clock, Hash, Briefcase, Activity, RefreshCw
 } from "lucide-react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
@@ -137,7 +137,7 @@ const LoanList = () => {
                 SweetAlert.error(
                     "Error!",
                     error.response?.data?.message ||
-                        "Failed to generate interest.",
+                    "Failed to generate interest.",
                 );
             }
         }
@@ -171,7 +171,7 @@ const LoanList = () => {
                 SweetAlert.error(
                     "Error!",
                     error.response?.data?.message ||
-                        "Failed to generate interest.",
+                    "Failed to generate interest.",
                 );
             } finally {
                 setLoading(false);
@@ -288,11 +288,10 @@ const LoanList = () => {
                             <span>Due: <b className="text-red-600">{due.toLocaleString()}</b></span>
                         </div>
                         <span
-                            className={`text-xs py-0.5 px-2 rounded-full text-center inline-flex items-center justify-center gap-1 w-fit ${
-                                row.lender_type === "bank"
-                                    ? "bg-green-50 text-green-700 border-green-50"
-                                    : "bg-red-50 text-red-700 border-green-50"
-                            }`}
+                            className={`text-xs py-0.5 px-2 rounded-full text-center inline-flex items-center justify-center gap-1 w-fit ${row.lender_type === "bank"
+                                ? "bg-green-50 text-green-700 border-green-50"
+                                : "bg-red-50 text-red-700 border-green-50"
+                                }`}
                         >
                             <Building2 size={10} />
                             {row.lender_type?.toUpperCase()}
@@ -347,13 +346,12 @@ const LoanList = () => {
                         </div>
                     )}
                     <span
-                        className={`text-xs py-0.5 px-2 rounded-full flex items-center gap-1 w-fit ${
-                            row.status === "active"
-                                ? "bg-green-50 text-green-700 border-green-50"
-                                : row.status === "completed"
+                        className={`text-xs py-0.5 px-2 rounded-full flex items-center gap-1 w-fit ${row.status === "active"
+                            ? "bg-green-50 text-green-700 border-green-50"
+                            : row.status === "completed"
                                 ? "bg-blue-50 text-blue-700 border-blue-50"
                                 : "bg-red-50 text-red-700 border-red-50"
-                        }`}
+                            }`}
                     >
                         <Activity size={10} />
                         {row.status.toUpperCase()}
@@ -400,7 +398,7 @@ const LoanList = () => {
                             <input
                                 type="text"
                                 placeholder="Search Reference/Lender..."
-                                className="w-full pl-10 pr-4 py-2 border rounded-sm text-sm focus:border-[#07508f] outline-none"
+                                className="w-full pl-10 pr-4 py-2 border border-[var(--border)] rounded-sm text-sm bg-white outline-none"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
@@ -437,7 +435,7 @@ const LoanList = () => {
                                 size={16}
                             />
                             <select
-                                className="w-full pl-10 pr-4 py-2 border rounded-sm text-sm outline-none bg-white"
+                                className="w-full pl-10 pr-4 py-2 border border-[var(--border)] rounded-sm text-sm bg-white outline-none"
                                 value={selectedStatus}
                                 onChange={(e) =>
                                     setSelectedStatus(e.target.value)

@@ -218,7 +218,7 @@ const SupplierList = () => {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-(--border) focus-within:border-[var(--primary)] transition-all">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-[var(--border)]  transition-all">
                         <Search className="text-[var(--text-secondary)]" size={16} />
                         <input
                             type="text"

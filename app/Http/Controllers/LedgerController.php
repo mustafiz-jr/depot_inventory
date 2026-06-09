@@ -51,7 +51,7 @@ class LedgerController extends Controller
         }
     }
 
-    private function fetchLedgerData($type, $entityId, $startDate, $endDate, $depotId)
+    private function fetchLedgerData($type, $entityId, $startDate, $endDate,)
     {
         switch ($type) {
             case 'customer':
@@ -200,6 +200,121 @@ class LedgerController extends Controller
             'depot'           => $depot,
             'debitLabel'      => $debitLabel,
             'creditLabel'     => $creditLabel,
+        ];
+    }
+
+
+
+
+    public function dueReport(Request $request, $type)
+    {
+        $depotId = $request->get('depot_id') ?? session('depot_id') ?? auth()->user()->depot_id;
+        $data = $this->prepareDueData($type, $depotId);
+
+        return Pdf::view('pdf.due_report', $data)
+            ->format('A4')
+            ->name($type . '_due_list_' . date('Ymd_His') . '.pdf');
+    }
+
+
+    private function prepareDueData($type, $depotId)
+    {
+        $depot = \App\Models\Depot::find($depotId);
+        $rows = [];
+        $totalDue = 0;
+        $totalPayable = 0;
+
+        switch ($type) {
+            case 'customer':
+                $entities = Customer::where('depot_id', $depotId)->get();
+                foreach ($entities as $entity) {
+                    $totalDebit = CustomerLedger::where('depot_id', $depotId)
+                        ->where('customer_id', $entity->id)->sum('debit');
+                    $totalCredit = CustomerLedger::where('depot_id', $depotId)
+                        ->where('customer_id', $entity->id)->sum('credit');
+                    $balance = $totalCredit - $totalDebit;
+                    $rows[] = [
+                        'organization' => $entity->organization_name,
+                        'owner' => $entity->owner_name,
+                        'phone' => $entity->phone,
+                        'email' => $entity->email,
+                        'balance' => $balance,
+                    ];
+                    if ($balance < 0) $totalDue += $balance;
+                    if ($balance > 0) $totalPayable += abs($balance);
+                }
+                break;
+
+            case 'supplier':
+                $entities = Supplier::where('depot_id', $depotId)->get();
+                foreach ($entities as $entity) {
+                    $totalCredit = SupplierLedger::where('depot_id', $depotId)
+                        ->where('supplier_id', $entity->id)->sum('credit');
+                    $totalDebit = SupplierLedger::where('depot_id', $depotId)
+                        ->where('supplier_id', $entity->id)->sum('debit');
+                    $balance = $totalCredit - $totalDebit;
+                    $rows[] = [
+                        'company' => $entity->company_name,
+                        'agent' => $entity->agent_name,
+                        'phone' => $entity->phone,
+                        'email' => $entity->email,
+                        'balance' => $balance,
+                    ];
+                    if ($balance > 0) $totalDue += $balance;
+                    if ($balance < 0) $totalPayable += abs($balance);
+                }
+                break;
+
+            case 'employee':
+                $entities = Employee::where('depot_id', $depotId)->get();
+                foreach ($entities as $entity) {
+                    $totalCredit = EmployeeLedger::where('depot_id', $depotId)
+                        ->where('employee_id', $entity->id)->sum('credit');
+                    $totalDebit = EmployeeLedger::where('depot_id', $depotId)
+                        ->where('employee_id', $entity->id)->sum('debit');
+                    $balance =$totalDebit - $totalCredit;
+                    $rows[] = [
+                        'name' => $entity->name,
+                        'designation' => $entity->designation,
+                        'salary' => $entity->salary,
+                        'phone' => $entity->phone,
+                        'email' => $entity->email,
+                        'balance' => $balance,
+                    ];
+                    if ($balance > 0) $totalDue += $balance;
+                    if ($balance < 0) $totalPayable += abs($balance);
+                }
+                break;
+
+            case 'loan':
+                $entities = Loan::where('depot_id', $depotId)->get();
+                foreach ($entities as $entity) {
+                    $totalCredit = LoanLedger::where('depot_id', $depotId)
+                        ->where('loan_id', $entity->id)->sum('credit');
+                    $totalDebit = LoanLedger::where('depot_id', $depotId)
+                        ->where('loan_id', $entity->id)->sum('debit');
+                    $balance = $totalCredit - $totalDebit;
+                    $rows[] = [
+                        'lender' => $entity->lender_name,
+                        'type' => $entity->lender_type,
+                        'principal' => $entity->principal_amount,
+                        'email' => $entity->lender_email,
+                        'balance' => $balance,
+                    ];
+                    if ($balance > 0) $totalDue += $balance;
+                    if ($balance < 0) $totalPayable += abs($balance);
+                }
+                break;
+        }
+
+        usort($rows, fn($a, $b) => $b['balance'] <=> $a['balance']);
+
+        return [
+            'type' => $type,
+            'depot' => $depot,
+            'rows' => $rows,
+            'totalDue' => $totalDue,
+            'totalPayable' => $totalPayable,
         ];
     }
 }

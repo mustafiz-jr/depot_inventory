@@ -17,8 +17,8 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(
             [
-                UniversalSeeder::class,
-                // UserSeeder::class,
+                // UniversalSeeder::class,
+                UserSeeder::class,
             ]
         );
     }

@@ -6,7 +6,7 @@ import axios from "axios";
 import SweetAlert from "./components/form/SweetAlert";
 import Input from "./components/form/Input";
 import '../css/app.css';
-
+import '../css/index.css';
 axios.defaults.withCredentials = true;
 axios.defaults.baseURL = "http://depot_inventory.test";
 
