@@ -35,22 +35,26 @@ const CustomerList = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: '#f8fafc',
-            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
-            borderRadius: '8px',
-            minHeight: '44px',
-            fontSize: '0.875rem',
-            boxShadow: 'none',
-            '&:hover': { borderColor: 'var(--primary)' }
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
         }),
-        placeholder: (base) => ({ ...base, color: 'var(--text-secondary)', opacity: 0.6 }),
-        menu: (base) => ({ ...base, fontSize: '0.875rem', zIndex: 50 }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
         option: (base, state) => ({
             ...base,
-            backgroundColor: state.isSelected ? 'var(--primary)' : state.isFocused ? '#f3f4f6' : 'white',
-            color: state.isSelected ? 'white' : 'black',
-            cursor: 'pointer'
-        })
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
     };
 
     const fetchData = async () => {
@@ -218,7 +222,7 @@ const CustomerList = () => {
             <div className="flex flex-col flex-1">
                 {/* Filter & Search Bar */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
-                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-(--border) focus-within:border-[var(--primary)] transition-all">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-white rounded border border-[var(--border)] focus-within:border-[var(--primary)] transition-all">
                         <Search className="text-secondary" size={18} />
                         <input
                             type="text"

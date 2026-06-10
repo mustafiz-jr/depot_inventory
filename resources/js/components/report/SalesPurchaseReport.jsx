@@ -56,13 +56,13 @@ const SalesPurchaseReport = () => {
 
     return (
         <div className="p-4">
-            <div className="mb-6 p-2 border-b border-(--border)">
+            <div className="mb-6 p-2 border-b border-[var(--border)]">
                 <h1 className="text-title">Sales & Purchase Reports</h1>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Purchase Section (Existing) */}
-                <div className="ui-card p-6 rounded border border-(--border)">
+                <div className="ui-card p-6 rounded border border-[var(--border)]">
                     <h2 className="text-subtitle mb-4">Supplier Invoice Search</h2>
                     <p className="text-small mb-4">Enter the invoice number below to locate or print records.</p>
 
@@ -102,7 +102,7 @@ const SalesPurchaseReport = () => {
                 </div>
 
                 {/* Sales Section (New) */}
-                <div className="ui-card p-6 rounded border border-(--border)">
+                <div className="ui-card p-6 rounded border border-[var(--border)]">
                     <h2 className="text-subtitle mb-4">Customer Invoice Search</h2>
                     <p className="text-small mb-4">Enter the sales or return invoice number for customer records.</p>
 

@@ -9,7 +9,30 @@ const Purchase = ({ onNext }) => {
     const [suppliers, setSuppliers] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [selectedOption, setSelectedOption] = useState(null);
-
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
     useEffect(() => {
         const fetchSuppliers = async () => {
             setIsLoading(true);
@@ -59,7 +82,7 @@ const Purchase = ({ onNext }) => {
     return (
         <div className="p-4">
             {/* Header */}
-            <div className="border-b pb-3 mb-4">
+            <div className="border-b border-[var(--border)] pb-3 mb-4">
                 <h1 className="text-title">Product Purchase</h1>
             </div>
 
@@ -80,14 +103,9 @@ const Purchase = ({ onNext }) => {
                         placeholder="Type Company Name or Agent Name..."
                         isClearable
                         isSearchable
+                        styles={customSelectStyles}
                         className="text-body"
-                        theme={(theme) => ({
-                            ...theme,
-                            colors: {
-                                ...theme.colors,
-                                primary: 'var(--primary)',
-                            },
-                        })}
+                       
                     />
                 </div>
 

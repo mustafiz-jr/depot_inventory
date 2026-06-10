@@ -33,21 +33,30 @@ const UserForm = () => {
     const [roles, setRoles] = useState([]);
     const [loading, setLoading] = useState(false);
 
-    // react-select custom styles (LoanForm থেকে নেওয়া)
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: 'white',
-            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
-            borderRadius: '6px',
-            padding: '2px',
-            fontSize: '0.8rem',
-            boxShadow: 'none',
-            '&:hover': { borderColor: 'var(--primary)' }
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
         }),
-        placeholder: (base) => ({ ...base, color: 'var(--text-secondary)', opacity: 0.6 })
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
     };
-
     const fetchDependencies = useCallback(async () => {
         try {
             const [roleRes, depotRes] = await Promise.all([

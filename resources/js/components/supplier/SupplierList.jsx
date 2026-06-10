@@ -23,22 +23,26 @@ const SupplierList = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: 'white',
-            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
-            borderRadius: '4px',
-            minHeight: '38px',
-            fontSize: '13px',
-            boxShadow: 'none',
-            '&:hover': { borderColor: 'var(--primary)' }
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
         }),
-        placeholder: (base) => ({ ...base, color: 'var(--text-secondary)', opacity: 0.6 }),
-        menu: (base) => ({ ...base, fontSize: '13px', zIndex: 50 }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
         option: (base, state) => ({
             ...base,
-            backgroundColor: state.isSelected ? 'var(--primary)' : state.isFocused ? '#f3f4f6' : 'white',
-            color: state.isSelected ? 'white' : 'black',
-            cursor: 'pointer'
-        })
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
     };
 
     const fetchData = useCallback(async () => {

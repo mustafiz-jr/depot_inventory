@@ -102,7 +102,7 @@
 
 <body>
     <div class="header">
-        <div class="company-name">{{ $depot?->name ?? 'ERP SYSTEM' }}</div>
+        <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
         <div class="report-title">{{ ucfirst($type) }} Due Statement</div>
     </div>
     <div class="info">

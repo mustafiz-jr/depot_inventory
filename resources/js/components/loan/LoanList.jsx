@@ -27,19 +27,29 @@ const LoanList = () => {
     const isSuperAdmin =
         userRole === "super-admin" || localStorage.getItem("role_id") === "1";
 
-    const customSelectStyles = {
+   const customSelectStyles = {
         control: (base, state) => ({
             ...base,
             backgroundColor: "white",
-            borderColor: state.isFocused ? "#07508f" : "#e2e8f0",
-            borderRadius: "0.125rem",
-            padding: "1px",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
             fontSize: "0.875rem",
-            boxShadow: "none",
-            "&:hover": { borderColor: "#07508f" },
             minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 9999 }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
     };
 
     useEffect(() => {

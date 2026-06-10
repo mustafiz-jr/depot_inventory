@@ -240,7 +240,8 @@
         <div style="width:90%; margin:auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
             <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
             <p style="text-align:center; margin: 2px 0; font-weight: bold;">
-                Report: <span class="">{{ strtoupper(str_replace('-', ' ', $reportType)) }}</span>
+                <span
+                    class="">{{ ucfirst(strtolower(substr(preg_replace('/-/', ' ', $reportType), 0, 20))) }}</span>
             </p>
         </div>
 

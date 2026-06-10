@@ -152,6 +152,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/sales-return-invoice-data/{id}', [SalesController::class, 'returnInvoiceData']);
     Route::get('/sales-return-invoice-pdf/{invoice_no}', [SalesController::class, 'returnDownloadPdf']);
 
+    Route::get('/monthly-yearly-profit-report', [LedgerController::class, 'monthlyYearlyProfitReport']);
     Route::get('/due-report/{type}', [LedgerController::class, 'dueReport']);
     Route::get('/ledger-print', [LedgerController::class, 'print'])->name('ledger.print');
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);

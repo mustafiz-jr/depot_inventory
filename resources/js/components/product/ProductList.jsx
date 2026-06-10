@@ -264,7 +264,7 @@ const ProductList = () => {
                                 {p.big_unit_name}
                             </span>
                         </div>
-                        <div className="flex items-center justify-center gap-1 text-sm border-t border-(--border) pt-1">
+                        <div className="flex items-center justify-center gap-1 text-sm border-t border-[var(--border)] pt-1">
                             <Layers size={10} />
                             {p.stock_in_pcs}{" "}
                             <span className="text-[10px] opacity-70 uppercase">

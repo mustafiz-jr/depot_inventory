@@ -221,9 +221,10 @@
 <body>
     <div class="header-fixed">
         <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
-            <h1 class="company-name primary-color">{{ $depot?->name ?? 'ERP SYSTEM' }}</h1>
+          <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
+
             <p style="text-align:center; margin: 2px 0; font-weight: bold;">
-            {{ ucwords(strtolower($type)) }} Ledger Statement
+                {{ ucwords(strtolower($type)) }} Ledger Statement
             </p>
         </div>
         <div style="width:90%; margin: 10px auto 0 auto;" class="clearfix">

@@ -27,25 +27,29 @@ const EmployeeForm = ({ initialData }) => {
     const userDepotId = localStorage.getItem('depot_id');
     const userRole = localStorage.getItem('user_role');
 
-    // react-select custom styles
-    const customSelectStyles = {
+     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: 'white',
-            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
-            borderRadius: '6px',
-            padding: '2px',
-            fontSize: '0.875rem',
-            boxShadow: 'none',
-            '&:hover': { borderColor: 'var(--primary)' }
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, fontSize: '0.875rem', zIndex: 50 }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
         option: (base, state) => ({
             ...base,
-            backgroundColor: state.isSelected ? 'var(--primary)' : state.isFocused ? '#f3f4f6' : 'white',
-            color: state.isSelected ? 'white' : 'black',
-            cursor: 'pointer'
-        })
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
     };
 
     useEffect(() => {

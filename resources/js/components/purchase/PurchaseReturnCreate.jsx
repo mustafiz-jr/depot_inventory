@@ -372,7 +372,7 @@ const PurchaseReturnCreate = () => {
                 </div>
 
                 <div className="flex flex-col md:flex-row gap-2">
-                    <div className="w-full md:w-1/3 p-4 bg-white rounded border border-(--border)">
+                    <div className="w-full md:w-1/3 p-4 bg-white rounded border border-[var(--border)]">
                         <Input
                             label="Return Date"
                             type="date"
@@ -425,7 +425,7 @@ const PurchaseReturnCreate = () => {
                             Return Reason / Note
                         </label>
                         <textarea
-                            className="w-full p-4 rounded border border-(--border) outline-none bg-white"
+                            className="w-full p-4 rounded border border-[var(--border)] outline-none bg-white"
                             placeholder="Returning reason....."
                             rows={8}
                             value={formData.note}

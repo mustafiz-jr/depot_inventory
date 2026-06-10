@@ -340,7 +340,7 @@ const PurchaseCreate = () => {
             </div>
 
             <div className="p-3 mx-auto">
-                <div className="bg-white p-2 mb-4 border rounded">
+                <div className="bg-white p-2 mb-4 border-[var(--border)] border rounded">
 
                     {/* Supplier Info */}
                     <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 ">
@@ -382,7 +382,7 @@ const PurchaseCreate = () => {
                     </div>
 
                     {/* Staging Area - Product Search & Setup */}
-                    <div className="p-4 mb-3 border-t-2">
+                    <div className="p-4 mb-3 border-t-2 border-[var(--primary)]">
                         <label htmlFor="" className="form-label mb-2!">Search & Select Product</label>
                         <Select
                             options={products}
@@ -541,7 +541,7 @@ const PurchaseCreate = () => {
 
                 {/* Footer Calculations */}
                 <div className="flex flex-col md:flex-row justify-between gap-4 mt-2 ">
-                    <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-(--border)">
+                    <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-[var(--border)]">
                         <div className="grid grid-cols-1 gap-4 border-b border-[#D1DBE5] pb-3">
                             <div className="flex flex-col gap-1">
                                 <label className="text-xs  text-[#567C8D]">
@@ -642,7 +642,7 @@ const PurchaseCreate = () => {
                             </span>
                         </div>
 
-                        <div className="flex justify-between items-center py-1 border-t-2 pt-2 mb-2">
+                        <div className="flex justify-between items-center py-1 border-t-2 border-[var(--primary)] pt-2 mb-2">
                             <span
                                 className={`text-xs  font-bold `}
                             >
@@ -670,7 +670,7 @@ const PurchaseCreate = () => {
                             Note / Remarks
                         </label>
                         <textarea
-                            className="w-full p-4 text-sm outline-none bg-white flex-grow rounded border border-(--border)"
+                            className="w-full p-4 text-sm outline-none bg-white flex-grow rounded border border-[var(--border)]"
                             placeholder="Enter additional details or remarks here..."
                             value={formData.note}
                             onChange={(e) =>

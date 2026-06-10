@@ -11,7 +11,30 @@ export default function PurchaseReturn() {
     const [invoiceNumber, setInvoiceNumber] = useState('');
     const [loading, setLoading] = useState(false);
 
-
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
     const depotId = localStorage.getItem('depot_id');
     const userName = localStorage.getItem('user_name');
     const navigate = useNavigate();
@@ -94,7 +117,7 @@ export default function PurchaseReturn() {
                             placeholder="Type to search supplier..."
                             className="react-select-container"
                             classNamePrefix="react-select"
-
+                            styles={customSelectStyles}
                         />
                     </div>
                     <button

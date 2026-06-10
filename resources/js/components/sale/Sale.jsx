@@ -63,7 +63,7 @@ const Sale = ({ onNext }) => {
     return (
         <div className="p-4">
             {/* Header */}
-            <div className="border-b pb-3 mb-4">
+            <div className="border-b border-[var(--border)] pb-3 mb-4">
                 <h1 className="text-title">Product Sale</h1>
             </div>
 

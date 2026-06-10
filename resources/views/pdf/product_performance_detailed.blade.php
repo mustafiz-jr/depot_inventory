@@ -201,7 +201,7 @@
 </head>
 
 <body>
-    <h1>{{ $depot->name ?? 'WAREHOUSE' }}</h1>
+   <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
     <h5 style="text-align: center;">Product Performance (Detailed)</h5>
     <div class="header-info">
         <div>

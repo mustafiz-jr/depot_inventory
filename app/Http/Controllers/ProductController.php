@@ -45,7 +45,6 @@ class ProductController extends Controller
     {
         $user = auth()->user();
 
-
         $request->validate([
             'depot_id'              => 'nullable|exists:depots,id',
             'supplier_id'           => 'required|exists:suppliers,id',
@@ -68,18 +67,28 @@ class ProductController extends Controller
             return response()->json(['message' => 'Depot ID is required!'], 422);
         }
 
-
         $depot = Depot::findOrFail($targetDepotId);
         $supplier = Supplier::findOrFail($request->supplier_id);
 
-        $depotCode = strtoupper(substr(preg_replace('/\s+/', '', $depot->name), 0, 3));
         $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
-        $prefix = $depotCode . '_' . $supplierCode;
+        $depotIdPadded = str_pad($targetDepotId, 2, '0', STR_PAD_LEFT);
+        $prefix = $supplierCode . '_' . $depotIdPadded . '_'; // include trailing underscore
 
-        $lastProduct = Product::where('code', 'LIKE', $prefix . '_%')->latest('id')->first();
-        $serial = $lastProduct ? ((int) substr($lastProduct->code, -4)) + 1 : 1;
-        $productCode = $prefix . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
+        // Find the max serial number for this prefix
+        $lastProduct = Product::where('code', 'LIKE', $prefix . '%')
+            ->orderBy('id', 'desc')
+            ->first();
 
+        if ($lastProduct) {
+            // Extract the serial part after the last underscore
+            $parts = explode('_', $lastProduct->code);
+            $lastSerial = (int) end($parts);
+            $serial = $lastSerial + 1;
+        } else {
+            $serial = 1;
+        }
+
+        $productCode = $prefix . str_pad($serial, 5, '0', STR_PAD_LEFT);
 
         $product = Product::create([
             'depot_id'              => $targetDepotId,

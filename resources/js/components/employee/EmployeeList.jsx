@@ -25,7 +25,7 @@ const EmployeeList = () => {
 
     const customSelectStyles = {
         control: (base, state) => ({
-           ...base,
+            ...base,
             backgroundColor: "white",
             borderColor: state.isFocused ? "#07508f" : "#e2e8f0",
             borderRadius: "0.125rem",
@@ -329,7 +329,7 @@ const EmployeeList = () => {
 
                 {/* FILTERS CARD */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                    <div className="flex items-center gap-2 px-4 border border-(--border) rounded bg-white transition-all">
+                    <div className="flex items-center gap-2 px-4 border border-[var(--border)] rounded bg-white transition-all">
                         <Search className="text-muted-foreground" size={18} />
                         <input
                             type="text"

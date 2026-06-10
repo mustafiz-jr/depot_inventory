@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Models\EmployeeLedger;
 use App\Models\Loan;
 use App\Models\LoanLedger;
+use App\Models\SalesItem;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
 use Illuminate\Http\Request;
@@ -272,7 +273,7 @@ class LedgerController extends Controller
                         ->where('employee_id', $entity->id)->sum('credit');
                     $totalDebit = EmployeeLedger::where('depot_id', $depotId)
                         ->where('employee_id', $entity->id)->sum('debit');
-                    $balance =$totalDebit - $totalCredit;
+                    $balance = $totalDebit - $totalCredit;
                     $rows[] = [
                         'name' => $entity->name,
                         'designation' => $entity->designation,
@@ -316,5 +317,72 @@ class LedgerController extends Controller
             'totalDue' => $totalDue,
             'totalPayable' => $totalPayable,
         ];
+    }
+
+
+    public function monthlyYearlyProfitReport(Request $request)
+    {
+        $request->validate([
+            'start_date' => 'required|date',
+            'end_date'   => 'required|date|after_or_equal:start_date',
+        ]);
+
+        $startDate = $request->start_date;
+        $endDate   = $request->end_date;
+        $periodLabel = date('d-m-Y', strtotime($startDate)) . ' to ' . date('d-m-Y', strtotime($endDate));
+
+
+        $depot = auth()->user()->depot;
+        if (!$depot) {
+            abort(403, 'No depot assigned to your user.');
+        }
+
+        // Fetch sales items within date range + depot
+        $items = SalesItem::with(['sale', 'product'])
+            ->whereHas('sale', function ($q) use ($depot, $startDate, $endDate) {
+                $q->where('depot_id', $depot->id)
+                    ->whereBetween('date', [$startDate, $endDate]);
+            })
+            ->get();
+
+        $reportData = [];
+        $totalProfit = 0;
+
+        foreach ($items as $item) {
+            $buyPrice  = $item->product->buy_price_small_unit ?? 0;
+            $pcsPerCarton = $item->product->pcs_per_carton ?? 1;
+            if ($pcsPerCarton == 0) $pcsPerCarton = 1;
+            $netSalePrice = $item->net_unit_price / $pcsPerCarton;
+            $quantity = $item->quantity;
+            $profitPerUnit = $netSalePrice - $buyPrice;
+            $lineProfit = $profitPerUnit * $quantity;
+
+            $reportData[] = (object) [
+                'date'            => $item->sale->date,
+                'invoice_no'      => $item->sale->invoice_no,
+                'customer'        => $item->sale->customer->organization_name ?? 'Walk-in',
+                'product_name'    => $item->product->name,
+                'product_code'    => $item->product->code,
+                'quantity'        => $quantity,
+                'net_unit_price'  => $netSalePrice,
+                'buy_price'       => $buyPrice,
+                'profit_per_unit' => $profitPerUnit,
+                'line_profit'     => $lineProfit,
+            ];
+
+            $totalProfit += $lineProfit;
+        }
+
+        // Generate PDF
+        $pdf = Pdf::view('pdf.monthly_yearly_profit_report', [
+            'depot'        => $depot,
+            'start_date'   => $startDate,
+            'end_date'     => $endDate,
+            'period_label' => $periodLabel,
+            'reportData'   => $reportData,
+            'totalProfit'  => $totalProfit,
+        ])->format('A4')->name('profit_report_' . date('Ymd_His') . '.pdf');
+
+        return $pdf->inline(); // view in browser
     }
 }

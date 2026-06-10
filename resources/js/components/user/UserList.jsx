@@ -27,22 +27,26 @@ const UserList = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: 'white',
-            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
-            borderRadius: '4px',
-            minHeight: '34px',
-            fontSize: '0.75rem',
-            boxShadow: 'none',
-            '&:hover': { borderColor: 'var(--primary)' }
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
         }),
-        placeholder: (base) => ({ ...base, color: 'var(--text-secondary)', opacity: 0.6 }),
-        menu: (base) => ({ ...base, fontSize: '0.75rem', zIndex: 50 }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
         option: (base, state) => ({
             ...base,
-            backgroundColor: state.isSelected ? 'var(--primary)' : state.isFocused ? '#f3f4f6' : 'white',
-            color: state.isSelected ? 'white' : 'black',
-            cursor: 'pointer'
-        })
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
     };
 
     const fetchData = async () => {
@@ -230,7 +234,7 @@ const UserList = () => {
 
                 {/* Filter Section */}
                 <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 px-4">
-                    <div className="flex items-center gap-2 px-2 border border-(--border) rounded-sm transition-all bg-white">
+                    <div className="flex items-center gap-2 px-2 border border-[var(--border)] rounded-sm transition-all bg-white">
                         <Search className="text-muted-foreground" size={14} />
                         <input
                             type="text"
