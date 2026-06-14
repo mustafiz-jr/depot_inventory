@@ -11,6 +11,7 @@ use App\Http\Controllers\LoanController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SalePurchaseReportController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
@@ -37,7 +38,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/depot-store', [GeneralController::class, 'depotStore']);
     Route::put('/depot-update/{id}', [GeneralController::class, 'depotUpdate']);
     Route::delete('/depot-delete/{id}', [GeneralController::class, 'depotDestroy']);
-
+    Route::get('/depot/profile', [GeneralController::class, 'depotProfile']);
+    Route::put('/depot/profile/update', [GeneralController::class, 'depotUpdateProfile']);
 
     // Loan Management Routes
     Route::get('/loan-list', [LoanController::class, 'loanList']);
@@ -152,9 +154,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/sales-return-invoice-data/{id}', [SalesController::class, 'returnInvoiceData']);
     Route::get('/sales-return-invoice-pdf/{invoice_no}', [SalesController::class, 'returnDownloadPdf']);
 
+    // Ledger and Reports
     Route::get('/monthly-yearly-profit-report', [LedgerController::class, 'monthlyYearlyProfitReport']);
     Route::get('/due-report/{type}', [LedgerController::class, 'dueReport']);
-    Route::get('/ledger-print', [LedgerController::class, 'print'])->name('ledger.print');
+    Route::get('/ledger-print', [LedgerController::class, 'print']);
+    Route::get('/customer-product-performance-report', [SalePurchaseReportController::class, 'customerProductPerformanceReport']);
+    Route::get('/supplier-customer-performance-report', [SalePurchaseReportController::class, 'supplierCustomerPerformanceReport']);
+    Route::get('/date-wise-sales-report', [SalePurchaseReportController::class, 'dateWiseSalesReport']);
+    Route::get('/customer-profit-report', [SalePurchaseReportController::class, 'customerProfitReport']);
+
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);
     Route::post('/logout', [AuthController::class, 'logout']);
 });

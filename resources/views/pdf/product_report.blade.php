@@ -171,11 +171,11 @@
         }
 
         .company-name {
-            font-size: 22px;
+            font-size: 20px;
             font-weight: bold;
             text-align: center;
             margin: 0;
-            text-transform: uppercase;
+         
         }
 
         table.data-table {

@@ -136,6 +136,14 @@
             justify-content: space-between;
         }
 
+      .company-name {
+            font-size: 20px;
+            font-weight: bold;
+            text-align: center;
+            margin: 0;
+
+        }
+
         table {
             width: 100%;
             border-collapse: collapse;
@@ -201,7 +209,7 @@
 </head>
 
 <body>
-   <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
+    <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
     <h5 style="text-align: center;">Product Performance (Detailed)</h5>
     <div class="header-info">
         <div>

@@ -57,6 +57,7 @@ const UserForm = () => {
             cursor: "pointer",
         }),
     };
+
     const fetchDependencies = useCallback(async () => {
         try {
             const [roleRes, depotRes] = await Promise.all([
@@ -64,14 +65,14 @@ const UserForm = () => {
                 isSuperAdmin ? axios.get("/api/depot-list") : Promise.resolve({ data: [] }),
             ]);
 
-            // Roles options format for react-select
+          
             const roleOptions = (roleRes.data.data || roleRes.data || []).map(r => ({
                 value: String(r.id),
                 label: r.name
             }));
             setRoles(roleOptions);
 
-            // Depots options format for react-select
+          
             if (depotRes && depotRes.data) {
                 const depotOptions = (depotRes.data.data || depotRes.data || []).map(d => ({
                     value: String(d.id),

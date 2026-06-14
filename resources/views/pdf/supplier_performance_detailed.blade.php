@@ -136,6 +136,14 @@
             justify-content: space-between;
         }
 
+        .company-name {
+            font-size: 20px;
+            font-weight: bold;
+            text-align: center;
+            margin: 0;
+
+        }
+
         .product-block {
             margin-top: 30px;
             page-break-inside: avoid;
@@ -213,7 +221,7 @@
 </head>
 
 <body>
-    <h1>{{ $depot->name ?? 'WAREHOUSE' }}</h1>
+    <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE' }}</h1>
     <h5 style="text-align: center;">Supplier Performance (Detailed)</h5>
     <div class="header-info">
         <div>

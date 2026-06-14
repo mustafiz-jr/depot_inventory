@@ -39,6 +39,31 @@ const LoanPayment = () => {
         note: "",
     });
 
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
+
     const getAuthConfig = () => ({
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
     });
@@ -186,13 +211,13 @@ const LoanPayment = () => {
                 <button onClick={() => navigate(-1)} className="back-btn">
                     <ArrowLeft size={14} /> Back
                 </button>
-                  <h1 className="page-title">
+                <h1 className="page-title">
                     {isEditMode ? "Edit Loan Payment" : "Loan Installment"}
                 </h1>
             </div>
 
             <div className="flex flex-col lg:flex-row justify-end gap-4 mb-1">
-              
+
                 <div className="text-left lg:text-right">
                     <span className="text-small">Current Loan Balance</span>
                     <h2 className="text-metric mt-1 text-primary-dark">
@@ -224,6 +249,7 @@ const LoanPayment = () => {
                                 }}
                                 isClearable
                                 placeholder="Search & Select Depot..."
+                                styles={customSelectStyles}
                             />
                         </div>
                     )}

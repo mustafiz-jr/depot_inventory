@@ -37,6 +37,31 @@ const LoanForm = () => {
         depot_id: isSuperAdmin ? "" : storageDepotId,
     });
 
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
+
     // Fetch Initial Data
     useEffect(() => {
         if (isSuperAdmin) {
@@ -219,29 +244,6 @@ const LoanForm = () => {
 };
 
 
-  const customSelectStyles = {
-        control: (base, state) => ({
-            ...base,
-            backgroundColor: "white",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
-            fontSize: "0.875rem",
-            minHeight: "38px",
-            boxShadow: "none",
-            "&:hover": { borderColor: "var(--primary)" },
-        }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
-        option: (base, state) => ({
-            ...base,
-            fontSize: "0.875rem",
-            backgroundColor: state.isSelected
-                ? "var(--primary)"
-                : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
-            cursor: "pointer",
-        }),
-    };
+
 
 export default LoanForm;

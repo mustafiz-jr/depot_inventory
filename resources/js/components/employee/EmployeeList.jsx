@@ -27,13 +27,12 @@ const EmployeeList = () => {
         control: (base, state) => ({
             ...base,
             backgroundColor: "white",
-            borderColor: state.isFocused ? "#07508f" : "#e2e8f0",
-            borderRadius: "0.125rem",
-            padding: "1px",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
             fontSize: "0.875rem",
+            minHeight: "38px",
             boxShadow: "none",
-            "&:hover": { borderColor: "#07508f" },
-            minHeight: "45px",
+            "&:hover": { borderColor: "var(--primary)" },
         }),
         menu: (base) => ({ ...base, zIndex: 50 }),
         option: (base, state) => ({
@@ -190,7 +189,7 @@ const EmployeeList = () => {
         currentPage * itemsPerPage,
     );
 
-    // Table columns with icons
+
     const columns = [
         {
             header: (

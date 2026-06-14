@@ -30,7 +30,30 @@ const CustomerCollection = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [presentBalance, setPresentBalance] = useState(null);
     const [isBalanceLoading, setIsBalanceLoading] = useState(false);
-
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
     const [formData, setFormData] = useState({
         depot_id: "",
         customer_id: "",
@@ -229,19 +252,12 @@ const CustomerCollection = () => {
     return (
         <div className=" p-4 w-full m-auto md:w-[80%]">
             <div className="page-header mb-2">
-                <div>
-                    <button
-                        onClick={() => navigate("/customer-list")}
-                        className="back-btn"
-                    >
-                        <ArrowLeft size={14} /> Back to List
-                    </button>
-                    <h1 className="page-title">
-                        {isEditMode
-                            ? "Edit Customer Ledger"
-                            : "Customer Ledger Posting"}
-                    </h1>
-                </div>
+                <button onClick={() => navigate("/customer-list")} className="back-btn">
+                    <ArrowLeft size={14} /> Back to List
+                </button>
+                <h1 className="page-title mt-1">
+                    {isEditMode ? 'Edit Customer Ledger' : 'Customer Ledger Posting'}
+                </h1>
             </div>
 
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
@@ -364,6 +380,7 @@ const CustomerCollection = () => {
                                     }}
                                     isClearable
                                     placeholder="Search & Select Depot..."
+                                    styles={customSelectStyles}
                                 />
                             </div>
                         )}
@@ -381,6 +398,7 @@ const CustomerCollection = () => {
                                 isLoading={isLoading}
                                 placeholder="Type Organization or Owner Name..."
                                 isClearable
+                                styles={customSelectStyles}
                             />
                         </div>
 

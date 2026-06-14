@@ -49,6 +49,31 @@ const PurchaseCreate = () => {
         note: "",
     });
 
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
+
     const inputClass =
         "w-full p-1.5 border border-slate-200 bg-transparent text-sm font-bold text-center transition-all outline-none focus:outline-0 focus:border-t-transparent focus:border-x-transparent focus:border-b-cyan-400 focus:ring-0";
 
@@ -390,17 +415,15 @@ const PurchaseCreate = () => {
                             onChange={handleProductSelect}
                             isClearable
                             placeholder="Search Product..."
+                            styles={customSelectStyles}
                         />
 
                         {selectedProduct && (
                             <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-2 mt-4 p-3 rounded">
                                 <div className="flex flex-col">
-                                    <label className="text-xs font-bold">
-                                        Ctn Qty
-                                    </label>
-                                    <input
+                                    <Input
+                                        label="Ctn Qty"
                                         type="text"
-                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                         value={stagedItem.carton_qty}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -411,12 +434,9 @@ const PurchaseCreate = () => {
                                     />
                                 </div>
                                 <div className="flex flex-col">
-                                    <label className="text-xs font-bold">
-                                        Pcs Qty
-                                    </label>
-                                    <input
+                                    <Input
+                                        label=" Pcs Qty"
                                         type="text"
-                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                         value={stagedItem.piece_qty}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -427,12 +447,9 @@ const PurchaseCreate = () => {
                                     />
                                 </div>
                                 <div className="flex flex-col">
-                                    <label className="text-xs font-bold">
-                                        Ctn Price
-                                    </label>
-                                    <input
+                                    <Input
+                                        label="Ctn Price"
                                         type="text"
-                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                         value={stagedItem.carton_price}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -443,12 +460,9 @@ const PurchaseCreate = () => {
                                     />
                                 </div>
                                 <div className="flex flex-col">
-                                    <label className="text-xs font-bold">
-                                        Pcs Price
-                                    </label>
-                                    <input
+                                    <Input
+                                        label=" Pcs Price"
                                         type="text"
-                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                         value={stagedItem.piece_price}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -459,12 +473,10 @@ const PurchaseCreate = () => {
                                     />
                                 </div>
                                 <div className="flex flex-col">
-                                    <label className="text-xs font-bold">
-                                        Bonus
-                                    </label>
-                                    <input
+                                    <Input
+                                        label="Bonus"
                                         type="text"
-                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
+
                                         value={stagedItem.bonus_piece}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -475,12 +487,9 @@ const PurchaseCreate = () => {
                                     />
                                 </div>
                                 <div className="flex flex-col">
-                                    <label className="text-xs font-bold">
-                                        Disc/Ctn
-                                    </label>
-                                    <input
+                                    <Input
+                                        label=" Disc/Ctn"
                                         type="text"
-                                        className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                         value={stagedItem.discount_per_ctn}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -491,26 +500,20 @@ const PurchaseCreate = () => {
                                     />
                                 </div>
                                 <div className="flex flex-col">
-                                    <label className="text-xs font-bold ">
-                                        Net/Ctn
-                                    </label>
-                                    <input
+                                    <Input
+                                        label=" Net/Ctn"
                                         type="text"
                                         disabled
-                                        className="p-1 border rounded text-center bg-gray-50"
                                         value={stagedItem.net_carton_price.toFixed(
                                             2,
                                         )}
                                     />
                                 </div>
                                 <div className="flex flex-col">
-                                    <label className="text-xs font-bold text-[#567C8D]">
-                                        Total Amount
-                                    </label>
-                                    <input
+                                    <Input
+                                        label=" Total Amount"
                                         type="text"
                                         disabled
-                                        className="p-1 border rounded text-center font-bold bg-gray-100"
                                         value={stagedItem.total.toFixed(2)}
                                     />
                                 </div>
@@ -544,14 +547,10 @@ const PurchaseCreate = () => {
                     <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-[var(--border)]">
                         <div className="grid grid-cols-1 gap-4 border-b border-[#D1DBE5] pb-3">
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs  text-[#567C8D]">
-                                    Purchase Date{" "}
-                                    <span className="text-red-500">*</span>
-                                </label>
-                                <input
+                                <Input
+                                    label=" Purchase Date"
                                     type="date"
                                     required
-                                    className="p-2 border border-[#D1DBE5] rounded text-sm outline-none focus:border-[#567C8D]"
                                     value={formData.date}
                                     onChange={(e) =>
                                         setFormData({
@@ -578,6 +577,7 @@ const PurchaseCreate = () => {
                                     placeholder="Select User"
                                     className="text-sm"
                                     isClearable
+                                    styles={customSelectStyles}
                                 />
                             </div>
                         </div>
@@ -602,12 +602,10 @@ const PurchaseCreate = () => {
 
                         <div className="grid grid-cols-2 gap-3 py-2 border-b border-[#D1DBE5]">
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs  font-bold text-[#567C8D] ">
-                                    Discount %
-                                </label>
-                                <input
+
+                                <Input
+                                    label=" Discount %"
                                     type="text"
-                                    className="p-2 border border-[#D1DBE5] rounded outline-none text-xs  font-bold bg-[#F4F7F9]"
                                     value={formData.discount_percent}
                                     onChange={(e) => {
                                         const val = parseNumber(e.target.value);
@@ -621,12 +619,9 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs  font-bold text-[#567C8D] ">
-                                    Discount Amount
-                                </label>
-                                <input
+                                <Input
+                                    label="Discount Amount"
                                     type="text"
-                                    className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-xs  bg-[#F4F7F9]"
                                     value={formData.discount_amount}
                                     onChange={handleDiscountAmountChange}
                                 />

@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';   // ✅ fixed typo
 import Select from 'react-select';
 import CustomerLedgerSelect from '../customer/CustomerLedgerSelect';
 import SupplierLedgerSelect from '../supplier/SupplierLedgerSelect';
@@ -8,11 +8,11 @@ import SweetAlert from '../form/SweetAlert';
 import EmployeeLedgerSelect from '../employee/EmployeeLedgerSelect';
 import LoanLedgerSelect from '../loan/LoanLedgerSelect';
 import DueReportButtons from './DueReportButtons';
-import { DollarSignIcon, Users } from 'lucide-react';
+import { DollarSignIcon } from 'lucide-react';
 import Input from '../form/Input';
 
 const LedgerSelect = () => {
-    const navigate = useNavigate();
+    const navigate = useNavigate();   // ✅ fixed
     const userRole = localStorage.getItem('user_role');
 
     const [depots, setDepots] = useState([]);
@@ -29,6 +29,31 @@ const LedgerSelect = () => {
         }
     }, [userRole]);
 
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
+
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
 
@@ -44,6 +69,7 @@ const LedgerSelect = () => {
         });
         window.open(`api/monthly-yearly-profit-report?${params.toString()}`, '_blank');
     };
+
     const depotOptions = depots.map((d) => ({
         value: d.id,
         label: d.name,
@@ -63,6 +89,7 @@ const LedgerSelect = () => {
                             isClearable
                             placeholder="Search & Select Depot..."
                             classNamePrefix="react-select"
+                            styles={customSelectStyles}
                         />
                     </div>
                 )}
@@ -79,41 +106,6 @@ const LedgerSelect = () => {
                 <h1 className="text-title">Due Reports</h1>
             </div>
             <div className='mb-6'><DueReportButtons /></div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2">
-                <div className="ui-card p-6 rounded border border-[var(--border)]">
-                    <div className="flex justify-between items-center mb-4">
-                        <h2 className="text-subtitle flex items-center gap-2">
-                            <DollarSignIcon size={18} className="text-[var(--primary)]" />
-                            Monthly/Yearly Profit
-                        </h2>
-                    </div>
-                    <form onSubmit={handleGenerateReport}>
-                        <div className="mb-3">
-                            <label className="block text-sm font-medium mb-1">Start Date</label>
-                            <Input
-                                type="date"
-                                value={startDate}
-                                onChange={(e) => setStartDate(e.target.value)}
-                                required
-                            />
-                        </div>
-                        <div className="mb-3">
-                            <label className="block text-sm font-medium mb-1">End Date</label>
-                            <Input
-                                type="date"
-                                value={endDate}
-                                onChange={(e) => setEndDate(e.target.value)}
-                                required
-                            />
-                        </div>
-                        <button type="submit" className="btn btn-primary w-full">View Report</button>
-                    </form>
-                    <p className="text-xs text-gray-500 mt-2">
-                        * Leave month empty & choose year for yearly report.
-                    </p>
-                </div>
-            </div>
         </div>
     );
 };

@@ -288,7 +288,7 @@ const SalesReturnCreate = () => {
 
             <div className="p-3 mx-auto">
                 {/* Customer Info Card */}
-                <div className="bg-white p-2 mb-4 border rounded">
+                <div className="bg-white p-2 mb-4 border border-[var(--border)] rounded">
                     <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
                             <span className="text-xs  font-bold text-gray-800">
@@ -327,7 +327,7 @@ const SalesReturnCreate = () => {
                                 {parseFloat(
                                     customerData?.current_balance || 0,
                                 ).toFixed(2)}{" "}
-                                
+
                             </p>
                         </div>
                     </div>
@@ -442,6 +442,10 @@ const SalesReturnCreate = () => {
                                 }
                                 placeholder="Select Authority"
                                 isClearable
+                                theme={(theme) => ({
+                                    ...theme,
+                                    colors: { ...theme.colors, primary: "#ed8e8e" },
+                                })}
                             />
                         </div>
                         <div className="flex justify-between items-center py-2 font-bold">

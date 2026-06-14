@@ -26,7 +26,7 @@ const SupplierForm = () => {
     const [depotOptions, setDepotOptions] = useState([]);
     const [loading, setLoading] = useState(false);
 
-     const customSelectStyles = {
+    const customSelectStyles = {
         control: (base, state) => ({
             ...base,
             backgroundColor: "white",
@@ -180,9 +180,10 @@ const SupplierForm = () => {
                                         value={depotOptions.find(opt => opt.value === formData.depot_id)}
                                         onChange={handleSelectChange}
                                         styles={customSelectStyles}
-                                        placeholder="-- SEARCH & SELECT TARGET DEPOT --"
+                                        placeholder="-- Search & Select Depot --"
                                         isSearchable={true}
                                         isClearable={true}
+
                                     />
                                 </div>
                             )}

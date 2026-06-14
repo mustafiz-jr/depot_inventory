@@ -108,4 +108,37 @@ class GeneralController extends Controller
             ], 500);
         }
     }
+
+
+    public function depotProfile(Request $request)
+    {
+        $user = $request->user();
+        $depot = Depot::where('id', $user->depot_id)->firstOrFail();
+        return response()->json($depot);
+    }
+
+    public function depotUpdateProfile(Request $request)
+    {
+        $user = $request->user();
+        $depot = Depot::where('id', $user->depot_id)->firstOrFail();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'username' => 'required|string|max:255|unique:depots,username,' . $depot->id,
+            'owner_name' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:20',
+            'address' => 'nullable|string',
+        ]);
+
+        $depot->update($validated);
+
+        $user->name = $validated['name'];
+        $user->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Depot information updated successfully.',
+            'depot' => $depot
+        ]);
+    }
 }

@@ -46,6 +46,31 @@ const EmployeePayment = () => {
         note: "",
     });
 
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
+
     const getAuthConfig = () => ({
         headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
     });
@@ -215,7 +240,7 @@ const EmployeePayment = () => {
 
                 {/* Current Balance Display */}
                 <div className="text-left lg:text-right">
-                    <span className="text-small font-bold ">Current Balance</span>
+                    <span className="text-small ">Current Balance</span>
                     <div className="mt-1">
                         {isBalanceLoading ? (
                             <span className="text-muted font-bold">Checking...</span>
@@ -279,6 +304,7 @@ const EmployeePayment = () => {
                                 }}
                                 isClearable
                                 placeholder="Search & Select Depot..."
+                                styles={customSelectStyles}
                             />
                         </div>
                     )}
@@ -297,6 +323,7 @@ const EmployeePayment = () => {
                             isLoading={isLoading}
                             isClearable
                             placeholder="Type name or contact..."
+                            styles={customSelectStyles}
                         />
                     </div>
 

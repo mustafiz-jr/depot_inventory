@@ -401,6 +401,10 @@ const PurchaseReturnCreate = () => {
                                 }
                                 placeholder="Select Authority"
                                 isClearable
+                                theme={(theme) => ({
+                                    ...theme,
+                                    colors: { ...theme.colors, primary: "#ed8e8e" },
+                                })}
                             />
                         </div>
                         <div className="flex justify-between items-center py-2 font-bold">

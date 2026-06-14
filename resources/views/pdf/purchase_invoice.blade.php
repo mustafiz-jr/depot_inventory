@@ -213,11 +213,11 @@
             color: {{ $selectedColor }} !important;
         }
 
-        .company-name {
-            font-size: 26px;
+.company-name {
+            font-size: 20px;
             font-weight: bold;
             text-align: center;
-            text-transform: ;
+          
             margin: 0;
         }
 

@@ -27,7 +27,7 @@ const EmployeeForm = ({ initialData }) => {
     const userDepotId = localStorage.getItem('depot_id');
     const userRole = localStorage.getItem('user_role');
 
-     const customSelectStyles = {
+    const customSelectStyles = {
         control: (base, state) => ({
             ...base,
             backgroundColor: "white",

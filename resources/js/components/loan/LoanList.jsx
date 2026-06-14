@@ -27,7 +27,7 @@ const LoanList = () => {
     const isSuperAdmin =
         userRole === "super-admin" || localStorage.getItem("role_id") === "1";
 
-   const customSelectStyles = {
+    const customSelectStyles = {
         control: (base, state) => ({
             ...base,
             backgroundColor: "white",

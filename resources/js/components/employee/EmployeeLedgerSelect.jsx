@@ -19,6 +19,31 @@ const EmployeeLedgerSelect = ({ selectedDepot }) => {
         endDate: '',
     });
 
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
+
     const ref = useRef(null);
 
     const fetchEmployees = async (depotId = null) => {
@@ -102,19 +127,7 @@ const EmployeeLedgerSelect = ({ selectedDepot }) => {
                     isClearable
                     isSearchable
                     className="text-body"
-                    theme={(theme) => ({
-                        ...theme,
-                        borderRadius: 6,
-                        colors: { ...theme.colors, primary: 'var(--primary)' },
-                    })}
-                    styles={{
-                        control: (base) => ({
-                            ...base,
-                            borderColor: 'var(--border)',
-                            fontSize: '0.85rem',
-                            boxShadow: 'none',
-                        }),
-                    }}
+                    styles={customSelectStyles}
                 />
             </div>
 

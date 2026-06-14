@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import ReactDOM from "react-dom/client";
 import axios from "axios";
-import { BrowserRouter, Routes, Route, Link, useLocation, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, useLocation, Navigate, useNavigate } from "react-router-dom";
 import { useIdleTimer } from 'react-idle-timer';
 import {
-    LogOut, Users2Icon, Users, ShoppingBag, Settings,
+    LogOut, Users2Icon, Users, ShoppingBag, SettingsIcon,
     CreditCard, BarChart3, ChevronRight, UserCheck,
     Truck, UserMinus, Wallet, FileText, LayoutDashboard, WarehouseIcon,
     Menu, Languages, LucideShoppingBag, RotateCcw, BadgeDollarSign, Undo2, MoveLeft, Search, Bell, Moon
@@ -49,7 +49,7 @@ import PurchaseReturnCreate from "./components/purchase/PurchaseReturnCreate";
 import SalesCreate from "./components/sale/SalesCreate";
 import SalesReturn from "./components/sale/SalesReturn";
 import SalesReturnCreate from "./components/sale/SalesReturnCreate";
-
+import Settings from "./components/Settings/Settings";
 
 const handleLogout = async () => {
     try {
@@ -104,7 +104,7 @@ const sidebarGroups = [
     }] : []),
     {
         title: "Setup",
-        icon: Settings,
+        icon: SettingsIcon,
         items: [
             ...(userRole === 'super-admin' ? [{ id: 'user-management', name: 'User Management', icon: Users, component: <UserList /> }] : []),
             ...(userRole === 'super-admin' ? [{ id: 'role-permissions', name: 'Role Permissions', icon: Users2Icon, component: <RoleList /> }] : []),
@@ -186,6 +186,12 @@ const App = () => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [openGroups, setOpenGroups] = useState({ Setup: false, Accounting: false, Analytics: false });
     const [loading, setLoading] = useState(false);
+
+    const navigate = useNavigate();
+
+    const goSettings = () => {
+        navigate('/settings');
+    }
 
     const onIdle = () => {
         console.log('User is idle. Initiating auto logout...');
@@ -328,8 +334,10 @@ const App = () => {
                                 <div className="flex items-center gap-2">
                                     <div className="hidden sm:block text-right">
                                         <p className="text-xs font-bold leading-none capitalize text-(--text-primary)">{userRole}</p>
-                                        <p className="text-xs text-slate-500">Welcome back!</p>
                                     </div>
+                                    <button onClick={goSettings} title="Click to edit user data" className="btn hover:text-[var(--text-primary)] flex items-center justify-center">
+                                        <SettingsIcon size={20} className="sm:w-5 sm:h-5" />
+                                    </button>
                                     <button onClick={handleLogout} className="logout-btn flex items-center justify-center">
                                         <LogOut size={20} className="sm:w-5 sm:h-5" />
                                     </button>
@@ -377,6 +385,7 @@ const App = () => {
                                 <Route path="/purchase-return-create" element={<PurchaseReturnCreate />} />
                                 <Route path="/sale-create" element={<SalesCreate />} />
                                 <Route path="/sales-return-create" element={<SalesReturnCreate />} />
+                                <Route path="/settings" element={<Settings />} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>
                                     <div className="text-sm">Page Not Found</div>

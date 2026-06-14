@@ -2,12 +2,16 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import axios from "axios";
+import CustomerProductPerformance from "./CustomerProductPerformance";
+import SupplierCustomerPerformance from "./SupplierCustomerPerformance";
+import DateWiseSalesReport from "./DateWiseSalesReport";
+
 
 const SalesPurchaseReport = () => {
     const navigate = useNavigate();
     const [purchaseInv, setPurchaseInv] = useState("");
     const [purchaseReturnInv, setPurchaseReturnInv] = useState("");
-
+    const [selectedDepot, setSelectedDepot] = useState("");
 
     const [salesInv, setSalesInv] = useState("");
     const [salesReturnInv, setSalesReturnInv] = useState("");
@@ -140,6 +144,10 @@ const SalesPurchaseReport = () => {
                         </div>
                     </div>
                 </div>
+
+                <CustomerProductPerformance selectedDepot={selectedDepot} />
+                <SupplierCustomerPerformance selectedDepot={selectedDepot} />
+                <DateWiseSalesReport selectedDepot={selectedDepot} />
             </div>
         </div>
     );

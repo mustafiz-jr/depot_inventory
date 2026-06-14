@@ -43,6 +43,31 @@ const SalesCreate = () => {
         note: "",
     });
 
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
+
     useEffect(() => {
         if (customerId) {
             setLoading(true);
@@ -350,6 +375,10 @@ const SalesCreate = () => {
                             value={selectedProduct}
                             onChange={handleProductSelect}
                             placeholder="Search Inventory Product..."
+                            isLoading={loading}
+                            isSearchable
+                            isClearable
+                            styles={customSelectStyles}
                         />
 
                         {selectedProduct && (
@@ -490,6 +519,9 @@ const SalesCreate = () => {
                                         })
                                     }
                                     className="text-sm"
+                                    isSearchable
+                                    isClearable
+                                    styles={customSelectStyles}
                                 />
                             </div>
                         </div>

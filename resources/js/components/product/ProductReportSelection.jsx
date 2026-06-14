@@ -57,6 +57,32 @@ const ProductReportSelection = () => {
         }));
     }, [suppliers]);
 
+
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
+
     const isProductDateRequired = () => {
         const dateRequiredReports = ["product-movement", "bonus-tracking", "damage-return", "performance"];
         return dateRequiredReports.includes(productReportType);
@@ -201,27 +227,14 @@ const ProductReportSelection = () => {
             token: token,
         });
 
-        let url = "";
-        const reportKey = supplierReportType;
-
-        const stockPriceReports = [
-            "stock-summary", "low-stock", "non-moving", "stock-price-list",
-            "out-of-stock", "buy-price", "sale-price", "master-price-list", "profit-margin"
-        ];
-
-        if (stockPriceReports.includes(reportKey)) {
-            params.append("type", reportKey);
-            url = `/api/reports/product-pdf?${params.toString()}`;
-        } else if (reportKey === "performance") {
+        if (supplierReportType === "performance") {
             params.append("performance_type", "supplier_wise");
             params.append("supplier_id", selectedSupplierId);
-            url = `/api/reports/product-performance?${params.toString()}`;
+            const url = `/api/reports/product-performance?${params.toString()}`;
+            window.open(url, "_blank");
         } else {
             alert("Invalid report type");
-            return;
         }
-
-        window.open(url, "_blank");
     };
 
     const productReportOptions = [
@@ -237,10 +250,6 @@ const ProductReportSelection = () => {
         { value: "non-moving", label: "Non Moving Items" },
         { value: "stock-price-list", label: "Stock With Price" },
         { value: "out-of-stock", label: "Out Of Stock" },
-        { value: "buy-price", label: "Purchase Price List" },
-        { value: "sale-price", label: "Selling Price List" },
-        { value: "master-price-list", label: "Master Price List" },
-        { value: "profit-margin", label: "Profit Margin" },
         { value: "performance", label: "Supplier Performance Report" },
     ];
 
@@ -279,10 +288,7 @@ const ProductReportSelection = () => {
                             placeholder="Select a Depot..."
                             isClearable
                             className="text-sm font-bold"
-                            theme={(theme) => ({
-                                ...theme,
-                                colors: { ...theme.colors, primary: "#567C8D" },
-                            })}
+                            styles={customSelectStyles}
                         />
                     </div>
                 </div>
@@ -313,10 +319,7 @@ const ProductReportSelection = () => {
                                 isClearable
                                 isDisabled={!selectedDepot || filteredProductOptions.length === 0}
                                 className="text-sm"
-                                theme={(theme) => ({
-                                    ...theme,
-                                    colors: { ...theme.colors, primary: "#567C8D" },
-                                })}
+                                styles={customSelectStyles}
                             />
                         </div>
 
@@ -389,10 +392,7 @@ const ProductReportSelection = () => {
                                 isClearable
                                 isDisabled={!selectedDepot || supplierOptions.length === 0}
                                 className="text-sm"
-                                theme={(theme) => ({
-                                    ...theme,
-                                    colors: { ...theme.colors, primary: "#567C8D" },
-                                })}
+                                styles={customSelectStyles}
                             />
                         </div>
 

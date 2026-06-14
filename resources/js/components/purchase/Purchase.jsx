@@ -9,6 +9,7 @@ const Purchase = ({ onNext }) => {
     const [suppliers, setSuppliers] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
     const [selectedOption, setSelectedOption] = useState(null);
+
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -33,6 +34,7 @@ const Purchase = ({ onNext }) => {
             cursor: "pointer",
         }),
     };
+
     useEffect(() => {
         const fetchSuppliers = async () => {
             setIsLoading(true);
@@ -105,7 +107,7 @@ const Purchase = ({ onNext }) => {
                         isSearchable
                         styles={customSelectStyles}
                         className="text-body"
-                       
+
                     />
                 </div>
 
