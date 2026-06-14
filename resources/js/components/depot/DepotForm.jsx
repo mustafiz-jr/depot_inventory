@@ -109,7 +109,7 @@ const DepotForm = () => {
                         onClick={() => navigate('/depot-management')}
                         className='back-btn'
                     >
-                        <ArrowLeft size={16} /> BACK TO LIST
+                        <ArrowLeft size={16} /> Back to list
                     </button>
                     <h2 className='page-title'>
                         {id ? 'Modify Depot' : 'Register New Depot'}

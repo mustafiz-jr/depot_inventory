@@ -53,13 +53,13 @@ const MonthlyYearlyProfit = () => {
             <form onSubmit={handleGenerateReport}>
                 {userRole === 'super-admin' && depots.length > 0 && (
                     <div className="mb-3">
-                        <label className="block text-sm font-medium mb-1">Select Depot</label>
+                        <label className="form-label">Select Depot</label>
                         <select
                             className="w-full border border-[var(--border)] rounded px-3 py-2"
                             value={selectedDepot}
                             onChange={(e) => setSelectedDepot(e.target.value)}
                         >
-                            <option value="">All Depots</option>
+                            <option  value="">All Depots</option>
                             {depotOptions.map(opt => (
                                 <option key={opt.value} value={opt.value}>{opt.label}</option>
                             ))}

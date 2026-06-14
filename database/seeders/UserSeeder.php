@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use App\Models\Role;
+use App\Models\Depot;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 
@@ -40,7 +41,7 @@ class UserSeeder extends Seeder
 
         /*
         |--------------------------------------------------------------------------
-        | Create Super Admin User
+        | Create Super Admin User (no depot)
         |--------------------------------------------------------------------------
         */
 
@@ -52,5 +53,36 @@ class UserSeeder extends Seeder
             'password' => Hash::make('password'),
             'status' => true,
         ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | Create 3 Depots and their Admin Users
+        |--------------------------------------------------------------------------
+        */
+
+        $depotData = [
+            ['name' => 'Depot 1', 'username' => 'depot1', 'owner_name' => 'Owner One', 'phone' => '0111111111', 'address' => 'Dhaka, Bangladesh'],
+            ['name' => 'Depot 2', 'username' => 'depot2', 'owner_name' => 'Owner Two', 'phone' => '0222222222', 'address' => 'Chittagong, Bangladesh'],
+            ['name' => 'Depot 3', 'username' => 'depot3', 'owner_name' => 'Owner Three', 'phone' => '0333333333', 'address' => 'Rajshahi, Bangladesh'],
+        ];
+
+        foreach ($depotData as $index => $data) {
+            $depot = Depot::create([
+                'name' => $data['name'],
+                'username' => $data['username'],
+                'owner_name' => $data['owner_name'],
+                'phone' => $data['phone'],
+                'address' => $data['address'],
+            ]);
+
+            User::create([
+                'depot_id' => $depot->id,
+                'role_id' => $adminRole->id,   
+                'name' => $data['owner_name'],
+                'email' => "admin_" . ($index + 1) . "@example.com",
+                'password' => Hash::make('password'),
+                'status' => true,
+            ]);
+        }
     }
 }
