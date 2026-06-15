@@ -14,7 +14,6 @@ import { BeatLoader } from "react-spinners";
 import "../css/app.css";
 import "../css/index.css";
 
-// Import all page components (keep as is)
 import UserList from "./components/user/UserList";
 import UserForm from "./components/user/UserForm";
 import DepotList from "./components/depot/DepotList";
@@ -52,7 +51,6 @@ import SalesReturnCreate from "./components/sale/SalesReturnCreate";
 import Settings from "./components/Settings/Settings";
 import Sidebar from "./Sidebar";
 
-// Logout handler (unchanged)
 const handleLogout = async () => {
     try {
         const response = await axios.post('/api/logout');
@@ -67,7 +65,6 @@ const handleLogout = async () => {
     }
 };
 
-// Axios interceptor (unchanged)
 axios.interceptors.response.use(
     (response) => response,
     (error) => {
@@ -84,7 +81,6 @@ const userRole = localStorage.getItem("user_role") || "Admin";
 const userEmail = localStorage.getItem('user_email') || "nirmalcnm10@gmail.com";
 const depotName = localStorage.getItem('depot_name') || "Inventory Management";
 
-// Sidebar groups definition (unchanged)
 const sidebarGroups = [
     {
         title: "Accounting",
@@ -156,7 +152,6 @@ const App = () => {
 
     const goSettings = () => navigate('/settings');
 
-    // Idle timer (unchanged)
     useIdleTimer({
         onIdle: handleLogout,
         timeout: 1000 * 60 * 120,
@@ -164,7 +159,6 @@ const App = () => {
         crossTab: true
     });
 
-    // User status check (unchanged)
     useEffect(() => {
         const checkUserStatus = async () => {
             try {
@@ -181,7 +175,6 @@ const App = () => {
         return () => clearInterval(statusInterval);
     }, []);
 
-    // Loading effect on route change
     useEffect(() => {
         setLoading(true);
         const timer = setTimeout(() => setLoading(false), 400);
@@ -191,7 +184,6 @@ const App = () => {
     return (
         <div className="h-screen flex flex-col overflow-hidden antialiased">
             <div className="flex flex-1 relative overflow-hidden">
-                {/* Sidebar Component */}
                 <Sidebar
                     isSidebarOpen={isSidebarOpen}
                     setIsSidebarOpen={setIsSidebarOpen}
@@ -200,11 +192,9 @@ const App = () => {
                     onClose={() => setIsSidebarOpen(false)}
                 />
 
-                {/* Main Content Area */}
                 <div className="flex-1 flex flex-col min-w-0 transition-all duration-300 main-bg">
                     <header className="print:hidden h-14 sm:h-16 flex justify-between items-center px-3 sm:px-6 header z-40">
                         <div className="flex items-center gap-2">
-                            {/* মোবাইলে ওপেন বাটন (শুধু তখনি দেখাবে যখন সাইডবার বন্ধ) */}
                             {isMobile && !isSidebarOpen && (
                                 <button
                                     onClick={() => setIsSidebarOpen(true)}
@@ -213,7 +203,7 @@ const App = () => {
                                     <Menu size={22} className="text-(--text-primary)" />
                                 </button>
                             )}
-                            {/* ডেস্কটপে টগল বাটন */}
+
                             {!isMobile && (
                                 <button
                                     onClick={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -230,7 +220,6 @@ const App = () => {
                             </Link>
                         </div>
                         <div className="flex items-center gap-2 sm:gap-4">
-                            {/* আপনার পুরনো রাইট সেকশন অপরিবর্তিত থাকবে */}
                             <div className="flex items-center gap-2 sm:gap-3 border-l pl-3 sm:pl-4 ml-2 border-slate-300">
                                 <div className="hidden md:block">
                                     <NotificationButton />
@@ -263,7 +252,6 @@ const App = () => {
                                 {sidebarGroups.flatMap(group => group.items.map(item => (
                                     <Route key={item.id} path={`/${item.id}`} element={item.component} />
                                 )))}
-                                {/* All other routes (keep as they were) */}
                                 <Route path="/depot-create" element={<DepotForm />} />
                                 <Route path="/depot-update/:id" element={<DepotForm />} />
                                 <Route path="/loan-create" element={<LoanForm />} />
@@ -299,10 +287,10 @@ const App = () => {
                         </div>
                     </main>
 
-                    <footer className="h-10 px-6 shrink-0 bg-white shadow flex items-center justify-between">
+                    <footer className="h-10 px-6 shrink-0 bg-[var(--border)] shadow flex items-center justify-between">
                         <div className="flex gap-4 text-xs text-slate-400 tracking-widest"></div>
                         <p className="text-[11px] text-slate-500 font-medium">
-                            Developed by <strong className="text-[#567C8D] hover:underline cursor-pointer transition-colors">Torvex</strong> &copy; 2026
+                            Developed by <strong className="text-[#567C8D] hover:underline cursor-pointer transition-colors"></strong> &copy; Torvex
                         </p>
                     </footer>
                 </div>

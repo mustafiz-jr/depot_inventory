@@ -280,12 +280,12 @@ const SalesCreate = () => {
         {
             header: "Disc/Ctn",
             render: (row) => row.discount_per_ctn.toFixed(2),
-            align: "font-bold",
+            align: "",
         },
         {
             header: "Net Price/Ctn",
             render: (row) => row.net_carton_price.toFixed(2),
-            align: "font-bold",
+            align: "",
         },
         {
             header: "Total",
@@ -308,7 +308,7 @@ const SalesCreate = () => {
 
     if (!customerId)
         return (
-            <div className="p-10 text-center font-bold">
+            <div className="p-10 text-center ">
                 Please select a customer first.
             </div>
         );
@@ -328,38 +328,38 @@ const SalesCreate = () => {
             <div className="p-3 mx-auto">
                 <div className="bg-white p-2 mb-4 border border-[var(--border)] rounded">
                     {/* Customer Info */}
-                    <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 font-bold">
                         <div className="border-l-2 border-[#567C8D] pl-3">
-                            <span className="text-xs font-bold text-[#567C8D]">
+                            <span className="text-xs  text-[#567C8D]">
                                 Customer
                             </span>
-                            <p className="text-sm font-bold">
+                            <p className="text-sm ">
                                 {customerData?.organization_name || "N/A"}
                             </p>
                         </div>
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-xs font-bold text-[#567C8D]">
+                            <span className="text-xs  text-[#567C8D]">
                                 Owner
                             </span>
-                            <p className="text-sm font-bold">
+                            <p className="text-sm ">
                                 {customerData?.owner_name || "N/A"}
                             </p>
                         </div>
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-xs font-bold text-[#567C8D]">
+                            <span className="text-xs  text-[#567C8D]">
                                 Ledger Balance
                             </span>
                             <p
-                                className={`text-sm font-bold ${prevBalance > 0 ? "text-red-600" : "text-green-600"}`}
+                                className={`text-sm  ${prevBalance > 0 ? "text-red-600" : "text-green-600"}`}
                             >
                                 BDT {prevBalance.toLocaleString()}
                             </p>
                         </div>
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-xs font-bold text-[#567C8D]">
+                            <span className="text-xs  text-[#567C8D]">
                                 Phone
                             </span>
-                            <p className="text-sm font-bold">
+                            <p className="text-sm ">
                                 {customerData?.phone || "N/A"}
                             </p>
                         </div>
@@ -459,11 +459,11 @@ const SalesCreate = () => {
                                     label="Total"
                                     type="text"
                                     disabled
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center font-bold bg-gray-100"
+                                    className="text-center"
                                     value={stagedItem.total.toFixed(2)}
                                 />
                                 <div className="flex flex-col">
-                                    <label className="text-xs font-bold">
+                                    <label className="form-label">
                                         Action
                                     </label>
                                     <button
@@ -486,15 +486,11 @@ const SalesCreate = () => {
                 {/* Footer Calculations */}
                 <div className="flex flex-col md:flex-row justify-between gap-4 mt-2">
                     <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-[var(--border)]">
-                        <div className="grid grid-cols-1 gap-4 border-b border-[#D1DBE5] pb-3">
+                        <div className="grid grid-cols-1 gap-1 border-b border-[#D1DBE5] pb-3">
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs   text-[#567C8D]">
-                                    Sale Date{" "}
-                                    <span className="text-red-500">*</span>
-                                </label>
                                 <Input
+                                    label="Sale Date"
                                     type="date"
-                                    className="p-2 border border-[#D1DBE5] rounded text-sm outline-none"
                                     value={formData.date}
                                     onChange={(e) =>
                                         setFormData({
@@ -530,7 +526,7 @@ const SalesCreate = () => {
                             <span className="text-[#567C8D] text-xs ">
                                 Ledger Balance:
                             </span>
-                            <span className="text-xs  font-bold">
+                            <span className="text-xs  ">
                                 {prevBalance.toFixed(2)}
                             </span>
                         </div>
@@ -539,30 +535,30 @@ const SalesCreate = () => {
                             <span className="text-[#567C8D] text-xs ">
                                 Subtotal:
                             </span>
-                            <span className="font-bold text-xs ">
+                            <span className=" text-xs ">
                                 {subtotal.toFixed(2)}
                             </span>
                         </div>
 
                         <div className="grid grid-cols-2 gap-3 py-2 border-b border-[#D1DBE5]">
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs font-bold text-[#567C8D] ">
+                                <label className="text-xs  text-[#567C8D] ">
                                     Discount %
                                 </label>
                                 <Input
                                     type="text"
-                                    className="p-2 border border-[#D1DBE5] rounded outline-none text-xs  font-bold bg-[#F4F7F9]"
+                                    className="p-2 border border-[#D1DBE5] rounded outline-none text-xs   bg-[#F4F7F9]"
                                     value={formData.discount_percent}
                                     onChange={handleDiscountPercentChange}
                                 />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs font-bold text-[#567C8D] ">
+                                <label className="text-xs  text-[#567C8D] ">
                                     Discount Amt
                                 </label>
                                 <Input
                                     type="text"
-                                    className="p-2 border border-[#D1DBE5] rounded outline-none font-bold text-xs  bg-[#F4F7F9]"
+                                    className="p-2 border border-[#D1DBE5] rounded outline-none  text-xs  bg-[#F4F7F9]"
                                     value={formData.discount_amount}
                                     onChange={handleDiscountAmountChange}
                                 />
@@ -570,7 +566,7 @@ const SalesCreate = () => {
                         </div>
 
                         <div className="flex justify-between items-center py-1">
-                            <span className="text-xs  font-bold text-[#2F4156]">
+                            <span className="text-xs   text-[#2F4156]">
                                 Net Invoice:
                             </span>
                             <span className="text-xs  font-black text-[#2F4156]">
@@ -579,7 +575,7 @@ const SalesCreate = () => {
                         </div>
 
                         <div className="flex justify-between items-center py-2 border-t-2 border-[var(--primary)] mt-1">
-                            <span className="text-xs  font-bold ">
+                            <span className="text-xs   ">
                                 Total Outstanding:
                             </span>
                             <span className="text-xs  font-black text-red-600">
@@ -590,7 +586,7 @@ const SalesCreate = () => {
                         <button
                             onClick={handleSave}
                             disabled={loading}
-                            className="w-full py-3 bg-[#567C8D] text-white rounded font-bold hover:bg-[#2F4156] flex items-center justify-center gap-2"
+                            className="w-full btn btn-primary flex items-center justify-center gap-2"
                         >
                             <Save size={18} />{" "}
                             {loading ? "Processing..." : "Confirm Sale"}
@@ -598,7 +594,7 @@ const SalesCreate = () => {
                     </div>
 
                     <div className="w-full md:w-2/3 flex flex-col">
-                        <label className="text-sm font-bold text-[#567C8D] mb-2 block">
+                        <label className="text-sm  text-[#567C8D] mb-2 block">
                             Note / Remarks
                         </label>
                         <textarea

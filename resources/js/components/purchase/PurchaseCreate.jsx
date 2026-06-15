@@ -75,7 +75,7 @@ const PurchaseCreate = () => {
     };
 
     const inputClass =
-        "w-full p-1.5 border border-slate-200 bg-transparent text-sm font-bold text-center transition-all outline-none focus:outline-0 focus:border-t-transparent focus:border-x-transparent focus:border-b-cyan-400 focus:ring-0";
+        "w-full p-1.5 border border-slate-200 bg-transparent text-sm  text-center transition-all outline-none focus:outline-0 focus:border-t-transparent focus:border-x-transparent focus:border-b-cyan-400 focus:ring-0";
 
     useEffect(() => {
         if (supplierId) {
@@ -319,7 +319,7 @@ const PurchaseCreate = () => {
         {
             header: "Net Ctn Price",
             render: (row) => row.net_carton_price.toFixed(2),
-            align: "text-center font-bold",
+            align: "text-center ",
         },
         {
             header: "Total",
@@ -342,7 +342,7 @@ const PurchaseCreate = () => {
 
     if (!supplierId)
         return (
-            <div className="p-10 text-center text-[#567C8D] font-bold">
+            <div className="p-10 text-center text-[#567C8D] ">
                 Please select a supplier first.
             </div>
         );
@@ -368,25 +368,25 @@ const PurchaseCreate = () => {
                 <div className="bg-white p-2 mb-4 border-[var(--border)] border rounded">
 
                     {/* Supplier Info */}
-                    <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 ">
+                    <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 font-bold">
                         <div className="flex flex-col border-l-2 border-[#567C8D] pl-3">
-                            <span className="text-xs font-bold text-[#567C8D]">
+                            <span className="text-xs  text-[#567C8D]">
                                 Supplier
                             </span>
-                            <p className="text-sm font-bold text-[#2F4156]">
+                            <p className="text-sm  text-[#2F4156]">
                                 {supplierData?.company_name || "N/A"}
                             </p>
                         </div>
                         <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-xs font-bold text-[#567C8D]">
+                            <span className="text-xs  text-[#567C8D]">
                                 Phone
                             </span>
-                            <p className="text-sm font-bold text-[#2F4156]">
+                            <p className="text-sm  text-[#2F4156]">
                                 {supplierData?.phone || "N/A"}
                             </p>
                         </div>
                         <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-xs font-bold text-[#567C8D]">
+                            <span className="text-xs  text-[#567C8D]">
                                 Address
                             </span>
                             <p className="text-sm font-medium text-[#567C8D] truncate">
@@ -394,10 +394,10 @@ const PurchaseCreate = () => {
                             </p>
                         </div>
                         <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3 col-span-2">
-                            <span className="text-xs font-bold text-[#567C8D]">
+                            <span className="text-xs  text-[#567C8D]">
                                 Ledger Balance
                             </span>
-                            <p className={`text-sm font-bold ${balanceColor}`}>
+                            <p className={`text-sm  ${balanceColor}`}>
                                 BDT{" "}
                                 {prevBalance.toLocaleString(undefined, {
                                     minimumFractionDigits: 2,
@@ -545,7 +545,7 @@ const PurchaseCreate = () => {
                 {/* Footer Calculations */}
                 <div className="flex flex-col md:flex-row justify-between gap-4 mt-2 ">
                     <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-[var(--border)]">
-                        <div className="grid grid-cols-1 gap-4 border-b border-[#D1DBE5] pb-3">
+                        <div className="grid grid-cols-1 gap-1 border-b border-[#D1DBE5] pb-3">
                             <div className="flex flex-col gap-1">
                                 <Input
                                     label=" Purchase Date"
@@ -561,7 +561,7 @@ const PurchaseCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs   text-[#567C8D]">
+                                <label className="form-label">
                                     Purchased By{" "}
                                     <span className="text-red-500">*</span>
                                 </label>
@@ -586,7 +586,7 @@ const PurchaseCreate = () => {
                             <span className="text-[#567C8D] text-xs ">
                                 Previous Ledger Balance:
                             </span>
-                            <span className='text-xs  font-bold'>
+                            <span className='text-xs  '>
                                 {prevBalance.toFixed(2)}
                             </span>
                         </div>
@@ -595,7 +595,7 @@ const PurchaseCreate = () => {
                             <span className="text-[#567C8D] text-xs ">
                                 Current Invoice Total:
                             </span>
-                            <span className="font-bold text-xs  text-red-600">
+                            <span className=" text-xs  text-red-600">
                                 {subtotal.toFixed(2)}
                             </span>
                         </div>
@@ -629,7 +629,7 @@ const PurchaseCreate = () => {
                         </div>
 
                         <div className="flex justify-between items-center py-1">
-                            <span className="text-xs  font-bold text-[#2F4156]">
+                            <span className="text-xs   text-[#2F4156]">
                                 Net Payable (Invoice):
                             </span>
                             <span className="text-xs  font-black text-[#2F4156]">
@@ -639,7 +639,7 @@ const PurchaseCreate = () => {
 
                         <div className="flex justify-between items-center py-1 border-t-2 border-[var(--primary)] pt-2 mb-2">
                             <span
-                                className={`text-xs  font-bold `}
+                                className={`text-xs   `}
                             >
                                 Total Outstanding:
                             </span>
@@ -653,7 +653,7 @@ const PurchaseCreate = () => {
                         <button
                             onClick={handleSave}
                             disabled={loading}
-                            className="w-full btn btn-primary flex items-center justify-center gap-2 py-3 bg-[#567C8D] text-white rounded font-bold hover:bg-[#2F4156] transition-colors"
+                            className="w-full btn btn-primary flex items-center justify-center gap-2"
                         >
                             <Save size={18} />{" "}
                             {loading ? "Processing..." : "Confirm Purchase"}
@@ -661,7 +661,7 @@ const PurchaseCreate = () => {
                     </div>
 
                     <div className="w-full md:w-2/3 flex flex-col">
-                        <label className="text-sm font-bold text-[#567C8D] mb-2 block">
+                        <label className="text-sm  text-[#567C8D] mb-2 block">
                             Note / Remarks
                         </label>
                         <textarea

@@ -242,7 +242,7 @@ const PurchaseReturnCreate = () => {
             </div>
 
             <div className="p-3">
-                <div className="bg-white p-2 mb-4 border rounded">
+                <div className="bg-white p-2 mb-4 border-[var(--border)] border rounded">
                     <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
                             <span className="text-xs font-bold text-gray-800">

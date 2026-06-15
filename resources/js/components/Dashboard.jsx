@@ -120,19 +120,27 @@ const Dashboard = () => {
             </nav>
 
             <main style={{ padding: "1.5rem" }}>
-                {/* Stats grid - now uses a responsive CSS class */}
+
+
                 <section className="dashboard-grid" style={{ marginBottom: "1rem" }}>
-                    {statsWidgets.map((stat, i) => (
-                        <div key={i} className="widget-card">
-                            <div style={{ display: "flex", justifyContent: "space-between" }}>
-                                <stat.icon size={20} color="var(--primary)" />
-                                <span className="text-small">Live</span>
+                    {statsWidgets.map((stat, i) => {
+
+                        const isExpense = stat.title.toLowerCase().includes("expense");
+                        const borderStyle = isExpense
+                            ? { borderBottom: "4px solid var(--primary)" }
+                            : { borderTop: "4px solid var(--primary)" };
+                        return (
+                            <div key={i} className="widget-card" style={borderStyle}>
+                                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                                    <stat.icon size={20} color="var(--primary)" />
+                                    <span className="text-small">Live</span>
+                                </div>
+                                <p className="text-subtitle" style={{ marginTop: "10px" }}>{stat.title}</p>
+                                <h2 className="text-metric">{formatCurrency(stat.amount)}</h2>
+                                <p className="text-muted">{stat.delta}</p>
                             </div>
-                            <p className="text-subtitle" style={{ marginTop: "10px" }}>{stat.title}</p>
-                            <h2 className="text-metric">{formatCurrency(stat.amount)}</h2>
-                            <p className="text-muted">{stat.delta}</p>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </section>
 
                 {/* Stock Value Card */}
@@ -153,7 +161,7 @@ const Dashboard = () => {
                 {/* Chart Section */}
                 <section className="chart-card" style={{ marginBottom: "2rem" }}>
                     <h3 className="text-heading">Last 7 Days – Income vs Expense</h3>
-                    <p className="text-muted" style={{ marginBottom: "1.5rem" }}>Daily totals (auto‑updated)</p>
+                    <p className="text-muted" style={{ marginBottom: "1.5rem" }}>Daily totals </p>
                     <div className="chart-wrapper" style={{ height: "350px", width: "100%" }}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={chartData}>
@@ -170,8 +178,8 @@ const Dashboard = () => {
 
                 {/* Today's Tables - make overflow scrollable */}
                 <section className="tables-section" style={{ display: "grid", gap: "1.5rem" }}>
-                    <div className="ui-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>Today's Income Entries</h4>
+                    <div className="">
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>Today's Income Entries</h4>
                         <div className="table-responsive">
                             <Table
                                 columns={[
@@ -189,7 +197,7 @@ const Dashboard = () => {
                         {todayIncomeEntries.length === 0 && <p className="text-muted">No income recorded today.</p>}
                     </div>
 
-                    <div className="ui-card">
+                    <div className="">
                         <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>Today's Expense Entries</h4>
                         <div className="table-responsive">
                             <Table
