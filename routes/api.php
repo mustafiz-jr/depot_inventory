@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\GeneralController;
 use App\Http\Controllers\LedgerController;
@@ -23,6 +24,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
+
+    // dashboard routes
+    Route::get('/dashboard', [DashboardController::class, 'dashboardData']);
+
 
     //User Routes
     Route::get('/user-list', [UserController::class, 'userList']);

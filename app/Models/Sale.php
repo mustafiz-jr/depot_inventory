@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Sale extends Model
 {
 
+    protected $casts = [
+        'date' => 'date',
+    ];
+
     protected $guarded = [];
 
     public function depot(): BelongsTo

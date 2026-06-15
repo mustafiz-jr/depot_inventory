@@ -1,108 +1,172 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import axios from 'axios';
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
 import {
-    TrendingDown, DollarSign, Calendar, Activity, Layers
+    TrendingDown, DollarSign, Calendar, Activity, Layers, Package
 } from 'lucide-react';
 import Table from './table/Table';
 
-const userName = localStorage.getItem("user_name");
-const userRole = localStorage.getItem("user_role");
-const userEmail = localStorage.getItem('user_email');
-const userRoleId = localStorage.getItem('role_id');
-const depotName = localStorage.getItem('depot_name');
-
 const Dashboard = () => {
+    const [stats, setStats] = useState({
+        today_income: 0, this_month_income: 0, this_year_income: 0,
+        today_expense: 0, this_month_expense: 0, this_year_expense: 0,
+        total_stock_value: 0,
+    });
+    const [chartData, setChartData] = useState([]);
+    const [todayIncomeEntries, setTodayIncomeEntries] = useState([]);
+    const [todayExpenseEntries, setTodayExpenseEntries] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const intervalRef = useRef(null);
 
-    const summaryData = [
-        { name: 'Daily', income: 4000, expense: 2400 },
-        { name: 'Monthly', income: 45000, expense: 32000 },
-        { name: 'Annual', income: 540000, expense: 410000 },
-    ];
+  
+    const [selectedDate, setSelectedDate] = useState(() => {
+        const today = new Date();
+        return today.toISOString().split('T')[0]; 
+    });
+    const dateInputRef = useRef(null);
 
-    const stats = [
-        { title: "Today's income", amount: "4,000", delta: "Daily update", icon: DollarSign },
-        { title: "Today's expense", amount: "2,400", delta: "Operational", icon: TrendingDown },
-        { title: "Monthly income", amount: "45,000", delta: "Month End Date", icon: Calendar },
-        { title: "Yearly projection", amount: "5,40,000", delta: "Annual forecast", icon: Activity },
-    ];
+    const fetchAllData = useCallback(async (showLoader = true) => {
+        if (showLoader) setLoading(true);
+        try {
+            const res = await axios.get('/api/dashboard');
+            const {
+                stats: newStats,
+                chartData: newChart,
+                todayIncomeEntries: incomeEntries,
+                todayExpenseEntries: expenseEntries
+            } = res.data;
+            setStats(newStats);
+            setChartData(newChart);
+            setTodayIncomeEntries(incomeEntries);
+            setTodayExpenseEntries(expenseEntries);
+        } catch (err) {
+            console.error('Dashboard fetch error:', err);
+        } finally {
+            if (showLoader) setLoading(false);
+        }
+    }, []);
 
-    const tableData = {
-        sales: [
-            { id: 1, item: "Industrial server rack", qty: 1, amount: 45000 },
-            { id: 2, item: "Peripheral interface", qty: 5, amount: 2500 },
-        ],
-        purchase: [
-            { id: 1, item: "Hardware components", qty: 10, amount: 8000 },
-        ],
-        expense: [
-            { id: 1, reason: "Electricity and utility", amount: 1200 },
-            { id: 2, reason: "Office headquarters rent", amount: 15000 },
-        ],
-        income: [
-            { id: 1, source: "Software service charge", amount: 500 },
-            { id: 2, source: "Capital investment", amount: 10000 },
-        ]
+    useEffect(() => {
+        fetchAllData(true);
+        intervalRef.current = setInterval(() => fetchAllData(false), 60000);
+        return () => clearInterval(intervalRef.current);
+    }, [fetchAllData]);
+
+    const formatCurrency = (amount) => Number(amount).toLocaleString('en-IN');
+
+   
+    const formatDisplayDate = (dateString) => {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     };
 
-    return (
-        <div style={{ background: "var(--bg-main)", minHeight: "100vh" }}>
+   
+    const handleDateChange = (e) => {
+        setSelectedDate(e.target.value);
+    
+        console.log('Selected date:', e.target.value);
+    };
 
-            {/* Header */}
-            <nav className="page-header ui-card">
+    const openCalendar = () => {
+        if (dateInputRef.current) {
+            dateInputRef.current.showPicker(); 
+        }
+    };
+
+    const statsWidgets = [
+        { title: "Today's Income", amount: stats.today_income, delta: "Today", icon: DollarSign },
+        { title: "This Month Income", amount: stats.this_month_income, delta: "Current month", icon: Calendar },
+        { title: "This Year Income", amount: stats.this_year_income, delta: "Year to date", icon: Activity },
+        { title: "Today's Expense", amount: stats.today_expense, delta: "Today", icon: TrendingDown },
+        { title: "This Month Expense", amount: stats.this_month_expense, delta: "Current month", icon: Calendar },
+        { title: "This Year Expense", amount: stats.this_year_expense, delta: "Year to date", icon: Activity },
+    ];
+
+    return (
+        <div >
+            <nav className="page-header p-4">
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                     <Layers size={22} color="var(--primary)" />
                     <div>
-                        <h1 className="text-title">Business Management Core</h1>
-                        <p className="text-muted">Enterprise financial monitoring</p>
+                        <h1 className="text-title">Business Dashboard</h1>
                     </div>
                 </div>
 
+             
                 <div style={{ textAlign: "right" }}>
-                    <p className="text-small">System status</p>
-                    <p className="text-subtitle">Active and synced</p>
+                    <button
+                        onClick={openCalendar}
+                        style={{
+                            background: "var(--card-bg)",
+                            border: "1px solid var(--border-color)",
+                            borderRadius: "8px",
+                            padding: "8px 16px",
+                            cursor: "pointer",
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            fontFamily: "inherit"
+                        }}
+                    >
+                        <Calendar size={18} color="var(--primary)" />
+                        <span style={{ fontWeight: 500 }}>{formatDisplayDate(selectedDate)}</span>
+                    </button>
+                  
+                    <input
+                        ref={dateInputRef}
+                        type="date"
+                        value={selectedDate}
+                        onChange={handleDateChange}
+                        style={{ display: 'none' }}
+                        readOnly
+                    />
                 </div>
             </nav>
 
             <main style={{ padding: "1.5rem" }}>
-
-                {/* Stats */}
-                <section className="dashboard-grid">
-                    {stats.map((stat, i) => (
+              
+                <section className="dashboard-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1rem", marginBottom: "1rem" }}>
+                    {statsWidgets.map((stat, i) => (
                         <div key={i} className="widget-card">
                             <div style={{ display: "flex", justifyContent: "space-between" }}>
                                 <stat.icon size={20} color="var(--primary)" />
                                 <span className="text-small">Live</span>
                             </div>
-
-                            <p className="text-subtitle" style={{ marginTop: "10px" }}>
-                                {stat.title}
-                            </p>
-
-                            <h2 className="text-metric">
-                                {stat.amount}
-                            </h2>
-
+                            <p className="text-subtitle" style={{ marginTop: "10px" }}>{stat.title}</p>
+                            <h2 className="text-metric">{formatCurrency(stat.amount)}</h2>
                             <p className="text-muted">{stat.delta}</p>
                         </div>
                     ))}
                 </section>
 
-                {/* Chart Section */}
-                <section className="chart-card" style={{ marginTop: "2rem" }}>
-                    <h3 className="text-heading">Financial Performance Variance</h3>
-                    <p className="text-muted" style={{ marginBottom: "1.5rem" }}>
-                        Comparison of total revenue against operational expenses
-                    </p>
+               
+                <section style={{ marginBottom: "2rem" }}>
+                    <div className="widget-card" style={{  borderLeft: "4px solid var(--primary)" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                                <Package size={28} color="var(--primary)" />
+                                <div>
+                                    <p className="text-subtitle" style={{ margin: 0 }}> Present Stock Value</p>
+                                    <h2 className="text-metric" style={{ margin: "4px 0 0" }}>{formatCurrency(stats.total_stock_value)}</h2>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
 
-                    <div style={{ height: "350px" }}>
+                {/* Chart */}
+                <section className="chart-card" style={{ marginBottom: "2rem" }}>
+                    <h3 className="text-heading">Last 7 Days – Income vs Expense</h3>
+                    <p className="text-muted" style={{ marginBottom: "1.5rem" }}>Daily totals (auto‑updated)</p>
+                    <div style={{ height: "350px", width: "100%" }}>
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={summaryData}>
+                            <BarChart data={chartData}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                <XAxis dataKey="name" />
+                                <XAxis dataKey="date" tick={{ fontSize: 12 }} angle={-15} textAnchor="end" height={60} />
                                 <YAxis />
-                                <Tooltip />
+                                <Tooltip formatter={(value) => formatCurrency(value)} />
                                 <Bar dataKey="income" fill="var(--primary)" name="Income" />
                                 <Bar dataKey="expense" fill="var(--primary-dark)" name="Expense" />
                             </BarChart>
@@ -110,157 +174,45 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                <section style={{ marginTop: "2rem", display: "grid", gap: "1.5rem" }}>
-
-                    {/* SALES */}
+                {/* Today's Tables */}
+                <section style={{ display: "grid", gap: "1.5rem" }}>
                     <div className="ui-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>
-                            Sales revenue ledger
-                        </h4>
-
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>Today's Income Entries</h4>
                         <Table
                             columns={[
-                                {
-                                    header: "Description",
-                                    key: "item",
-                                    render: (row) => (
-                                        <>
-                                            {row.item}
-                                            <div className="text-small">
-                                                ID: #{row.id.toString().padStart(3, "0")}
-                                            </div>
-                                        </>
-                                    )
-                                },
-                                { header: "Qty", key: "qty" },
-                                {
-                                    header: "Amount",
-                                    key: "amount",
-                                    align: "right",
-                                    render: (row) => row.amount.toLocaleString()
-                                }
+                                { header: "Type", key: "type" },
+                                { header: "Reference / Details", key: "reference" },
+                                { header: "Amount", key: "amount", align: "right", render: (row) => formatCurrency(row.amount) }
                             ]}
-                            data={tableData.sales}
-                            totalItems={tableData.sales.length}
+                            data={todayIncomeEntries}
+                            totalItems={todayIncomeEntries.length}
                             itemsPerPage={5}
                             currentPage={1}
                             setCurrentPage={() => { }}
                         />
+                        {todayIncomeEntries.length === 0 && <p className="text-muted">No income recorded today.</p>}
                     </div>
 
-                    {/* PURCHASE */}
                     <div className="ui-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>
-                            Asset procurement ledger
-                        </h4>
-
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>Today's Expense Entries</h4>
                         <Table
                             columns={[
-                                {
-                                    header: "Description",
-                                    key: "item",
-                                    render: (row) => (
-                                        <>
-                                            {row.item}
-                                            <div className="text-small">
-                                                ID: #{row.id.toString().padStart(3, "0")}
-                                            </div>
-                                        </>
-                                    )
-                                },
-                                { header: "Qty", key: "qty" },
-                                {
-                                    header: "Amount",
-                                    key: "amount",
-                                    align: "right",
-                                    render: (row) => row.amount.toLocaleString()
-                                }
+                                { header: "Type", key: "type" },
+                                { header: "Reference / Details", key: "reference" },
+                                { header: "Amount", key: "amount", align: "right", render: (row) => formatCurrency(row.amount) }
                             ]}
-                            data={tableData.purchase}
-                            totalItems={tableData.purchase.length}
+                            data={todayExpenseEntries}
+                            totalItems={todayExpenseEntries.length}
                             itemsPerPage={5}
                             currentPage={1}
                             setCurrentPage={() => { }}
                         />
+                        {todayExpenseEntries.length === 0 && <p className="text-muted">No expense recorded today.</p>}
                     </div>
-
-                    {/* EXPENSE */}
-                    <div className="ui-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>
-                            Operational expense ledger
-                        </h4>
-
-                        <Table
-                            columns={[
-                                {
-                                    header: "Description",
-                                    key: "reason",
-                                    render: (row) => (
-                                        <>
-                                            {row.reason}
-                                            <div className="text-small">
-                                                ID: #{row.id.toString().padStart(3, "0")}
-                                            </div>
-                                        </>
-                                    )
-                                },
-                                {
-                                    header: "Amount",
-                                    key: "amount",
-                                    align: "right",
-                                    render: (row) => row.amount.toLocaleString()
-                                }
-                            ]}
-                            data={tableData.expense}
-                            totalItems={tableData.expense.length}
-                            itemsPerPage={5}
-                            currentPage={1}
-                            setCurrentPage={() => { }}
-                        />
-                    </div>
-
-                    {/* INCOME */}
-                    <div className="ui-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>
-                            Secondary income ledger
-                        </h4>
-
-                        <Table
-                            columns={[
-                                {
-                                    header: "Description",
-                                    key: "source",
-                                    render: (row) => (
-                                        <>
-                                            {row.source}
-                                            <div className="text-small">
-                                                ID: #{row.id.toString().padStart(3, "0")}
-                                            </div>
-                                        </>
-                                    )
-                                },
-                                {
-                                    header: "Amount",
-                                    key: "amount",
-                                    align: "right",
-                                    render: (row) => row.amount.toLocaleString()
-                                }
-                            ]}
-                            data={tableData.income}
-                            totalItems={tableData.income.length}
-                            itemsPerPage={5}
-                            currentPage={1}
-                            setCurrentPage={() => { }}
-                        />
-                    </div>
-
                 </section>
-
             </main>
         </div>
     );
 };
-
-
 
 export default Dashboard;
