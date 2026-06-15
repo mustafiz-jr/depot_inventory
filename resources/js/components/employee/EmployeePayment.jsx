@@ -95,9 +95,31 @@ const EmployeePayment = () => {
                         config
                     );
                     const data = editRes.data;
+
+                    // Convert backend numbers to decimal strings for display
+                    const baseSalaryValue = data.base_salary !== undefined && data.base_salary !== null
+                        ? data.base_salary.toString()
+                        : "";
+                    const bonusValue = data.bonus !== undefined && data.bonus !== null
+                        ? data.bonus.toString()
+                        : "0";
+                    const deductionValue = data.deduction !== undefined && data.deduction !== null
+                        ? data.deduction.toString()
+                        : "0";
+
                     setFormData({
-                        ...data,
+                        employee_id: data.employee_id,
+                        depot_id: data.depot_id,
                         employee_name: data.employee?.name || "",
+                        month: data.month || "",
+                        base_salary: baseSalaryValue,
+                        bonus: bonusValue,
+                        deduction: deductionValue,
+                        net_salary: data.net_salary?.toString() || "0",
+                        payment_date: data.payment_date || new Date().toISOString().split("T")[0],
+                        payment_type: data.payment_type || "",
+                        status: data.status || "pending",
+                        note: data.note || "",
                     });
                     setSelectedDepot(data.depot_id);
                     fetchBalance(data.employee_id);
@@ -146,6 +168,8 @@ const EmployeePayment = () => {
                 employee_name: "",
                 depot_id: "",
                 base_salary: "",
+                bonus: "0",
+                deduction: "0",
                 net_salary: "0",
             }));
             setCurrentBalance(null);
@@ -153,22 +177,42 @@ const EmployeePayment = () => {
         }
 
         const emp = selected.emp_data;
+        const salaryValue = emp.salary ? emp.salary.toString() : "";
         setFormData((prev) => ({
             ...prev,
             employee_id: emp.id,
             employee_name: emp.name,
             depot_id: emp.depot_id,
-            base_salary: emp.salary,
-            net_salary: emp.salary,
+            base_salary: salaryValue,
+            net_salary: salaryValue || "0",
         }));
         fetchBalance(emp.id);
+    };
+
+    const handleDecimalChange = (value) => {
+        // Allow only digits and a single decimal point, limit to 2 decimals
+        let cleaned = value.replace(/[^0-9.]/g, "");
+        const firstDotIndex = cleaned.indexOf(".");
+        if (firstDotIndex !== -1) {
+            const beforeDot = cleaned.slice(0, firstDotIndex + 1);
+            const afterDot = cleaned.slice(firstDotIndex + 1).replace(/\./g, "");
+            cleaned = beforeDot + afterDot;
+        }
+        if (cleaned.includes(".")) {
+            const parts = cleaned.split(".");
+            if (parts[1] && parts[1].length > 2) {
+                parts[1] = parts[1].slice(0, 2);
+                cleaned = parts.join(".");
+            }
+        }
+        return cleaned;
     };
 
     const handleChange = (e) => {
         const { name, value } = e.target;
         if (["base_salary", "bonus", "deduction"].includes(name)) {
-            const cleanValue = value.replace(/[^0-9.]/g, "");
-            setFormData((prev) => ({ ...prev, [name]: cleanValue }));
+            const cleaned = handleDecimalChange(value);
+            setFormData((prev) => ({ ...prev, [name]: cleaned }));
         } else {
             setFormData((prev) => ({ ...prev, [name]: value }));
         }
@@ -176,16 +220,20 @@ const EmployeePayment = () => {
 
     // Auto calculate net salary
     useEffect(() => {
-        const base = parseFloat(formData.base_salary || 0);
-        const bonus = parseFloat(formData.bonus || 0);
-        const deduction = parseFloat(formData.deduction || 0);
+        const base = parseFloat(formData.base_salary) || 0;
+        const bonus = parseFloat(formData.bonus) || 0;
+        const deduction = parseFloat(formData.deduction) || 0;
         const net = base + bonus - deduction;
         setFormData((prev) => ({ ...prev, net_salary: net.toString() }));
     }, [formData.base_salary, formData.bonus, formData.deduction]);
 
     const formatCurrency = (num) => {
-        if (!num) return "";
-        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        if (!num && num !== 0) return "";
+        const cleanNum = num.toString().replace(/,/g, "");
+        if (isNaN(cleanNum) || cleanNum === "") return "";
+        const parts = cleanNum.split(".");
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        return parts.join(".");
     };
 
     const handleSubmit = async (e) => {
@@ -195,12 +243,14 @@ const EmployeePayment = () => {
 
         if (!finalDepotId) return SweetAlert.error("Error", "Please select a depot.");
         if (!formData.employee_id) return SweetAlert.error("Error", "Select an employee.");
-        if (!formData.net_salary || parseFloat(formData.net_salary) <= 0)
+
+        const netSalary = parseFloat(formData.net_salary) || 0;
+        if (netSalary <= 0)
             return SweetAlert.error("Invalid Amount", "Net payable must be positive.");
 
         const result = await SweetAlert.confirm(
             isEditMode ? "Update Record?" : "Confirm Payment?",
-            `Confirming for ${formData.employee_name} - ${formatCurrency(formData.net_salary)} TK`
+            `Confirming for ${formData.employee_name} - ${formatCurrency(netSalary)} TK`
         );
 
         if (!result.isConfirmed) return;
@@ -210,8 +260,18 @@ const EmployeePayment = () => {
             ? `/api/employee-salary-update/${id}`
             : "/api/employee-salary-pay";
 
+        // Convert amounts to float before sending
+        const payload = {
+            ...formData,
+            depot_id: finalDepotId,
+            base_salary: parseFloat(formData.base_salary) || 0,
+            bonus: parseFloat(formData.bonus) || 0,
+            deduction: parseFloat(formData.deduction) || 0,
+            net_salary: netSalary,
+        };
+
         try {
-            await axios.post(endpoint, { ...formData, depot_id: finalDepotId }, getAuthConfig());
+            await axios.post(endpoint, payload, getAuthConfig());
             SweetAlert.success("Success!", "Record saved successfully.");
             navigate(-1);
         } catch (error) {
@@ -233,12 +293,8 @@ const EmployeePayment = () => {
                 </h1>
             </div>
 
-            {/* Balance & Entry Type (like SupplierPayment) */}
+            {/* Balance Display */}
             <div className="flex flex-col lg:flex-row justify-end gap-4 mb-1">
-
-
-
-                {/* Current Balance Display */}
                 <div className="text-left lg:text-right">
                     <span className="text-small ">Current Balance</span>
                     <div className="mt-1">
@@ -283,7 +339,7 @@ const EmployeePayment = () => {
                 </div>
             </div>
 
-            {/* Form Grid like SupplierPayment */}
+            {/* Form Grid */}
             <form onSubmit={handleSubmit}>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
                     {/* Depot Selection for Super Admin */}
@@ -299,7 +355,14 @@ const EmployeePayment = () => {
                                 )}
                                 onChange={(s) => {
                                     setSelectedDepot(s ? s.value : "");
-                                    setFormData((p) => ({ ...p, employee_id: "" }));
+                                    setFormData((p) => ({
+                                        ...p,
+                                        employee_id: "",
+                                        base_salary: "",
+                                        bonus: "0",
+                                        deduction: "0",
+                                        net_salary: "0",
+                                    }));
                                     setCurrentBalance(null);
                                 }}
                                 isClearable
@@ -309,7 +372,7 @@ const EmployeePayment = () => {
                         </div>
                     )}
 
-                    {/* Employee Select (full width on large) */}
+                    {/* Employee Select */}
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <User size={14} /> Search & Select Employee
@@ -373,12 +436,12 @@ const EmployeePayment = () => {
                     />
 
                     <div className="form-group">
-                        <label className="text-label flex items-center gap-2 mb-1">
+                        <label className="form-label flex items-center gap-2 mb-1">
                             <CheckCircle2 size={14} /> Entry Type
                         </label>
                         <select
                             name="payment_type"
-                            className="form-control font-bold"
+                            className="form-control"
                             value={formData.payment_type}
                             onChange={handleChange}
                             required
@@ -390,7 +453,7 @@ const EmployeePayment = () => {
                         </select>
                     </div>
 
-                    {/* Net Payable (full width) */}
+                    {/* Net Payable */}
                     <div className="lg:col-span-2">
                         <Input
                             label="Net Payable Amount"

@@ -30,6 +30,7 @@ const CustomerCollection = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [presentBalance, setPresentBalance] = useState(null);
     const [isBalanceLoading, setIsBalanceLoading] = useState(false);
+
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -54,6 +55,7 @@ const CustomerCollection = () => {
             cursor: "pointer",
         }),
     };
+
     const [formData, setFormData] = useState({
         depot_id: "",
         customer_id: "",
@@ -89,13 +91,18 @@ const CustomerCollection = () => {
                     );
                     const data = editRes.data;
 
+                    // Backend returns amount as decimal (string or number) – use directly
+                    const amountValue = data.amount !== undefined && data.amount !== null
+                        ? data.amount.toString()
+                        : "";
+
                     setFormData({
                         depot_id: data.depot_id,
                         customer_id: data.customer_id,
                         transaction_type: data.transaction_type,
                         payment_date: data.payment_date,
                         payment_method: data.payment_method,
-                        amount: data.amount.toString().split(".")[0],
+                        amount: amountValue,
                         note: data.note || "",
                     });
                     setSelectedDepot(data.depot_id);
@@ -156,8 +163,23 @@ const CustomerCollection = () => {
     const handleChange = (e) => {
         const { name, value } = e.target;
         if (name === "amount") {
-            const cleanValue = value.replace(/[^0-9]/g, "");
-            setFormData((prev) => ({ ...prev, [name]: cleanValue }));
+            // Allow only digits and one decimal point
+            let cleaned = value.replace(/[^0-9.]/g, "");
+            const firstDotIndex = cleaned.indexOf(".");
+            if (firstDotIndex !== -1) {
+                const beforeDot = cleaned.slice(0, firstDotIndex + 1);
+                const afterDot = cleaned.slice(firstDotIndex + 1).replace(/\./g, "");
+                cleaned = beforeDot + afterDot;
+            }
+            // Limit decimal places to 2
+            if (cleaned.includes(".")) {
+                const parts = cleaned.split(".");
+                if (parts[1] && parts[1].length > 2) {
+                    parts[1] = parts[1].slice(0, 2);
+                    cleaned = parts.join(".");
+                }
+            }
+            setFormData((prev) => ({ ...prev, [name]: cleaned }));
         } else {
             setFormData((prev) => ({ ...prev, [name]: value }));
         }
@@ -165,19 +187,28 @@ const CustomerCollection = () => {
 
     const formatCurrency = (num) => {
         if (!num) return "";
-        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        const cleanNum = num.toString().replace(/,/g, "");
+        if (isNaN(cleanNum) || cleanNum === "") return "";
+        const parts = cleanNum.split(".");
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        return parts.join(".");
     };
 
     const numberToWords = (num) => {
-        if (!num || isNaN(num) || num == 0) return "";
+        if (!num || isNaN(num) || parseFloat(num) === 0) return "";
         try {
-            const words = toWords(num);
-            const formattedWords = words.replace(/-/g, " ");
-            return (
-                formattedWords.charAt(0).toUpperCase() +
-                formattedWords.slice(1) +
-                " Taka Only"
-            );
+            const floatNum = parseFloat(num);
+            const integerPart = Math.floor(floatNum);
+            const decimalPart = Math.round((floatNum - integerPart) * 100);
+
+            let words = toWords(integerPart);
+            words = words.replace(/-/g, " ");
+            words = words.charAt(0).toUpperCase() + words.slice(1);
+
+            if (decimalPart > 0) {
+                words += ` point ${toWords(decimalPart)}`;
+            }
+            return `${words} Taka Only`;
         } catch (e) {
             return "";
         }
@@ -187,6 +218,7 @@ const CustomerCollection = () => {
         setFormData((prev) => ({
             ...prev,
             transaction_type: prev.transaction_type === type ? "" : type,
+            amount: "", // reset amount on type change
         }));
     };
 
@@ -203,6 +235,11 @@ const CustomerCollection = () => {
                 "Select Customer",
                 "Please select a customer first.",
             );
+        if (!formData.amount || parseFloat(formData.amount) <= 0)
+            return SweetAlert.error(
+                "Invalid Amount",
+                "Please enter a valid positive amount.",
+            );
 
         const result = await SweetAlert.confirm(
             isEditMode ? "Update Entry?" : "Are you sure?",
@@ -216,9 +253,13 @@ const CustomerCollection = () => {
         const finalDepotId =
             userRole === "super-admin" ? formData.depot_id : userDepotId;
 
+        // Send amount as number (float) – exactly what user entered
+        const amountValue = parseFloat(formData.amount);
+
         const payload = {
             ...formData,
             depot_id: finalDepotId,
+            amount: amountValue,
         };
 
         let endpoint = isEditMode
@@ -230,11 +271,7 @@ const CustomerCollection = () => {
                 : "/api/customer-ledger-adjustment";
 
         try {
-            const response = await axios.post(
-                endpoint,
-                payload,
-                getAuthConfig(),
-            );
+            const response = await axios.post(endpoint, payload, getAuthConfig());
             if (response.status === 201 || response.data.status === "success") {
                 SweetAlert.success("Successful!", response.data.message);
                 navigate(-1);
@@ -250,7 +287,7 @@ const CustomerCollection = () => {
     };
 
     return (
-        <div className=" p-4 w-full m-auto md:w-[80%]">
+        <div className="p-4 w-full m-auto md:w-[80%]">
             <div className="page-header mb-2">
                 <button onClick={() => navigate("/customer-list")} className="back-btn">
                     <ArrowLeft size={14} /> Back to List
@@ -261,11 +298,10 @@ const CustomerCollection = () => {
             </div>
 
             <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
-                <div className="form-group ">
+                <div className="form-group">
                     <label className="text-label flex items-center gap-2 mb-1">
                         <CheckCircle2 size={14} /> Entry Type
                     </label>
-
                     <div className="flex gap-2">
                         <button
                             type="button"
@@ -275,15 +311,13 @@ const CustomerCollection = () => {
                                 : ""
                                 }`}
                             style={{
-                                border:
-                                    formData.transaction_type !== "payment"
-                                        ? "1px solid var(--danger)"
-                                        : "none",
+                                border: formData.transaction_type !== "payment"
+                                    ? "1px solid var(--danger)"
+                                    : "none",
                             }}
                         >
                             Customer Collection
                         </button>
-
                         <button
                             type="button"
                             onClick={() => handleToggleType("adjustment")}
@@ -292,10 +326,9 @@ const CustomerCollection = () => {
                                 : ""
                                 }`}
                             style={{
-                                border:
-                                    formData.transaction_type !== "adjustment"
-                                        ? "1px solid var(--danger)"
-                                        : "none",
+                                border: formData.transaction_type !== "adjustment"
+                                    ? "1px solid var(--danger)"
+                                    : "none",
                             }}
                         >
                             Ledger Adjustment
@@ -304,44 +337,31 @@ const CustomerCollection = () => {
                 </div>
 
                 <div className="text-left lg:text-right">
-                    <span className="text-small font-bold ">
-                        Present Balance
-                    </span>
+                    <span className="text-small font-bold">Present Balance</span>
                     <div className="mt-1">
                         {isBalanceLoading ? (
-                            <span className="text-muted font-bold">
-                                Checking...
-                            </span>
+                            <span className="text-muted font-bold">Checking...</span>
                         ) : presentBalance !== null ? (
                             <div>
                                 <h2
                                     className="text-metric m-0"
                                     style={{
-                                        color:
-                                            presentBalance > 0
-                                                ? "var(--danger)"
-                                                : "var(--success)",
+                                        color: presentBalance > 0
+                                            ? "var(--danger)"
+                                            : "var(--success)",
                                     }}
                                 >
                                     {Math.abs(presentBalance).toLocaleString()}{" "}
-                                    <span className="text-sm"> TK</span>
+                                    <span className="text-sm">TK</span>
                                 </h2>
                                 <span
                                     className="text-xs font-bold px-2 py-[2px] rounded-full"
                                     style={{
-                                        background:
-                                            presentBalance > 0
-                                                ? "#FEE2E2"
-                                                : "#DCFCE7",
-                                        color:
-                                            presentBalance > 0
-                                                ? "var(--danger)"
-                                                : "var(--success)",
+                                        background: presentBalance > 0 ? "#FEE2E2" : "#DCFCE7",
+                                        color: presentBalance > 0 ? "var(--danger)" : "var(--success)",
                                     }}
                                 >
-                                    {presentBalance > 0
-                                        ? "TOTAL PAYABLE"
-                                        : "ADVANCE PAID"}
+                                    {presentBalance > 0 ? "TOTAL PAYABLE" : "ADVANCE PAID"}
                                 </span>
                             </div>
                         ) : (
@@ -357,20 +377,15 @@ const CustomerCollection = () => {
                         {userRole === "super-admin" && (
                             <div className="col-span-2 form-group">
                                 <label className="text-label flex items-center gap-2 mb-1">
-                                    <Building2 size={14} /> Search & Select
-                                    Depot
+                                    <Building2 size={14} /> Search & Select Depot
                                 </label>
                                 <Select
                                     options={depotOptions}
                                     value={depotOptions.find(
-                                        (opt) =>
-                                            opt.value ===
-                                            parseInt(selectedDepot),
+                                        (opt) => opt.value === parseInt(selectedDepot),
                                     )}
                                     onChange={(selected) => {
-                                        setSelectedDepot(
-                                            selected ? selected.value : "",
-                                        );
+                                        setSelectedDepot(selected ? selected.value : "");
                                         setFormData((prev) => ({
                                             ...prev,
                                             customer_id: "",
@@ -426,20 +441,12 @@ const CustomerCollection = () => {
                                 >
                                     {formData.transaction_type === "payment" ? (
                                         <>
-                                            <option value="cash">
-                                                Hand Cash
-                                            </option>
-                                            <option value="bank">
-                                                Bank Payment
-                                            </option>
-                                            <option value="check">
-                                                Cheque Clearance
-                                            </option>
+                                            <option value="cash">Hand Cash</option>
+                                            <option value="bank">Bank Payment</option>
+                                            <option value="check">Cheque Clearance</option>
                                         </>
                                     ) : (
-                                        <option value="other">
-                                            Manual Correction
-                                        </option>
+                                        <option value="other">Manual Correction</option>
                                     )}
                                 </select>
                             </div>
@@ -459,11 +466,7 @@ const CustomerCollection = () => {
                                 label="In Words"
                                 className="text-muted w-full font-semibold text-[var(--primary)]"
                                 readOnly
-                                value={
-                                    formData.amount
-                                        ? numberToWords(formData.amount)
-                                        : ""
-                                }
+                                value={formData.amount ? numberToWords(formData.amount) : ""}
                             />
                         </div>
                         <div className="col-span-2 form-group">

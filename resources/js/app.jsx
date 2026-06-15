@@ -1,20 +1,20 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import ReactDOM from "react-dom/client";
 import axios from "axios";
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate, useNavigate } from "react-router-dom";
 import { useIdleTimer } from 'react-idle-timer';
 import {
     LogOut, Users2Icon, Users, ShoppingBag, SettingsIcon,
-    CreditCard, BarChart3, ChevronRight, UserCheck,
-    Truck, UserMinus, Wallet, FileText, LayoutDashboard, WarehouseIcon,
-    Menu, Languages, LucideShoppingBag, RotateCcw, BadgeDollarSign, Undo2, MoveLeft, Search, Bell, Moon
+    CreditCard, BarChart3, Truck, UserMinus, Wallet, FileText, LayoutDashboard, WarehouseIcon,
+    Menu, Languages, LucideShoppingBag, RotateCcw, BadgeDollarSign, Undo2, MoveLeft, Search, Bell, Moon,
+    UserCheck
 } from "lucide-react";
-
 import { BeatLoader } from "react-spinners";
 
 import "../css/app.css";
 import "../css/index.css";
 
+// Import all page components (keep as is)
 import UserList from "./components/user/UserList";
 import UserForm from "./components/user/UserForm";
 import DepotList from "./components/depot/DepotList";
@@ -50,7 +50,9 @@ import SalesCreate from "./components/sale/SalesCreate";
 import SalesReturn from "./components/sale/SalesReturn";
 import SalesReturnCreate from "./components/sale/SalesReturnCreate";
 import Settings from "./components/Settings/Settings";
+import Sidebar from "./Sidebar";
 
+// Logout handler (unchanged)
 const handleLogout = async () => {
     try {
         const response = await axios.post('/api/logout');
@@ -65,6 +67,7 @@ const handleLogout = async () => {
     }
 };
 
+// Axios interceptor (unchanged)
 axios.interceptors.response.use(
     (response) => response,
     (error) => {
@@ -81,6 +84,7 @@ const userRole = localStorage.getItem("user_role") || "Admin";
 const userEmail = localStorage.getItem('user_email') || "nirmalcnm10@gmail.com";
 const depotName = localStorage.getItem('depot_name') || "Inventory Management";
 
+// Sidebar groups definition (unchanged)
 const sidebarGroups = [
     {
         title: "Accounting",
@@ -125,199 +129,99 @@ const sidebarGroups = [
             { id: 'ledger-report', name: 'Ledger Reports', icon: FileText, component: <LedgerSelect /> },
         ]
     }
-].filter(Boolean);
-
-const SidebarAccordionGroup = ({ group, isOpen, toggleOpen, isSidebarOpen, currentPathId }) => {
-    const contentRef = useRef(null);
-    const [maxHeight, setMaxHeight] = useState('0px');
-
-    const updateMaxHeight = useCallback(() => {
-        if (isOpen && contentRef.current) {
-            setMaxHeight(`${contentRef.current.scrollHeight}px`);
-        } else {
-            setMaxHeight('0px');
-        }
-    }, [isOpen]);
-
-    useEffect(() => {
-        updateMaxHeight();
-        window.addEventListener('resize', updateMaxHeight);
-        return () => window.removeEventListener('resize', updateMaxHeight);
-    }, [updateMaxHeight]);
-
-    return (
-        <div className="mt-1">
-            <button
-                onClick={() => toggleOpen(group.title)}
-                className={`w-full flex items-center py-2 ${isSidebarOpen ? "px-3 justify-between text-[12px] md:text-sm" : "justify-center"} sidebar-item`}
-            >
-                <div className="flex items-center gap-2">
-                    <group.icon size={20} />
-                    {isSidebarOpen && <span>{group.title}</span>}
-                </div>
-                {isSidebarOpen && (
-                    <ChevronRight size={14} className={`transition-transform duration-300 ${isOpen ? "rotate-90" : ""}`} />
-                )}
-            </button>
-            <div
-                ref={contentRef}
-                className="overflow-hidden transition-all duration-300 ease-in-out"
-                style={{ maxHeight }}
-            >
-                <div className="sidebar-group-bg py-1">
-                    {group.items.map((item) => (
-                        <Link
-                            key={item.id}
-                            to={`/${item.id}`}
-                            className={`flex items-center gap-2 py-1.5 px-4 text-[11px] md:text-[13px] sidebar-item ${currentPathId === item.id ? "active font-bold" : ""}`}
-                        >
-                            <item.icon size={14} />
-                            <span className="truncate">{item.name}</span>
-                        </Link>
-                    ))}
-                </div>
-            </div>
-        </div>
-    );
-};
+];
 
 const App = () => {
+
     const location = useLocation();
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-    const [openGroups, setOpenGroups] = useState({ Setup: false, Accounting: false, Analytics: false });
     const [loading, setLoading] = useState(false);
-
     const navigate = useNavigate();
 
-    const goSettings = () => {
-        navigate('/settings');
-    }
 
-    const onIdle = () => {
-        console.log('User is idle. Initiating auto logout...');
-        handleLogout();
-    };
+    const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
+    useEffect(() => {
+        const handleResize = () => {
+            const mobile = window.innerWidth < 768;
+            setIsMobile(mobile);
+            if (mobile) {
+                setIsSidebarOpen(false);
+            }
+        };
+        window.addEventListener('resize', handleResize);
+        handleResize();
+        return () => window.removeEventListener('resize', handleResize);
+    }, []);
+
+    const goSettings = () => navigate('/settings');
+
+    // Idle timer (unchanged)
     useIdleTimer({
-        onIdle,
+        onIdle: handleLogout,
         timeout: 1000 * 60 * 120,
         throttle: 500,
         crossTab: true
     });
 
+    // User status check (unchanged)
     useEffect(() => {
         const checkUserStatus = async () => {
             try {
                 const response = await axios.get('/api/checkStatus');
                 if (response.data.active === false) {
-                    console.log("Account deactivated, logging out...");
                     handleLogout();
                 }
             } catch (error) {
-                console.log("User status check failed, logging out...");
                 localStorage.clear();
                 window.location.href = "/login";
             }
         };
-
         const statusInterval = setInterval(checkUserStatus, 60000);
         return () => clearInterval(statusInterval);
     }, []);
 
+    // Loading effect on route change
     useEffect(() => {
         setLoading(true);
         const timer = setTimeout(() => setLoading(false), 400);
         return () => clearTimeout(timer);
     }, [location.pathname]);
 
-    const currentPathId = location.pathname.split('/')[1] || 'dashboard';
-
-    const handleGroupClick = (title) => {
-        if (!isSidebarOpen) {
-            setIsSidebarOpen(true);
-            setOpenGroups(prev => ({ ...prev, [title]: true }));
-        } else {
-            setOpenGroups(prev => ({ ...prev, [title]: !prev[title] }));
-        }
-    };
-
     return (
         <div className="h-screen flex flex-col overflow-hidden antialiased">
-            {isSidebarOpen && (
-                <div
-                    className="fixed inset-0 bg-black/50 z-30 md:hidden transition-opacity duration-300"
-                    onClick={() => setIsSidebarOpen(false)}
-                />
-            )}
-
             <div className="flex flex-1 relative overflow-hidden">
-                <aside
-                    className={`
-                       print:hidden sidebar transition-all duration-300 ease-in-out border-r border-white/5
-        fixed md:relative inset-y-0 left-0 flex flex-col h-full
-        ${isSidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
-        z-40 md:z-10
-        ${isSidebarOpen ? "w-[40%] sm:w-[60%] md:w-60" : "w-[75%] sm:w-[60%] md:w-20"}
-                    `}
-                >
-                    <div className={`p-3 border-b border-white/10 flex items-center gap-2 shrink-0 ${isSidebarOpen ? "flex-row" : "flex-col"}`}>
-                        {isSidebarOpen ? (
-                            <div className="transition-opacity duration-300">
-                                <h4 className="font-bold text-[11px] md:text-xs truncate text-white">{userName}</h4>
-                                <p className="text-[9px] md:text-xs truncate text-white/60">{userEmail}</p>
-                            </div>
-                        ) : (
-                            <div className="w-7 h-7 rounded-full flex items-center justify-center bg-teal-600/30 text-white text-xs font-bold border border-white/20">
-                                {userName.charAt(0)}
-                            </div>
-                        )}
-                        <button
-                            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                            className="hidden md:block p-2 rounded-lg active:scale-95"
-                        >
-                            <Menu size={22} className="text-(--accent)" />
-                        </button>
-                        <button
-                            onClick={() => setIsSidebarOpen(false)}
-                            className="md:hidden p-2 rounded-lg active:scale-95 ml-auto"
-                        >
-                            <svg className="size-5 text-white" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M18 6 6 18" /><path d="m6 6 12 12" />
-                            </svg>
-                        </button>
-                    </div>
+                {/* Sidebar Component */}
+                <Sidebar
+                    isSidebarOpen={isSidebarOpen}
+                    setIsSidebarOpen={setIsSidebarOpen}
+                    sidebarGroups={sidebarGroups}
+                    isMobile={isMobile}
+                    onClose={() => setIsSidebarOpen(false)}
+                />
 
-                    <nav className="py-2 flex-1 overflow-y-auto">
-                        <Link
-                            to="/dashboard"
-                            className={`flex items-center gap-2 py-2 ${isSidebarOpen ? "px-3 text-[12px] md:text-sm" : "justify-center"} sidebar-item ${currentPathId === "dashboard" ? "active" : ""}`}
-                        >
-                            <LayoutDashboard size={20} />
-                            {isSidebarOpen && <span>Dashboard</span>}
-                        </Link>
-
-                        {sidebarGroups.map((group, idx) => (
-                            <SidebarAccordionGroup
-                                key={idx}
-                                group={group}
-                                isOpen={openGroups[group.title] || false}
-                                toggleOpen={handleGroupClick}
-                                isSidebarOpen={isSidebarOpen}
-                                currentPathId={currentPathId}
-                            />
-                        ))}
-                    </nav>
-                </aside>
-
+                {/* Main Content Area */}
                 <div className="flex-1 flex flex-col min-w-0 transition-all duration-300 main-bg">
                     <header className="print:hidden h-14 sm:h-16 flex justify-between items-center px-3 sm:px-6 header z-40">
-                        <button
-                            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                            className="md:hidden p-2 rounded-lg active:scale-95"
-                        >
-                            <Menu size={22} className="text-(--text-primary)" />
-                        </button>
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2">
+                            {/* মোবাইলে ওপেন বাটন (শুধু তখনি দেখাবে যখন সাইডবার বন্ধ) */}
+                            {isMobile && !isSidebarOpen && (
+                                <button
+                                    onClick={() => setIsSidebarOpen(true)}
+                                    className="p-2 rounded-lg active:scale-95"
+                                >
+                                    <Menu size={22} className="text-(--text-primary)" />
+                                </button>
+                            )}
+                            {/* ডেস্কটপে টগল বাটন */}
+                            {!isMobile && (
+                                <button
+                                    onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                                    className="p-2 rounded-lg active:scale-95"
+                                >
+                                    <Menu size={22} className="text-(--text-primary)" />
+                                </button>
+                            )}
                             <div className="md:hidden text-sm sm:text-base font-semibold text-(--text-primary)">
                                 {new Date().toLocaleTimeString()}
                             </div>
@@ -325,8 +229,8 @@ const App = () => {
                                 {depotName}
                             </Link>
                         </div>
-
                         <div className="flex items-center gap-2 sm:gap-4">
+                            {/* আপনার পুরনো রাইট সেকশন অপরিবর্তিত থাকবে */}
                             <div className="flex items-center gap-2 sm:gap-3 border-l pl-3 sm:pl-4 ml-2 border-slate-300">
                                 <div className="hidden md:block">
                                     <NotificationButton />
@@ -335,11 +239,11 @@ const App = () => {
                                     <div className="hidden sm:block text-right">
                                         <p className="text-xs font-bold leading-none capitalize text-(--text-primary)">{userRole}</p>
                                     </div>
-                                    <button onClick={goSettings} title="Click to edit user data" className="btn hover:text-[var(--text-primary)] flex items-center justify-center">
-                                        <SettingsIcon size={20} className="sm:w-5 sm:h-5" />
+                                    <button onClick={goSettings} className="btn hover:text-[var(--text-primary)] flex items-center justify-center">
+                                        <SettingsIcon size={20} />
                                     </button>
                                     <button onClick={handleLogout} className="logout-btn flex items-center justify-center">
-                                        <LogOut size={20} className="sm:w-5 sm:h-5" />
+                                        <LogOut size={20} />
                                     </button>
                                 </div>
                             </div>
@@ -359,6 +263,7 @@ const App = () => {
                                 {sidebarGroups.flatMap(group => group.items.map(item => (
                                     <Route key={item.id} path={`/${item.id}`} element={item.component} />
                                 )))}
+                                {/* All other routes (keep as they were) */}
                                 <Route path="/depot-create" element={<DepotForm />} />
                                 <Route path="/depot-update/:id" element={<DepotForm />} />
                                 <Route path="/loan-create" element={<LoanForm />} />
@@ -406,6 +311,7 @@ const App = () => {
     );
 };
 
+// Mount the app
 const rootElement = document.getElementById("app");
 if (rootElement) {
     ReactDOM.createRoot(rootElement).render(
@@ -415,4 +321,4 @@ if (rootElement) {
             </BrowserRouter>
         </React.StrictMode>
     );
-}   
+}

@@ -119,26 +119,26 @@ class DashboardController extends Controller
      */
     private function getExpenseSum($depotId, $startDate, $endDate)
     {
-        // Supplier payments (debit)
-        // supplier_ledgers has no 'date' column; use created_at as fallback
+        // Supplier payments (debit) – using created_at as date
         $supplierDebits = DB::table('supplier_ledgers')
             ->where('depot_id', $depotId)
-            ->whereBetween('created_at', [$startDate, $endDate])
+            ->whereDate('created_at', '>=', $startDate)
+            ->whereDate('created_at', '<=', $endDate)
             ->sum('debit');
 
-        // Sales returns (refund to customer)
+        // Sales returns – date column is date-only, so whereBetween works fine
         $salesReturns = DB::table('sales_returns')
             ->where('depot_id', $depotId)
             ->whereBetween('date', [$startDate, $endDate])
             ->sum('total_amount');
 
-        // Loan repayments (debit in loan_ledgers)
+        // Loan repayments (debit)
         $loanDebits = DB::table('loan_ledgers')
             ->where('depot_id', $depotId)
             ->whereBetween('date', [$startDate, $endDate])
             ->sum('debit');
 
-        // Employee salary payments (debit in employee_ledgers)
+        // Employee salary payments
         $employeeDebits = DB::table('employee_ledgers')
             ->where('depot_id', $depotId)
             ->whereBetween('date', [$startDate, $endDate])

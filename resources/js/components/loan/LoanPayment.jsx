@@ -32,8 +32,8 @@ const LoanPayment = () => {
         loan_id: "",
         depot_id: "",
         amount: 0,
-        principal_paid: 0,
-        interest_paid: 0,
+        principal_paid: "",
+        interest_paid: "",
         paid_at: new Date().toISOString().split("T")[0],
         payment_method: "",
         note: "",
@@ -88,14 +88,26 @@ const LoanPayment = () => {
                         config,
                     );
                     const data = editRes.data;
+
+                    // Convert backend numbers to decimal strings for display
+                    const principalValue = data.principal_paid !== undefined && data.principal_paid !== null
+                        ? data.principal_paid.toString()
+                        : "";
+                    const interestValue = data.interest_paid !== undefined && data.interest_paid !== null
+                        ? data.interest_paid.toString()
+                        : "";
+
                     setFormData({
-                        ...data,
-                        principal_paid: data.principal_paid || 0,
-                        interest_paid: data.interest_paid || 0,
+                        loan_id: data.loan_id,
+                        depot_id: data.depot_id,
+                        amount: data.amount || 0,
+                        principal_paid: principalValue,
+                        interest_paid: interestValue,
+                        paid_at: data.paid_at || new Date().toISOString().split("T")[0],
+                        payment_method: data.payment_method || "",
+                        note: data.note || "",
                     });
-                    setLoanBalance(
-                        parseFloat(data.loan?.current_balance_due || 0),
-                    );
+                    setLoanBalance(parseFloat(data.loan?.current_balance_due || 0));
                     setSelectedDepot(data.depot_id);
                 }
             } catch (error) {
@@ -108,16 +120,41 @@ const LoanPayment = () => {
         fetchData();
     }, [id, isEditMode, userRole]);
 
+    // Recalculate total amount whenever principal or interest changes
     useEffect(() => {
-        const total =
-            parseFloat(formData.principal_paid || 0) +
-            parseFloat(formData.interest_paid || 0);
+        const principal = parseFloat(formData.principal_paid) || 0;
+        const interest = parseFloat(formData.interest_paid) || 0;
+        const total = principal + interest;
         setFormData((prev) => ({ ...prev, amount: total }));
     }, [formData.principal_paid, formData.interest_paid]);
 
+    const handleDecimalChange = (value) => {
+        // Allow only digits and a single decimal point, limit to 2 decimals
+        let cleaned = value.replace(/[^0-9.]/g, "");
+        const firstDotIndex = cleaned.indexOf(".");
+        if (firstDotIndex !== -1) {
+            const beforeDot = cleaned.slice(0, firstDotIndex + 1);
+            const afterDot = cleaned.slice(firstDotIndex + 1).replace(/\./g, "");
+            cleaned = beforeDot + afterDot;
+        }
+        if (cleaned.includes(".")) {
+            const parts = cleaned.split(".");
+            if (parts[1] && parts[1].length > 2) {
+                parts[1] = parts[1].slice(0, 2);
+                cleaned = parts.join(".");
+            }
+        }
+        return cleaned;
+    };
+
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setFormData((prev) => ({ ...prev, [name]: value }));
+        if (name === "principal_paid" || name === "interest_paid") {
+            const cleaned = handleDecimalChange(value);
+            setFormData((prev) => ({ ...prev, [name]: cleaned }));
+        } else {
+            setFormData((prev) => ({ ...prev, [name]: value }));
+        }
     };
 
     const handleLoanChange = (selected) => {
@@ -132,6 +169,15 @@ const LoanPayment = () => {
             setFormData((prev) => ({ ...prev, loan_id: "", depot_id: "" }));
             setLoanBalance(0);
         }
+    };
+
+    const formatCurrency = (num) => {
+        if (!num && num !== 0) return "";
+        const cleanNum = num.toString().replace(/,/g, "");
+        if (isNaN(cleanNum) || cleanNum === "") return "";
+        const parts = cleanNum.split(".");
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        return parts.join(".");
     };
 
     const depotOptions = depots.map((d) => ({ value: d.id, label: d.name }));
@@ -150,7 +196,12 @@ const LoanPayment = () => {
 
         if (!formData.loan_id)
             return SweetAlert.error("Warning", "Please select a loan");
-        if (formData.amount <= 0)
+
+        const principal = parseFloat(formData.principal_paid) || 0;
+        const interest = parseFloat(formData.interest_paid) || 0;
+        const total = principal + interest;
+
+        if (total <= 0)
             return SweetAlert.error(
                 "Invalid Amount",
                 "Total payment must be greater than 0",
@@ -168,7 +219,7 @@ const LoanPayment = () => {
 
         const confirm = await SweetAlert.confirm(
             isEditMode ? "Update Payment" : "Confirm Payment",
-            `Total amount: ${formData.amount.toLocaleString()} TK. Proceed?`,
+            `Total amount: ${total.toLocaleString()} TK. Proceed?`,
             "Yes, Confirm",
         );
 
@@ -183,6 +234,9 @@ const LoanPayment = () => {
             const submissionData = {
                 ...formData,
                 depot_id: finalDepotId,
+                principal_paid: principal,
+                interest_paid: interest,
+                amount: total,
             };
 
             const { data } = await axios.post(
@@ -217,7 +271,6 @@ const LoanPayment = () => {
             </div>
 
             <div className="flex flex-col lg:flex-row justify-end gap-4 mb-1">
-
                 <div className="text-left lg:text-right">
                     <span className="text-small">Current Loan Balance</span>
                     <h2 className="text-metric mt-1 text-primary-dark">
@@ -254,7 +307,7 @@ const LoanPayment = () => {
                         </div>
                     )}
 
-                    <div className=" form-group col-span-2">
+                    <div className="form-group col-span-2">
                         <label className="text-label flex items-center gap-2">
                             <Landmark size={14} /> Search & Select Loan
                         </label>
@@ -267,6 +320,7 @@ const LoanPayment = () => {
                             isLoading={isLoading}
                             isClearable
                             placeholder="Select Loan..."
+                            styles={customSelectStyles}
                         />
                     </div>
 
@@ -288,8 +342,8 @@ const LoanPayment = () => {
                             <option value="Others">Others</option>
                         </select>
                     </div>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-1 col-span-2">
 
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-1 col-span-2">
                         <Input
                             label="Payment Date"
                             name="paid_at"
@@ -304,9 +358,8 @@ const LoanPayment = () => {
                             label="Principal Amount"
                             name="principal_paid"
                             type="text"
-                            step="0.01"
                             icon={DollarSign}
-                            value={formData.principal_paid}
+                            value={formatCurrency(formData.principal_paid)}
                             onChange={handleChange}
                             required
                         />
@@ -315,19 +368,19 @@ const LoanPayment = () => {
                             label="Interest Amount"
                             name="interest_paid"
                             type="text"
-                            step="0.01"
                             icon={Hash}
-                            value={formData.interest_paid}
+                            value={formatCurrency(formData.interest_paid)}
                             onChange={handleChange}
                         />
+
                         <Input
                             label="Total"
-                            value={formData.amount.toLocaleString()}
+                            value={formatCurrency(formData.amount)}
                             type="text"
                             readOnly
                         />
-
                     </div>
+
                     <div className="col-span-2 form-group">
                         <label className="text-label flex items-center gap-2">
                             <FileText size={14} /> Note
@@ -358,7 +411,7 @@ const LoanPayment = () => {
                         className="btn btn-primary w-full"
                     >
                         {isSubmitting
-                            ? "...."
+                            ? "Processing..."
                             : isEditMode
                                 ? "Update Payment"
                                 : "Post Payment"}

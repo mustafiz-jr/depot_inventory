@@ -61,6 +61,11 @@ const SupplierPayment = () => {
                     const editRes = await axios.get(`/api/supplier-payment-details/${id}`, config);
                     const data = editRes.data;
 
+                    // Keep amount as decimal string – no rounding or splitting
+                    const amountValue = data.amount !== undefined && data.amount !== null
+                        ? data.amount.toString()
+                        : "";
+
                     setFormData({
                         depot_id: data.depot_id,
                         supplier_id: data.supplier_id,
@@ -68,7 +73,7 @@ const SupplierPayment = () => {
                         transaction_type: data.transaction_type,
                         payment_date: data.payment_date,
                         payment_method: data.payment_method,
-                        amount: data.amount.toString().split('.')[0],
+                        amount: amountValue,
                         reference_no: data.reference_no || '',
                         note: data.note || ''
                     });
@@ -158,8 +163,23 @@ const SupplierPayment = () => {
     const handleChange = (e) => {
         const { name, value } = e.target;
         if (name === 'amount') {
-            const cleanValue = value.replace(/[^0-9]/g, '');
-            setFormData(prev => ({ ...prev, [name]: cleanValue }));
+            // Allow only digits and a single decimal point
+            let cleaned = value.replace(/[^0-9.]/g, '');
+            const firstDotIndex = cleaned.indexOf('.');
+            if (firstDotIndex !== -1) {
+                const beforeDot = cleaned.slice(0, firstDotIndex + 1);
+                const afterDot = cleaned.slice(firstDotIndex + 1).replace(/\./g, '');
+                cleaned = beforeDot + afterDot;
+            }
+            // Limit to 2 decimal places
+            if (cleaned.includes('.')) {
+                const parts = cleaned.split('.');
+                if (parts[1] && parts[1].length > 2) {
+                    parts[1] = parts[1].slice(0, 2);
+                    cleaned = parts.join('.');
+                }
+            }
+            setFormData(prev => ({ ...prev, [name]: cleaned }));
         } else {
             setFormData(prev => ({ ...prev, [name]: value }));
         }
@@ -169,21 +189,38 @@ const SupplierPayment = () => {
         setFormData(prev => ({
             ...prev,
             transaction_type: prev.transaction_type === type ? '' : type,
-            payment_method: type === 'payment' ? 'cash' : 'other'
+            payment_method: type === 'payment' ? 'cash' : 'other',
+            amount: '' // reset amount when type changes
         }));
     };
 
     const getAmountInWords = (num) => {
-        if (!num || isNaN(num) || num == 0) return "";
+        if (!num || isNaN(num) || parseFloat(num) === 0) return "";
         try {
-            const words = toWords(num);
-            return words.toUpperCase().replace(/-/g, ' ') + " TAKA ONLY";
-        } catch (e) { return ""; }
+            const floatNum = parseFloat(num);
+            const integerPart = Math.floor(floatNum);
+            const decimalPart = Math.round((floatNum - integerPart) * 100);
+
+            let words = toWords(integerPart);
+            words = words.replace(/-/g, ' ');
+            words = words.charAt(0).toUpperCase() + words.slice(1);
+
+            if (decimalPart > 0) {
+                words += ` point ${toWords(decimalPart)}`;
+            }
+            return `${words} Taka Only`;
+        } catch (e) {
+            return "";
+        }
     };
 
     const formatCurrency = (num) => {
         if (!num) return "";
-        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        const cleanNum = num.toString().replace(/,/g, "");
+        if (isNaN(cleanNum) || cleanNum === "") return "";
+        const parts = cleanNum.split(".");
+        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        return parts.join(".");
     };
 
     const handleSubmit = async (e) => {
@@ -191,7 +228,7 @@ const SupplierPayment = () => {
 
         if (!formData.transaction_type) return SweetAlert.error('Selection Required', 'Please select entry type first!!');
         if (!formData.supplier_id) return SweetAlert.error('Action Required', 'Please search and select a Supplier!');
-        if (!formData.amount || formData.amount <= 0) return SweetAlert.error('Invalid Amount', 'Please enter a valid amount!');
+        if (!formData.amount || parseFloat(formData.amount) <= 0) return SweetAlert.error('Invalid Amount', 'Please enter a valid positive amount!');
 
         const result = await SweetAlert.confirm(
             isEditMode ? 'Update Payment?' : 'Confirm Payment?',
@@ -203,7 +240,15 @@ const SupplierPayment = () => {
         setIsSubmitting(true);
 
         const finalDepotId = userRole === "super-admin" ? formData.depot_id : userDepotId;
-        const payload = { ...formData, depot_id: finalDepotId };
+
+        // Send amount as float – exactly what user entered
+        const amountValue = parseFloat(formData.amount);
+
+        const payload = {
+            ...formData,
+            depot_id: finalDepotId,
+            amount: amountValue
+        };
 
         let endpoint = isEditMode
             ? (formData.transaction_type === 'payment' ? `/api/supplier-payment-update/${id}` : `/api/supplier-adjustment-update/${id}`)

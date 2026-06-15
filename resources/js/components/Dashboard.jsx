@@ -20,10 +20,9 @@ const Dashboard = () => {
     const [loading, setLoading] = useState(true);
     const intervalRef = useRef(null);
 
-  
     const [selectedDate, setSelectedDate] = useState(() => {
         const today = new Date();
-        return today.toISOString().split('T')[0]; 
+        return today.toISOString().split('T')[0];
     });
     const dateInputRef = useRef(null);
 
@@ -56,22 +55,19 @@ const Dashboard = () => {
 
     const formatCurrency = (amount) => Number(amount).toLocaleString('en-IN');
 
-   
     const formatDisplayDate = (dateString) => {
         const date = new Date(dateString);
         return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
     };
 
-   
     const handleDateChange = (e) => {
         setSelectedDate(e.target.value);
-    
         console.log('Selected date:', e.target.value);
     };
 
     const openCalendar = () => {
         if (dateInputRef.current) {
-            dateInputRef.current.showPicker(); 
+            dateInputRef.current.showPicker();
         }
     };
 
@@ -85,7 +81,7 @@ const Dashboard = () => {
     ];
 
     return (
-        <div >
+        <div className="dashboard-container">
             <nav className="page-header p-4">
                 <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                     <Layers size={22} color="var(--primary)" />
@@ -94,7 +90,6 @@ const Dashboard = () => {
                     </div>
                 </div>
 
-             
                 <div style={{ textAlign: "right" }}>
                     <button
                         onClick={openCalendar}
@@ -113,7 +108,6 @@ const Dashboard = () => {
                         <Calendar size={18} color="var(--primary)" />
                         <span style={{ fontWeight: 500 }}>{formatDisplayDate(selectedDate)}</span>
                     </button>
-                  
                     <input
                         ref={dateInputRef}
                         type="date"
@@ -126,8 +120,8 @@ const Dashboard = () => {
             </nav>
 
             <main style={{ padding: "1.5rem" }}>
-              
-                <section className="dashboard-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1rem", marginBottom: "1rem" }}>
+                {/* Stats grid - now uses a responsive CSS class */}
+                <section className="dashboard-grid" style={{ marginBottom: "1rem" }}>
                     {statsWidgets.map((stat, i) => (
                         <div key={i} className="widget-card">
                             <div style={{ display: "flex", justifyContent: "space-between" }}>
@@ -141,14 +135,14 @@ const Dashboard = () => {
                     ))}
                 </section>
 
-               
+                {/* Stock Value Card */}
                 <section style={{ marginBottom: "2rem" }}>
-                    <div className="widget-card" style={{  borderLeft: "4px solid var(--primary)" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div className="widget-card" style={{ borderLeft: "4px solid var(--primary)" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                                 <Package size={28} color="var(--primary)" />
                                 <div>
-                                    <p className="text-subtitle" style={{ margin: 0 }}> Present Stock Value</p>
+                                    <p className="text-subtitle" style={{ margin: 0 }}>Present Stock Value</p>
                                     <h2 className="text-metric" style={{ margin: "4px 0 0" }}>{formatCurrency(stats.total_stock_value)}</h2>
                                 </div>
                             </div>
@@ -156,11 +150,11 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Chart */}
+                {/* Chart Section */}
                 <section className="chart-card" style={{ marginBottom: "2rem" }}>
                     <h3 className="text-heading">Last 7 Days – Income vs Expense</h3>
                     <p className="text-muted" style={{ marginBottom: "1.5rem" }}>Daily totals (auto‑updated)</p>
-                    <div style={{ height: "350px", width: "100%" }}>
+                    <div className="chart-wrapper" style={{ height: "350px", width: "100%" }}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={chartData}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -174,43 +168,123 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Today's Tables */}
-                <section style={{ display: "grid", gap: "1.5rem" }}>
+                {/* Today's Tables - make overflow scrollable */}
+                <section className="tables-section" style={{ display: "grid", gap: "1.5rem" }}>
                     <div className="ui-card">
                         <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>Today's Income Entries</h4>
-                        <Table
-                            columns={[
-                                { header: "Type", key: "type" },
-                                { header: "Reference / Details", key: "reference" },
-                                { header: "Amount", key: "amount", align: "right", render: (row) => formatCurrency(row.amount) }
-                            ]}
-                            data={todayIncomeEntries}
-                            totalItems={todayIncomeEntries.length}
-                            itemsPerPage={5}
-                            currentPage={1}
-                            setCurrentPage={() => { }}
-                        />
+                        <div className="table-responsive">
+                            <Table
+                                columns={[
+                                    { header: "Type", key: "type" },
+                                    { header: "Reference / Details", key: "reference" },
+                                    { header: "Amount", key: "amount", align: "right", render: (row) => formatCurrency(row.amount) }
+                                ]}
+                                data={todayIncomeEntries}
+                                totalItems={todayIncomeEntries.length}
+                                itemsPerPage={5}
+                                currentPage={1}
+                                setCurrentPage={() => { }}
+                            />
+                        </div>
                         {todayIncomeEntries.length === 0 && <p className="text-muted">No income recorded today.</p>}
                     </div>
 
                     <div className="ui-card">
                         <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>Today's Expense Entries</h4>
-                        <Table
-                            columns={[
-                                { header: "Type", key: "type" },
-                                { header: "Reference / Details", key: "reference" },
-                                { header: "Amount", key: "amount", align: "right", render: (row) => formatCurrency(row.amount) }
-                            ]}
-                            data={todayExpenseEntries}
-                            totalItems={todayExpenseEntries.length}
-                            itemsPerPage={5}
-                            currentPage={1}
-                            setCurrentPage={() => { }}
-                        />
+                        <div className="table-responsive">
+                            <Table
+                                columns={[
+                                    { header: "Type", key: "type" },
+                                    { header: "Reference / Details", key: "reference" },
+                                    { header: "Amount", key: "amount", align: "right", render: (row) => formatCurrency(row.amount) }
+                                ]}
+                                data={todayExpenseEntries}
+                                totalItems={todayExpenseEntries.length}
+                                itemsPerPage={5}
+                                currentPage={1}
+                                setCurrentPage={() => { }}
+                            />
+                        </div>
                         {todayExpenseEntries.length === 0 && <p className="text-muted">No expense recorded today.</p>}
                     </div>
                 </section>
             </main>
+
+            {/* Responsive CSS */}
+            <style>{`
+                /* Dashboard Grid - Responsive columns */
+                .dashboard-grid {
+                    display: grid;
+                    gap: 1rem;
+                    grid-template-columns: repeat(1, 1fr);
+                }
+
+                /* Tablet (min-width: 640px) */
+                @media (min-width: 640px) {
+                    .dashboard-grid {
+                        grid-template-columns: repeat(2, 1fr);
+                    }
+                }
+
+                /* Desktop (min-width: 1024px) */
+                @media (min-width: 1024px) {
+                    .dashboard-grid {
+                        grid-template-columns: repeat(3, 1fr);
+                    }
+                }
+
+                /* Chart wrapper responsiveness */
+                .chart-wrapper {
+                    height: 350px;
+                }
+                @media (max-width: 640px) {
+                    .chart-wrapper {
+                        height: 250px;
+                    }
+                }
+
+                /* Tables responsive - horizontal scroll on small screens */
+                .table-responsive {
+                    overflow-x: auto;
+                    -webkit-overflow-scrolling: touch;
+                }
+
+                /* Tables section layout */
+                .tables-section {
+                    display: grid;
+                    gap: 1.5rem;
+                    grid-template-columns: 1fr;
+                }
+                @media (min-width: 768px) {
+                    .tables-section {
+                        grid-template-columns: repeat(2, 1fr);
+                    }
+                }
+
+                /* Page header adjustments for small screens */
+                .page-header {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 1rem;
+                }
+                @media (min-width: 768px) {
+                    .page-header {
+                        flex-direction: row;
+                        justify-content: space-between;
+                        align-items: center;
+                    }
+                }
+
+                /* Reduce main padding on mobile */
+                @media (max-width: 640px) {
+                    main {
+                        padding: 1rem !important;
+                    }
+                    .widget-card {
+                        padding: 0.875rem;
+                    }
+                }
+            `}</style>
         </div>
     );
 };
