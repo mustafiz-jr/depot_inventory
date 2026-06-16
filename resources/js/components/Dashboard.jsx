@@ -198,7 +198,7 @@ const Dashboard = () => {
                     </div>
 
                     <div className="">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem" }}>Today's Expense Entries</h4>
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem",borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>Today's Expense Entries</h4>
                         <div className="table-responsive">
                             <Table
                                 columns={[

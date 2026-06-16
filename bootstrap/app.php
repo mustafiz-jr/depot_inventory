@@ -1,8 +1,12 @@
 <?php
 
+use App\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Support\Facades\Log;
+
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -17,6 +21,16 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'check.dashboard' => \App\Http\Middleware\CheckDashboardAccess::class,
         ]);
+        
+    })->withSchedule(function (Schedule $schedule) {
+        $schedule->call(function () {
+            $count = User::where('status', 1)
+                ->whereNotNull('deactivation_scheduled_at')
+                ->where('deactivation_scheduled_at', '<=', now())
+                ->update(['status' => 0]);
+
+            Log::info("Deactivated {$count} users at " . now());
+        })->everyMinute();
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

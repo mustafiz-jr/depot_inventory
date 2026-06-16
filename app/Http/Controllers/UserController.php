@@ -23,7 +23,8 @@ class UserController extends Controller
             'password' => 'required|string|min:6',
             'role_id'  => 'required|exists:roles,id',
             'depot_id' => 'nullable|exists:depots,id',
-            'status'   => 'boolean'
+            'status'   => 'boolean',
+            'deactivation_scheduled_at' => 'nullable|date',
         ]);
 
         if ($validator->fails()) {
@@ -40,6 +41,7 @@ class UserController extends Controller
             'role_id'  => $request->role_id,
             'depot_id' => $request->depot_id,
             'status'   => $request->status ?? 1,
+            'deactivation_scheduled_at' => $request->deactivation_scheduled_at ?? null,
         ]);
 
         return response()->json([
@@ -47,20 +49,6 @@ class UserController extends Controller
             'message' => 'User account created successfully',
             'data'    => $user
         ], 201);
-    }
-
-    public function userShow($id)
-    {
-        $user = User::with(['role', 'depot'])->find($id);
-
-        if (!$user) {
-            return response()->json(['message' => 'User not found'], 404);
-        }
-
-        return response()->json([
-            'status' => 'success',
-            'data'   => $user
-        ], 200);
     }
 
     public function userUpdate(Request $request, $id)
@@ -76,8 +64,9 @@ class UserController extends Controller
             'email'    => 'required|string|email|max:255|unique:users,email,' . $id,
             'role_id'  => 'required|exists:roles,id',
             'depot_id' => 'nullable|exists:depots,id',
-            'status'   => 'required',
-            'password' => 'nullable|string|min:6'
+            'status'   => 'required|in:0,1',
+            'password' => 'nullable|string|min:6',
+            'deactivation_scheduled_at' => 'nullable|date',
         ]);
 
         if ($validator->fails()) {
@@ -93,6 +82,7 @@ class UserController extends Controller
             'role_id'  => $request->role_id,
             'depot_id' => $request->depot_id,
             'status'   => $request->status,
+            'deactivation_scheduled_at' => $request->deactivation_scheduled_at ?? null,
         ];
 
         if ($request->filled('password')) {
@@ -107,6 +97,23 @@ class UserController extends Controller
             'data'    => $user
         ], 200);
     }
+
+
+
+    public function userShow($id)
+    {
+        $user = User::with(['role', 'depot'])->find($id);
+
+        if (!$user) {
+            return response()->json(['message' => 'User not found'], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $user
+        ], 200);
+    }
+
 
     public function userDestroy($id)
     {

@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Plus, Search, User, Mail, Building2, ShieldCheck,
-    Hash, Activity, Users
+    Hash, Activity, Users,
+    Clock
 } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
@@ -90,7 +91,7 @@ const UserList = () => {
                     <span>SL</span>
                 </div>
             ),
-            width: '5%',
+            width: '2%',
             align: 'text-center',
             render: (_, index) => (
                 <span className="text-muted-foreground">
@@ -105,7 +106,6 @@ const UserList = () => {
                     <span>User Identity</span>
                 </div>
             ),
-            width: "35%",
             render: (row) => (
                 <div className="flex items-center gap-2">
                     <div className="flex items-center justify-center w-7 h-7 rounded-full bg-primary/10 text-primary">
@@ -118,6 +118,7 @@ const UserList = () => {
                         <div className="text-xs flex gap-1 items-center text-gray-500">
                             <Mail size={10} /> {row.email}
                         </div>
+
                     </div>
                 </div>
             )
@@ -136,7 +137,6 @@ const UserList = () => {
                     <span>{isSuperAdmin ? "Role & Depot" : "Role"}</span>
                 </div>
             ),
-            width: "35%",
             render: (row) => (
                 <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-1.5">
@@ -158,12 +158,34 @@ const UserList = () => {
         },
         {
             header: (
+                <div>
+                    Deactivation Date & Time
+                </div>
+            ),
+            align: 'text-center',
+            render: (row) => (
+                <div className="text-xs flex gap-1 items-center text-gray-500">
+                    <Clock size={10} />
+                    {
+                        new Date(row.deactivation_scheduled_at).toLocaleString("en-BD", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                            hour12: false,
+                        })
+                    }
+                </div>
+            )
+        },
+        {
+            header: (
                 <div className="flex items-center justify-center gap-1.5">
                     <Activity size={14} className="text-primary" />
                     <span>Status</span>
                 </div>
             ),
-            width: "80px",
             align: 'text-center',
             render: (row) => (
                 <span

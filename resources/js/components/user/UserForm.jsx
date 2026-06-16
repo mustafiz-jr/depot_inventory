@@ -5,12 +5,13 @@ import {
     Building2,
     ShieldCheck,
     Power,
+    Clock, // ← নতুন আইকন
 } from "lucide-react";
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
 import { useNavigate, useParams } from "react-router-dom";
 import Input from "../form/Input";
-import Select from 'react-select'; // react-select import করা হয়েছে
+import Select from 'react-select';
 
 const UserForm = () => {
     const navigate = useNavigate();
@@ -27,6 +28,7 @@ const UserForm = () => {
         role_id: "",
         depot_id: "",
         status: 1,
+        deactivation_scheduled_at: '' // ← নতুন ফিল্ড
     });
 
     const [depots, setDepots] = useState([]);
@@ -65,14 +67,12 @@ const UserForm = () => {
                 isSuperAdmin ? axios.get("/api/depot-list") : Promise.resolve({ data: [] }),
             ]);
 
-          
             const roleOptions = (roleRes.data.data || roleRes.data || []).map(r => ({
                 value: String(r.id),
                 label: r.name
             }));
             setRoles(roleOptions);
 
-          
             if (depotRes && depotRes.data) {
                 const depotOptions = (depotRes.data.data || depotRes.data || []).map(d => ({
                     value: String(d.id),
@@ -97,6 +97,7 @@ const UserForm = () => {
                     role_id: String(userData.role_id) || "",
                     depot_id: String(userData.depot_id) || "",
                     status: userData.status,
+                    deactivation_scheduled_at: userData.deactivation_scheduled_at || "" // ← এখানে
                 });
             } catch {
                 SweetAlert.error("Error!", "Could not load user data.");
@@ -146,6 +147,12 @@ const UserForm = () => {
                 }
                 if (id && !dataToSubmit.password) {
                     delete dataToSubmit.password;
+                }
+
+                // যদি deactivation_scheduled_at খালি থাকে, তাহলে null পাঠাবেন (ব্যাকএন্ডে nullable)
+                // অথবা ফিল্ডটি বাদ দিতে পারেন
+                if (!dataToSubmit.deactivation_scheduled_at) {
+                    delete dataToSubmit.deactivation_scheduled_at;
                 }
 
                 if (id) {
@@ -270,13 +277,29 @@ const UserForm = () => {
                                 <option value={0}>Inactive</option>
                             </select>
                         </div>
+
+                        <div className="form-group">
+                            <label className="text-label flex items-center gap-1 mb-1">
+                                <Clock size={14} /> Deactivation Schedule
+                            </label>
+                            <input
+                                type="datetime-local"
+                                name="deactivation_scheduled_at"
+                                value={formData.deactivation_scheduled_at}
+                                onChange={handleChange}
+                                className="form-control"
+                            />
+                            <small className="text-xs text-gray-500">
+                                Set date & time when this user will be deactivated automatically.
+                            </small>
+                        </div>
                     </div>
 
                     <div className="flex gap-3">
                         <button
                             type="button"
                             onClick={() => navigate(-1)}
-                            className="btn btn-delete border-red-500 border px-6"
+                            className="btn btn-delete border-red-500 border"
                         >
                             Cancel
                         </button>

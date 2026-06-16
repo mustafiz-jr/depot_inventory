@@ -1,10 +1,10 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Models\User;
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('salary:generate')->monthlyOn(1, '00:00');
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+Schedule::call(function () {
+    User::whereNotNull('deactivation_scheduled_at')
+        ->where('deactivation_scheduled_at', '<=', now())
+        ->update(['status' => 0]);
+})->everyMinute();
