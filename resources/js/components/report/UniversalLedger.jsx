@@ -392,7 +392,7 @@ const UniversalLedger = () => {
             <div id="ledger-print-area">
                 {/* Depot Header */}
                 <div className="text-center border-b-2 border-[var(--primary)] pb-4 mb-6">
-                    <h1 className="text-title uppercase">{depotName || 'ERP System'}</h1>
+                    <h1 className="text-title ">{depotName || 'ERP System'}</h1>
                     <p className="text-subtitle ">
                         {config.title} Statement
                     </p>
@@ -414,11 +414,11 @@ const UniversalLedger = () => {
                 <div className="grid grid-cols-3 ">
                     <div className="p-3 flex flex-col">
                         <span className="font-bold">Total {config.debitLabel}</span>
-                        <span className="text-red-700">{formatCurrency(totalDebit)}</span>
+                        <span className="">{formatCurrency(totalDebit)}</span>
                     </div>
                     <div className="p-3 p-3 flex flex-col">
                         <span className="font-bold">Total {config.creditLabel}</span>
-                        <span className="text-green-700">{formatCurrency(totalCredit)}</span>
+                        <span className="">{formatCurrency(totalCredit)}</span>
                     </div>
                     <div className="p-3 flex flex-col">
                         <span className="font-bold">Final Balance</span>

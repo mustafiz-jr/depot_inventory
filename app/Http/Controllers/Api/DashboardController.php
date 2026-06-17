@@ -30,7 +30,7 @@ class DashboardController extends Controller
         // ---- Stock Value (based on sale price small unit) ----
         $stockValue = DB::table('products')
             ->where('depot_id', $depotId)
-            ->sum(DB::raw('stock_in_pcs * sale_price_small_unit')) / 100;
+            ->sum(DB::raw('stock_in_pcs * sale_price_small_unit'));
 
         // ---- Last 7 days Chart Data ----
         $endDate = Carbon::today();
@@ -63,23 +63,28 @@ class DashboardController extends Controller
         // ---- Today's Entries (from original source tables, because ledgers don't store details) ----
         $todayIncomeEntries = $this->getTodayIncomeEntries($depotId, $today);
         $todayExpenseEntries = $this->getTodayExpenseEntries($depotId, $today);
-
-        return response()->json([
-            'stats' => [
-                'today_income'        => $todayIncome,
-                'this_month_income'   => $monthIncome,
-                'this_year_income'    => $yearIncome,
-                'today_expense'       => $todayExpense,
-                'this_month_expense'  => $monthExpense,
-                'this_year_expense'   => $yearExpense,
-                'total_stock_value'   => (float) $stockValue,
-            ],
-            'chartData'          => $chartData,
-            'todayIncomeEntries' => $todayIncomeEntries,
-            'todayExpenseEntries' => $todayExpenseEntries,
-        ]);
+        try {
+            return response()->json([
+                'stats' => [
+                    'today_income'        => $todayIncome,
+                    'this_month_income'   => $monthIncome,
+                    'this_year_income'    => $yearIncome,
+                    'today_expense'       => $todayExpense,
+                    'this_month_expense'  => $monthExpense,
+                    'this_year_expense'   => $yearExpense,
+                    'total_stock_value'   => (float) $stockValue,
+                ],
+                'chartData'          => $chartData,
+                'todayIncomeEntries' => $todayIncomeEntries,
+                'todayExpenseEntries' => $todayExpenseEntries,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()  // optional
+            ], 500);
+        }
     }
-
     /**
      * Income sources (credit):
      * - Customer payments (credit in customer_ledgers)
@@ -107,7 +112,7 @@ class DashboardController extends Controller
             ->whereBetween('date', [$startDate, $endDate])
             ->sum('credit');
 
-        return (float) (($customerCredits + $purchaseReturns + $loanCredits) / 100);
+        return (float) (($customerCredits + $purchaseReturns + $loanCredits));
     }
 
     /**
@@ -122,8 +127,7 @@ class DashboardController extends Controller
         // Supplier payments (debit) – using created_at as date
         $supplierDebits = DB::table('supplier_ledgers')
             ->where('depot_id', $depotId)
-            ->whereDate('created_at', '>=', $startDate)
-            ->whereDate('created_at', '<=', $endDate)
+            ->whereBetween('date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
             ->sum('debit');
 
         // Sales returns – date column is date-only, so whereBetween works fine
@@ -144,7 +148,7 @@ class DashboardController extends Controller
             ->whereBetween('date', [$startDate, $endDate])
             ->sum('debit');
 
-        return (float) (($supplierDebits + $salesReturns + $loanDebits + $employeeDebits) / 100);
+        return (float) (($supplierDebits + $salesReturns + $loanDebits + $employeeDebits));
     }
 
     private function getIncomeDaily($depotId, $startDate, $endDate)
@@ -179,7 +183,7 @@ class DashboardController extends Controller
         }
         $result = [];
         foreach ($combined as $date => $total) {
-            $result[] = (object) ['date' => $date, 'total' => $total / 100];
+            $result[] = (object) ['date' => $date, 'total' => $total];
         }
         return $result;
     }
@@ -188,10 +192,10 @@ class DashboardController extends Controller
     {
         // Supplier ledgers use created_at (no date column)
         $supplierDaily = DB::table('supplier_ledgers')
-            ->select(DB::raw('DATE(created_at) as date'), DB::raw('SUM(debit) as total'))
+            ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(debit) as total'))
             ->where('depot_id', $depotId)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->groupBy(DB::raw('DATE(created_at)'))
+            ->whereBetween('date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
+            ->groupBy(DB::raw('DATE(date)'))
             ->get();
 
         $salesReturnDaily = DB::table('sales_returns')
@@ -224,12 +228,12 @@ class DashboardController extends Controller
         }
         $result = [];
         foreach ($combined as $date => $total) {
-            $result[] = (object) ['date' => $date, 'total' => $total / 100];
+            $result[] = (object) ['date' => $date, 'total' => $total];
         }
         return $result;
     }
 
-    // ---- Today's Entries (keep as before, using source tables) ----
+    // ---- Today's Entries (সংশোধিত এবং সুরক্ষিত সংস্করণ) ----
     private function getTodayIncomeEntries($depotId, $today)
     {
         $entries = collect();
@@ -249,39 +253,41 @@ class DashboardController extends Controller
             $entries->push([
                 'type'       => 'Customer Collection',
                 'reference'  => "{$referenceNo} || {$customerName}",
-                'amount'     => (float) ($p->amount / 100),
+                'amount'     => (float) ($p->amount),
                 'date'       => $p->payment_date,
             ]);
         }
 
-        // 2. Purchase Returns – use return_invoice_no as reference
+        // 2. Purchase Returns – ('date' কলামটি select-এ যুক্ত করা হয়েছে)
         $returns = DB::table('purchase_returns')
             ->where('depot_id', $depotId)
             ->whereDate('date', $today)
-            ->select('id', 'total_amount', 'return_invoice_no', 'supplier_id')
+            ->select('id', 'total_amount', 'return_invoice_no', 'supplier_id', 'date') // যুক্ত করা হয়েছে
             ->get();
+
         foreach ($returns as $r) {
             $supplierName = DB::table('suppliers')->where('id', $r->supplier_id)->value('company_name') ?? 'Unknown';
             $entries->push([
                 'type'       => 'Purchase Return',
                 'reference'  => "{$r->return_invoice_no} || {$supplierName}",
-                'amount'     => (float) ($r->total_amount / 100),
-                'date'       => $r->date,
+                'amount'     => (float) ($r->total_amount),
+                'date'       => $r->date ?? $today->format('Y-m-d'),
             ]);
         }
 
-        // 3. Loans Taken – use loan ID and lender_name (no separate reference_no)
+        // 3. Loans Taken – use loan ID and lender_name
         $loans = DB::table('loans')
             ->where('depot_id', $depotId)
             ->whereDate('start_date', $today)
-            ->select('id', 'principal_amount', 'lender_name')
+            ->select('id', 'principal_amount', 'lender_name', 'start_date')
             ->get();
+
         foreach ($loans as $l) {
             $entries->push([
                 'type'       => 'Loan Received',
                 'reference'  => "Loan #{$l->id} || {$l->lender_name}",
-                'amount'     => (float) ($l->principal_amount / 100),
-                'date'       => $today,
+                'amount'     => (float) ($l->principal_amount),
+                'date'       => $l->start_date ?? $today->format('Y-m-d'),
             ]);
         }
 
@@ -306,24 +312,25 @@ class DashboardController extends Controller
             $entries->push([
                 'type'       => 'Supplier Payment',
                 'reference'  => "{$referenceNo} || {$supplierName}",
-                'amount'     => (float) ($p->amount / 100),
+                'amount'     => (float) ($p->amount),
                 'date'       => $p->payment_date,
             ]);
         }
 
-        // 2. Sales Returns – use return_invoice_no
+        // 2. Sales Returns – ('date' কলামটি select-এ যুক্ত করা হয়েছে)
         $returns = DB::table('sales_returns')
             ->where('depot_id', $depotId)
             ->whereDate('date', $today)
-            ->select('id', 'total_amount', 'return_invoice_no', 'customer_id')
+            ->select('id', 'total_amount', 'return_invoice_no', 'customer_id', 'date') // যুক্ত করা হয়েছে
             ->get();
+
         foreach ($returns as $r) {
             $customerName = DB::table('customers')->where('id', $r->customer_id)->value('organization_name') ?? 'Unknown';
             $entries->push([
                 'type'       => 'Sales Return',
                 'reference'  => "{$r->return_invoice_no} || {$customerName}",
-                'amount'     => (float) ($r->total_amount / 100),
-                'date'       => $r->date,
+                'amount'     => (float) ($r->total_amount),
+                'date'       => $r->date ?? $today->format('Y-m-d'),
             ]);
         }
 
@@ -334,13 +341,14 @@ class DashboardController extends Controller
             ->whereDate('lp.paid_at', $today)
             ->select('lp.id', 'lp.amount', 'lp.paid_at', 'lp.loan_id', 'll.reference_no')
             ->get();
+
         foreach ($loanPayments as $lp) {
             $lenderName = DB::table('loans')->where('id', $lp->loan_id)->value('lender_name') ?? 'Unknown';
             $referenceNo = $lp->reference_no ?? "Repayment #{$lp->id}";
             $entries->push([
                 'type'       => 'Loan Repayment',
                 'reference'  => "{$referenceNo} || {$lenderName}",
-                'amount'     => (float) ($lp->amount / 100),
+                'amount'     => (float) ($lp->amount),
                 'date'       => $lp->paid_at,
             ]);
         }
@@ -353,6 +361,7 @@ class DashboardController extends Controller
             ->whereDate('ep.payment_date', $today)
             ->select('ep.id', 'ep.net_salary', 'ep.payment_date', 'ep.employee_id', 'el.reference_no')
             ->get();
+
         foreach ($employeePayments as $ep) {
             $employee = DB::table('employees')->where('id', $ep->employee_id)->first(['name', 'designation']);
             if ($employee) {
@@ -362,14 +371,14 @@ class DashboardController extends Controller
                 $entries->push([
                     'type'       => 'Salary Payment',
                     'reference'  => "{$referenceNo} || {$employeeName}{$designation}",
-                    'amount'     => (float) ($ep->net_salary / 100),
+                    'amount'     => (float) ($ep->net_salary),
                     'date'       => $ep->payment_date,
                 ]);
             } else {
                 $entries->push([
                     'type'       => 'Salary Payment',
                     'reference'  => "Payment #{$ep->id} || Unknown Employee",
-                    'amount'     => (float) ($ep->net_salary / 100),
+                    'amount'     => (float) ($ep->net_salary),
                     'date'       => $ep->payment_date,
                 ]);
             }

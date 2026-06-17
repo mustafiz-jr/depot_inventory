@@ -5,57 +5,36 @@
     <meta charset="UTF-8">
     <title>Product Movement Report</title>
     @php
-        $colors = [
-            '#0d9488',
-            '#1e40af',
-            '#b91c1c',
-            '#15803d',
-            '#7e22ce',
-            '#a21caf',
-            '#c2410c',
-            '#0369a1',
-            '#4d7c0f',
-            '#be123c',
-            '#0f172a',
-            '#334155',
-            '#475569',
-            '#64748b',
-            '#1e293b',
-            '#334155',
-            '#020617',
-            '#1c1917',
-            '#44403c',
-            '#451a03',
-            '#78350f',
-            '#713f12',
-            '#3f6212',
+         $colors = [
+            '#019185',
+            '#92400E',
+            '#9D174D',
+            '#C2410C',
+            '#6D28D9',
+            '#1D4ED8',
             '#166534',
-            '#065f46',
-            '#0f766e',
-            '#0e7490',
-            '#1d4ed8',
-            '#1e40af',
-            '#3730a3',
-            '#5b21b6',
-            '#6d28d9',
-            '#7e22ce',
-            '#86198f',
-            '#9d174d',
-            '#9f1239',
-            '#be123c',
-            '#dc2626',
-            '#b91c1c',
-            '#991b1b',
-            '#7f1d1d',
-            '#7c2d12',
-            '#c2410c',
-            '#9a3412',
-            '#ea580c',
-            '#f97316',
-            '#c2410c',
-            '#854d0e',
-            '#a16207',
-            '#ca8a04',
+            '#52525B',
+            '#5B21B6',
+            '#4D7C0F',
+            '#991B1B',
+            '#155E75',
+            '#4338CA',
+            '#A16207',
+            '#0F766E',
+            '#7E22CE',
+            '#4F46E5',
+            '#4B5563',
+            '#15803D',
+            '#B45309',
+            '#0369A1',
+            '#6B21A8',
+            '#B91C1C',
+            '#581C87',
+            '#0891B2',
+            '#65A30D',
+            '#92400E',
+            '#2563EB',
+            '#166534',
         ];
         $depotId = $depot->id ?? 1;
         $colorIndex = ($depotId - 1) % count($colors);
@@ -105,11 +84,11 @@
         }
 
         .company-name {
-            font-size: 20px;
+            font-size: 24px;
             font-weight: bold;
             text-align: center;
             margin: 0;
-          
+
         }
 
         table.data-table {
@@ -173,7 +152,7 @@
     <!-- Fixed Header -->
     <div class="header-fixed">
         <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
-           <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
+            <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
             <p style="text-align:center; margin: 2px 0; font-weight: bold;">
                 Product Movement Ledger
             </p>

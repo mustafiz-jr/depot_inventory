@@ -60,7 +60,7 @@ class LedgerController extends Controller
                 $depot = $customer->depot;
                 $openingBalance = CustomerLedger::where('customer_id', $entityId)
                     ->where('date', '<', $startDate)
-                    ->selectRaw('SUM(debit - credit) as balance')
+                    ->selectRaw('SUM(credit - debit) as balance')
                     ->value('balance') ?? 0;
 
                 $entries = CustomerLedger::with('payment')
@@ -87,7 +87,7 @@ class LedgerController extends Controller
                 $depot = $supplier->depot;
                 $openingBalance = SupplierLedger::where('supplier_id', $entityId)
                     ->where('created_at', '<', $startDate . ' 00:00:00')
-                    ->selectRaw('SUM(credit - debit) as balance')
+                    ->selectRaw('SUM(debit) - SUM(credit) as balance')
                     ->value('balance') ?? 0;
 
                 $entries = SupplierLedger::with('payment')

@@ -135,7 +135,7 @@ class SupplierController extends Controller
                 'amount'           => $validated['amount'],
                 'note'             => $validated['note'],
                 'approved_by'      => $user->id,
-                'approved_at'      => now(),
+                'approved_at'      => $validated['payment_date'],
             ]);
 
             SupplierLedger::create([
@@ -146,6 +146,7 @@ class SupplierController extends Controller
                 'reference_no' => $referenceNo,
                 'debit'        => $validated['amount'],
                 'credit'       => 0.00,
+                'date'          => $validated['payment_date'],
                 'created_at'   => now(),
             ]);
 
@@ -188,7 +189,7 @@ class SupplierController extends Controller
                 'amount'           => $validated['amount'],
                 'note'             => $validated['note'] ?? 'Ledger Adjustment',
                 'approved_by'      => $user->id,
-                'approved_at'      => now(),
+                'approved_at'      => $validated['payment_date'],
             ]);
 
             SupplierLedger::create([
@@ -199,6 +200,7 @@ class SupplierController extends Controller
                 'reference_no' => $referenceNo,
                 'debit'        => 0.00,
                 'credit'       => $validated['amount'],
+                'date'          => $validated['payment_date'],
                 'created_at'   => now(),
             ]);
 
@@ -239,7 +241,7 @@ class SupplierController extends Controller
                 ]);
 
 
-                $this->recalculateLedgerBalance($payment->supplier_id);
+              
 
                 return response()->json(['status' => 'success', 'message' => 'Payment updated successfully']);
             });
@@ -268,30 +270,12 @@ class SupplierController extends Controller
                     'credit' => $validated['amount'],
                 ]);
 
-                $this->recalculateLedgerBalance($payment->supplier_id);
+             
 
                 return response()->json(['status' => 'success', 'message' => 'Adjustment updated successfully']);
             });
         } catch (\Exception $e) {
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
-        }
-    }
-
-
-    private function recalculateLedgerBalance($supplierId)
-    {
-        $ledgers = SupplierLedger::where('supplier_id', $supplierId)
-            ->orderBy('id', 'asc')
-            ->get();
-
-        $runningBalance = 0;
-
-        foreach ($ledgers as $ledger) {
-            $runningBalance = $runningBalance + (float)$ledger->debit - (float)$ledger->credit;
-
-            $ledger->update([
-                'balance' => $runningBalance
-            ]);
         }
     }
 
@@ -313,7 +297,7 @@ class SupplierController extends Controller
 
         $balance = SupplierLedger::where('supplier_id', $request->supplier_id)
             ->where('depot_id', $depotId)
-            ->selectRaw('SUM(credit - debit) as balance')
+            ->selectRaw('SUM(debit) - SUM(credit) as balance')
             ->value('balance') ?? 0;
 
         return response()->json([
@@ -332,7 +316,6 @@ class SupplierController extends Controller
         }
 
         $ledger->delete();
-        $this->recalculateLedgerBalance($supplierId);
 
         return response()->json(['status' => 'success', 'message' => 'Entry deleted']);
     }
@@ -359,20 +342,20 @@ class SupplierController extends Controller
 
         // Opening balance (credit - debit because supplier owes us)
         $openingBalance = (clone $baseQuery)
-            ->whereDate('created_at', '<', $request->start_date)
-            ->selectRaw('SUM(credit - debit) as balance')
+            ->whereDate('date', '<', $request->start_date)
+            ->selectRaw('SUM(debit) - SUM(credit) as balance')
             ->value('balance') ?? 0;
 
         $ledgers = $baseQuery
-            ->whereBetween('created_at', [$request->start_date . ' 00:00:00', $request->end_date . ' 23:59:59'])
+            ->whereBetween('date', [$request->start_date . ' 00:00:00', $request->end_date . ' 23:59:59'])
             ->with('payment')
-            ->orderBy('created_at', 'asc')
+            ->orderBy('date', 'asc')
             ->orderBy('id', 'asc')
             ->get();
 
         $ledgerData = $ledgers->map(function ($ledger) {
             // Ensure date field exists (frontend uses row.date)
-            $ledger->date = $ledger->created_at->toDateString();
+            $ledger->date = $ledger->date;
 
             if ($ledger->type === 'payment' && $ledger->payment) {
                 $ledger->transaction_type = $ledger->payment->transaction_type;

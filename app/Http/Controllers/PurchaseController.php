@@ -142,7 +142,7 @@ class PurchaseController extends Controller
 
             $totals = SupplierLedger::where('supplier_id', $request->supplier_id)
                 ->where('depot_id', $request->depot_id)
-                ->selectRaw(' SUM(debit) - SUM(credit) as balance')
+                ->selectRaw('SUM(debit) - SUM(credit) as balance')
                 ->first();
 
             $previousBalance = $totals->balance ?? 0;
@@ -151,6 +151,7 @@ class PurchaseController extends Controller
                 'depot_id'     => $request->depot_id,
                 'supplier_id'  => $request->supplier_id,
                 'type'         => 'purchase',
+                'date'         => $request->date,
                 'reference_no' => $invoiceNo,
                 'debit'        => 0,
                 'credit'       => (float)$request->total_amount,
@@ -204,7 +205,7 @@ class PurchaseController extends Controller
             $prevBalance = SupplierLedger::where('supplier_id', $purchase->supplier_id)
                 ->where('depot_id', $purchase->depot_id)
                 ->where('reference_no', '<', $invoice_no)
-                ->selectRaw('SUM(credit) - SUM(debit) as balance')
+                ->selectRaw('SUM(debit) - SUM(credit) as balance')
                 ->first()
                 ->balance ?? 0;
 
@@ -325,6 +326,7 @@ class PurchaseController extends Controller
                 'depot_id' => $depotId,
                 'supplier_id' => $request->supplier_id,
                 'type' => 'return',
+                'date' => $request->date,
                 'reference_no' => $request->return_invoice_no,
                 'debit' => $request->total_amount,
                 'credit' => 0,
@@ -370,12 +372,12 @@ class PurchaseController extends Controller
                 $query->where('id', '<', $currentLedger->id);
             }
 
-            $prevTotals = $query->selectRaw('SUM(credit) - SUM(debit) as balance')->first();
+            $prevTotals = $query->selectRaw('SUM(debit) - SUM(credit) as balance')->first();
 
             $previousBalance = (float) ($prevTotals->balance ?? 0);
             $returnAmount = (float) $purchaseReturn->total_amount;
 
-            $netOutstanding = $previousBalance - $returnAmount;
+            $netOutstanding = $previousBalance + $returnAmount;
 
             return Pdf::view('pdf.purchase_return_invoice', compact('purchaseReturn', 'previousBalance', 'netOutstanding'))
                 ->format('a4')

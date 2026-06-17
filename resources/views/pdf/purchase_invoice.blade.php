@@ -7,106 +7,35 @@
 
     @php
         $colors = [
-            '#0d9488',
-            '#1e40af',
-            '#b91c1c',
-            '#15803d',
-            '#7e22ce',
-            '#a21caf',
-            '#c2410c',
-            '#0369a1',
-            '#4d7c0f',
-            '#be123c',
-            '#0f172a',
-            '#334155',
-            '#475569',
-            '#64748b',
-            '#1e293b',
-            '#334155',
-            '#020617',
-            '#1c1917',
-            '#44403c',
-            '#451a03',
-            '#78350f',
-            '#713f12',
-            '#3f6212',
+            '#019185',
+            '#92400E',
+            '#9D174D',
+            '#C2410C',
+            '#6D28D9',
+            '#1D4ED8',
             '#166534',
-            '#065f46',
-            '#0f766e',
-            '#0e7490',
-            '#1d4ed8',
-            '#1e40af',
-            '#3730a3',
-            '#5b21b6',
-            '#6d28d9',
-            '#7e22ce',
-            '#86198f',
-            '#9d174d',
-            '#9f1239',
-            '#be123c',
-            '#dc2626',
-            '#b91c1c',
-            '#991b1b',
-            '#7f1d1d',
-            '#7c2d12',
-            '#c2410c',
-            '#9a3412',
-            '#ea580c',
-            '#f97316',
-            '#c2410c',
-            '#854d0e',
-            '#a16207',
-            '#ca8a04',
-            '#422006',
-            '#713f12',
-            '#365314',
+            '#52525B',
+            '#5B21B6',
+            '#4D7C0F',
+            '#991B1B',
+            '#155E75',
+            '#4338CA',
+            '#A16207',
+            '#0F766E',
+            '#7E22CE',
+            '#4F46E5',
+            '#4B5563',
+            '#15803D',
+            '#B45309',
+            '#0369A1',
+            '#6B21A8',
+            '#B91C1C',
+            '#581C87',
+            '#0891B2',
+            '#65A30D',
+            '#92400E',
+            '#2563EB',
             '#166534',
-            '#064e3b',
-            '#134e4a',
-            '#164e63',
-            '#1e3a8a',
-            '#312e81',
-            '#4c1d95',
-            '#581c87',
-            '#701a75',
-            '#831843',
-            '#881337',
-            '#000000',
-            '#171717',
-            '#262626',
-            '#404040',
-            '#525252',
-            '#022c22',
-            '#064e3b',
-            '#042f2e',
-            '#083344',
-            '#172554',
-            '#1e1b4b',
-            '#2e1065',
-            '#4a044e',
-            '#500724',
-            '#450a07',
-            '#431407',
-            '#27272a',
-            '#3f3f46',
-            '#52525b',
-            '#18181b',
-            '#09090b',
-            '#422006',
-            '#541919',
-            '#2d0630',
-            '#062d30',
-            '#192f54',
-            '#2c5419',
-            '#544c19',
-            '#541919',
-            '#195454',
-            '#3e1954',
-            '#54193a',
-            '#19542a',
-            '#333333',
-            '#222222',
-            '#111111',
         ];
 
         $depotId = auth()->user()->depot_id ?? 1;
@@ -128,7 +57,7 @@
         }
 
         body {
-       font-family: "Inter", sans-serif;
+            font-family: "Inter", sans-serif;
             margin: 0;
             padding: 0;
             line-height: 1.4;
@@ -213,11 +142,10 @@
             color: {{ $selectedColor }} !important;
         }
 
-.company-name {
-            font-size: 20px;
+        .company-name {
+            font-size: 24px;
             font-weight: bold;
             text-align: center;
-          
             margin: 0;
         }
 
@@ -229,9 +157,10 @@
 
         table.data-table th,
         table.data-table td {
-            border: 1px solid #333;
-            padding: 6px 4px;
+            border: 1px solid gray;
+            padding: 2px 1px;
             text-align: center;
+            font-size: 14px !important;
         }
 
         .text-left {
@@ -255,8 +184,9 @@
         }
 
         .summary-table td {
-            border: 1px solid #333;
-            padding: 5px;
+            border: 1px solid gray;
+            padding: 2px;
+            text-size: 15px;
         }
 
         .clearfix::after {
@@ -274,7 +204,7 @@
         <div class="corner-design"></div>
         <div class="primary-color" style="border-bottom:3px solid; width:85%; margin:auto;">
             <h1 class="company-name primary-color">{{ $purchase->depot->name ?? 'Company Name' }}</h1>
-            <p style="text-align:center; color:#555; margin: 5px 0;">{{ $purchase->depot->address }}</p>
+            <p style="text-align:center;color:#000; margin: 5px 0;">{{ $purchase->depot->address }}</p>
         </div>
     </div>
 
@@ -298,7 +228,7 @@
             <tr>
                 <td>
                     <div class="content-area">
-                        <table style="width:100%; border:none; margin-bottom: 10px;">
+                        <table style="width:100%; border:none; margin-bottom: 10px;text-size:15px;">
                             <tr>
                                 <td style="border:none; text-align:left;">
                                     <p style="margin:2px 0;">Invoice No: <strong>{{ $purchase->invoice_no }}</strong>
@@ -307,14 +237,13 @@
                                         {{ \Carbon\Carbon::parse($purchase->date)->format('d-m-Y') }}</p>
                                 </td>
                                 <td style="border:none; text-align:right;">
-                                    <h2 class="primary-color" style="margin:0;">PURCHASE INVOICE</h2>
+                                    <h4 class="primary-color" style="margin:0;text-size:17px;">PURCHASE INVOICE</h4>
                                     <p style="margin:0;"><strong>Purchased By:</strong> {{ auth()->user()->name }}</p>
                                 </td>
                             </tr>
                         </table>
 
-                        <div style="margin-bottom: 10px; border-bottom: 1px dashed #ccc; padding-bottom: 10px;"
-                            class="clearfix">
+                        <div style="margin-bottom: 10px; padding-bottom: 10px;" class="clearfix">
                             <div style="width:60%; float:left;">
                                 <strong>Supplier:</strong> {{ $purchase->supplier->company_name }}<br>
                                 <strong>Address:</strong> {{ $purchase->supplier->address }}
@@ -340,8 +269,8 @@
                                         <th>Ctn</th>
                                         <th>Pcs</th>
                                         <th>Bonus</th>
-                                        <th>Ctn Rate</th>
                                         <th>Pcs Rate</th>
+                                        <th>Ctn Rate</th>
                                         <th>Total</th>
                                     </tr>
                                 </thead>
@@ -411,18 +340,18 @@
             </div>
             <div style="width: 40%; float: right;">
                 <table class="summary-table" style="width: 100%;">
-                 <tr>
-    <td>Previous Balance:</td>
-    <td>{{ number_format($purchase->prev_balance, 2) }}</td>
-</tr>
-<tr>
-    <td>Current Purchase:</td>
-    <td>{{ number_format($purchase->total_amount, 2) }}</td>
-</tr>
-<tr style="font-weight: bold;">
-    <td>Total Payable:</td>
-    <td>{{ number_format($purchase->prev_balance + $purchase->total_amount, 2) }}</td>
-</tr>
+                    <tr>
+                        <td>Previous Balance:</td>
+                        <td>{{ number_format($purchase->prev_balance, 2) }}</td>
+                    </tr>
+                    <tr>
+                        <td>Current Purchase:</td>
+                        <td>{{ number_format($purchase->total_amount, 2) }}</td>
+                    </tr>
+                    <tr style="font-weight: bold;">
+                        <td>Total Payable:</td>
+                        <td>{{ number_format($purchase->prev_balance - $purchase->total_amount, 2) }}</td>
+                    </tr>
                 </table>
             </div>
         </div>

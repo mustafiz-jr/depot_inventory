@@ -127,7 +127,7 @@ const Dashboard = () => {
 
                         const isExpense = stat.title.toLowerCase().includes("expense");
                         const borderStyle = isExpense
-                            ? { borderBottom: "4px solid var(--primary)" }
+                            ? { borderBottom: "4px solid var(--primary-light)" }
                             : { borderTop: "4px solid var(--primary)" };
                         return (
                             <div key={i} className="widget-card" style={borderStyle}>
@@ -150,7 +150,7 @@ const Dashboard = () => {
                             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                                 <Package size={28} color="var(--primary)" />
                                 <div>
-                                    <p className="text-subtitle" style={{ margin: 0 }}>Present Stock Value</p>
+                                    <p className="text-subtitle" style={{ margin: 0 }}>Present Stock Price Value</p>
                                     <h2 className="text-metric" style={{ margin: "4px 0 0" }}>{formatCurrency(stats.total_stock_value)}</h2>
                                 </div>
                             </div>
@@ -160,16 +160,16 @@ const Dashboard = () => {
 
                 {/* Chart Section */}
                 <section className="chart-card" style={{ marginBottom: "2rem" }}>
-                    <h3 className="text-heading">Last 7 Days – Income vs Expense</h3>
+                    <h3 className="text-heading">Last 7 Days – <span className='border-b-4 border-[var(--primary-light)]'>Income</span> vs <span className='border-b-4 border-[var(--primary-dark)]'>Expense</span></h3>
                     <p className="text-muted" style={{ marginBottom: "1.5rem" }}>Daily totals </p>
-                    <div className="chart-wrapper" style={{ height: "350px", width: "100%" }}>
+                    <div className="chart-wrapper" style={{ width: '100%', height: 400 }}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={chartData}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                                 <XAxis dataKey="date" tick={{ fontSize: 12 }} angle={-15} textAnchor="end" height={60} />
                                 <YAxis />
                                 <Tooltip formatter={(value) => formatCurrency(value)} />
-                                <Bar dataKey="income" fill="var(--primary)" name="Income" />
+                                <Bar dataKey="income" fill="var(--primary-light)" name="Income" />
                                 <Bar dataKey="expense" fill="var(--primary-dark)" name="Expense" />
                             </BarChart>
                         </ResponsiveContainer>
@@ -198,7 +198,7 @@ const Dashboard = () => {
                     </div>
 
                     <div className="">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem",borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>Today's Expense Entries</h4>
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>Today's Expense Entries</h4>
                         <div className="table-responsive">
                             <Table
                                 columns={[

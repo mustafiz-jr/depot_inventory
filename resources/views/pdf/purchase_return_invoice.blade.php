@@ -8,19 +8,6 @@
     @php
         $selectedColor = '#b91c1c';
 
-        $invoiceLedger = $purchaseReturn->supplier->ledgers
-            ->where('reference_no', $purchaseReturn->return_invoice_no)
-            ->first();
-
-        if ($invoiceLedger) {
-            $currentBalance = (float) $invoiceLedger->balance;
-            $returnAmount = (float) $invoiceLedger->debit;
-            $previousBalance = $currentBalance - $returnAmount;
-        } else {
-            $previousBalance = 0;
-            $currentBalance = 0;
-        }
-
         $chunks = $purchaseReturn->items->chunk(23);
     @endphp
 
@@ -78,7 +65,7 @@
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
             opacity: 0.05;
-            font-size: 60px;
+            font-size: 50px;
             color: #000;
             width: 100%;
             text-align: center;
@@ -110,11 +97,11 @@
             color: {{ $selectedColor }} !important;
         }
 
-       .company-name {
-            font-size: 20px;
+        .company-name {
+            font-size: 24px;
             font-weight: bold;
             text-align: center;
-           
+
             margin: 0;
         }
 
@@ -126,9 +113,10 @@
 
         table.data-table th,
         table.data-table td {
-            border: 1px solid #333;
-            padding: 6px 4px;
+            border: 1px solid gray;
+            padding: 3px;
             text-align: center;
+            font-size: 14px !important;
         }
 
         .text-left {
@@ -150,22 +138,6 @@
             float: left;
         }
 
-        .summary-box {
-            width: 40%;
-            float: right;
-        }
-
-
-        .summary-box table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .summary-box table td {
-            border: 1px solid #333;
-            padding: 6px 8px;
-        }
-
         .summary-table {
             width: 40%;
             float: right;
@@ -173,8 +145,9 @@
         }
 
         .summary-table td {
-            border: 1px solid #333;
-            padding: 5px;
+            border: 1px solid gray;
+            padding: 3px;
+            text-size: 15px;
         }
 
         .clearfix::after {
@@ -199,7 +172,7 @@
         {{-- Top left box removed --}}
         <div class="primary-color" style="border-bottom:3px solid; width:85%; margin:auto;">
             <h1 class="company-name primary-color">{{ $purchaseReturn->depot->name ?? 'Company Name' }}</h1>
-            <p style="text-align:center; color:#555; margin: 5px 0;">{{ $purchaseReturn->depot->address }}</p>
+            <p style="text-align:center; color:#000; margin: 5px 0;">{{ $purchaseReturn->depot->address }}</p>
         </div>
     </div>
 
@@ -227,23 +200,22 @@
                             <tr>
                                 <td style="border:none; text-align:left;">
                                     <p style="margin:2px 0;">Invoice No:
-                                        <strong>{{ $purchaseReturn->invoice_no }}</strong>
+                                        <strong>{{ $purchaseReturn->return_invoice_no }}</strong>
                                     </p>
                                     <p style="margin:2px 0;">Date:
                                         {{ \Carbon\Carbon::parse($purchaseReturn->date)->format('d-m-Y') }}
                                     </p>
                                 </td>
                                 <td style="border:none; text-align:right;">
-                                    <h2 class="primary-color" style="margin:0;">PURCHASE RETURN INVOICE</h2>
-                                    <p style="margin:0;"><strong>Purchased By:</strong> {{ auth()->user()->name }}</p>
+                                    <h4 class="primary-color" style="margin:0;">PURCHASE RETURN INVOICE</h4>
+                                    <p style="margin:0;"><strong>Returned By:</strong> {{ auth()->user()->name }}</p>
                                 </td>
                             </tr>
                         </table>
 
-                        <div style="margin-bottom: 10px; border-bottom: 1px dashed #ccc; padding-bottom: 10px;"
-                            class="clearfix">
+                        <div style="margin-bottom: 10px;  padding-bottom: 10px;" class="clearfix">
                             <div style="width:60%; float:left;">
-                                <strong>Supplier:</strong> {{ $purchaseReturn->supplier->company_name }}<br>
+                                <strong>Returned To:</strong> {{ $purchaseReturn->supplier->company_name }}<br>
                                 <strong>Address:</strong> {{ $purchaseReturn->supplier->address }}
                             </div>
                             <div style="width:35%; float:right; text-align:right;">
@@ -330,17 +302,17 @@
 
                 <table class="summary-table" style="width: 100%;">
                     <tr>
-                        <td class="text-left" style="padding: 5px;">Previous Balance</td>
-                        <td class="text-right" style="padding: 5px;">{{ number_format($previousBalance, 2) }}</td>
+                        <td class="text-left">Previous Balance</td>
+                        <td class="text-right">{{ number_format($previousBalance, 2) }}</td>
                     </tr>
                     <tr>
-                        <td class="text-left" style="padding: 5px;">Return Amount (-)</td>
-                        <td class="text-right" style="padding: 5px;">
+                        <td class="text-left">Return Amount (-)</td>
+                        <td class="text-right">
                             {{ number_format($purchaseReturn->total_amount, 2) }}</td>
                     </tr>
                     <tr style="font-weight: bold; border-top: 1px solid #333;">
-                        <td class="text-left" style="padding: 5px; background-color: #f9f9f9;">Net Outstanding</td>
-                        <td class="text-right" style="padding: 5px; background-color: #f9f9f9;">
+                        <td class="text-left">Net Outstanding</td>
+                        <td class="text-right">
                             {{ number_format($netOutstanding, 2) }}</td>
                     </tr>
                 </table>

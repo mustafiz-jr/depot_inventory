@@ -197,7 +197,7 @@ const SalesCreate = () => {
     const discountAmount = parseFloat(formData.discount_amount) || 0;
     const afterDiscount = subtotal - discountAmount;
     const prevBalance = parseFloat(customerData?.current_balance ?? 0);
-    const totalOutstanding = prevBalance + afterDiscount;
+    const totalOutstanding = prevBalance - afterDiscount;
 
     const handleDiscountAmountChange = (e) => {
         const amt = parseNumber(e.target.value);
@@ -217,6 +217,18 @@ const SalesCreate = () => {
             discount_amount: calculatedAmt.toFixed(2),
         });
     };
+
+    // ========== NEW: Back button with confirmation ==========
+    const handleBack = async () => {
+        // Check if there are unsaved changes
+        const result = await SweetAlert.confirm(
+            "Are you sure?",
+            "Any unsaved changes will be lost. Do you want to leave?"
+        );
+        if (!result.isConfirmed) return;
+        navigate(-1);
+    };
+    // ========================================================
 
     const handleSave = async () => {
         if (!formData.date || !formData.approved_by || items.length === 0) {
@@ -277,6 +289,7 @@ const SalesCreate = () => {
         { header: "Pcs", render: (row) => row.piece_qty },
         { header: "Price/Ctn", render: (row) => row.carton_price.toFixed(2) },
         { header: "Price/Pcs", render: (row) => row.piece_price.toFixed(2) },
+        { header: "Bonus", render: (row) => row.bonus_piece.toFixed(2) },
         {
             header: "Disc/Ctn",
             render: (row) => row.discount_per_ctn.toFixed(2),
@@ -316,7 +329,8 @@ const SalesCreate = () => {
     return (
         <div className="">
             <div className="p-4 flex justify-between items-center">
-                <button onClick={() => navigate(-1)} className="back-btn">
+                {/* Back button now calls handleBack */}
+                <button onClick={handleBack} className="back-btn">
                     <ArrowLeft size={20} /> Back
                 </button>
                 <div className="flex items-center gap-2">
@@ -330,7 +344,7 @@ const SalesCreate = () => {
                     {/* Customer Info */}
                     <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 font-bold">
                         <div className="border-l-2 border-[#567C8D] pl-3">
-                            <span className="text-xs  text-[#567C8D]">
+                            <span className="text-label">
                                 Customer
                             </span>
                             <p className="text-sm ">
@@ -338,7 +352,7 @@ const SalesCreate = () => {
                             </p>
                         </div>
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-xs  text-[#567C8D]">
+                            <span className="text-label">
                                 Owner
                             </span>
                             <p className="text-sm ">
@@ -346,21 +360,29 @@ const SalesCreate = () => {
                             </p>
                         </div>
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-xs  text-[#567C8D]">
-                                Ledger Balance
-                            </span>
-                            <p
-                                className={`text-sm  ${prevBalance > 0 ? "text-red-600" : "text-green-600"}`}
-                            >
-                                BDT {prevBalance.toLocaleString()}
-                            </p>
-                        </div>
-                        <div className="border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-xs  text-[#567C8D]">
+                            <span className="text-label">
                                 Phone
                             </span>
                             <p className="text-sm ">
                                 {customerData?.phone || "N/A"}
+                            </p>
+                        </div>
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-label">
+                                Email
+                            </span>
+                            <p className="text-sm ">
+                                {customerData?.email || "N/A"}
+                            </p>
+                        </div>
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-label">
+                                Ledger Balance
+                            </span>
+                            <p
+                                className={`text-sm  ${prevBalance < 0 ? "text-red-600" : "text-green-600"}`}
+                            >
+                                BDT {prevBalance.toLocaleString()}
                             </p>
                         </div>
                     </div>
@@ -501,7 +523,7 @@ const SalesCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs  text-[#567C8D]">
+                                <label className="text-label">
                                     Sales By{" "}
                                     <span className="text-red-500">*</span>
                                 </label>
@@ -542,7 +564,7 @@ const SalesCreate = () => {
 
                         <div className="grid grid-cols-2 gap-3 py-2 border-b border-[#D1DBE5]">
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs  text-[#567C8D] ">
+                                <label className="text-label ">
                                     Discount %
                                 </label>
                                 <Input
@@ -553,7 +575,7 @@ const SalesCreate = () => {
                                 />
                             </div>
                             <div className="flex flex-col gap-1">
-                                <label className="text-xs  text-[#567C8D] ">
+                                <label className="text-label ">
                                     Discount Amt
                                 </label>
                                 <Input
@@ -578,7 +600,7 @@ const SalesCreate = () => {
                             <span className="text-xs   ">
                                 Total Outstanding:
                             </span>
-                            <span className="text-xs  font-black text-red-600">
+                            <span className="text-xs  font-black">
                                 {totalOutstanding.toFixed(2)}
                             </span>
                         </div>

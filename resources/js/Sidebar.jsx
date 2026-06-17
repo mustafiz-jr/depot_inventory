@@ -1,20 +1,21 @@
 import React, { useEffect } from "react";
 import { Sidebar as ProSidebar, Menu, MenuItem, SubMenu } from "react-pro-sidebar";
 import { Link, useLocation } from "react-router-dom";
-import { LayoutDashboard, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { LayoutDashboard, ChevronLeft, ChevronRight, X, User2 } from "lucide-react";
 
 const Sidebar = ({
     isSidebarOpen,
     setIsSidebarOpen,
     sidebarGroups,
-    depotName = localStorage.getItem("depot_name") || "AnimalCare",
+    ownerName = localStorage.getItem("owner_name") || "Company Owner Name",
+    userEmail = localStorage.getItem("user_email") || "Company Owner Email",
     isMobile = false,
     onClose = () => { },
 }) => {
     const location = useLocation();
     const currentPathId = location.pathname.split("/")[1] || "dashboard";
 
-    // মোবাইলে সাইডবার খোলা থাকলে শরীর স্ক্রল বন্ধ
+
     useEffect(() => {
         if (isMobile && isSidebarOpen) {
             document.body.style.overflow = "hidden";
@@ -26,7 +27,7 @@ const Sidebar = ({
 
     return (
         <>
-            {/* ওভারলে ব্যাকড্রপ (শুধু মোবাইলে) */}
+
             {isMobile && isSidebarOpen && (
                 <div
                     className="mobile-overlay"
@@ -49,6 +50,7 @@ const Sidebar = ({
                     width="260px"
                     className="custom-sidebar"
                     rootStyles={{
+                        border: 'none',
                         ...(isMobile && {
                             position: "fixed",
                             left: isSidebarOpen ? 0 : "-100%",
@@ -62,7 +64,7 @@ const Sidebar = ({
                         }),
                     }}
                 >
-                    {/* মোবাইলে ক্লোজ বাটন */}
+
                     {isMobile && isSidebarOpen && (
                         <button
                             onClick={() => setIsSidebarOpen(false)}
@@ -81,26 +83,23 @@ const Sidebar = ({
                         </button>
                     )}
 
-                    {/* হেডার ও মেনু */}
                     <div className="sidebar-inner">
-                        <div className="sidebar-header">
+                        <div className="sidebar-header border-b border-[var(--accent)]">
                             {isSidebarOpen && (
-                                <div className="sidebar-brand">
-                                    <div className="brand-logo">A</div>
-                                    <span className="brand-name">{depotName}</span>
+                                <div className="">
+                                    <div className="brand-name"><User2 className="brand-logo" />{ownerName}</div>
+                                    <span className="text-sm">{userEmail}</span>
                                 </div>
                             )}
 
                             {!isSidebarOpen && !isMobile && (
-                                <div className="brand-logo-collapsed">A</div>
+                                <div className="brand-logo-collapsed"><User2 size={20} /></div>
                             )}
 
 
                         </div>
 
                         <Menu className="sidebar-menu">
-
-
                             <MenuItem
                                 icon={<LayoutDashboard size={18} />}
                                 active={currentPathId === "dashboard"}
@@ -132,15 +131,15 @@ const Sidebar = ({
                             ))}
                         </Menu>
                     </div>
-                </ProSidebar>
-            </div>
+                </ProSidebar >
+            </div >
 
-            <style jsx>{`
+            <style>{`
                 .desktop-sidebar .sidebar-root {
                     height: 100vh;
                 }
                 .custom-sidebar {
-                    border-right: 1px solid #567c8d;
+                    
                     background-color: #97bccc;
                     overflow: hidden;
                     height: 100%;
@@ -165,8 +164,8 @@ const Sidebar = ({
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    padding: 1.25rem 1.5rem;
-                    min-height: 80px;
+                    padding: 0.8rem ;
+                    min-height: 64px;
                 }
                 .sidebar-brand {
                     display: flex;
@@ -184,8 +183,8 @@ const Sidebar = ({
                     align-items: center;
                     justify-content: center;
                     color: white;
-                    font-weight: 700;
-                    font-size: 0.875rem;
+                   font-size:18px;
+                   padding:5px;
                     flex-shrink: 0;
                 }
                 .brand-name {
@@ -194,6 +193,9 @@ const Sidebar = ({
                     color: #2f4156;
                     white-space: nowrap;
                     overflow: hidden;
+                    display:flex;
+                    align-items:center;
+                    gap:3px;
                     text-overflow: ellipsis;
                     letter-spacing: -0.025em;
                 }

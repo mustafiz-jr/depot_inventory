@@ -65,7 +65,7 @@
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
             opacity: 0.05;
-            font-size: 60px;
+            font-size: 50px;
             color: #000;
             width: 100%;
             text-align: center;
@@ -96,11 +96,11 @@
             color: {{ $selectedColor }} !important;
         }
 
-       .company-name {
-            font-size: 20px;
+        .company-name {
+            font-size: 24px;
             font-weight: bold;
             text-align: center;
-          
+
             margin: 0;
         }
 
@@ -225,8 +225,7 @@
                             </tr>
                         </table>
 
-                        <div style="margin-bottom: 10px; border-bottom: 1px dashed #ccc; padding-bottom: 10px;"
-                            class="clearfix">
+                        <div style="margin-bottom: 10px;  padding-bottom: 10px;" class="clearfix">
                             <div style="width:60%; float:left;">
                                 <strong>Customer:</strong> {{ $salesReturn->customer->organization_name }}<br>
                                 <strong>Address:</strong> {{ $salesReturn->customer->address }}

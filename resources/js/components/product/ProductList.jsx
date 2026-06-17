@@ -260,14 +260,14 @@ const ProductList = () => {
                         <div className="flex items-center justify-center gap-1 text-sm text-[var(--primary-dark)] font-bold">
                             <Package size={12} />
                             {cartons}{" "}
-                            <span className="text-[10px] font-normal uppercase">
+                            <span className="text-[10px] font-normal ">
                                 {p.big_unit_name}
                             </span>
                         </div>
                         <div className="flex items-center justify-center gap-1 text-sm border-t border-[var(--border)] pt-1">
                             <Layers size={10} />
                             {p.stock_in_pcs}{" "}
-                            <span className="text-[10px] opacity-70 uppercase">
+                            <span className="text-[10px] opacity-70 ">
                                 {p.small_unit_name}
                             </span>
                         </div>
@@ -371,7 +371,7 @@ const ProductList = () => {
                             </select>
                             <button
                                 onClick={resetFilters}
-                                className="p-2 hover:bg-slate-100 rounded-lg text-slate-500 transition-colors border"
+                                className="btn btn-delete border-red-500 border !p-1"
                                 title="Reset Filters"
                             >
                                 <X size={20} />

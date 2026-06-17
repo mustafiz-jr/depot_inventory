@@ -7,6 +7,7 @@ use App\Models\CustomerLedger;
 use App\Models\CustomerPayment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 class CustomerController extends Controller
@@ -156,7 +157,6 @@ class CustomerController extends Controller
                 'approved_by'      => $user->id,
                 'approved_at'      => now(),
             ]);
-
 
             CustomerLedger::create([
                 'depot_id'     => $depotId,
@@ -333,7 +333,7 @@ class CustomerController extends Controller
                 ], 201);
             });
         } catch (\Exception $e) {
-            \Log::error('Adjustment Error: ' . $e->getMessage());
+            Log::error('Adjustment Error: ' . $e->getMessage());
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Server Error: ' . $e->getMessage()
@@ -359,7 +359,7 @@ class CustomerController extends Controller
         }
 
         if ($request->from_date && $request->to_date) {
-            $query->whereBetween('created_at', [$request->from_date . ' 00:00:00', $request->to_date . ' 23:59:59']);
+            $query->whereBetween('date', [$request->from_date . ' 00:00:00', $request->to_date . ' 23:59:59']);
         }
 
         $ledgers = $query->orderBy('id', 'asc')->get();
@@ -413,7 +413,7 @@ class CustomerController extends Controller
 
         $balance = CustomerLedger::where('customer_id', $request->customer_id)
             ->where('depot_id', $depotId)
-            ->selectRaw('SUM(debit - credit) as balance')
+            ->selectRaw('SUM(credit - debit) as balance')
             ->value('balance') ?? 0;
 
         return response()->json([
@@ -444,7 +444,7 @@ class CustomerController extends Controller
 
         $openingBalance = (clone $baseQuery)
             ->where('date', '<', $request->start_date)
-            ->selectRaw('SUM(debit - credit) as balance')
+            ->selectRaw('SUM(credit - debit) as balance')
             ->value('balance') ?? 0;
 
         $ledgers = $baseQuery

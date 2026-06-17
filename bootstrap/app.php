@@ -21,7 +21,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'check.dashboard' => \App\Http\Middleware\CheckDashboardAccess::class,
         ]);
-        
     })->withSchedule(function (Schedule $schedule) {
         $schedule->call(function () {
             $count = User::where('status', 1)

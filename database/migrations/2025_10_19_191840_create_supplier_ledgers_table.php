@@ -18,6 +18,7 @@ return new class extends Migration
             $table->enum('type', ['purchase', 'payment', 'return', 'adjustment']);
             $table->string('reference_no')->nullable();
             $table->foreignId('payment_id')->nullable()->constrained('supplier_payments')->cascadeOnDelete();
+            $table->date('date');
             $table->decimal('debit', 10, 2)->default(0.00);
             $table->decimal('credit', 10, 2)->default(0.00);
             $table->timestamps();

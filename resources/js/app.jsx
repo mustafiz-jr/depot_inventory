@@ -76,10 +76,10 @@ axios.interceptors.response.use(
     }
 );
 
-const userName = localStorage.getItem("user_name") || "Mustafizur Rahman";
-const userRole = localStorage.getItem("user_role") || "Admin";
-const userEmail = localStorage.getItem('user_email') || "nirmalcnm10@gmail.com";
-const depotName = localStorage.getItem('depot_name') || "Inventory Management";
+const userName = localStorage.getItem("user_name") || "User Name";
+const userRole = localStorage.getItem("user_role") || "Role";
+const userEmail = localStorage.getItem('user_email') || "companyemail@example.com";
+const depotName = localStorage.getItem('depot_name') || "Company Name";
 
 const sidebarGroups = [
     {

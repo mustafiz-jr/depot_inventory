@@ -61,7 +61,7 @@ const SupplierPayment = () => {
                     const editRes = await axios.get(`/api/supplier-payment-details/${id}`, config);
                     const data = editRes.data;
 
-                    // Keep amount as decimal string – no rounding or splitting
+
                     const amountValue = data.amount !== undefined && data.amount !== null
                         ? data.amount.toString()
                         : "";
@@ -190,7 +190,7 @@ const SupplierPayment = () => {
             ...prev,
             transaction_type: prev.transaction_type === type ? '' : type,
             payment_method: type === 'payment' ? 'cash' : 'other',
-            amount: '' // reset amount when type changes
+            amount: ''
         }));
     };
 
@@ -310,12 +310,12 @@ const SupplierPayment = () => {
                             <span className="text-muted font-bold">Checking...</span>
                         ) : presentBalance !== null ? (
                             <div>
-                                <h2 className="text-metric m-0" style={{ color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)' }}>
+                                <h2 className="text-metric m-0" style={{ color: presentBalance < 0 ? 'var(--danger)' : 'var(--success)' }}>
                                     {Math.abs(presentBalance).toLocaleString()} <span className="text-sm"> TK</span>
                                 </h2>
                                 <span className="text-xs font-bold px-2 py-[2px] rounded-full"
-                                    style={{ background: presentBalance > 0 ? '#FEE2E2' : '#DCFCE7', color: presentBalance > 0 ? 'var(--danger)' : 'var(--success)' }}>
-                                    {presentBalance > 0 ? 'TOTAL PAYABLE' : 'ADVANCE PAID'}
+                                    style={{ background: presentBalance < 0 ? '#FEE2E2' : '#DCFCE7', color: presentBalance < 0 ? 'var(--danger)' : 'var(--success)' }}>
+                                    {presentBalance < 0 ? 'TOTAL PAYABLE' : 'ADVANCE PAID'}
                                 </span>
                             </div>
                         ) : (

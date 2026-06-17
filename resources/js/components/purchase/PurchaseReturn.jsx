@@ -87,14 +87,7 @@ export default function PurchaseReturn() {
         });
     };
 
-    const handleInvoiceReturn = () => {
-        if (!invoiceNumber) {
-            return SweetAlert.error("Missing Invoice", "Please enter a valid invoice number to proceed.");
-        }
 
-        SweetAlert.toast(`Searching for Invoice #${invoiceNumber}`, 'info');
-        console.log("Proceeding with Invoice:", invoiceNumber);
-    };
 
     return (
         <div className="p-4">
@@ -131,3 +124,4 @@ export default function PurchaseReturn() {
         </div>
     );
 }
+

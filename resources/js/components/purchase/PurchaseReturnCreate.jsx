@@ -156,6 +156,19 @@ const PurchaseReturnCreate = () => {
         0,
     );
 
+    // ========== NEW: Back button with confirmation ==========
+    const handleBack = async () => {
+        // If there are items or form data filled, ask for confirmation
+        const result = await SweetAlert.confirm(
+            "Are you sure?",
+            "Any unsaved changes will be lost. Do you want to leave?"
+        );
+        if (!result.isConfirmed) return;
+
+        navigate(-1);
+    };
+    // ========================================================
+
     const handleSave = async () => {
         if (!formData.returned_by) {
             return SweetAlert.error(
@@ -230,7 +243,8 @@ const PurchaseReturnCreate = () => {
     return (
         <div className="">
             <div className="p-3 flex justify-between items-center ">
-                <button onClick={() => navigate(-1)} className="back-btn">
+                {/* Back button now calls handleBack */}
+                <button onClick={handleBack} className="back-btn">
                     <ArrowLeft size={20} /> Back
                 </button>
                 <div className="flex items-center gap-2 text-red-700">
