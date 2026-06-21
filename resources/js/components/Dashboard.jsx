@@ -21,6 +21,10 @@ const Dashboard = () => {
     const [loading, setLoading] = useState(true);
     const [showNotifications, setShowNotifications] = useState(false);
     const intervalRef = useRef(null);
+    const notificationRef = useRef(null); 
+
+    const [incomePage, setIncomePage] = useState(1);
+    const [expensePage, setExpensePage] = useState(1);
 
     const [selectedDate, setSelectedDate] = useState(() => {
         const today = new Date();
@@ -31,7 +35,7 @@ const Dashboard = () => {
     const fetchAllData = useCallback(async (showLoader = true) => {
         if (showLoader) setLoading(true);
         try {
-            const res = await axios.get('/api/dashboard');
+            const res = await axios.get(`/api/dashboard?date=${selectedDate}`);
             const {
                 stats: newStats,
                 chartData: newChart,
@@ -44,18 +48,36 @@ const Dashboard = () => {
             setTodayIncomeEntries(incomeEntries);
             setTodayExpenseEntries(expenseEntries);
             setNotifications(newNotifications || []);
+
+            setIncomePage(1);
+            setExpensePage(1);
         } catch (err) {
             console.error('Dashboard fetch error:', err);
         } finally {
             if (showLoader) setLoading(false);
         }
-    }, []);
+    }, [selectedDate]);
 
     useEffect(() => {
         fetchAllData(true);
         intervalRef.current = setInterval(() => fetchAllData(false), 60000);
         return () => clearInterval(intervalRef.current);
     }, [fetchAllData]);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (notificationRef.current && !notificationRef.current.contains(event.target)) {
+                setShowNotifications(false);
+            }
+        };
+
+        if (showNotifications) {
+            document.addEventListener('mousedown', handleClickOutside);
+        }
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, [showNotifications]);
 
     const formatCurrency = (amount) => Number(amount).toLocaleString('en-IN');
 
@@ -110,7 +132,7 @@ const Dashboard = () => {
 
                 <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
                     {/* Notification Bell - Updated Design */}
-                    <div style={{ position: "relative" }}>
+                    <div style={{ position: "relative" }} ref={notificationRef}>
                         <button
                             onClick={toggleNotifications}
                             style={{
@@ -121,7 +143,6 @@ const Dashboard = () => {
                                 display: "flex",
                                 alignItems: "center",
                                 gap: "6px",
-
                                 position: "relative",
                                 color: "#2f4156"
                             }}
@@ -300,11 +321,11 @@ const Dashboard = () => {
                                     { header: "Reference / Details", key: "reference" },
                                     { header: "Amount", key: "amount", align: "right", render: (row) => formatCurrency(row.amount) }
                                 ]}
-                                data={todayIncomeEntries}
+                                data={todayIncomeEntries.slice((incomePage - 1) * 5, incomePage * 5)}
                                 totalItems={todayIncomeEntries.length}
                                 itemsPerPage={5}
-                                currentPage={1}
-                                setCurrentPage={() => { }}
+                                currentPage={incomePage}
+                                setCurrentPage={setIncomePage}
                             />
                         </div>
                         {todayIncomeEntries.length === 0 && <p className="text-muted">No income recorded today.</p>}
@@ -319,11 +340,11 @@ const Dashboard = () => {
                                     { header: "Reference / Details", key: "reference" },
                                     { header: "Amount", key: "amount", align: "right", render: (row) => formatCurrency(row.amount) }
                                 ]}
-                                data={todayExpenseEntries}
+                                data={todayExpenseEntries.slice((expensePage - 1) * 5, expensePage * 5)}
                                 totalItems={todayExpenseEntries.length}
                                 itemsPerPage={5}
-                                currentPage={1}
-                                setCurrentPage={() => { }}
+                                currentPage={expensePage}
+                                setCurrentPage={setExpensePage}
                             />
                         </div>
                         {todayExpenseEntries.length === 0 && <p className="text-muted">No expense recorded today.</p>}

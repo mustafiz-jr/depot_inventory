@@ -6,11 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Models\Notification;
-use App\Models\Product;
-use App\Models\Supplier;
-use App\Models\Customer;
-use App\Models\EmployeePayment;
-use App\Models\Loan;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 
@@ -22,6 +17,12 @@ class DashboardController extends Controller
         $depotId = $user->depot_id ?? 0;
         if (!$depotId) {
             return $this->emptyResponse();
+        }
+
+        $cacheKey = 'controller_notify_depot_' . $depotId . '_user_' . $user->id;
+        if (!Cache::has($cacheKey)) {
+            Cache::put($cacheKey, true, 60);
+            $this->generateAllNotifications($depotId, $user->id);
         }
 
         $today = Carbon::today();
@@ -73,8 +74,7 @@ class DashboardController extends Controller
         $todayIncomeEntries = $this->getTodayIncomeEntries($depotId, $today);
         $todayExpenseEntries = $this->getTodayExpenseEntries($depotId, $today);
 
-        // ---- Notifications ----
-        $this->generateAllNotifications($depotId, $user->id);
+        // ---- Notifications Read ----
         $notifications = Notification::where('user_id', $user->id)
             ->where('is_read', false)
             ->orderBy('created_at', 'desc')
@@ -97,30 +97,221 @@ class DashboardController extends Controller
         ]);
     }
 
-    // ---------- Income/Expense Helpers (existing) ----------
-    private function getIncomeSum($depotId, $startDate, $endDate)
+    private function generateAllNotifications($depotId, $userId)
     {
-        $cacheKey = "income_sum_{$depotId}_{$startDate}_{$endDate}";
-        return Cache::remember($cacheKey, 300, function () use ($depotId, $startDate, $endDate) {
-            $customerCredits = DB::table('customer_ledgers')
-                ->where('depot_id', $depotId)
-                ->whereBetween('date', [$startDate, $endDate])
-                ->sum('credit');
-
-            $purchaseReturns = DB::table('purchase_returns')
-                ->where('depot_id', $depotId)
-                ->whereBetween('date', [$startDate, $endDate])
-                ->sum('total_amount');
-
-            $loanCredits = DB::table('loan_ledgers')
-                ->where('depot_id', $depotId)
-                ->whereBetween('date', [$startDate, $endDate])
-                ->sum('credit');
-
-            return (float) ($customerCredits + $purchaseReturns + $loanCredits);
-        });
+        $this->generateLowStockNotifications($depotId, $userId);
+        $this->generateSupplierPayableNotifications($depotId, $userId);
+        $this->generateCustomerDueNotifications($depotId, $userId);
+        $this->generateEmployeeSalaryNotifications($depotId, $userId);
+        $this->generateLoanPayableNotifications($depotId, $userId);
+        $this->generateUserDeactivationNotifications($depotId, $userId);
     }
 
+    private function generateLowStockNotifications($depotId, $userId)
+    {
+        $lowStockProducts = DB::table('products')
+            ->where('depot_id', $depotId)
+            ->whereNotNull('low_stock_level')
+            ->where('stock_in_pcs', '>', 0)
+            ->whereColumn('stock_in_pcs', '<=', 'low_stock_level')
+            ->get();
+
+        foreach ($lowStockProducts as $product) {
+            $title = 'Low Stock Alert';
+            $message = "Product {$product->name} is running low on stock. Current stock: {$product->stock_in_pcs} pcs.";
+            $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'warning', 'low_stock', 'product', $product->id);
+        }
+
+        $lowStockIds = $lowStockProducts->pluck('id')->toArray();
+        Notification::where('user_id', $userId)
+            ->where('trigger_type', 'low_stock')
+            ->where('reference_type', 'product')
+            ->whereNotIn('reference_id', $lowStockIds)
+            ->where('is_read', false)
+            ->delete();
+    }
+
+    private function generateCustomerDueNotifications($depotId, $userId)
+    {
+        $customerDues = DB::table('customer_ledgers')
+            ->select('customer_id', DB::raw('SUM(debit) - SUM(credit) as net_due'))
+            ->where('depot_id', $depotId)
+            ->groupBy('customer_id')
+            ->get();
+
+        foreach ($customerDues as $item) {
+            $customer = DB::table('customers')->where('id', $item->customer_id)->first();
+            if (!$customer) continue;
+
+            if ($item->net_due > 0) {
+                $title = 'Pending Customer Due Collection';
+                $message = "Pending due Collection to {$customer->organization_name}: " . number_format($item->net_due, 2) . " Taka.";
+                $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'warning', 'customer_due', 'customer', $customer->id);
+            } else {
+                Notification::where('user_id', $userId)
+                    ->where('trigger_type', 'customer_due')
+                    ->where('reference_type', 'customer')
+                    ->where('reference_id', $customer->id)
+                    ->where('is_read', false)
+                    ->delete();
+            }
+        }
+    }
+
+    private function generateSupplierPayableNotifications($depotId, $userId)
+    {
+        $supplierPayables = DB::table('supplier_ledgers')
+            ->select('supplier_id', DB::raw('SUM(credit) - SUM(debit) as net_payable'))
+            ->where('depot_id', $depotId)
+            ->groupBy('supplier_id')
+            ->get();
+
+        foreach ($supplierPayables as $item) {
+            $supplier = DB::table('suppliers')->where('id', $item->supplier_id)->first();
+            if (!$supplier) continue;
+
+            if ($item->net_payable > 0) {
+                $title = 'Pending Supplier Payable';
+                $message = "Pending payable to {$supplier->company_name}: " . number_format($item->net_payable, 2) . " Taka.";
+                $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'warning', 'supplier_payable', 'supplier', $supplier->id);
+            } else {
+                Notification::where('user_id', $userId)
+                    ->where('trigger_type', 'supplier_payable')
+                    ->where('reference_type', 'supplier')
+                    ->where('reference_id', $supplier->id)
+                    ->where('is_read', false)
+                    ->delete();
+            }
+        }
+    }
+
+    private function generateEmployeeSalaryNotifications($depotId, $userId)
+    {
+        $employeeSalaries = DB::table('employee_ledgers')
+            ->select('employee_id', DB::raw('SUM(credit) - SUM(debit) as net_due'))
+            ->where('depot_id', $depotId)
+            ->groupBy('employee_id')
+            ->get();
+
+        foreach ($employeeSalaries as $item) {
+            $employee = DB::table('employees')->where('id', $item->employee_id)->first();
+            if (!$employee || $employee->status !== 'active') continue;
+
+            if ($item->net_due > 0) {
+                $title = 'Pending Employee Salary';
+                $message = "Outstanding salary for {$employee->name} ({$employee->designation}): " . number_format($item->net_due, 2) . " Taka.";
+                $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'info', 'employee_salary', 'employee', $employee->id);
+            } else {
+                Notification::where('user_id', $userId)
+                    ->where('trigger_type', 'employee_salary')
+                    ->where('reference_type', 'employee')
+                    ->where('reference_id', $employee->id)
+                    ->where('is_read', false)
+                    ->delete();
+            }
+        }
+    }
+
+    private function generateLoanPayableNotifications($depotId, $userId)
+    {
+        $loanPayables = DB::table('loan_ledgers')
+            ->select('loan_id', DB::raw('SUM(credit) - SUM(debit) as net_payable'))
+            ->where('depot_id', $depotId)
+            ->groupBy('loan_id')
+            ->get();
+
+        foreach ($loanPayables as $item) {
+            $loan = DB::table('loans')->where('id', $item->loan_id)->first();
+            if (!$loan || $loan->status === 'completed') continue;
+
+            if ($item->net_payable > 0) {
+                $title = 'Pending Loan Repayment';
+                $message = "Pending loan payment to {$loan->lender_name}: " . number_format($item->net_payable, 2) . " Taka.";
+                $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'danger', 'loan_payable', 'loan', $loan->id);
+            } else {
+                Notification::where('user_id', $userId)
+                    ->where('trigger_type', 'loan_payable')
+                    ->where('reference_type', 'loan')
+                    ->where('reference_id', $loan->id)
+                    ->where('is_read', false)
+                    ->delete();
+            }
+        }
+    }
+
+    private function generateUserDeactivationNotifications($depotId, $userId)
+    {
+        $today = Carbon::today();
+        $user = User::find($userId);
+
+        if ($user && $user->deactivation_scheduled_at) {
+            $deactivationDate = Carbon::parse($user->deactivation_scheduled_at);
+
+            if ($deactivationDate->isAfter($today)) {
+                $daysLeft = $today->diffInDays($deactivationDate);
+
+                if ($daysLeft <= 7) {
+                    $title = 'Account Deactivation Warning';
+                    $message = "Account expires in {$daysLeft} day(s) ({$user->deactivation_scheduled_at}).";
+                    $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'danger', 'user_deactivation', 'user', $userId);
+                }
+            }
+        }
+    }
+
+    private function createOrUpdateNotification($userId, $depotId, $title, $message, $type, $triggerType, $referenceType, $referenceId)
+    {
+        $existing = Notification::where('user_id', $userId)
+            ->where('trigger_type', $triggerType)
+            ->where('reference_type', $referenceType)
+            ->where('reference_id', $referenceId)
+            ->where('is_read', false)
+            ->first();
+
+        if ($existing) {
+            if ($existing->message !== $message || $existing->title !== $title || $existing->type !== $type) {
+                $existing->update([
+                    'title'   => $title,
+                    'message' => $message,
+                    'type'    => $type
+                ]);
+            }
+            return;
+        }
+
+        Notification::create([
+            'user_id'        => $userId,
+            'depot_id'       => $depotId,
+            'title'          => $title,
+            'message'        => $message,
+            'type'           => $type,
+            'trigger_type'   => $triggerType,
+            'reference_type' => $referenceType,
+            'reference_id'   => $referenceId,
+            'is_read'        => false,
+        ]);
+    }
+
+    // ---------- Income/Expense Helpers ----------
+    private function getIncomeSum($depotId, $startDate, $endDate)
+    {
+        $customerCredits = DB::table('customer_ledgers')
+            ->where('depot_id', $depotId)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->sum('credit');
+
+        $purchaseReturns = DB::table('purchase_returns')
+            ->where('depot_id', $depotId)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->sum('total_amount');
+
+        $loanCredits = DB::table('loan_ledgers')
+            ->where('depot_id', $depotId)
+            ->whereBetween('date', [$startDate, $endDate])
+            ->sum('credit');
+
+        return (float) ($customerCredits + $purchaseReturns + $loanCredits);
+    }
 
     private function getExpenseSum($depotId, $startDate, $endDate)
     {
@@ -235,6 +426,7 @@ class DashboardController extends Controller
         $payments = DB::table('customer_payments as cp')
             ->leftJoin('customer_ledgers as cl', 'cl.payment_id', '=', 'cp.id')
             ->where('cp.depot_id', $depotId)
+            ->where('cp.transaction_type', 'payment')
             ->whereDate('cp.payment_date', $today)
             ->select('cp.id', 'cp.amount', 'cp.payment_date', 'cp.customer_id', 'cl.reference_no')
             ->get();
@@ -292,6 +484,7 @@ class DashboardController extends Controller
         $payments = DB::table('supplier_payments as sp')
             ->leftJoin('supplier_ledgers as sl', 'sl.payment_id', '=', 'sp.id')
             ->where('sp.depot_id', $depotId)
+            ->where('sp.transaction_type', 'payment')
             ->whereDate('sp.payment_date', $today)
             ->select('sp.id', 'sp.amount', 'sp.payment_date', 'sp.supplier_id', 'sl.reference_no')
             ->get();
@@ -363,184 +556,6 @@ class DashboardController extends Controller
         }
 
         return $entries->sortByDesc('date')->values();
-    }
-
-    // ---------- Notification Generation ----------
-    private function generateAllNotifications($depotId, $userId)
-    {
-        $this->generateLowStockNotifications($depotId, $userId);
-        $this->generateSupplierPayableNotifications($depotId, $userId);
-        $this->generateCustomerDueNotifications($depotId, $userId);
-        $this->generateEmployeeSalaryNotifications($depotId, $userId);
-        $this->generateLoanPayableNotifications($depotId, $userId);
-        $this->generateUserDeactivationNotifications($depotId, $userId);
-    }
-
-    private function generateLowStockNotifications($depotId, $userId)
-    {
-        $products = Product::where('depot_id', $depotId)
-            ->whereNotNull('stock_in_pcs')
-            ->whereNotNull('low_stock_level')
-            ->where('stock_in_pcs', '>', 0)
-            ->where('low_stock_level', '>', 0)
-            ->whereColumn('stock_in_pcs', '<=', 'low_stock_level')
-            ->get();
-
-        foreach ($products as $product) {
-            $title = 'Low Stock Alert';
-            $message = "Product '{$product->name}' has stock of {$product->stock_in_pcs} pcs, which is at or below low stock level ({$product->low_stock_level} pcs).";
-            $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'warning', 'low_stock', 'product', $product->id);
-        }
-    }
-
-    private function generateSupplierPayableNotifications($depotId, $userId)
-    {
-        $suppliers = DB::table('supplier_ledgers')
-            ->select('supplier_id', DB::raw('SUM(credit) - SUM(debit) as payable'))
-            ->where('depot_id', $depotId)
-            ->groupBy('supplier_id')
-            ->having('payable', '>', 0)
-            ->get();
-
-        foreach ($suppliers as $item) {
-            $supplier = Supplier::find($item->supplier_id);
-            if (!$supplier) continue;
-            $title = 'Supplier Payable';
-            $message = "You owe {$supplier->company_name} an amount of {$item->payable} Taka.";
-            $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'warning', 'supplier_payable', 'supplier', $supplier->id);
-        }
-    }
-
-    private function generateCustomerDueNotifications($depotId, $userId)
-    {
-        $customers = DB::table('customer_ledgers')
-            ->select('customer_id', DB::raw('SUM(debit) - SUM(credit) as due'))
-            ->where('depot_id', $depotId)
-            ->groupBy('customer_id')
-            ->having('due', '>', 0)
-            ->get();
-
-        foreach ($customers as $item) {
-            $customer = Customer::find($item->customer_id);
-            if (!$customer) continue;
-            $title = 'Customer Due';
-            $message = "{$customer->organization_name} owes you {$item->due} Taka.";
-            $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'info', 'customer_due', 'customer', $customer->id);
-        }
-    }
-
-
-    private function generateEmployeeSalaryNotifications($depotId, $userId)
-    {
-        $today = Carbon::today();
-        $day = $today->day;
-
-        if ($day < 10 || $day > 28) {
-            return;
-        }
-
-        $month = $today->format('Y-m');
-
-        $pendingSalaries = EmployeePayment::where('depot_id', $depotId)
-            ->where('status', 'pending')
-            ->where('month', $month)
-            ->whereHas('employee', function ($query) {
-                $query->where('status', 'active');
-            })
-            ->with('employee')
-            ->get();
-
-        foreach ($pendingSalaries as $salary) {
-            $employee = $salary->employee;
-
-            if (!$employee) {
-                continue;
-            }
-
-            $title = 'Employee Salary Payable';
-            $message = "Salary for {$employee->name} ({$month}) of {$salary->net_salary} Taka is pending.";
-
-            $this->createOrUpdateNotification(
-                $userId,
-                $depotId,
-                $title,
-                $message,
-                'warning',
-                'employee_salary',
-                'employee_payment',
-                $salary->id
-            );
-        }
-    }
-
-    private function generateLoanPayableNotifications($depotId, $userId)
-    {
-        $day = Carbon::today()->day;
-        if ($day < 10 || $day > 28) return;
-
-        $loans = Loan::where('depot_id', $depotId)
-            ->where('status', 'active')
-            ->get();
-
-        foreach ($loans as $loan) {
-            $totalPaid = DB::table('loan_payments')
-                ->where('loan_id', $loan->id)
-                ->sum('principal_paid');
-            $remaining = $loan->principal_amount - $totalPaid;
-            if ($remaining > 0) {
-                $title = 'Loan Payment Due';
-                $message = "Loan from {$loan->lender_name}: remaining principal {$remaining} Taka. Please make payment.";
-                $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'danger', 'loan_payable', 'loan', $loan->id);
-            }
-        }
-    }
-
-    private function generateUserDeactivationNotifications($depotId, $userId)
-    {
-        $today = Carbon::today();
-        $sevenDaysLater = $today->copy()->addDays(7);
-
-        $users = User::where('depot_id', $depotId)
-            ->whereNotNull('deactivation_scheduled_at')
-            ->whereDate('deactivation_scheduled_at', '>=', $today)
-            ->whereDate('deactivation_scheduled_at', '<=', $sevenDaysLater)
-            ->get();
-
-        foreach ($users as $user) {
-            $daysLeft = $today->diffInDays($user->deactivation_scheduled_at);
-            $title = 'Account Deactivation Warning';
-            $message = "Your account is scheduled for deactivation on {$user->deactivation_scheduled_at}. Only {$daysLeft} day(s) left.";
-            $this->createOrUpdateNotification($user->id, $depotId, $title, $message, 'danger', 'user_deactivation', 'user', $user->id);
-        }
-    }
-
-    private function createOrUpdateNotification($userId, $depotId, $title, $message, $type, $triggerType, $referenceType, $referenceId)
-    {
-        $existing = Notification::where('user_id', $userId)
-            ->where('trigger_type', $triggerType)
-            ->where('reference_type', $referenceType)
-            ->where('reference_id', $referenceId)
-            ->where('is_read', false)
-            ->first();
-
-        if ($existing) {
-            if ($existing->message !== $message || $existing->title !== $title) {
-                $existing->update(['title' => $title, 'message' => $message]);
-            }
-            return;
-        }
-
-        Notification::create([
-            'user_id'       => $userId,
-            'depot_id'      => $depotId,
-            'title'         => $title,
-            'message'       => $message,
-            'type'          => $type,
-            'trigger_type'  => $triggerType,
-            'reference_type' => $referenceType,
-            'reference_id'  => $referenceId,
-            'is_read'       => false,
-        ]);
     }
 
     private function emptyResponse()

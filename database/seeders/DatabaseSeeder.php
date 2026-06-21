@@ -19,9 +19,9 @@ class DatabaseSeeder extends Seeder
             [
                 // SuperAdminSeeder::class,
                 UserSeeder::class,
-                SupplierSeeder::class,
-                CustomerSeeder::class,
-                ProductSeeder::class,
+                // SupplierSeeder::class,
+                // CustomerSeeder::class,
+                // ProductSeeder::class,
                 // EmployeeSeeder::class,
                 // LoanSeeder::class,
                 // PurchaseSeeder::class,

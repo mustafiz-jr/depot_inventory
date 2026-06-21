@@ -6,6 +6,8 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 
 class CheckDashboardAccess
 {
@@ -42,6 +44,9 @@ class CheckDashboardAccess
                 return redirect('/login')->with('error', 'Access Denied!');
             }
         }
+
+
+
 
         return $next($request);
     }
