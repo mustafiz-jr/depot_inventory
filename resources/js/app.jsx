@@ -228,9 +228,11 @@ const App = () => {
                                     <div className="hidden sm:block text-right">
                                         <p className="text-xs font-bold leading-none capitalize text-(--text-primary)">{userRole}</p>
                                     </div>
-                                    <button onClick={goSettings} className="btn hover:text-[var(--text-primary)] flex items-center justify-center">
-                                        <SettingsIcon size={20} />
-                                    </button>
+                                    {userRole === 'admin' ?
+                                        <button onClick={goSettings} className="btn hover:text-[var(--text-primary)] flex items-center justify-center">
+                                            <SettingsIcon size={20} />
+                                        </button>
+                                        : ''}
                                     <button onClick={handleLogout} className="logout-btn flex items-center justify-center">
                                         <LogOut size={20} />
                                     </button>
@@ -269,10 +271,10 @@ const App = () => {
                                 <Route path="/user-create" element={<UserForm />} />
                                 <Route path="/user-update/:id" element={<UserForm />} />
                                 <Route path="/ledger" element={<UniversalLedger />} />
-                                <Route path="/edit-customer-collection/:id" element={<CustomerCollection />} />
-                                <Route path="/edit-supplier-payment/:id" element={<SupplierPayment />} />
-                                <Route path="/employee-salary-edit/:id" element={<EmployeePayment />} />
-                                <Route path="/loan-payment-edit/:id" element={<LoanPayment />} />
+                                <Route path="/dashboard/customer-payment/edit/:id" element={<CustomerCollection />} />
+                                <Route path="dashboard/supplier-payment/edit/:id" element={<SupplierPayment />} />
+                                <Route path="dashboard/employee-salary/edit/:id" element={<EmployeePayment />} />
+                                <Route path="dashboard/loan-payment/edit/:id" element={<LoanPayment />} />
                                 <Route path="/purchase-create" element={<PurchaseCreate />} />
                                 <Route path="/purchase-return" element={<PurchaseReturn />} />
                                 <Route path="/purchase-return-create" element={<PurchaseReturnCreate />} />

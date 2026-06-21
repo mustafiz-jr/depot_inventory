@@ -4,7 +4,7 @@ import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
 import {
-    TrendingDown, DollarSign, Calendar, Activity, Layers, Package
+    TrendingDown, DollarSign, Calendar, Activity, Layers, Package, Bell, X
 } from 'lucide-react';
 import Table from './table/Table';
 
@@ -17,7 +17,9 @@ const Dashboard = () => {
     const [chartData, setChartData] = useState([]);
     const [todayIncomeEntries, setTodayIncomeEntries] = useState([]);
     const [todayExpenseEntries, setTodayExpenseEntries] = useState([]);
+    const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [showNotifications, setShowNotifications] = useState(false);
     const intervalRef = useRef(null);
 
     const [selectedDate, setSelectedDate] = useState(() => {
@@ -34,12 +36,14 @@ const Dashboard = () => {
                 stats: newStats,
                 chartData: newChart,
                 todayIncomeEntries: incomeEntries,
-                todayExpenseEntries: expenseEntries
+                todayExpenseEntries: expenseEntries,
+                notifications: newNotifications
             } = res.data;
             setStats(newStats);
             setChartData(newChart);
             setTodayIncomeEntries(incomeEntries);
             setTodayExpenseEntries(expenseEntries);
+            setNotifications(newNotifications || []);
         } catch (err) {
             console.error('Dashboard fetch error:', err);
         } finally {
@@ -62,7 +66,6 @@ const Dashboard = () => {
 
     const handleDateChange = (e) => {
         setSelectedDate(e.target.value);
-        console.log('Selected date:', e.target.value);
     };
 
     const openCalendar = () => {
@@ -71,6 +74,21 @@ const Dashboard = () => {
         }
     };
 
+    // ---- Notification handlers ----
+    const dismissNotification = async (notificationId) => {
+        try {
+            await axios.post('/api/notifications/mark-read', { notification_id: notificationId });
+            setNotifications(prev => prev.filter(n => n.id !== notificationId));
+        } catch (err) {
+            console.error('Failed to dismiss notification', err);
+        }
+    };
+
+    const toggleNotifications = () => setShowNotifications(prev => !prev);
+
+    const unreadCount = notifications.length;
+
+    // ---- Stats widgets ----
     const statsWidgets = [
         { title: "Today's Income", amount: stats.today_income, delta: "Today", icon: DollarSign },
         { title: "This Month Income", amount: stats.this_month_income, delta: "Current month", icon: Calendar },
@@ -90,41 +108,136 @@ const Dashboard = () => {
                     </div>
                 </div>
 
-                <div style={{ textAlign: "right" }}>
-                    <button
-                        onClick={openCalendar}
+                <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+                    {/* Notification Bell - Updated Design */}
+                    <div style={{ position: "relative" }}>
+                        <button
+                            onClick={toggleNotifications}
+                            style={{
+                                background: "#fff",
+                                borderRadius: "8px",
+                                padding: "8px 12px",
+                                cursor: "pointer",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "6px",
+
+                                position: "relative",
+                                color: "#2f4156"
+                            }}
+                        >
+                            <Bell size={20} color="#567c8d" />
+                            {unreadCount > 0 && (
+                                <span style={{
+                                    position: "absolute",
+                                    top: "-6px",
+                                    right: "-6px",
+                                    background: "#ef4444",
+                                    color: "white",
+                                    borderRadius: "50%",
+                                    padding: "2px 6px",
+                                    fontSize: "10px",
+                                    fontWeight: "bold"
+                                }}>
+                                    {unreadCount}
+                                </span>
+                            )}
+                        </button>
+                        {/* Dropdown - New Design */}
+                        {showNotifications && (
+                            <div style={{
+                                position: "absolute",
+                                right: 0,
+                                top: "calc(100% + 8px)",
+                                width: "380px",
+                                maxHeight: "420px",
+                                overflowY: "auto",
+                                background: "#ffffff",
+                                border: "1px solid #567c8d",
+                                borderRadius: "8px",
+                                boxShadow: "0 4px 12px rgba(47, 65, 86, 0.2)",
+                                zIndex: 1000,
+                                padding: "0.5rem"
+                            }}>
+                                {notifications.length === 0 ? (
+                                    <div style={{ padding: "1rem", textAlign: "center", color: "#2f4156" }}>
+                                        No new notifications
+                                    </div>
+                                ) : (
+                                    notifications.map((notif) => {
+                                        // Set border-left color based on type
+                                        let borderColor = '#567c8d'; // default info
+                                        if (notif.type === 'danger') borderColor = '#ef4444';
+                                        else if (notif.type === 'warning') borderColor = '#f59e0b';
+                                        else if (notif.type === 'success') borderColor = '#2f4156';
+
+                                        return (
+                                            <div key={notif.id} style={{
+                                                display: "flex",
+                                                justifyContent: "space-between",
+                                                alignItems: "center",
+                                                padding: "0.75rem",
+                                                borderBottom: "1px solid #e2e8f0",
+                                                borderLeft: `4px solid ${borderColor}`,
+                                                backgroundColor: "#ffffff",
+                                                borderRadius: "4px",
+                                                marginBottom: "4px"
+                                            }}>
+                                                <div style={{ flex: 1 }}>
+                                                    <div style={{ fontWeight: "bold", fontSize: "14px", color: "#2f4156" }}>
+                                                        {notif.title}
+                                                    </div>
+                                                    <div style={{ fontSize: "13px", color: "#567c8d" }}>
+                                                        {notif.message}
+                                                    </div>
+                                                    <div style={{ fontSize: "11px", color: "#2f4156", opacity: 0.7 }}>
+                                                        {new Date(notif.created_at).toLocaleString()}
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    onClick={() => dismissNotification(notif.id)}
+                                                    style={{
+                                                        background: "transparent",
+                                                        border: "none",
+                                                        cursor: "pointer",
+                                                        color: "#ef4444",
+                                                        padding: "4px",
+                                                        marginLeft: "8px"
+                                                    }}
+                                                    title="Dismiss"
+                                                >
+                                                    <X size={16} />
+                                                </button>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Date picker */}
+                    <input
+                        type="date"
+                        value={selectedDate}
+                        onChange={handleDateChange}
                         style={{
                             background: "var(--card-bg)",
                             border: "1px solid var(--border-color)",
                             borderRadius: "8px",
-                            padding: "8px 16px",
+                            padding: "8px 12px",
                             cursor: "pointer",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            fontFamily: "inherit"
+                            color: "var(--primary-dark)",
+                            fontSize: "14px"
                         }}
-                    >
-                        <Calendar size={18} color="var(--primary)" />
-                        <span style={{ fontWeight: 500 }}>{formatDisplayDate(selectedDate)}</span>
-                    </button>
-                    <input
-                        ref={dateInputRef}
-                        type="date"
-                        value={selectedDate}
-                        onChange={handleDateChange}
-                        style={{ display: 'none' }}
-                        readOnly
                     />
                 </div>
             </nav>
 
             <main style={{ padding: "1.5rem" }}>
-
-
+                {/* Stats Grid */}
                 <section className="dashboard-grid" style={{ marginBottom: "1rem" }}>
                     {statsWidgets.map((stat, i) => {
-
                         const isExpense = stat.title.toLowerCase().includes("expense");
                         const borderStyle = isExpense
                             ? { borderBottom: "4px solid var(--primary-light)" }
@@ -176,7 +289,7 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Today's Tables - make overflow scrollable */}
+                {/* Today's Tables */}
                 <section className="tables-section" style={{ display: "grid", gap: "1.5rem" }}>
                     <div className="">
                         <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>Today's Income Entries</h4>
@@ -218,30 +331,29 @@ const Dashboard = () => {
                 </section>
             </main>
 
-            {/* Responsive CSS */}
+            {/* Responsive & Theme CSS */}
             <style>{`
-                /* Dashboard Grid - Responsive columns */
+                :root {
+                    --info-light: #e6f3ff;
+                    --danger: #EF4444;
+                }
+
                 .dashboard-grid {
                     display: grid;
                     gap: 1rem;
                     grid-template-columns: repeat(1, 1fr);
                 }
-
-                /* Tablet (min-width: 640px) */
                 @media (min-width: 640px) {
                     .dashboard-grid {
                         grid-template-columns: repeat(2, 1fr);
                     }
                 }
-
-                /* Desktop (min-width: 1024px) */
                 @media (min-width: 1024px) {
                     .dashboard-grid {
                         grid-template-columns: repeat(3, 1fr);
                     }
                 }
 
-                /* Chart wrapper responsiveness */
                 .chart-wrapper {
                     height: 350px;
                 }
@@ -251,13 +363,11 @@ const Dashboard = () => {
                     }
                 }
 
-                /* Tables responsive - horizontal scroll on small screens */
                 .table-responsive {
                     overflow-x: auto;
                     -webkit-overflow-scrolling: touch;
                 }
 
-                /* Tables section layout */
                 .tables-section {
                     display: grid;
                     gap: 1.5rem;
@@ -269,7 +379,6 @@ const Dashboard = () => {
                     }
                 }
 
-                /* Page header adjustments for small screens */
                 .page-header {
                     display: flex;
                     flex-direction: column;
@@ -283,7 +392,6 @@ const Dashboard = () => {
                     }
                 }
 
-                /* Reduce main padding on mobile */
                 @media (max-width: 640px) {
                     main {
                         padding: 1rem !important;
@@ -291,6 +399,59 @@ const Dashboard = () => {
                     .widget-card {
                         padding: 0.875rem;
                     }
+                }
+
+                .text-title {
+                    font-size: 1.5rem;
+                    font-weight: 700;
+                    margin: 0;
+                    color: var(--primary-dark);
+                }
+                .text-subtitle {
+                    font-size: 0.875rem;
+                    color: var(--text-muted);
+                    margin: 0;
+                }
+                .text-metric {
+                    font-size: 1.75rem;
+                    font-weight: 700;
+                    color: var(--primary-dark);
+                    margin: 0.25rem 0;
+                }
+                .text-muted {
+                    font-size: 0.8rem;
+                    color: var(--text-muted);
+                }
+                .text-small {
+                    font-size: 0.7rem;
+                    color: var(--text-muted);
+                }
+                .text-heading {
+                    font-size: 1.1rem;
+                    font-weight: 600;
+                    color: var(--primary-dark);
+                }
+                .widget-card {
+                    background: var(--card-bg);
+                    padding: 1.25rem;
+                    border-radius: 10px;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+                }
+                .chart-card {
+                    background: var(--card-bg);
+                    padding: 1.5rem;
+                    border-radius: 10px;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+                }
+                .border-b-4 {
+                    border-bottom-width: 4px;
+                    border-bottom-style: solid;
+                }
+                .border-\\[var\\(--primary-light\\)\\] {
+                    border-color: var(--primary-light);
+                }
+                .border-\\[var\\(--primary-dark\\)\\] {
+                    border-color: var(--primary-dark);
                 }
             `}</style>
         </div>

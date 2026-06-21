@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <title>Product Movement Report</title>
     @php
-         $colors = [
+        $colors = [
             '#019185',
             '#92400E',
             '#9D174D',
@@ -53,6 +53,22 @@
             line-height: 1.4;
         }
 
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            opacity: 0.08;
+            font-size: 50px;
+            color: #000;
+            width: 100%;
+            text-align: center;
+            z-index: -1000;
+            font-weight: bold;
+            text-transform: uppercase;
+            pointer-events: none;
+        }
+
         .header-fixed {
             position: fixed;
             top: 40px;
@@ -68,7 +84,7 @@
         }
 
         .print-header-space {
-            height: 200px;
+            height: 220px;
         }
 
         .print-footer-space {
@@ -77,6 +93,7 @@
 
         .content-area {
             padding: 0 30px;
+            font-size: 13px !important;
         }
 
         .primary-color {
@@ -84,30 +101,29 @@
         }
 
         .company-name {
-            font-size: 24px;
+            font-size: 22px;
             font-weight: bold;
             text-align: center;
             margin: 0;
-
         }
 
         table.data-table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 10px;
-            font-size: 9px;
+            font-size: 11px;
         }
 
         table.data-table th {
             background-color: #f3f4f6;
             border: 1px solid #999;
             padding: 5px;
-            font-weight: 700;
+            font-weight: bold;
             text-align: center;
         }
 
         table.data-table td {
-            border: 1px solid #ccc;
+            border: 1px solid #999;
             padding: 4px;
             text-align: center;
         }
@@ -127,6 +143,7 @@
         }
 
         .info-label {
+            font-size: 13px;
             font-weight: bold;
         }
 
@@ -145,17 +162,32 @@
         .fw-bold {
             font-weight: bold;
         }
+
+        .footer-fixed {
+            position: fixed;
+            bottom: 30px;
+            right: 40px;
+            z-index: 1000;
+        }
+
+        .signature-box-1 {
+            width: 150px;
+            float: right;
+            text-align: center;
+            border-top: 1px solid #333;
+            padding-top: 5px;
+            font-weight: bold;
+            font-size: 11px;
+        }
     </style>
 </head>
 
 <body>
-    <!-- Fixed Header -->
+    <div class="watermark">{{ $depot->name ?? 'Company Name' }}</div>
     <div class="header-fixed">
         <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
-            <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
-            <p style="text-align:center; margin: 2px 0; font-weight: bold;">
-                Product Movement Ledger
-            </p>
+            <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
+            <p style="text-align:center; margin: 2px 0; font-weight: bold;">Product Movement Ledger</p>
         </div>
         <div style="width:90%; margin: 10px auto 0 auto;" class="clearfix">
             <div style="float: left; width: 50%;">
@@ -166,15 +198,13 @@
             </div>
             <div style="float: right; width: 50%; text-align: right;">
                 <span class="info-label">Period:</span>
-                {{ $start_date ? date('d-m-Y', strtotime($start_date)) : 'All' }}
-                to
+                {{ $start_date ? date('d-m-Y', strtotime($start_date)) : 'All' }} to
                 {{ $end_date ? date('d-m-Y', strtotime($end_date)) : 'All' }}<br>
                 <span class="info-label">Generated:</span> {{ now()->format('d-m-Y h:i A') }}<br>
                 <span class="info-label">By:</span> {{ auth()->user()->depot->owner_name ?? 'System' }}
             </div>
         </div>
     </div>
-
     <table class="main-wrapper">
         <thead>
             <tr>
@@ -190,17 +220,12 @@
                         @if ($transactions->isEmpty())
                             <p style="text-align:center; margin-top:50px;">No movements found for selected criteria.</p>
                         @else
-                            <!-- Opening Stock -->
                             <div class="summary-box" style="margin-bottom:10px;">
-                                <div class="summary-line">
-                                    <strong>Opening Stock (before
+                                <div class="summary-line"><strong>Opening Stock (before
                                         {{ $start_date ? date('d-m-Y', strtotime($start_date)) : 'start' }}) :</strong>
                                     {{ number_format($opening_stock_ctn, 2) }} Ctn /
-                                    {{ number_format($opening_stock_pcs, 2) }} Pcs
-                                </div>
+                                    {{ number_format($opening_stock_pcs, 2) }} Pcs</div>
                             </div>
-
-                            <!-- Transactions Table -->
                             <table class="data-table">
                                 <thead>
                                     <tr>
@@ -225,16 +250,12 @@
                                             if (in_array($tx->type, ['Purchase Return', 'Sales Return'])) {
                                                 $rowClass = 'return-row';
                                             }
-
-                                            // Determine which quantity to display (incoming or outgoing)
                                             $displayCtn = 0;
                                             $displayPcs = 0;
                                             if ($tx->qty_in_pcs > 0) {
-                                                // Incoming transaction (Purchase, Purchase Bonus, Sales Return)
                                                 $displayCtn = $tx->qty_in_ctn;
                                                 $displayPcs = $tx->qty_in_pcs;
                                             } elseif ($tx->qty_out_pcs > 0) {
-                                                // Outgoing transaction (Sale, Sales Bonus, Purchase Return)
                                                 $displayCtn = $tx->qty_out_ctn;
                                                 $displayPcs = $tx->qty_out_pcs;
                                             }
@@ -253,64 +274,39 @@
                                     @endforeach
                                 </tbody>
                             </table>
-
-                            <!-- Add conversion note -->
-                            <div style="font-size: 8px; margin-top: 5px; color: #555;">
-                                * 1 Carton = {{ number_format($pcs_per_carton, 2) }} Pieces
-                            </div>
-
-                            <!-- Closing Stock & Summary -->
+                            <div style="font-size: 8px; margin-top: 5px; color: #555;">* 1 Carton =
+                                {{ number_format($pcs_per_carton, 2) }} Pieces</div>
                             <div class="summary-box">
-                                <div class="summary-line">
-                                    <strong>Closing Stock (as of
+                                <div class="summary-line"><strong>Closing Stock (as of
                                         {{ $end_date ? date('d-m-Y', strtotime($end_date)) : 'end' }}) :</strong>
                                     {{ number_format($closing_stock_ctn, 2) }} Ctn /
-                                    {{ number_format($closing_stock_pcs, 2) }} Pcs
-                                </div>
+                                    {{ number_format($closing_stock_pcs, 2) }} Pcs</div>
                                 <div class="summary-line"
                                     style="margin-top:8px; border-top:1px dashed #aaa; padding-top:4px;">
-                                    <strong>Purchase:</strong>
-                                    {{ number_format($total_purchase_qty_ctn, 2) }} Ctn /
-                                    {{ number_format($total_purchase_qty_pcs, 2) }} Pcs |
-                                    Value: {{ number_format($total_purchase_value, 2) }}
+                                    <strong>Purchase:</strong> {{ number_format($total_purchase_qty_ctn, 2) }} Ctn /
+                                    {{ number_format($total_purchase_qty_pcs, 2) }} Pcs | Value:
+                                    {{ number_format($total_purchase_value, 2) }}
                                 </div>
-                                <div class="summary-line">
-                                    <strong>Purchase Bonus (Free):</strong>
-                                    + {{ number_format($total_purchase_bonus_ctn, 2) }} Ctn /
-                                    {{ number_format($total_purchase_bonus_pcs, 2) }} Pcs
-                                </div>
-                                <div class="summary-line">
-                                    <strong>Purchase Return:</strong>
-                                    - {{ number_format($total_purchase_return_ctn, 2) }} Ctn /
-                                    {{ number_format($total_purchase_return_pcs, 2) }} Pcs
-                                </div>
-                                <div class="summary-line">
-                                    <strong>Sale:</strong>
-                                    - {{ number_format($total_sales_qty_ctn, 2) }} Ctn /
-                                    {{ number_format($total_sales_qty_pcs, 2) }} Pcs |
-                                    Value: {{ number_format($total_sales_value, 2) }}
-                                </div>
-                                <div class="summary-line">
-                                    <strong>Sales Bonus (Free):</strong>
-                                    - {{ number_format($total_sales_bonus_ctn, 2) }} Ctn /
-                                    {{ number_format($total_sales_bonus_pcs, 2) }} Pcs
-                                </div>
-                                <div class="summary-line">
-                                    <strong>Sales Return:</strong>
-                                    + {{ number_format($total_sales_return_ctn, 2) }} Ctn /
-                                    {{ number_format($total_sales_return_pcs, 2) }} Pcs
-                                </div>
-                                <div class="summary-line" style="margin-top:6px; padding:4px;">
-                                    <strong>Net Change (Incoming - Outgoing):</strong>
-                                    {{ number_format(
-                                        $total_purchase_qty_pcs +
-                                            $total_purchase_bonus_pcs +
-                                            $total_sales_return_pcs -
-                                            ($total_purchase_return_pcs + $total_sales_qty_pcs + $total_sales_bonus_pcs),
-                                        2,
-                                    ) }}
-                                    Pcs
-                                </div>
+                                <div class="summary-line"><strong>Purchase Bonus (Free):</strong> +
+                                    {{ number_format($total_purchase_bonus_ctn, 2) }} Ctn /
+                                    {{ number_format($total_purchase_bonus_pcs, 2) }} Pcs</div>
+                                <div class="summary-line"><strong>Purchase Return:</strong> -
+                                    {{ number_format($total_purchase_return_ctn, 2) }} Ctn /
+                                    {{ number_format($total_purchase_return_pcs, 2) }} Pcs</div>
+                                <div class="summary-line"><strong>Sale:</strong> -
+                                    {{ number_format($total_sales_qty_ctn, 2) }} Ctn /
+                                    {{ number_format($total_sales_qty_pcs, 2) }} Pcs | Value:
+                                    {{ number_format($total_sales_value, 2) }}</div>
+                                <div class="summary-line"><strong>Sales Bonus (Free):</strong> -
+                                    {{ number_format($total_sales_bonus_ctn, 2) }} Ctn /
+                                    {{ number_format($total_sales_bonus_pcs, 2) }} Pcs</div>
+                                <div class="summary-line"><strong>Sales Return:</strong> +
+                                    {{ number_format($total_sales_return_ctn, 2) }} Ctn /
+                                    {{ number_format($total_sales_return_pcs, 2) }} Pcs</div>
+                                <div class="summary-line" style="margin-top:6px; padding:4px;"><strong>Net Change
+                                        (Incoming - Outgoing):</strong>
+                                    {{ number_format($total_purchase_qty_pcs + $total_purchase_bonus_pcs + $total_sales_return_pcs - ($total_purchase_return_pcs + $total_sales_qty_pcs + $total_sales_bonus_pcs), 2) }}
+                                    Pcs</div>
                             </div>
                         @endif
                     </div>
@@ -325,6 +321,9 @@
             </tr>
         </tfoot>
     </table>
+    <div class="footer-fixed clearfix">
+        <div class="signature-box-1">Authorized Signature</div>
+    </div>
 </body>
 
 </html>

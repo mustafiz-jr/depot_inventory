@@ -259,7 +259,7 @@ const Sidebar = ({
                 }
                 .sidebar-root .ps-submenu-content .ps-menu-button {
                     color: whitesmoke !important;
-                     padding-left: 2.5rem !important;
+                     padding-left: 0.5rem !important;
                 }
                 .sidebar-root .ps-submenu-content .ps-menu-icon {
                     color: whitesmoke !important;
@@ -304,7 +304,7 @@ const Sidebar = ({
                     .mobile-sidebar .custom-sidebar {
                         position: relative !important;
                         left: 0 !important;
-                        width: auto !important;
+                         width: auto !important;
                     }
                     .mobile-sidebar .mobile-overlay {
                         display: none;

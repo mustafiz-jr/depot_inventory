@@ -2,11 +2,8 @@
 
 namespace App\Models;
 
-use Faker\Provider\Payment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Models\Depot;
-use App\Models\CustomerPayment;
 
 class CustomerLedger extends Model
 {
@@ -20,16 +17,28 @@ class CustomerLedger extends Model
     {
         return $this->belongsTo(Depot::class);
     }
+
     public function payment()
     {
         return $this->belongsTo(CustomerPayment::class, 'payment_id');
     }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
 
+  
+    public function sale()
+    {
+        return $this->belongsTo(Sale::class, 'reference_no', 'invoice_no');
+    }
 
+   
+    public function salesReturn()
+    {
+        return $this->belongsTo(SalesReturn::class, 'reference_no', 'return_invoice_no');
+    }
 
 
     public function reference()

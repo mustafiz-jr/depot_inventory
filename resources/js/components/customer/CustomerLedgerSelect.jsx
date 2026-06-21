@@ -19,7 +19,7 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
         endDate: '',
     });
 
-  const customSelectStyles = {
+    const customSelectStyles = {
         control: (base, state) => ({
             ...base,
             backgroundColor: "white",
@@ -91,9 +91,22 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
             return;
         }
 
-        const depotParam = (userRole === 'super-admin' && selectedDepot) ? `&depot_id=${selectedDepot}` : '';
-        let url = `/ledger?type=customer&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}${depotParam}`;
-        navigate(url);
+        const params = new URLSearchParams({
+            type: 'customer',
+            id: filter.id,
+            start_date: filter.startDate,
+            end_date: filter.endDate,
+        });
+
+        if (userRole === 'super-admin' && selectedDepot) {
+            params.append('depot_id', selectedDepot);
+        }
+
+        if (userRole === 'super-admin') {
+            navigate(`/ledger?${params.toString()}`);
+        } else {
+            window.open(`/api/ledger-print?${params.toString()}`, '_blank');
+        }
     };
 
     return (
@@ -121,7 +134,7 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
                     isClearable
                     isSearchable
                     className="text-body"
-                     styles={customSelectStyles}
+                    styles={customSelectStyles}
                 />
             </div>
 

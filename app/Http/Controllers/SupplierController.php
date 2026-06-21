@@ -241,7 +241,7 @@ class SupplierController extends Controller
                 ]);
 
 
-              
+
 
                 return response()->json(['status' => 'success', 'message' => 'Payment updated successfully']);
             });
@@ -270,7 +270,7 @@ class SupplierController extends Controller
                     'credit' => $validated['amount'],
                 ]);
 
-             
+
 
                 return response()->json(['status' => 'success', 'message' => 'Adjustment updated successfully']);
             });
@@ -340,33 +340,41 @@ class SupplierController extends Controller
         $baseQuery = SupplierLedger::where('supplier_id', $request->supplier_id)
             ->where('depot_id', $depotId);
 
-        // Opening balance (credit - debit because supplier owes us)
         $openingBalance = (clone $baseQuery)
             ->whereDate('date', '<', $request->start_date)
             ->selectRaw('SUM(debit) - SUM(credit) as balance')
             ->value('balance') ?? 0;
 
+        // Eager load payment, purchase, purchaseReturn
         $ledgers = $baseQuery
             ->whereBetween('date', [$request->start_date . ' 00:00:00', $request->end_date . ' 23:59:59'])
-            ->with('payment')
+            ->with(['payment', 'purchase', 'purchaseReturn'])
             ->orderBy('date', 'asc')
             ->orderBy('id', 'asc')
             ->get();
 
         $ledgerData = $ledgers->map(function ($ledger) {
-            // Ensure date field exists (frontend uses row.date)
-            $ledger->date = $ledger->date;
+            $type = strtolower($ledger->type);
+            $transaction_type = ucfirst($type);
+            $payment_method = null;
+            $note = null;
 
-            if ($ledger->type === 'payment' && $ledger->payment) {
-                $ledger->transaction_type = $ledger->payment->transaction_type;
-                $ledger->payment_method  = $ledger->payment->payment_method;
-                $ledger->note            = $ledger->payment->note;
-            } else {
-                // For purchase, return, adjustment
-                $ledger->transaction_type = $ledger->type;
-                $ledger->payment_method  = null;
-                $ledger->note            = null;
+            if (in_array($type, ['payment', 'adjustment']) && $ledger->payment) {
+                $transaction_type = $ledger->payment->transaction_type;
+                $payment_method = $ledger->payment->payment_method;
+                $note = $ledger->payment->note;
+            } elseif ($type == 'purchase' && $ledger->purchase) {
+                $transaction_type = 'Purchase';
+                $note = $ledger->purchase->note;
+            } elseif ($type == 'purchase return' && $ledger->purchaseReturn) {
+                $transaction_type = 'Purchase Return';
+                $note = $ledger->purchaseReturn->note;
             }
+
+            $ledger->transaction_type = $transaction_type;
+            $ledger->payment_method   = $payment_method;
+            $ledger->note             = $note;
+
             return $ledger;
         });
 

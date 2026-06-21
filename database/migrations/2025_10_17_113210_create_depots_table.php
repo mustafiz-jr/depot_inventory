@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('depots', function (Blueprint $table) {
-            $table->id();
+            $table->id()->unique();
             $table->string('name');
             $table->string('username')->unique();
             $table->string('owner_name')->nullable();

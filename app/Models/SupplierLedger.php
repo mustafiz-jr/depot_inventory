@@ -18,10 +18,24 @@ class SupplierLedger extends Model
     {
         return $this->belongsTo(Supplier::class);
     }
+
     public function payment()
     {
         return $this->belongsTo(SupplierPayment::class, 'payment_id');
     }
+
+
+    public function purchase()
+    {
+        return $this->belongsTo(Purchase::class, 'reference_no', 'invoice_no');
+    }
+
+
+    public function purchaseReturn()
+    {
+        return $this->belongsTo(PurchaseReturn::class, 'reference_no', 'return_invoice_no');
+    }
+
     public function reference()
     {
         switch ($this->type) {

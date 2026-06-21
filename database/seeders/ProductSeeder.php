@@ -79,7 +79,7 @@ class ProductSeeder extends Seeder
                         'code'                  => $productCode,
                         'pcs_per_carton'        => $pcsPerCarton,
                         'stock_in_pcs'          => 0,
-                        'low_stock_level'       => rand(10, 50),
+                        'low_stock_level'       => rand(12, 60),
                         'buy_price_big_unit'    => $buyPriceBigUnit,
                         'sale_price_big_unit'   => $salePriceBigUnit,
                         'buy_price_small_unit'  => round($buyPriceSmallUnit, 2),

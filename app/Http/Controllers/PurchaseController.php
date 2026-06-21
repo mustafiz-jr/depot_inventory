@@ -213,7 +213,7 @@ class PurchaseController extends Controller
             $purchase->current_total_balance = $prevBalance + $purchase->total_amount;
 
             return Pdf::view('pdf.purchase_invoice', compact('purchase'))
-                ->format('a4')
+                ->format('A4')
                 ->name("purchase_invoice_{$invoice_no}.pdf")
                 ->inline();
         } catch (Exception $e) {
@@ -380,7 +380,7 @@ class PurchaseController extends Controller
             $netOutstanding = $previousBalance + $returnAmount;
 
             return Pdf::view('pdf.purchase_return_invoice', compact('purchaseReturn', 'previousBalance', 'netOutstanding'))
-                ->format('a4')
+                ->format('A4')
                 ->name("purchase_return_{$invoice_no}.pdf")
                 ->inline();
         } catch (Exception $e) {

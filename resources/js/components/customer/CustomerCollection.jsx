@@ -433,6 +433,7 @@ const CustomerCollection = () => {
                                 <label className="text-label flex items-center gap-2 mb-1">
                                     <Building2 size={14} /> Payment Method
                                 </label>
+
                                 <select
                                     name="payment_method"
                                     className="form-control"
@@ -441,9 +442,13 @@ const CustomerCollection = () => {
                                 >
                                     {formData.transaction_type === "payment" ? (
                                         <>
-                                            <option value="cash">Hand Cash</option>
-                                            <option value="bank">Bank Payment</option>
-                                            <option value="check">Cheque Clearance</option>
+                                            <option value="cash">Cash</option>
+                                            <option value="bank">Bank</option>
+                                            <option value="cheque">Cheque</option>
+                                            <option value="card">Debit/Credit Card</option>
+                                            <option value="discount">Discount</option>
+                                            <option value="gift">Gift</option>
+                                            <option value="other">Other</option>
                                         </>
                                     ) : (
                                         <option value="other">Manual Correction</option>

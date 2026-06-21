@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\CustomerLedger;
 use App\Models\CustomerPayment;
+use App\Models\Sale;
+use App\Models\SalesReturn;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -155,7 +157,7 @@ class CustomerController extends Controller
                 'amount'           => $request->amount,
                 'note'             => $request->note,
                 'approved_by'      => $user->id,
-                'approved_at'      => now(),
+               
             ]);
 
             CustomerLedger::create([
@@ -312,7 +314,7 @@ class CustomerController extends Controller
                     'amount'           => $validated['amount'],
                     'note'             => $validated['note'] ?? 'Adjustment Entry',
                     'approved_by'      => $user->id,
-                    'approved_at'      => now(),
+                   
                 ]);
 
                 CustomerLedger::create([
@@ -352,7 +354,7 @@ class CustomerController extends Controller
         $user = auth()->user();
         $customerId = $request->customer_id;
 
-        $query = CustomerLedger::where('customer_id', $customerId);
+        $query = CustomerLedger::where('customer_id', $customerId)->with('customer_payments');
 
         if ($user->role_id != 1) {
             $query->where('depot_id', $user->depot_id);
@@ -447,23 +449,36 @@ class CustomerController extends Controller
             ->selectRaw('SUM(credit - debit) as balance')
             ->value('balance') ?? 0;
 
+        // Eager load payment, sale, salesReturn
         $ledgers = $baseQuery
             ->whereBetween('date', [$request->start_date, $request->end_date])
-            ->with('payment')
+            ->with(['payment', 'sale', 'salesReturn'])
             ->orderBy('date', 'asc')
             ->orderBy('id', 'asc')
             ->get();
 
         $ledgerData = $ledgers->map(function ($ledger) {
-            if ($ledger->type === 'payment' && $ledger->payment) {
-                $ledger->transaction_type = $ledger->payment->transaction_type;
-                $ledger->payment_method  = $ledger->payment->payment_method;
-                $ledger->note            = $ledger->payment->note;
-            } else {
-                $ledger->transaction_type = $ledger->type;
-                $ledger->payment_method  = null;
-                $ledger->note            = null;
+            $type = strtolower($ledger->type);
+            $transaction_type = ucfirst($type);
+            $payment_method = null;
+            $note = null;
+
+            if (in_array($type, ['payment', 'adjustment']) && $ledger->payment) {
+                $transaction_type = $ledger->payment->transaction_type;
+                $payment_method = $ledger->payment->payment_method;
+                $note = $ledger->payment->note;
+            } elseif ($type == 'sale' && $ledger->sale) {
+                $transaction_type = 'Sale';
+                $note = $ledger->sale->note;
+            } elseif ($type == 'sales return' && $ledger->salesReturn) {
+                $transaction_type = 'Sales Return';
+                $note = $ledger->salesReturn->note;
             }
+
+            $ledger->transaction_type = $transaction_type;
+            $ledger->payment_method   = $payment_method;
+            $ledger->note             = $note;
+
             return $ledger;
         });
 
@@ -477,7 +492,6 @@ class CustomerController extends Controller
             ]
         ]);
     }
-
 
     public function destroyLedger($id)
     {

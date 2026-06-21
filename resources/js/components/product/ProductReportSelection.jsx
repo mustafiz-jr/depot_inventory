@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Select from "react-select";
 import Input from "../form/Input";
+import SweetAlert from "../form/SweetAlert";
 
 const ProductReportSelection = () => {
     const navigate = useNavigate();
@@ -163,15 +164,15 @@ const ProductReportSelection = () => {
 
     const handleProductWiseReport = async () => {
         if (!selectedDepot) {
-            alert("Please select a Depot first!");
+            SweetAlert.error("Please select a Depot first!");
             return;
         }
         if (!selectedProductId) {
-            alert("Please select a product!");
+            SweetAlert.error("Please select a product!");
             return;
         }
         if (!productReportType) {
-            alert("Please select a report type!");
+            SweetAlert.error("Please select a report type!");
             return;
         }
 
@@ -197,7 +198,7 @@ const ProductReportSelection = () => {
             params.append("performance_type", "product_wise");
             url = `/api/reports/product-performance?${params.toString()}`;
         } else {
-            alert("Invalid report type");
+            SweetAlert.error("Invalid report type");
             return;
         }
 
@@ -206,35 +207,58 @@ const ProductReportSelection = () => {
 
     const handleSupplierWiseReport = async () => {
         if (!selectedDepot) {
-            alert("Please select a Depot first!");
-            return;
-        }
-        if (!selectedSupplierId) {
-            alert("Please select a supplier!");
+            SweetAlert.error("Please select a Depot first!");
             return;
         }
         if (!supplierReportType) {
-            alert("Please select a report type!");
+            SweetAlert.error("Please select a report type!");
+            return;
+        }
+        // Performance report requires supplier
+        if (supplierReportType === "performance" && !selectedSupplierId) {
+            SweetAlert.error("Supplier is required for Performance Report!");
             return;
         }
 
         const token = localStorage.getItem("token");
-        const params = new URLSearchParams({
+        const baseParams = {
             depot: selectedDepot,
-            supplier: selectedSupplierId,
-            start_date: supplierStartDate,
-            end_date: supplierEndDate,
             token: token,
-        });
+        };
 
-        if (supplierReportType === "performance") {
-            params.append("performance_type", "supplier_wise");
-            params.append("supplier_id", selectedSupplierId);
-            const url = `/api/reports/product-performance?${params.toString()}`;
-            window.open(url, "_blank");
-        } else {
-            alert("Invalid report type");
+        // Only add supplier if selected (except performance, already handled)
+        if (selectedSupplierId) {
+            baseParams.supplier = selectedSupplierId;
         }
+
+        if (supplierStartDate) baseParams.start_date = supplierStartDate;
+        if (supplierEndDate) baseParams.end_date = supplierEndDate;
+
+        const params = new URLSearchParams(baseParams);
+        let url = "";
+
+        switch (supplierReportType) {
+            case "stock-summary":
+            case "low-stock":
+            case "non-moving":
+            case "stock-price-list":
+            case "out-of-stock":
+                // These use the product-stock endpoint
+                url = `/api/reports/product-stock?type=${supplierReportType}`;
+                // Append depot and optional supplier
+                url += '&' + params.toString();
+                break;
+            case "performance":
+                params.append("performance_type", "supplier_wise");
+                params.append("supplier_id", selectedSupplierId);
+                url = `/api/reports/product-performance?${params.toString()}`;
+                break;
+            default:
+                SweetAlert.error("Invalid report type");
+                return;
+        }
+
+        window.open(url, "_blank");
     };
 
     const productReportOptions = [
@@ -246,7 +270,7 @@ const ProductReportSelection = () => {
 
     const supplierReportOptions = [
         { value: "stock-summary", label: "Current Stock Summary" },
-        { value: "low-stock", label: "Low Stock Alert" },
+        { value: "low-stock", label: "Low Stock" },
         { value: "non-moving", label: "Non Moving Items" },
         { value: "stock-price-list", label: "Stock With Price" },
         { value: "out-of-stock", label: "Out Of Stock" },
@@ -432,8 +456,8 @@ const ProductReportSelection = () => {
 
                         <button
                             onClick={handleSupplierWiseReport}
-                            disabled={!selectedSupplierId || !supplierReportType || !selectedDepot}
-                            className=" btn btn-primary flex items-center w-full justify-center"
+                            disabled={!supplierReportType || !selectedDepot} // Supplier optional
+                            className="btn btn-primary flex items-center w-full justify-center"
                         >
                             View Supplier Report <ArrowRight className="ml-2" size={16} />
                         </button>

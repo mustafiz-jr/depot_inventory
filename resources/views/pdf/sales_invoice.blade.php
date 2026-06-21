@@ -4,7 +4,6 @@
 <head>
     <meta charset="UTF-8">
     <title>Sales Invoice - {{ $sale->invoice_no }}</title>
-
     @php
         $colors = [
             '#019185',
@@ -37,11 +36,9 @@
             '#2563EB',
             '#166534',
         ];
-
         $depotId = auth()->user()->depot_id ?? 1;
         $colorIndex = ($depotId - 1) % 50;
         $selectedColor = $colors[$colorIndex];
-
         $previousBalance =
             \App\Models\CustomerLedger::where('customer_id', $sale->customer_id)
                 ->where('id', '<', function ($query) use ($sale) {
@@ -49,12 +46,9 @@
                 })
                 ->selectRaw('SUM(credit - debit) as balance')
                 ->first()->balance ?? 0;
-
         $netOutstanding = $previousBalance - $sale->due_amount;
-
         $chunks = $sale->items->chunk(23);
     @endphp
-
     <style>
         @page {
             size: A4;
@@ -66,6 +60,22 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
+        }
+
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            opacity: 0.08;
+            font-size: 50px;
+            color: #000;
+            width: 100%;
+            text-align: center;
+            z-index: -1000;
+            font-weight: bold;
+            text-transform: uppercase;
+            pointer-events: none;
         }
 
         .header-fixed {
@@ -96,23 +106,7 @@
             padding-top: 5px;
             font-weight: bold;
             font-size: 11px;
-            text-transform: ;
             margin: 0 1.6%;
-        }
-
-      .watermark {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%) rotate(-45deg);
-            opacity: 0.05;
-            font-size: 50px;
-            color: #000;
-            width: 100%;
-            text-align: center;
-            z-index: -1000;
-            font-weight: bold;
-            text-transform: uppercase;
         }
 
         .main-wrapper {
@@ -121,7 +115,7 @@
         }
 
         .print-header-space {
-            height: 140px;
+            height: 110px;
         }
 
         .print-footer-space {
@@ -130,6 +124,7 @@
 
         .content-area {
             padding: 0 40px;
+            font-size: 13px !important;
         }
 
         .corner-design {
@@ -148,7 +143,7 @@
         }
 
         .company-name {
-            font-size: 24px;
+            font-size: 22px;
             font-weight: bold;
             text-align: center;
             margin: 0;
@@ -158,14 +153,19 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 10px;
+            font-size: 11px;
         }
 
         table.data-table th,
         table.data-table td {
-            border: 1px solid gray;
-            padding: 2px 1px;
+            border: 1px solid #999;
+            padding: 3px;
             text-align: center;
-            font-size: 14px !important;
+        }
+
+        table.data-table th {
+            background-color: #f3f4f6;
+            font-weight: bold;
         }
 
         .text-left {
@@ -186,12 +186,13 @@
             width: 40%;
             float: right;
             border-collapse: collapse;
+            font-size: 11px;
         }
 
         .summary-table td {
-            border: 1px solid gray;
+            border: 1px solid #999;
             padding: 2px;
-            text-size: 15px;
+            text-align: right;
         }
 
         .clearfix::after {
@@ -204,7 +205,6 @@
 
 <body>
     <div class="watermark">{{ $sale->depot->name ?? 'WAREHOUSE' }}</div>
-
     <div class="header-fixed">
         <div class="corner-design"></div>
         <div class="primary-color" style="border-bottom:3px solid; width:85%; margin:auto;">
@@ -212,7 +212,6 @@
             <p style="text-align:center; color:#000; margin: 5px 0;">{{ $sale->depot->address }}</p>
         </div>
     </div>
-
     <div class="footer-fixed">
         <div class="signature-container clearfix">
             <div class="signature-box">Authorized By</div>
@@ -220,7 +219,6 @@
             <div class="signature-box">Received By</div>
         </div>
     </div>
-
     <table class="main-wrapper">
         <thead>
             <tr>
@@ -246,24 +244,19 @@
                                 </td>
                             </tr>
                         </table>
-
-                        <div style="margin-bottom: 10px;  padding-bottom: 10px;" class="clearfix">
-                            <div style="width:60%; float:left;">
-                                <strong>Customer:</strong> {{ $sale->customer->organization_name }}<br>
-                                <strong>Address:</strong> {{ $sale->customer->address }}
-                            </div>
-                            <div style="width:35%; float:right; text-align:right;">
-                                <strong>Phone:</strong> {{ $sale->customer->phone }}<br>
-                                <strong>Email:</strong> {{ $sale->customer->email }}
+                        <div style="margin-bottom: 10px; padding-bottom: 10px;" class="clearfix">
+                            <div style="width:60%; float:left;"><strong>Customer:</strong>
+                                {{ $sale->customer->organization_name }}<br><strong>Address:</strong>
+                                {{ $sale->customer->address }}</div>
+                            <div style="width:35%; float:right; text-align:right;"><strong>Phone:</strong>
+                                {{ $sale->customer->phone }}<br><strong>Email:</strong> {{ $sale->customer->email }}
                             </div>
                         </div>
-
                         @php
                             $tQty = 0;
                             $tCtn = 0;
                             $tBonus = 0;
                         @endphp
-
                         @foreach ($chunks as $pageIndex => $items)
                             <table class="data-table">
                                 <thead style="background:#f3f4f6;">
@@ -283,7 +276,7 @@
                                         @php
                                             $tQty += $item->quantity;
                                             $tCtn += $item->quantity / ($item->product->pcs_per_carton ?: 1);
-                                            $tBonus += $item->bonus_piece;
+                                            $tBonus += $item->free_quantity;
                                         @endphp
                                         <tr>
                                             <td>{{ $loop->iteration + $pageIndex * 23 }}</td>
@@ -298,7 +291,6 @@
                                             <td class="text-right">{{ number_format($item->total_price, 2) }}</td>
                                         </tr>
                                     @endforeach
-
                                     @if ($loop->last)
                                         <tr style="font-weight:bold; background: #fafafa;">
                                             <td colspan="2" class="text-right">Total:</td>
@@ -320,23 +312,23 @@
                                     @endif
                                 </tbody>
                             </table>
-
                             @if ($loop->last)
                                 <div class="calculation-section clearfix">
                                     <div style="width: 55%; float: left;">
-                                        <p style="font-size: 11px; margin-top: 10px;" class="primary-color">
-                                            <strong>In Words:</strong>
-                                            @php
-                                                $amountInWords = '';
-                                                if (class_exists('NumberFormatter')) {
-                                                    $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
-                                                    $amountInWords = $formatter->format($sale->total_amount);
-                                                } else {
-                                                    $amountInWords = number_format($sale->total_amount, 2);
-                                                }
-                                            @endphp
-                                            {{ ucwords($amountInWords) }} Taka Only.
-                                        </p>
+                                        <p style="font-size: 11px; margin-top: 10px;" class="primary-color"><strong>In
+                                                Words:</strong> @php
+                                                    $amountInWords = '';
+                                                    if (class_exists('NumberFormatter')) {
+                                                        $formatter = new NumberFormatter(
+                                                            'en',
+                                                            NumberFormatter::SPELLOUT,
+                                                        );
+                                                        $amountInWords = $formatter->format($sale->total_amount);
+                                                    } else {
+                                                        $amountInWords = number_format($sale->total_amount, 2);
+                                                    }
+                                                @endphp {{ ucwords($amountInWords) }} Taka
+                                            Only.</p>
                                         <p style="margin-top:5px;"><strong>Note:</strong> {{ $sale->note }}</p>
                                     </div>
                                     <div style="width: 40%; float: right;">
@@ -357,7 +349,6 @@
                                     </div>
                                 </div>
                             @endif
-
                             @if (!$loop->last)
                                 <div style="page-break-after: always;"></div>
                             @endif

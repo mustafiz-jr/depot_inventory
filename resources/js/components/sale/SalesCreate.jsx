@@ -92,7 +92,7 @@ const SalesCreate = () => {
                         )
                         .map((p) => ({
                             value: p.id,
-                            label: `${p.name} (${p.code}) - Stock: ${p.stock_in_pcs}`,
+                            label: `${p.name}||(${p.code})||Stock: ${p.stock_in_pcs}Pcs`,
                             ...p,
                         }));
                     setProducts(productOptions);

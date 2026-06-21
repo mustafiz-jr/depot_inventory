@@ -1,130 +1,81 @@
 // resources/js/components/SalesReturn.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import axios from 'axios';
-import Select from 'react-select';
 import SweetAlert from '../form/SweetAlert';
 
 const SalesReturn = () => {
-    const [customers, setCustomers] = useState([]);
-    const [selectedCustomer, setSelectedCustomer] = useState(null);
+    const [invoiceNo, setInvoiceNo] = useState('');
     const [loading, setLoading] = useState(false);
-    const [isLoadingCustomers, setIsLoadingCustomers] = useState(false);
     const navigate = useNavigate();
 
-    const customSelectStyles = {
-        control: (base, state) => ({
-            ...base,
-            backgroundColor: "white",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
-            fontSize: "0.875rem",
-            minHeight: "38px",
-            boxShadow: "none",
-            "&:hover": { borderColor: "var(--primary)" },
-        }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
-        option: (base, state) => ({
-            ...base,
-            fontSize: "0.875rem",
-            backgroundColor: state.isSelected
-                ? "var(--primary)"
-                : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
-            cursor: "pointer",
-        }),
-    };
-
-    useEffect(() => {
-        const fetchCustomers = async () => {
-            setIsLoadingCustomers(true);
-            try {
-                const response = await axios.get('/api/customer-list');
-                const customerData = response.data.data || response.data;
-                const formattedOptions = customerData.map(c => ({
-                    value: c.id,
-                    label: `${c.organization_name} (${c.owner_name})`,
-                    ...c,
-                }));
-                setCustomers(formattedOptions);
-            } catch (error) {
-                SweetAlert.error('Error', 'Failed to load customers');
-            } finally {
-                setIsLoadingCustomers(false);
-            }
-        };
-        fetchCustomers();
-    }, []);
-
     const handleProceed = async () => {
-        if (!selectedCustomer) {
-            return SweetAlert.error('Error', 'Please select a customer');
+        if (!invoiceNo.trim()) {
+            SweetAlert.warning('Validation', 'Please enter an invoice number.');
+            return;
         }
 
-        const result = await SweetAlert.confirm(
-            'Proceed with Sales Return?',
-            `You are about to create a sales return for ${selectedCustomer.label}. Do you want to continue?`
+        // Show confirmation dialog before proceeding
+        const confirmResult = await SweetAlert.confirm(
+            'Confirm Return',
+            `Are you sure you want to process a return for invoice ${invoiceNo.trim()}?`
         );
-        if (!result.isConfirmed) return;
+        if (!confirmResult.isConfirmed) return;
 
         setLoading(true);
         try {
-            const res = await axios.get('/sales-return-create', {
-                params: { customer_id: selectedCustomer.value }
-            });
-            const data = res.data.data;
-            if (data.products.length === 0) {
-                SweetAlert.warning('No Returnable Items', 'This customer has no products available for return.');
-                setLoading(false);
-                return;
+            const res = await axios.get(`/api/sales-return-create?invoice_no=${invoiceNo.trim()}`);
+
+            if (res.data.status === 'success') {
+                navigate('/sales-return-create', {
+                    state: {
+                        customer: res.data.customer,
+                        returnableProducts: res.data.returnable_products,
+                        users: res.data.users,
+                        sale: res.data.sale,
+                        invoiceNo: invoiceNo.trim()
+                    }
+                });
+            } else {
+                SweetAlert.error('Error', res.data.message || 'Invoice not found or depot mismatch.');
             }
-            navigate('/sales-return-create', {
-                state: {
-                    customer: selectedCustomer,
-                    products: data.products,
-                    return_invoice_no: data.return_invoice_no,
-                    users: data.users,
-                }
-            });
-        } catch (err) {
-            SweetAlert.error('Error', err.response?.data?.message || 'Failed to load products');
+        } catch (error) {
+            const msg = error.response?.data?.message || 'Failed to fetch invoice data.';
+            SweetAlert.error('Error', msg);
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <div className="p-4">
-            <div className="grid grid-cols-1 gap-6">
+        <div className="p-6">
+            <div className="grid grid-cols-1 md:grid-cols-1 gap-6">
                 <h2 className="text-title">Sales Return</h2>
+
                 <div className="border p-5 rounded border-[#d1dbe5]">
                     <div className="flex items-center gap-2 mb-6 border-l-4 border-[#567C8D] pl-3">
-                        <Users className="text-[#567C8D]" size={20} />
-                        <h2 className="text-lg font-bold text-[#2F4156]">Select Customer</h2>
+                        <FileText className="text-[#567C8D]" size={20} />
+                        <h2 className="text-lg font-bold text-[#2F4156]">Enter Sales Invoice Number</h2>
                     </div>
-                    <div>
-                        <label className="form-label">Customer</label>
-                        <Select
-                            options={customers}
-                            value={selectedCustomer}
-                            onChange={setSelectedCustomer}
-                            isLoading={isLoadingCustomers}
-                            placeholder="Type Organization or Owner Name..."
-                            isClearable
-                            isSearchable
-                            className="text-body"
-                            styles={customSelectStyles}
+
+                    <div className="">
+                        <label className="form-label">Invoice Number</label>
+                        <input
+                            type="text"
+                            className="w-full p-2 border border-[var(--border)] focus:border-0 rounded outline-none focus:ring focus:ring-[var(--primary)]"
+                            placeholder="e.g. 250101000001"
+                            value={invoiceNo}
+                            onChange={(e) => setInvoiceNo(e.target.value)}
                         />
                     </div>
+
                     <button
                         onClick={handleProceed}
-                        disabled={loading || !selectedCustomer}
+                        disabled={loading || !invoiceNo.trim()}
                         className="btn-primary btn mt-4"
                     >
-                        {loading ? 'Loading...' : 'Show Returnable Products'}
+                        {loading ? 'Validating Invoice...' : 'Go For Return'}
                     </button>
                 </div>
             </div>

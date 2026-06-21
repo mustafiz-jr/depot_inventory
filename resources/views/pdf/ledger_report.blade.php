@@ -69,8 +69,27 @@
             border-collapse: collapse;
         }
 
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            opacity: 0.05;
+            font-size: 50px;
+            color: #000;
+            width: 100%;
+            text-align: center;
+            z-index: -1000;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
         .print-header-space {
-            height: 250px;
+            height: 280px;
+        }
+
+        .info-label {
+            font-size: 13px;
         }
 
         .print-footer-space {
@@ -79,6 +98,8 @@
 
         .content-area {
             padding: 0 30px;
+            font-size: 13px !important;
+
         }
 
         .primary-color {
@@ -98,19 +119,12 @@
             margin-top: 10px;
         }
 
-        table.data-table th {
-            background-color: #f3f4f6;
-            border: 1px solid #999;
-            padding: 6px;
-            font-size: 10px;
-            font-weight: 700;
-        }
-
+        table.data-table th,
         table.data-table td {
-            border: 1px solid #ccc;
-            padding: 5px;
-            font-size: 9.5px;
+            border: 1px solid gray;
+            padding: 3px;
             text-align: center;
+            font-size: 11px !important;
         }
 
         .text-left {
@@ -147,9 +161,10 @@
 </head>
 
 <body>
+    <div class="watermark">{{ $depot->name ?? 'Company' }}</div>
     <div class="header-fixed">
         <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
-            <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
+            <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
 
             <p style="text-align:center; margin: 2px 0; font-weight: bold;">
                 {{ ucwords(strtolower($type)) }} Ledger Statement
@@ -178,8 +193,11 @@
                     {{ ucfirst(str_replace('_', ' ', $entityInfo['lender_type'] ?? '')) }}<br>
                     <span class="info-label">Principal:</span>
                     {{ number_format($entityInfo['principal_amount'] ?? 0, 2) }}
+                    <br><span class="info-label">Note:</span> {{ $entityInfo['note'] ?? 'N/A' }}
                 @endif
-                <br><span class="info-label">Address:</span> {{ $entityInfo['address'] ?? 'N/A' }}
+                @if ($type != 'loan')
+                    <span class="info-label">Address:</span> {{ $entityInfo['address'] ?? 'N/A' }}
+                @endif
             </div>
             <div style="float: right; width: 50%; text-align: right;">
                 <span class="info-label">Period:</span> {{ $startDate }} → {{ $endDate }}<br>
@@ -249,7 +267,6 @@
                                 @endif
                             </tfoot>
                         </table>
-
 
                     </div>
                 </td>

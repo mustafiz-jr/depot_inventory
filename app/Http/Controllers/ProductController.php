@@ -210,47 +210,49 @@ class ProductController extends Controller
         return response()->json(['message' => 'Product deleted successfully']);
     }
 
-    public function getProducStockReport(Request $request)
-    {
-        $depotId = $request->depotId;
-        $supplierId = $request->supplierId;
-        $reportType = $request->reportType;
+    // public function getProducStockReport(Request $request)
+    // {
+    //     $depotId = $request->depotId;
+    //     $supplierId = $request->supplierId;
+    //     $reportType = $request->reportType;
 
-        $query = Product::query();
+    //     $query = Product::query();
 
-        $query->when($depotId, fn($q) => $q->where('depot_id', $depotId))
-            ->when($supplierId, fn($q) => $q->where('supplier_id', $supplierId));
+    //     $query->when($depotId, fn($q) => $q->where('depot_id', $depotId))
+    //         ->when($supplierId, fn($q) => $q->where('supplier_id', $supplierId));
 
-        switch ($reportType) {
-            case 'low-stock':
-                $query->whereRaw('stock_in_pcs <= low_stock_level');
-                break;
+    //     switch ($reportType) {
+    //         case 'low-stock':
+    //             $query->where('stock_in_pcs', '>', 0)
+    //                 ->where('low_stock_level', '>', 0)
+    //                 ->whereRaw('stock_in_pcs <= low_stock_level');
+    //             break;
 
-            case 'out-of-stock':
-                $query->where('stock_in_pcs', '<=', 0);
-                break;
+    //         case 'out-of-stock':
+    //             $query->where('stock_in_pcs', '<=', 0);
+    //             break;
 
-            case 'non-moving':
-                $query->where('updated_at', '<', now()->subDays(30));
-                break;
+    //         case 'non-moving':
+    //             $query->where('updated_at', '<', now()->subDays(30));
+    //             break;
 
-            case 'buy-price':
-            case 'sale-price':
-            case 'combined-price':
-                break;
-        }
+    //         case 'buy-price':
+    //         case 'sale-price':
+    //         case 'combined-price':
+    //             break;
+    //     }
+    //     dd($query->toSql(), $query->getBindings());
+    //     $products = $query->get();
 
-        $products = $query->get();
+    //     $depot = $depotId ? Depot::find($depotId) : null;
+    //     $supplier = $supplierId ? Supplier::find($supplierId) : null;
 
-        $depot = $depotId ? Depot::find($depotId) : null;
-        $supplier = $supplierId ? Supplier::find($supplierId) : null;
-
-        return response()->json([
-            'products' => $products,
-            'depot' => $depot,
-            'supplier' => $supplier
-        ]);
-    }
+    //     return response()->json([
+    //         'products' => $products,
+    //         'depot' => $depot,
+    //         'supplier' => $supplier
+    //     ]);
+    // }
 
 
     public function getProductPriceReport(Request $request)
@@ -593,7 +595,7 @@ class ProductController extends Controller
         return $totalIn - $totalOut;
     }
 
-    public function productPdf(Request $request)
+    public function productStockReport(Request $request)
     {
         $user = auth()->user();
 
@@ -617,7 +619,9 @@ class ProductController extends Controller
                 break;
 
             case 'low-stock':
-                $query->where('stock_in_pcs', '<', 30);
+                $query->where('stock_in_pcs', '>', 0)
+                    ->where('low_stock_level', '>', 0)
+                    ->whereRaw('stock_in_pcs <= low_stock_level');
                 break;
 
             case 'non-moving':
@@ -652,7 +656,6 @@ class ProductController extends Controller
 
         return Pdf::view('pdf.product_report', $data)
             ->format('A4')
-            ->margins(10, 10, 10, 10)
             ->name("report-{$reportType}.pdf");
     }
 
@@ -882,8 +885,48 @@ class ProductController extends Controller
             if (!$depot) abort(400, 'Supplier does not belong to any depot.');
 
             $depotId = $depot->id;
+
+            // --- পরিবর্তিত অংশ: শুধুমাত্র যে প্রোডাক্টগুলোর মুভমেন্ট আছে সেগুলো নিয়ে আসা ---
             $products = Product::where('supplier_id', $supplier->id)
                 ->where('depot_id', $depotId)
+                ->where(function ($query) use ($startDate, $endDate, $depotId) {
+                    // Purchase exists
+                    $query->whereExists(function ($sub) use ($startDate, $endDate, $depotId) {
+                        $sub->select(DB::raw(1))
+                            ->from('purchase_items as pi')
+                            ->join('purchases as pu', 'pu.id', '=', 'pi.purchase_id')
+                            ->whereColumn('pi.product_id', 'products.id')
+                            ->where('pu.depot_id', $depotId)
+                            ->whereBetween('pu.date', [$startDate, $endDate]);
+                    })
+                        // Purchase Return exists
+                        ->orWhereExists(function ($sub) use ($startDate, $endDate, $depotId) {
+                            $sub->select(DB::raw(1))
+                                ->from('purchase_return_items as pri')
+                                ->join('purchase_returns as pr', 'pr.id', '=', 'pri.purchase_return_id')
+                                ->whereColumn('pri.product_id', 'products.id')
+                                ->where('pr.depot_id', $depotId)
+                                ->whereBetween('pr.date', [$startDate, $endDate]);
+                        })
+                        // Sale exists
+                        ->orWhereExists(function ($sub) use ($startDate, $endDate, $depotId) {
+                            $sub->select(DB::raw(1))
+                                ->from('sales_items as si')
+                                ->join('sales as s', 's.id', '=', 'si.sale_id')
+                                ->whereColumn('si.product_id', 'products.id')
+                                ->where('s.depot_id', $depotId)
+                                ->whereBetween('s.date', [$startDate, $endDate]);
+                        })
+                        // Sales Return exists
+                        ->orWhereExists(function ($sub) use ($startDate, $endDate, $depotId) {
+                            $sub->select(DB::raw(1))
+                                ->from('sales_return_items as sri')
+                                ->join('sales_returns as sr', 'sr.id', '=', 'sri.sales_return_id')
+                                ->whereColumn('sri.product_id', 'products.id')
+                                ->where('sr.depot_id', $depotId)
+                                ->whereBetween('sr.date', [$startDate, $endDate]);
+                        });
+                })
                 ->get(['id', 'name', 'code', 'pcs_per_carton']);
 
             if ($products->isEmpty()) {
@@ -895,7 +938,8 @@ class ProductController extends Controller
                     'reportData' => [],
                     'formatQty'  => $formatQty,
                 ]);
-                return $pdf->format('A4')->name("supplier_performance_{$supplier->id}.pdf");
+                return $pdf->format('A4')
+                    ->name("supplier_performance_{$supplier->id}.pdf");
             }
 
             $productIds = $products->pluck('id')->toArray();
@@ -1126,7 +1170,7 @@ class ProductController extends Controller
                 'reportData' => $reportData,
                 'formatQty' => $formatQty,
             ]);
-            return $pdf->format('A4')->name("supplier_performance_{$supplier->id}.pdf");
+            return $pdf->name("supplier_performance_{$supplier->id}.pdf");
         }
 
         // --------------------------------------------------------------
@@ -1327,7 +1371,8 @@ class ProductController extends Controller
             'totals' => $totals,
             'formatQty' => $formatQty,
         ]);
-        return $pdf->format('A4')->name("product_performance_{$product->id}.pdf");
+        return $pdf->format('A4')
+            ->name("product_performance_{$product->id}.pdf");
     }
     private function formatQtyHelper($pieces, $pcsPerCarton)
     {

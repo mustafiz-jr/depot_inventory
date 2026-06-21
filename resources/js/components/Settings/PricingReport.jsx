@@ -125,7 +125,7 @@ const PricingReport = () => {
             token: token,
             type: reportType,
         });
-        const url = `/api/reports/product-pdf?${params.toString()}`;
+        const url = `/api/reports/product-stock?${params.toString()}`;
         window.open(url, "_blank");
     };
 

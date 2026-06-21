@@ -48,13 +48,31 @@
 
         body {
             font-family: "Inter", sans-serif;
+
         }
 
-        h1 {
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            opacity: 0.08;
+            font-size: 50px;
+            color: #000;
+            width: 100%;
             text-align: center;
-            color: {{ $selectedColor }};
+            z-index: -1000;
+            font-weight: bold;
+            text-transform: uppercase;
+            pointer-events: none;
+        }
 
-            font-size: 20px;
+        .company-name {
+            font-size: 22px;
+            font-weight: bold;
+            text-align: center;
+            margin: 0;
+            color: {{ $selectedColor }};
         }
 
         .header-info {
@@ -63,27 +81,24 @@
             padding-top: 10px;
             display: flex;
             justify-content: space-between;
+            font-size: 13px;
         }
 
-        .company-name {
-            font-size: 24px;
+        .header-info strong {
             font-weight: bold;
-            text-align: center;
-            margin: 0;
-
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 15px;
-            font-size: 10px;
+            font-size: 11px;
         }
 
         th,
         td {
             border: 1px solid #999;
-            padding: 5px;
+            padding: 4px;
             text-align: center;
             vertical-align: top;
         }
@@ -98,13 +113,13 @@
             background: #f9fafb;
             border: 1px solid #ddd;
             padding: 8px;
-            font-size: 10px;
+            font-size: 11px;
         }
 
         .footer {
             margin-top: 30px;
             text-align: center;
-            font-size: 9px;
+            font-size: 11px;
             color: #666;
         }
 
@@ -112,6 +127,7 @@
             margin-top: 20px;
             border-top: 1px dashed #ccc;
             padding-top: 10px;
+            font-size: 11px;
         }
 
         .summary-table {
@@ -134,27 +150,48 @@
             color: red;
             font-weight: bold;
         }
+
+        .footer-fixed {
+            position: fixed;
+            bottom: 20px;
+            right: 40px;
+            z-index: 1000;
+        }
+
+
+
+        .signature-box-1 {
+            width: 150px;
+            float: right;
+            text-align: center;
+            border-top: 1px solid #333;
+            padding-top: 5px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .clearfix::after {
+            content: "";
+            clear: both;
+            display: table;
+        }
     </style>
 </head>
 
 <body>
-    <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
+    <div class="watermark">{{ $depot->name ?? 'Company Name' }}</div>
+    <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
     <h5 style="text-align: center;">Product Performance (Detailed)</h5>
     <div class="header-info">
-        <div>
-            <strong>Product:</strong> {{ $product->name }} ({{ $product->code }})<br>
-            <strong>Supplier:</strong> {{ $product->supplier->company_name ?? 'N/A' }}
-        </div>
-        <div>
-            <strong>Period:</strong> {{ $startDate ? date('d-m-Y', strtotime($startDate)) : 'All' }} to
-            {{ $endDate ? date('d-m-Y', strtotime($endDate)) : 'All' }}<br>
-            <strong>Generated:</strong> {{ now()->format('d-m-Y h:i A') }}
-        </div>
+        <div><strong>Product:</strong> {{ $product->name }} ({{ $product->code }})<br><strong>Supplier:</strong>
+            {{ $product->supplier->company_name ?? 'N/A' }}</div>
+        <div><strong>Period:</strong> {{ $startDate ? date('d-m-Y', strtotime($startDate)) : 'All' }} to
+            {{ $endDate ? date('d-m-Y', strtotime($endDate)) : 'All' }}<br><strong>Generated:</strong>
+            {{ now()->format('d-m-Y h:i A') }}</div>
     </div>
-
-    <!-- Purchase Transactions Table -->
     <table>
-        <caption style="text-align:left; font-weight:bold;">Purchase Transactions</caption>
+        <caption style="text-align:left; font-weight:bold;font-size:11px;margin-bottom:3px;">Purchase Transactions
+        </caption>
         <thead>
             <tr>
                 <th>Date</th>
@@ -176,17 +213,14 @@
                     <td>{{ number_format($pi->net_unit_price / $product->pcs_per_carton, 2) }}</td>
                     <td>{{ number_format($pi->total_price, 2) }}</td>
                 </tr>
-            @empty
-                <tr>
+            @empty <tr>
                     <td colspan="6">No purchases</td>
                 </tr>
             @endforelse
         </tbody>
     </table>
-
-    <!-- Purchase Returns Table -->
     <table>
-        <caption style="text-align:left; font-weight:bold;">Purchase Returns</caption>
+        <caption style="text-align:left; font-weight:bold;font-size:11px;margin-bottom:3px;">Purchase Returns</caption>
         <thead>
             <tr>
                 <th>Date</th>
@@ -208,18 +242,14 @@
                     <td>{{ number_format($pri->unit_price, 2) }}</td>
                     <td>{{ number_format($pri->total_price, 2) }}</td>
                 </tr>
-            @empty
-                <tr>
+            @empty <tr>
                     <td colspan="6">No purchase returns</td>
                 </tr>
             @endforelse
         </tbody>
     </table>
-
-    <!-- Sales & Sales Returns by Customer -->
     @foreach ($salesByCustomer as $custId => $custData)
-        <div class="customer-group">
-            <strong>Customer:
+        <div class="customer-group"><strong>Customer:
                 {{ $custData['customer']->organization_name ?? $custData['customer']->owner_name }}</strong>
             <table style="margin-top:5px;">
                 <thead>
@@ -250,7 +280,6 @@
                     </tr>
                 </tbody>
             </table>
-
             @if (isset($salesReturnsByCustomer[$custId]))
                 <table style="margin-top:5px;">
                     <thead>
@@ -287,65 +316,41 @@
     @if (empty($salesByCustomer))
         <p>No sales records.</p>
     @endif
-
-    <!-- Enhanced Overall Financial Summary -->
     <div class="summary-box">
-        <div class="summary-line">
-            <strong>Total Purchase (Paid):</strong>
-            {{ number_format($totals['totalPurchaseQty'] ?? 0, 2) }} Pcs |
-            Value: {{ number_format($totals['totalPurchaseAmount'] ?? 0, 2) }}
-        </div>
-        <div class="summary-line">
-            <strong>Total Purchase Return:</strong>
-            {{ number_format($totals['totalPurchaseReturnQty'] ?? 0, 2) }} Pcs |
-            Value: {{ number_format($totals['totalPurchaseReturnAmount'] ?? 0, 2) }}
-        </div>
-        <div class="summary-line" style=" padding-bottom: 4px;">
-            <strong>Net Purchase (after returns):</strong>
-            {{ number_format($totals['netPurchasedQty'] ?? 0, 2) }} Pcs |
-            Value: {{ number_format($totals['netPurchasedAmount'] ?? 0, 2) }}
-        </div>
-
-        <div class="summary-line">
-            <strong>Total Sale (Paid):</strong>
-            {{ number_format($totals['totalSaleQty'] ?? 0, 2) }} Pcs |
-            Value: {{ number_format($totals['totalSaleAmount'] ?? 0, 2) }}
-        </div>
-        <div class="summary-line">
-            <strong>Total Sale Return:</strong>
-            {{ number_format($totals['totalSaleReturnQty'] ?? 0, 2) }} Pcs |
-            Value: {{ number_format($totals['totalSaleReturnAmount'] ?? 0, 2) }}
-        </div>
-        <div class="summary-line" style=" padding-bottom: 4px;">
-            <strong>Net Sale (after returns):</strong>
-            {{ number_format($totals['netSoldQty'] ?? 0, 2) }} Pcs |
-            Value (Revenue): {{ number_format($totals['netRevenue'] ?? 0, 2) }}
-        </div>
-
-        <div class="summary-line">
-            <strong>Average Purchase Cost / Unit:</strong>
-            {{ number_format($totals['avgCost'] ?? 0, 2) }} TK
-        </div>
-        <div class="summary-line">
-            <strong>COGS (Cost of Goods Sold):</strong>
-            {{ number_format($totals['cogs'] ?? 0, 2) }} TK
-        </div>
-        <div class="summary-line" style=" padding-bottom: 4px;">
-            <strong>Gross Profit / Loss:</strong>
-            {{ number_format($totals['profit'] ?? 0, 2) }} TK
-        </div>
-
-        <div class="summary-line">
-            <strong>Pending Return to Supplier:</strong>
-            {{ number_format($totals['pendingReturnQty'] ?? 0, 2) }} Pcs |
-            Value: {{ number_format($totals['pendingReturnValue'] ?? 0, 2) }} TK
-        </div>
-        <div class="summary-line" style="font-size: 9px; color: #555; margin-top: 5px;">
-            *Pending Return = Sale Return not yet returned to supplier. Positive value means you owe stock to supplier.
-        </div>
+        <div class="summary-line"><strong>Total Purchase (Paid):</strong>
+            {{ number_format($totals['totalPurchaseQty'] ?? 0, 2) }} Pcs | Value:
+            {{ number_format($totals['totalPurchaseAmount'] ?? 0, 2) }}</div>
+        <div class="summary-line"><strong>Total Purchase Return:</strong>
+            {{ number_format($totals['totalPurchaseReturnQty'] ?? 0, 2) }} Pcs | Value:
+            {{ number_format($totals['totalPurchaseReturnAmount'] ?? 0, 2) }}</div>
+        <div class="summary-line" style="padding-bottom: 4px;"><strong>Net Purchase (after returns):</strong>
+            {{ number_format($totals['netPurchasedQty'] ?? 0, 2) }} Pcs | Value:
+            {{ number_format($totals['netPurchasedAmount'] ?? 0, 2) }}</div>
+        <div class="summary-line"><strong>Total Sale (Paid):</strong>
+            {{ number_format($totals['totalSaleQty'] ?? 0, 2) }} Pcs | Value:
+            {{ number_format($totals['totalSaleAmount'] ?? 0, 2) }}</div>
+        <div class="summary-line"><strong>Total Sale Return:</strong>
+            {{ number_format($totals['totalSaleReturnQty'] ?? 0, 2) }} Pcs | Value:
+            {{ number_format($totals['totalSaleReturnAmount'] ?? 0, 2) }}</div>
+        <div class="summary-line" style="padding-bottom: 4px;"><strong>Net Sale (after returns):</strong>
+            {{ number_format($totals['netSoldQty'] ?? 0, 2) }} Pcs | Value (Revenue):
+            {{ number_format($totals['netRevenue'] ?? 0, 2) }}</div>
+        <div class="summary-line"><strong>Average Purchase Cost / Unit:</strong>
+            {{ number_format($totals['avgCost'] ?? 0, 2) }} TK</div>
+        <div class="summary-line"><strong>COGS (Cost of Goods Sold):</strong>
+            {{ number_format($totals['cogs'] ?? 0, 2) }} TK</div>
+        <div class="summary-line" style="padding-bottom: 4px;"><strong>Gross Profit / Loss:</strong>
+            {{ number_format($totals['profit'] ?? 0, 2) }} TK</div>
+        <div class="summary-line"><strong>Pending Return to Supplier:</strong>
+            {{ number_format($totals['pendingReturnQty'] ?? 0, 2) }} Pcs | Value:
+            {{ number_format($totals['pendingReturnValue'] ?? 0, 2) }} TK</div>
+        <div class="summary-line" style="font-size: 11px; color: #555; margin-top: 5px;">*Pending Return = Sale Return
+            not yet returned to supplier. Positive value means you owe stock to supplier.</div>
     </div>
-
     <div class="footer">Generated by: {{ $depot->owner_name ?? 'Admin' }}</div>
+    <div class="footer-fixed clearfix">
+        <div class="signature-box-1">Authorized Signature</div>
+    </div>
 </body>
 
 </html>

@@ -17,10 +17,10 @@ return new class extends Migration
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
             $table->foreignId('supplier_id')->constrained('suppliers')->cascadeOnDelete();
 
-            $table->enum('transaction_type', ['payment', 'adjustment', 'purchase'])->default('payment');
+            $table->enum('transaction_type', ['payment', 'adjustment', 'purchase', 'purchase return'])->default('payment');
 
             $table->date('payment_date');
-            $table->enum('payment_method', ['cash', 'bank', 'check', 'discount', 'other'])->default('cash');
+            $table->enum('payment_method', ['cash', 'bank', 'cheque', 'card', 'discount', 'gift', 'other'])->default('cash');
             $table->decimal('amount', 12, 2)->default(0.00);
 
             $table->string('approved_by')->nullable();

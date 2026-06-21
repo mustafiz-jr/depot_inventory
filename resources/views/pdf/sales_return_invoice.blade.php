@@ -4,13 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <title>Sales Return Invoice - {{ $salesReturn->invoice_no }}</title>
-
     @php
         $selectedColor = '#b91c1c';
-
         $chunks = $salesReturn->items->chunk(23);
     @endphp
-
     <style>
         @page {
             size: A4;
@@ -21,6 +18,23 @@
             font-family: "Inter", sans-serif;
             margin: 0;
             padding: 0;
+            line-height: 1.4;
+        }
+
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            opacity: 0.08;
+            font-size: 50px;
+            color: #000;
+            width: 100%;
+            text-align: center;
+            z-index: -1000;
+            font-weight: bold;
+            text-transform: uppercase;
+            pointer-events: none;
         }
 
         .header-fixed {
@@ -43,10 +57,6 @@
             padding: 0 50px;
         }
 
-        .signature-container {
-            width: 100%;
-        }
-
         .signature-box {
             width: 30%;
             float: left;
@@ -55,23 +65,7 @@
             padding-top: 5px;
             font-weight: bold;
             font-size: 11px;
-            text-transform: ;
             margin: 0 1.6%;
-        }
-
-        .watermark {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%) rotate(-45deg);
-            opacity: 0.05;
-            font-size: 50px;
-            color: #000;
-            width: 100%;
-            text-align: center;
-            z-index: -1000;
-            font-weight: bold;
-            text-transform: uppercase;
         }
 
         .main-wrapper {
@@ -80,7 +74,7 @@
         }
 
         .print-header-space {
-            height: 120px;
+            height: 110px;
         }
 
         .print-footer-space {
@@ -89,18 +83,17 @@
 
         .content-area {
             padding: 0 40px;
+            font-size: 13px !important;
         }
-
 
         .primary-color {
             color: {{ $selectedColor }} !important;
         }
 
         .company-name {
-            font-size: 24px;
+            font-size: 22px;
             font-weight: bold;
             text-align: center;
-
             margin: 0;
         }
 
@@ -108,13 +101,19 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 10px;
+            font-size: 11px;
         }
 
         table.data-table th,
         table.data-table td {
-            border: 1px solid #333;
-            padding: 6px 4px;
+            border: 1px solid #999;
+            padding: 3px;
             text-align: center;
+        }
+
+        table.data-table th {
+            background-color: #f3f4f6;
+            font-weight: bold;
         }
 
         .text-left {
@@ -136,30 +135,17 @@
             float: left;
         }
 
-        .summary-box {
-            width: 40%;
-            float: right;
-        }
-
-        .summary-box table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .summary-box table td {
-            border: 1px solid #333;
-            padding: 6px 8px;
-        }
-
         .summary-table {
             width: 40%;
             float: right;
             border-collapse: collapse;
+            font-size: 11px;
         }
 
         .summary-table td {
-            border: 1px solid #333;
-            padding: 5px;
+            border: 1px solid #999;
+            padding: 2px;
+            text-align: right;
         }
 
         .clearfix::after {
@@ -175,19 +161,13 @@
 </head>
 
 <body>
-
-    <div class="watermark">
-        {{ $salesReturn->depot->name ?? 'WAREHOUSE' }}
-    </div>
-
+    <div class="watermark">{{ $salesReturn->depot->name ?? 'WAREHOUSE' }}</div>
     <div class="header-fixed">
-        {{-- Top left box removed --}}
         <div class="primary-color" style="border-bottom:3px solid; width:85%; margin:auto;">
             <h1 class="company-name primary-color">{{ $salesReturn->depot->name ?? 'Company Name' }}</h1>
-            <p style="text-align:center; color:#555; margin: 5px 0;">{{ $salesReturn->depot->address }}</p>
+            <p style="text-align:center; color:#000; margin: 5px 0;">{{ $salesReturn->depot->address }}</p>
         </div>
     </div>
-
     <div class="footer-fixed">
         <div class="signature-container clearfix">
             <div class="signature-box">Authorized By</div>
@@ -195,7 +175,6 @@
             <div class="signature-box">Received By</div>
         </div>
     </div>
-
     <table class="main-wrapper">
         <thead>
             <tr>
@@ -215,8 +194,7 @@
                                         <strong>{{ $salesReturn->return_invoice_no }}</strong>
                                     </p>
                                     <p style="margin:2px 0;">Date:
-                                        {{ \Carbon\Carbon::parse($salesReturn->date)->format('d-m-Y') }}
-                                    </p>
+                                        {{ \Carbon\Carbon::parse($salesReturn->date)->format('d-m-Y') }}</p>
                                 </td>
                                 <td style="border:none; text-align:right;">
                                     <h4 class="primary-color" style="margin:0;">SALES RETURN INVOICE</h4>
@@ -224,129 +202,121 @@
                                 </td>
                             </tr>
                         </table>
-
-                        <div style="margin-bottom: 10px;  padding-bottom: 10px;" class="clearfix">
-                            <div style="width:60%; float:left;">
-                                <strong>Customer:</strong> {{ $salesReturn->customer->organization_name }}<br>
-                                <strong>Address:</strong> {{ $salesReturn->customer->address }}
-                            </div>
-                            <div style="width:35%; float:right; text-align:right;">
-                                <strong>Phone:</strong> {{ $salesReturn->customer->phone }}<br>
-                                <strong>Email:</strong> {{ $salesReturn->customer->email }}
-                            </div>
+                        <div style="margin-bottom: 10px; padding-bottom: 10px;" class="clearfix">
+                            <div style="width:60%; float:left;"><strong>Customer:</strong>
+                                {{ $salesReturn->customer->organization_name }}<br><strong>Address:</strong>
+                                {{ $salesReturn->customer->address }}</div>
+                            <div style="width:35%; float:right; text-align:right;"><strong>Phone:</strong>
+                                {{ $salesReturn->customer->phone }}<br><strong>Email:</strong>
+                                {{ $salesReturn->customer->email }}</div>
                         </div>
-
-                        @php
-                            $tQty = 0;
-                            $tCtn = 0;
-                            $tBonus = 0;
-                        @endphp
-
                         @foreach ($chunks as $pageIndex => $items)
                             <table class="data-table">
                                 <thead style="background:#f3f4f6;">
                                     <tr>
                                         <th>SL</th>
-                                        <th class="">Product Description</th>
+                                        <th>Product Description</th>
                                         <th>Ctn</th>
                                         <th>Pcs</th>
-                                        <th>Bonus</th>
                                         <th>Ctn Rate</th>
                                         <th>Pcs Rate</th>
                                         <th>Total</th>
                                     </tr>
                                 </thead>
                                 <tbody>
+                                    @php
+                                        $pageTotalCtn = 0;
+                                        $pageTotalPcs = 0;
+                                    @endphp
                                     @foreach ($items as $index => $item)
                                         @php
-                                            $tQty += $item->quantity;
-                                            $tCtn += $item->quantity / ($item->product->pcs_per_carton ?: 1);
-                                            $tBonus += $item->bonus_piece;
+                                            $pcsPerCarton = $item->product->pcs_per_carton ?: 1;
+                                            $ctnQty = $item->quantity / $pcsPerCarton;
+                                            $pcsQty = $item->quantity;
+                                            $ctnRate = $item->unit_price * $pcsPerCarton;
+                                            $pcsRate = $item->unit_price;
+                                            $total = $item->total_price;
+                                            $pageTotalCtn += $ctnQty;
+                                            $pageTotalPcs += $pcsQty;
                                         @endphp
                                         <tr>
                                             <td>{{ $loop->iteration + $pageIndex * 23 }}</td>
-                                            <td class="text-left" style="text-align: left;">{{ $item->product->name }}
+                                            <td class="text-left">{{ $item->product->name }}</td>
+                                            <td>{{ number_format($ctnQty, 2) }}</td>
+                                            <td>{{ number_format($pcsQty, 0) }}</td>
+                                            <td>{{ number_format($ctnRate, 2) }}</td>
+                                            <td>{{ number_format($pcsRate, 2) }}</td>
+                                            <td class="text-right">{{ number_format($total, 2) }}</td>
+                                        </tr>
+                                    @endforeach
+                                    @if ($loop->last)
+                                        <tr style="font-weight:bold; background: #fafafa;">
+                                            <td colspan="2" class="text-right">Total:</td>
+                                            <td>{{ number_format($pageTotalCtn, 2) }}</td>
+                                            <td>{{ number_format($pageTotalPcs, 0) }}</td>
+                                            <td colspan="2"></td>
+                                            <td class="text-right">{{ number_format($salesReturn->total_amount, 2) }}
                                             </td>
-                                            <td>{{ number_format($item->quantity / ($item->product->pcs_per_carton ?: 1), 2) }}
-                                            <td>{{ number_format($item->quantity, 0) }}</td>
+                                        </tr>
+                                    @endif
+                                </tbody>
+                            </table>
+                            @if ($loop->last)
+                                <div class="calculation-section clearfix">
+                                    <div style="width: 55%; float: left;">
+                                        <p style="font-size: 11px; margin-top: 10px;" class="primary-color"><strong>In
+                                                Words:</strong> @php
+                                                    $amountInWords = '';
+                                                    if (class_exists('NumberFormatter')) {
+                                                        $formatter = new NumberFormatter(
+                                                            'en',
+                                                            NumberFormatter::SPELLOUT,
+                                                        );
+                                                        $amountInWords = $formatter->format($salesReturn->total_amount);
+                                                    } else {
+                                                        $amountInWords = number_format($salesReturn->total_amount, 2);
+                                                    }
+                                                @endphp {{ ucwords($amountInWords) }} Taka
+                                            Only.</p>
+                                        <p style="margin-top:5px;"><strong>Note:</strong> {{ $salesReturn->note }}</p>
+                                    </div>
+                                    <div style="">
+                                        <table class="summary-table">
+                                            <tr>
+                                                <td>Previous Balance</td>
+                                                <td class="text-right">{{ number_format($previousBalance, 2) }}</td>
+                                            </tr>
+                                            <tr>
+                                                <td>Return Amount</td>
+                                                <td class="text-right">
+                                                    {{ number_format($salesReturn->total_amount, 2) }}</td>
+                                            </tr>
+                                            <tr style="font-weight: bold; background: #f3f3f3;">
+                                                <td>Net Outstanding</td>
+                                                <td class="text-right">
+                                                    {{ number_format($previousBalance + $salesReturn->total_amount, 2) }}
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endif
+                            @if (!$loop->last)
+                                <div style="page-break-after: always;"></div>
+                            @endif
+                        @endforeach
+                    </div>
                 </td>
-                <td>{{ number_format($item->bonus_piece, 0) }}</td>
-                <td>{{ number_format($item->unit_price * $item->product->pcs_per_carton, 2) }}
-                </td>
-                <td>{{ number_format($item->unit_price, 2) }}</td>
-                <td class="text-right">{{ number_format($item->total_price, 2) }}</td>
             </tr>
-            @endforeach
-
-            @if ($loop->last)
-                <tr style="font-weight:bold; background: #fafafa;">
-                    <td colspan="2" class="text-right">Total:</td>
-                    <td>{{ number_format($tCtn, 2) }}</td>
-                    <td>{{ number_format($tQty, 0) }}</td>
-                    <td>{{ number_format($tBonus, 0) }}</td>
-                    <td colspan="2"></td>
-                    <td class="text-right">{{ number_format($salesReturn->total_amount, 2) }}
-                    </td>
-                </tr>
-            @endif
         </tbody>
+        <tfoot>
+            <tr>
+                <td>
+                    <div class="print-footer-space"></div>
+                </td>
+            </tr>
+        </tfoot>
     </table>
-
-    @if ($loop->last)
-        <div class="calculation-section clearfix">
-            <div style="width: 55%; float: left;">
-                <p style="font-size: 11px; margin-top: 10px;" class="primary-color">
-                    <strong>In Words:</strong>
-                    @php
-                        $amountInWords = '';
-                        if (class_exists('NumberFormatter')) {
-                            $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
-                            $amountInWords = $formatter->format($salesReturn->total_amount);
-                        } else {
-                            $amountInWords = number_format($salesReturn->total_amount, 2);
-                        }
-                    @endphp
-                    {{ ucwords($amountInWords) }} Taka Only.
-                </p>
-                <p style="margin-top:5px;"><strong>Note:</strong> {{ $salesReturn->note }}</p>
-            </div>
-            <div style="">
-                <table class="summary-table">
-                    <tr>
-                        <td>Previous Balance</td>
-                        <td class="text-right">{{ number_format($previousBalance, 2) }}</td>
-                    </tr>
-                    <tr>
-                        <td>Return Amount</td>
-                        <td class="text-right">-{{ number_format($salesReturn->total_amount, 2) }}</td>
-                    </tr>
-                    <tr style="font-weight: bold; background: #f3f3f3;">
-                        <td>Net Outstanding</td>
-                        <td class="text-right">{{ number_format($previousBalance - $salesReturn->total_amount, 2) }}
-                        </td>
-                    </tr>
-                </table>
-            </div>
-        </div>
-    @endif
-
-    @if (!$loop->last)
-        <div style="page-break-after: always;"></div>
-    @endif
-    @endforeach
-    </div>
-    </td>
-    </tr>
-    </tbody>
-    <tfoot>
-        <tr>
-            <td>
-                <div class="print-footer-space"></div>
-            </td>
-        </tr>
-    </tfoot>
-    </table>
-
 </body>
 
 </html>

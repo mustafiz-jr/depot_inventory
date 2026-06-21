@@ -96,12 +96,23 @@ const EmployeeLedgerSelect = ({ selectedDepot }) => {
             return;
         }
 
-        let url = `/ledger?type=employee&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}`;
-        if (userRole === 'super-admin') url += `&depot_id=${selectedDepot}`;
+        const params = new URLSearchParams({
+            type: 'employee',
+            id: filter.id,
+            start_date: filter.startDate,
+            end_date: filter.endDate,
+        });
 
-        navigate(url);
+        if (userRole === 'super-admin' && selectedDepot) {
+            params.append('depot_id', selectedDepot);
+        }
+
+        if (userRole === 'super-admin') {
+            navigate(`/ledger?${params.toString()}`);
+        } else {
+            window.open(`/api/ledger-print?${params.toString()}`, '_blank');
+        }
     };
-
     return (
         <div ref={ref} className="ui-card p-6 rounded border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">

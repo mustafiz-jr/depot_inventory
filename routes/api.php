@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\GeneralController;
 use App\Http\Controllers\LedgerController;
@@ -27,7 +28,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // dashboard routes
     Route::get('/dashboard', [DashboardController::class, 'dashboardData']);
-
+    Route::post('/notifications/mark-read', [NotificationController::class, 'markAsRead']);
 
     //User Routes
     Route::get('/user-list', [UserController::class, 'userList']);
@@ -69,10 +70,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/product-store', [ProductController::class, 'store']);
     Route::post('/product-update/{id}', [ProductController::class, 'update']);
     Route::delete('/product-delete/{id}', [ProductController::class, 'destroy']);
-    Route::get('/reports/product-stock', [ProductController::class, 'getProducStockReport']);
     Route::get('/reports/product-price', [ProductController::class, 'getProductPriceReport']);
     Route::get('/reports/product-movement', [ProductController::class, 'getProductMovementReport']);
-    Route::get('/reports/product-pdf', [ProductController::class, 'productPdf']);
+    Route::get('/reports/product-stock', [ProductController::class, 'productStockReport']);
     Route::get('/reports/bonus-tracking', [ProductController::class, 'getBonusTrackingReport']);
     Route::get('/reports/damage-tracking', [ProductController::class, 'getDamageTrackingReport']);
     Route::get('/reports/product-performance', [ProductController::class, 'getPerformanceReport']);

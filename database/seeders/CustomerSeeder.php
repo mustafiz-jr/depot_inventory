@@ -61,7 +61,6 @@ class CustomerSeeder extends Seeder
                         'payment_method'   => 'cash',
                         'amount'           => $amount,
                         'approved_by'      => null,
-                        'approved_at'      => null,
                         'note'             => "Auto-generated payment #{$p}",
                     ]);
 

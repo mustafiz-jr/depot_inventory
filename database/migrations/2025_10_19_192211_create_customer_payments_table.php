@@ -15,14 +15,11 @@ return new class extends Migration
             $table->id();
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
             $table->foreignId('customer_id')->constrained('customers')->cascadeOnDelete();
-            $table->enum('transaction_type', ['payment', 'adjustment'])->default('payment');
+            $table->enum('transaction_type', ['payment', 'adjustment', 'sale', 'sales return'])->default('payment');
             $table->date('payment_date');
-            $table->enum('payment_method', ['cash', 'bank', 'check', 'discount', 'other'])->default('cash');
+            $table->enum('payment_method', ['cash', 'bank', 'cheque', 'card', 'discount', 'gift', 'other'])->default('cash');
             $table->decimal('amount', 12, 2)->default(0.00);
-
             $table->foreignId('approved_by')->nullable()->constrained('users')->nullOnDelete();
-            $table->timestamp('approved_at')->nullable();
-
             $table->longText('note')->nullable();
             $table->timestamps();
         });

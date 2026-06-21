@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Printer, FileText, ArrowLeft, Edit3, Trash2 } from 'lucide-react';
+import { Printer, FileText, ArrowLeft, EditIcon, Trash } from 'lucide-react';
 import { BeatLoader } from 'react-spinners';
 import Table from '../table/Table';
 import SweetAlert from '../form/SweetAlert';
@@ -218,15 +218,10 @@ const UniversalLedger = () => {
 
     // ================= DELETE HANDLER =================
     const handleDelete = async (row) => {
-        let targetId = null;
-        if (config.idField === 'salary_id') {
-            targetId = row.salary_id;
-        } else {
-            targetId = row.payment_id;
-        }
+        const targetId = row.id;
 
         if (!targetId) {
-            SweetAlert.error('Cannot Delete', 'No associated payment record found.');
+            SweetAlert.error('Cannot Delete', 'No ledger record found.');
             return;
         }
 
@@ -242,7 +237,7 @@ const UniversalLedger = () => {
                 fetchLedgerData();
             } catch (err) {
                 console.error(err);
-                SweetAlert.error('Error!', 'Failed to delete transaction.');
+                SweetAlert.error(err);
             }
         }
     };
@@ -311,7 +306,7 @@ const UniversalLedger = () => {
             }
         ];
 
-        if (rows.some(r => r.payment_id || r.salary_id)) {
+        if (userRole === 'super-admin' && rows.some(r => r.payment_id || r.salary_id)) {
             cols.push({
                 header: "Actions",
                 align: "text-center",
@@ -321,22 +316,21 @@ const UniversalLedger = () => {
                     if (!hasId) return <span className="text-xs text-gray-400">—</span>;
                     return (
                         <div className="flex justify-center gap-2">
+
+                            <button
+                                onClick={() => handleEdit(row)}
+                                className="btn btn-edit btn-tiny"
+                                title="Edit"
+                            >
+                                <EditIcon size={14} />
+                            </button>
                             <button
                                 onClick={() => handleDelete(row)}
-                                className="p-1 text-red-600 hover:bg-red-50 rounded"
+                                className="btn btn-delete btn-tiny"
                                 title="Delete"
                             >
-                                <Trash2 size={14} />
+                                <Trash size={14} />
                             </button>
-                            {userRole === 'super-admin' && (
-                                <button
-                                    onClick={() => handleEdit(row)}
-                                    className="p-1 text-blue-600 hover:bg-blue-50 rounded"
-                                    title="Edit"
-                                >
-                                    <Edit3 size={14} />
-                                </button>
-                            )}
                         </div>
                     );
                 }

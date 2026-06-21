@@ -1,229 +1,301 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
     <title>{{ ucfirst($type) }} Due Report</title>
+    @php
+        $colors = [
+            '#019185',
+            '#92400E',
+            '#9D174D',
+            '#C2410C',
+            '#6D28D9',
+            '#1D4ED8',
+            '#166534',
+            '#52525B',
+            '#5B21B6',
+            '#4D7C0F',
+            '#991B1B',
+            '#155E75',
+            '#4338CA',
+            '#A16207',
+            '#0F766E',
+            '#7E22CE',
+            '#4F46E5',
+            '#4B5563',
+            '#15803D',
+            '#B45309',
+            '#0369A1',
+            '#6B21A8',
+            '#B91C1C',
+            '#581C87',
+            '#0891B2',
+            '#65A30D',
+            '#92400E',
+            '#2563EB',
+            '#166534',
+        ];
+        $depotId = $depot->id ?? 1;
+        $colorIndex = ($depotId - 1) % count($colors);
+        $selectedColor = $colors[$colorIndex];
+    @endphp
     <style>
         @page {
             size: A4;
-            margin: 1.5cm;
-        }
-
-        body {
-            font-family: 'DejaVu Sans', sans-serif;
-            font-size: 11px;
-            line-height: 1.4;
-            color: #333;
-        }
-
-        @php $colors =[ '#019185',
-        '#92400E',
-        '#9D174D',
-        '#C2410C',
-        '#6D28D9',
-        '#1D4ED8',
-        '#166534',
-        '#52525B',
-        '#5B21B6',
-        '#4D7C0F',
-        '#991B1B',
-        '#155E75',
-        '#4338CA',
-        '#A16207',
-        '#0F766E',
-        '#7E22CE',
-        '#4F46E5',
-        '#4B5563',
-        '#15803D',
-        '#B45309',
-        '#0369A1',
-        '#6B21A8',
-        '#B91C1C',
-        '#581C87',
-        '#0891B2',
-        '#65A30D',
-        '#92400E',
-        '#2563EB',
-        '#166534',
-        ];
-        $depotId =$depot->id ?? 1;
-        $colorIndex =($depotId - 1) % count($colors);
-        $selectedColor =$colors[$colorIndex];
-        @endphp
-
-        .header {
-            text-align: center;
-            border-bottom: 2px solid {{ $selectedColor }};
-            padding-bottom: 8px;
-            margin-bottom: 20px;
-        }
-
-        .company-name {
-            font-size: 24px;
-            font-weight: bold;
-            color: {{ $selectedColor }};
             margin: 0;
         }
 
-        .report-title {
-            font-size: 14px;
+        body {
+            font-family: "Inter", sans-serif;
+            margin: 0;
+            padding: 0;
+            line-height: 1.4;
+        }
+
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            opacity: 0.08;
+            font-size: 50px;
+            color: #000;
+            width: 100%;
+            text-align: center;
+            z-index: -1000;
             font-weight: bold;
-            margin-top: 5px;
+            text-transform: uppercase;
+            pointer-events: none;
         }
 
-        .info {
-            font-size: 10px;
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 15px;
+        .header-fixed {
+            position: fixed;
+            top: 40px;
+            left: 0;
+            right: 0;
+            height: 120px;
+            z-index: 1000;
         }
 
-        table {
+        .main-wrapper {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .print-header-space {
+            height: 200px;
+        }
+
+        .print-footer-space {
+            height: 80px;
+        }
+
+        .content-area {
+            padding: 0 30px;
+            font-size: 13px !important;
+        }
+
+        .primary-color {
+            color: {{ $selectedColor }};
+        }
+
+        .company-name {
+            font-size: 22px;
+            font-weight: bold;
+            text-align: center;
+            margin: 0;
+        }
+
+        table.data-table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 10px;
+            font-size: 11px;
         }
 
-        th,
-        td {
-            border: 1px solid #aaa;
-            padding: 8px 6px;
-            text-align: left;
+        table.data-table th,
+        table.data-table td {
+            border: 1px solid #999;
+            padding: 5px 3px;
+            text-align: center;
         }
 
-        th {
-            background-color: #f2f2f2;
+        table.data-table th {
+            background-color: #f3f4f6;
             font-weight: bold;
+        }
+
+        .text-left {
+            text-align: left !important;
         }
 
         .text-right {
-            text-align: right;
+            text-align: right !important;
         }
 
-        .balance-positive {
-            color: #28a745;
+        .clearfix::after {
+            content: "";
+            clear: both;
+            display: table;
+        }
+
+        .info-label {
+            font-size: 13px;
             font-weight: bold;
         }
 
-        .balance-negative {
-            color: #dc3545;
-            font-weight: bold;
+        .footer-fixed {
+            position: fixed;
+            bottom: 30px;
+            right: 40px;
+            z-index: 1000;
         }
 
-        .summary {
-            margin-top: 20px;
-            padding-top: 10px;
-            border-top: 1px solid #ccc;
-            text-align: right;
-        }
-
-        .footer {
-            margin-top: 30px;
+        .signature-box-1 {
+            width: 150px;
+            float: right;
             text-align: center;
-            font-size: 9px;
-            color: #777;
-            border-top: 1px solid #ddd;
-            padding-top: 8px;
+            border-top: 1px solid #333;
+            padding-top: 5px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .summary-totals {
+            margin-top: 15px;
+            font-weight: bold;
+            font-size: 11px;
         }
     </style>
 </head>
 
 <body>
-    <div class="header">
-        <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
-        <div class="report-title">{{ ucfirst($type) }} Due Statement</div>
-    </div>
-    <div class="info">
-        <div>Printed: {{ now()->format('d-m-Y h:i A') }}</div>
-        <div>Generated By: {{ auth()->user()?->name ?? 'System' }}</div>
-    </div>
+    <div class="watermark">{{ $depot->name ?? 'Company' }}</div>
 
-    @if (count($rows) > 0)
-        <table>
-            <thead>
-                <tr>
-                    <th width="5%">SL</th>
-                    @if ($type === 'customer')
-                        <th width="35%">Organization</th>
-                        <th width="35%">Owner</th>
-                        <th width="20%">Phone</th>
-                        <th width="25%">Email</th>
-                    @elseif($type === 'supplier')
-                        <th width="35%">Company</th>
-                        <th width="35%">Agent</th>
-                        <th width="20%">Phone</th>
-                        <th width="25%">Email</th>
-                    @elseif($type === 'employee')
-                        <th width="35%">Name</th>
-                        <th width="35%">Designation</th>
-                        <th width="35%">Salary</th>
-                        <th width="20%">Phone</th>
-                        <th width="25%">Email</th>
-                    @else
-                        <th width="35%">Lender</th>
-                        <th width="35%">Type</th>
-                        <th width="20%">Principal</th>
-                        <th width="25%">Email</th>
-                    @endif
-                    <th width="15%" class="text-right">Balance (TK)</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($rows as $i => $row)
-                    <tr>
-                        <td class="text-right">{{ $i + 1 }}</td>
-                        @if ($type === 'customer')
-                            <td width="35%">{{ $row['organization'] }}</td>
-                            <td width="35%">{{ $row['owner'] }}</td>
-                            <td width="20%">{{ $row['phone'] }}</td>
-                            <td width="25%">{{ $row['email'] }}</td>
-                        @elseif($type === 'supplier')
-                            <td width="35%">{{ $row['company'] }}</td>
-                            <td width="35%">{{ $row['agent'] }}</td>
-                            <td width="20%">{{ $row['phone'] }}</td>
-                            <td width="25%">{{ $row['email'] }}</td>
-                        @elseif($type === 'employee')
-                            <td width="35%">{{ $row['name'] }}</td>
-                            <td width="35%">{{ $row['designation'] }}</td>
-                            <td width="25%">{{ $row['salary'] }}</td>
-                            <td width="20%">{{ $row['phone'] }}</td>
-                            <td width="25%">{{ $row['email'] }}</td>
-                        @else
-                            <td width="35%">{{ $row['lender'] }}</td>
-                            <td width="35%">{{ $row['type'] }}</td>
-                            <td width="20%">{{ $row['principal'] }}</td>
-                            <td width="25%">{{ $row['email'] }}</td>
-                        @endif
-                        <td class="text-right">
-
-                            @if ($row['balance'] > 0)
-                                <span class="balance-positive">{{ number_format($row['balance'], 2) }}</span>
-                            @elseif($row['balance'] < 0)
-                                <span class="balance-negative">{{ number_format($row['balance'], 2) }}</span>
-                            @else
-                                {{ number_format($row['balance'], 2) }}
-                            @endif
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-
-        <div class="summary">
-            <div><strong>Total Due:</strong> {{ number_format($totalDue, 2) }} TK</div>
-            <div><strong>Total Payable:</strong> {{ number_format($totalPayable, 2) }} TK</div>
-            @if ($type === 'customer' || $type === 'supplier')
-                <div><strong>Net Balance:</strong> {{ number_format($totalPayable - $totalDue, 2) }} TK</div>
-            @else
-                <div><strong>Net Balance:</strong> {{ number_format($totalDue - $totalPayable, 2) }} TK</div>
-            @endif
+    <div class="header-fixed">
+        <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
+            <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
+            <p style="text-align:center; margin: 2px 0; font-weight: bold;">
+                {{ ucfirst($type) }} Due Report
+            </p>
         </div>
-    @else
-        <p style="text-align:center; margin-top:50px;">No data found for {{ ucfirst($type) }}.</p>
-    @endif
+        <div style="width:90%; margin: 10px auto 0 auto;" class="clearfix">
+            <div style="float: left; width: 50%;">
+                <span class="info-label">Depot:</span> {{ $depot->name ?? 'N/A' }}<br>
+                <span class="info-label">Address:</span> {{ $depot->address ?? 'N/A' }}
+            </div>
+            <div style="float: right; width: 50%; text-align: right;">
+                <span class="info-label">Report Date:</span> {{ now()->format('d-M-Y') }}<br>
+                <span class="info-label">Printed:</span> {{ now()->format('d-M-Y h:i A') }}<br>
+                <span class="info-label">Generated By:</span> {{ auth()->user()?->name ?? 'System' }}
+            </div>
+        </div>
+    </div>
 
-    <div class="footer">This is a computer generated report – no signature required.</div>
+    <table class="main-wrapper">
+        <thead>
+            <tr>
+                <td>
+                    <div class="print-header-space"></div>
+                </td>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>
+                    <div class="content-area">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th width="5%">#</th>
+                                    @if ($type == 'customer')
+                                        <th width="25%">Organization</th>
+                                        <th width="15%">Owner</th>
+                                        <th width="15%">Phone</th>
+                                        <th width="20%">Email</th>
+                                    @elseif($type == 'supplier')
+                                        <th width="25%">Company</th>
+                                        <th width="15%">Agent</th>
+                                        <th width="15%">Phone</th>
+                                        <th width="20%">Email</th>
+                                    @elseif($type == 'employee')
+                                        <th width="20%">Name</th>
+                                        <th width="20%">Designation</th>
+                                        <th width="15%">Phone</th>
+                                        <th width="20%">Email</th>
+                                    @elseif($type == 'loan')
+                                        <th width="25%">Lender</th>
+                                        <th width="20%">Type</th>
+                                        <th width="20%">Principal</th>
+                                        <th width="20%">Email</th>
+                                    @endif
+                                    <th width="15%">Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($rows as $index => $row)
+                                    <tr>
+                                        <td>{{ $index + 1 }}</td>
+                                        @if ($type == 'customer')
+                                            <td class="text-left">{{ $row['organization'] ?? '' }}</td>
+                                            <td class="text-left">{{ $row['owner'] ?? '' }}</td>
+                                            <td>{{ $row['phone'] ?? '' }}</td>
+                                            <td>{{ $row['email'] ?? '' }}</td>
+                                        @elseif($type == 'supplier')
+                                            <td class="text-left">{{ $row['company'] ?? '' }}</td>
+                                            <td class="text-left">{{ $row['agent'] ?? '' }}</td>
+                                            <td>{{ $row['phone'] ?? '' }}</td>
+                                            <td>{{ $row['email'] ?? '' }}</td>
+                                        @elseif($type == 'employee')
+                                            <td class="text-left">{{ $row['name'] ?? '' }}</td>
+                                            <td class="text-left">{{ $row['designation'] ?? '' }}</td>
+                                            <td>{{ $row['phone'] ?? '' }}</td>
+                                            <td>{{ $row['email'] ?? '' }}</td>
+                                        @elseif($type == 'loan')
+                                            <td class="text-left">{{ $row['lender'] ?? '' }}</td>
+                                            <td>{{ ucfirst(str_replace('_', ' ', $row['type'] ?? '')) }}</td>
+                                            <td>{{ number_format($row['principal'] ?? 0, 2) }}</td>
+                                            <td>{{ $row['email'] ?? '' }}</td>
+                                        @endif
+                                        <td class="text-right">{{ number_format($row['balance'], 2) }}</td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="6">No records found.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                            <tfoot>
+                                <tr style="background-color: #f3f4f6; font-weight: bold;">
+                                    <td colspan="{{ $type == 'loan' ? 5 : 5 }}" class="text-right">Total Due</td>
+                                    <td class="text-right">{{ number_format($totalDue, 2) }}</td>
+                                </tr>
+                                <tr style="background-color: #f3f4f6; font-weight: bold;">
+                                    <td colspan="{{ $type == 'loan' ? 5 : 5 }}" class="text-right">Total Payable</td>
+                                    <td class="text-right">{{ number_format($totalPayable, 2) }}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                        <div class="summary-totals">
+                            <p><strong>Net Balance:</strong> {{ number_format($totalDue - $totalPayable, 2) }}</p>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </tbody>
+        <tfoot>
+            <tr>
+                <td>
+                    <div class="print-footer-space"></div>
+                </td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="footer-fixed clearfix">
+        <div class="signature-box-1">Authorized Signature</div>
+    </div>
 </body>
 
 </html>

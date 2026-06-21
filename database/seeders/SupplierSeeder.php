@@ -44,7 +44,7 @@ class SupplierSeeder extends Seeder
                     'address'      => $faker->address,
                 ]);
 
-                // Generate 10 payments for this supplier
+
                 $paymentDate = \Carbon\Carbon::create(2026, 1, 1);
 
                 for ($p = 1; $p <= 10; $p++) {
@@ -70,13 +70,13 @@ class SupplierSeeder extends Seeder
                     $referenceNo = sprintf('%02s%02s%02s%06d', $day, $month, $year, $globalCounter);
                     $globalCounter++;
 
-                    // Create ledger entry (payment → credit, because paying supplier reduces liability)
                     SupplierLedger::create([
                         'depot_id'     => $depot->id,
                         'supplier_id'  => $supplier->id,
                         'type'         => 'payment',
                         'reference_no' => $referenceNo,
                         'payment_id'   => $payment->id,
+                        'date'         => $paymentDate->toDateString(),   // <-- add this
                         'debit'        => 0,
                         'credit'       => $amount,
                     ]);

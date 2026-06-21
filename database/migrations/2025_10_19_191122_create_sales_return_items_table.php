@@ -18,8 +18,7 @@ return new class extends Migration
                 ->cascadeOnDelete();
 
             $table->foreignId('sale_item_id')
-                ->constrained('sales_items')
-                ->cascadeOnDelete();
+                ->constrained('sales_items');
             $table->foreignId('product_id')
                 ->constrained('products')
                 ->cascadeOnDelete();

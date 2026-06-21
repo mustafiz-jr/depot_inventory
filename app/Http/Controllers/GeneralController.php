@@ -46,7 +46,7 @@ class GeneralController extends Controller
             User::create([
                 'depot_id' => $depot->id,
                 'role_id' => $validated['role_id'],
-                'name' => $validated['name'],
+                'name' => $validated['owner_name'],
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
                 'status' => 1,

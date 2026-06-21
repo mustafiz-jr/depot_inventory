@@ -47,10 +47,26 @@
         }
 
         body {
-            font-family: 'DejaVu Sans', sans-serif;
-            font-size: 11px;
+            font-family: "Inter", sans-serif;
+            margin: 0;
+            padding: 0;
             line-height: 1.4;
-            color: #333;
+        }
+
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            opacity: 0.08;
+            font-size: 50px;
+            color: #000;
+            width: 100%;
+            text-align: center;
+            z-index: -1000;
+            font-weight: bold;
+            text-transform: uppercase;
+            pointer-events: none;
         }
 
         .header {
@@ -61,23 +77,27 @@
         }
 
         .company-name {
-            font-size: 24px;
+            font-size: 22px;
             font-weight: bold;
             color: {{ $selectedColor }};
             margin: 0;
         }
 
         .report-title {
-            font-size: 14px;
+            font-size: 13px;
             font-weight: bold;
             margin-top: 5px;
         }
 
         .info {
-            font-size: 10px;
+            font-size: 13px;
             display: flex;
             justify-content: space-between;
             margin-bottom: 15px;
+        }
+
+        .info strong {
+            font-weight: bold;
         }
 
         table {
@@ -85,17 +105,18 @@
             border-collapse: collapse;
             margin-top: 10px;
             margin-bottom: 20px;
+            font-size: 11px;
         }
 
         th,
         td {
-            border: 1px solid #aaa;
-            padding: 6px 5px;
+            border: 1px solid #999;
+            padding: 4px;
             text-align: left;
         }
 
         th {
-            background-color: #f2f2f2;
+            background-color: #f3f4f6;
             font-weight: bold;
         }
 
@@ -108,7 +129,7 @@
         }
 
         .section-title {
-            font-size: 12px;
+            font-size: 11px;
             font-weight: bold;
             background-color: #e9ecef;
             padding: 5px 10px;
@@ -122,35 +143,52 @@
             padding-top: 10px;
             border-top: 1px solid #ccc;
             text-align: right;
+            font-size: 11px;
+        }
+
+        .footer-fixed {
+            position: fixed;
+            bottom: 20px;
+            right: 40px;
+            z-index: 1000;
+        }
+
+        .signature-box-1 {
+            width: 150px;
+            float: right;
+            text-align: center;
+            border-top: 1px solid #333;
+            padding-top: 5px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .clearfix::after {
+            content: "";
+            clear: both;
+            display: table;
         }
     </style>
 </head>
 
 <body>
+    <div class="watermark">{{ $depot->name ?? 'Company' }}</div>
     <div class="header">
         <div class="company-name">{{ $depot->name ?? 'WAREHOUSE' }}</div>
         <div class="report-title">Supplier Wise Customer Performance Report</div>
     </div>
-
     <div class="info">
-        <div>
-            <strong>Supplier:</strong> {{ $supplier->company_name }} ({{ $supplier->phone }})<br>
-            <strong>Customer:</strong> {{ $customer->organization_name }} ({{ $customer->phone }})
-        </div>
-        <div>
-            <strong>Period:</strong> {{ date('d-m-Y', strtotime($startDate)) }} →
-            {{ date('d-m-Y', strtotime($endDate)) }}<br>
-            <strong>Generated:</strong> {{ now()->format('d-m-Y h:i A') }}<br>
-            <strong>By:</strong> {{ auth()->user()?->name ?? 'System' }}
-        </div>
+        <div><strong>Supplier:</strong> {{ $supplier->company_name }}
+            ({{ $supplier->phone }})<br><strong>Customer:</strong> {{ $customer->organization_name }}
+            ({{ $customer->phone }})</div>
+        <div><strong>Period:</strong> {{ date('d-m-Y', strtotime($startDate)) }} →
+            {{ date('d-m-Y', strtotime($endDate)) }}<br><strong>Generated:</strong>
+            {{ now()->format('d-m-Y h:i A') }}<br><strong>By:</strong> {{ auth()->user()?->name ?? 'System' }}</div>
     </div>
-
     @php
         $salesRows = $rows->where('type', 'Sale');
         $returnRows = $rows->where('type', 'Return');
     @endphp
-
-    {{-- SALES TABLE --}}
     <div class="section-title">Sales Transactions</div>
     @if (count($salesRows) > 0)
         <table>
@@ -182,8 +220,6 @@
     @else
         <p style="margin-left: 10px;">No sales found for this period.</p>
     @endif
-
-    {{-- RETURNS TABLE --}}
     <div class="section-title">Sales Return Transactions</div>
     @if (count($returnRows) > 0)
         <table>
@@ -215,20 +251,17 @@
     @else
         <p style="margin-left: 10px;">No returns found for this period.</p>
     @endif
-
-    {{-- SUMMARY SECTION --}}
     <div class="summary">
-        <div><strong>Total Sale Qty:</strong> {{ number_format($totalSaleQty, 2) }} Pcs |
-            <strong>Value:</strong> {{ number_format($totalSaleValue, 2) }} TK
-        </div>
-        <div><strong>Total Return Qty:</strong> {{ number_format($totalReturnQty, 2) }} Pcs |
-            <strong>Value:</strong> {{ number_format($totalReturnValue, 2) }} TK
-        </div>
-        <div><strong>Net Sale Qty:</strong> {{ number_format($netQty, 2) }} Pcs |
-            <strong>Net Value:</strong> {{ number_format($netValue, 2) }} TK
-        </div>
+        <div><strong>Total Sale Qty:</strong> {{ number_format($totalSaleQty, 2) }} Pcs | <strong>Value:</strong>
+            {{ number_format($totalSaleValue, 2) }} TK</div>
+        <div><strong>Total Return Qty:</strong> {{ number_format($totalReturnQty, 2) }} Pcs | <strong>Value:</strong>
+            {{ number_format($totalReturnValue, 2) }} TK</div>
+        <div><strong>Net Sale Qty:</strong> {{ number_format($netQty, 2) }} Pcs | <strong>Net Value:</strong>
+            {{ number_format($netValue, 2) }} TK</div>
     </div>
-
+    <div class="footer-fixed clearfix">
+        <div class="signature-box-1">Authorized Signature</div>
+    </div>
 </body>
 
 </html>

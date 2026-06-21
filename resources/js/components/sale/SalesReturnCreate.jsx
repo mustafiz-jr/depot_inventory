@@ -12,177 +12,233 @@ const SalesReturnCreate = () => {
     const location = useLocation();
     const navigate = useNavigate();
 
-    const { customer, products: initialProducts, return_invoice_no, users: initialUsers } = location.state || {};
+    const { customer, returnableProducts = [], users = [], sale, invoiceNo } = location.state || {};
 
-    const depotId = localStorage.getItem("depot_id");
-
-    const [products, setProducts] = useState([]);
+    const [productOptions, setProductOptions] = useState([]);
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [loading, setLoading] = useState(false);
     const [items, setItems] = useState([]);
-    const [returnInvoiceNo, setReturnInvoiceNo] = useState("");
-    const [users, setUsers] = useState([]);
-    const [stagedQty, setStagedQty] = useState('');
-    const [stagedPrice, setStagedPrice] = useState('');
+
+    const [stagedItem, setStagedItem] = useState({
+        carton_qty: "",
+        piece_qty: "",
+        carton_price: 0,
+        piece_price: 0,
+        total: 0,
+        sale_item_id: null,
+    });
 
     const [formData, setFormData] = useState({
         date: new Date().toISOString().split("T")[0],
-        depot_id: depotId,
         note: "",
         approved_by: null,
     });
 
     useEffect(() => {
-        if (!customer || !initialProducts) {
-            SweetAlert.error('Error', 'Missing customer or product data');
-            navigate('/sales-return');
+        if (!customer || !sale) {
+            SweetAlert.error("Error", "Missing sale or customer details.");
+            navigate("/sales-return");
             return;
         }
-        const opts = initialProducts.map(p => ({
-            value: p.id,
-            label: `${p.name} (${p.code}) - Available: ${p.available_qty}`,
-            available_qty: p.available_qty,
-            ...p,
-        }));
-        setProducts(opts);
-        setReturnInvoiceNo(return_invoice_no || '');
 
-        if (initialUsers) {
-            const userOpts = initialUsers.map(u => ({ value: u.id, label: u.name }));
-            setUsers(userOpts);
-        } else {
-            axios.get('/api/users')
-                .then(res => {
-                    const userOpts = (res.data.data || res.data).map(u => ({ value: u.id, label: u.name }));
-                    setUsers(userOpts);
-                })
-                .catch(err => console.error('Error fetching users:', err));
-        }
-    }, [customer, initialProducts, return_invoice_no, initialUsers]);
+        const options = returnableProducts.map((p) => ({
+            value: p.product_id,
+            label: `${p.name} [Code: ${p.code}] (Avail: ${p.available_qty} ${p.small_unit_name})`,
+            raw: p,
+        }));
+        setProductOptions(options);
+    }, [customer, sale, returnableProducts]);
 
     const handleProductSelect = (selected) => {
         setSelectedProduct(selected);
         if (selected) {
-            setStagedPrice(selected.sale_price || '');
+            const raw = selected.raw;
+            const pcsPerCarton = parseFloat(raw.pcs_per_carton) || 1;
+            const unitPrice = parseFloat(raw.unit_price) || 0; // from sale item
+
+            setStagedItem({
+                carton_qty: "0",
+                piece_qty: "0",
+                carton_price: unitPrice * pcsPerCarton,
+                piece_price: unitPrice,
+                total: 0,
+                sale_item_id: raw.sale_item_id,
+            });
         }
     };
 
-    const addItem = () => {
+    const parseNumber = (value) => {
+        const cleaned = String(value).replace(/[^0-9.-]/g, "");
+        return cleaned === "" || isNaN(cleaned) ? 0 : parseFloat(cleaned);
+    };
+
+    const updateStagedItem = (field, value) => {
+        let val = parseNumber(value);
+        let updated = { ...stagedItem, [field]: value };
+        const pcsPerCarton = parseFloat(selectedProduct?.raw?.pcs_per_carton) || 1;
+
+        if (field === "carton_qty") {
+            updated.piece_qty = (val * pcsPerCarton).toString();
+        } else if (field === "piece_qty") {
+            updated.carton_qty = pcsPerCarton > 0 ? (val / pcsPerCarton).toString() : "0";
+        }
+
+        const pieceQty = parseNumber(updated.piece_qty);
+        const piecePrice = parseNumber(updated.piece_price);
+        updated.total = pieceQty * piecePrice;
+
+        setStagedItem(updated);
+    };
+
+    const handleAddItem = () => {
         if (!selectedProduct) {
-            SweetAlert.error('Error', 'Please select a product');
+            SweetAlert.warning("Validation", "Please select a product first.");
             return;
         }
-        const qty = parseFloat(stagedQty);
-        const price = parseFloat(stagedPrice);
-        if (isNaN(qty) || qty <= 0) {
-            SweetAlert.error('Error', 'Please enter a valid quantity');
+
+        const returningQty = parseNumber(stagedItem.piece_qty);
+        const availableQty = parseFloat(selectedProduct.raw.available_qty);
+
+        if (returningQty <= 0) {
+            SweetAlert.warning("Validation", "Enter a valid return quantity.");
             return;
         }
-        if (isNaN(price) || price < 0) {
-            SweetAlert.error('Error', 'Please enter a valid unit price');
+        if (returningQty > availableQty) {
+            SweetAlert.error(
+                "Over Quantity",
+                `Cannot return more than available quantity (${availableQty} ${selectedProduct.raw.small_unit_name}).`
+            );
             return;
         }
-        const maxAvailable = selectedProduct.available_qty;
-        const existing = items.find(i => i.product_id === selectedProduct.value);
-        const totalQty = (existing ? existing.quantity : 0) + qty;
-        if (totalQty > maxAvailable) {
-            SweetAlert.error('Limit Exceeded', `You can return up to ${maxAvailable} pcs.`);
+
+        const price = parseNumber(stagedItem.piece_price);
+        if (price < 0) {
+            SweetAlert.warning("Validation", "Enter a valid unit price.");
+            return;
+        }
+
+        const exists = items.find((i) => i.product_id === selectedProduct.value);
+        if (exists) {
+            SweetAlert.warning("Duplicate", "This product is already added. Remove it first to modify.");
             return;
         }
 
         const newItem = {
             product_id: selectedProduct.value,
-            name: selectedProduct.name,
-            code: selectedProduct.code,
-            quantity: qty,
+            name: selectedProduct.raw.name,
+            code: selectedProduct.raw.code,
+            piece_qty: returningQty,
             unit_price: price,
-            total_price: qty * price,
+            total_price: stagedItem.total,
+            unit_name: selectedProduct.raw.small_unit_name,
+            sale_item_id: stagedItem.sale_item_id,
         };
 
-        if (existing) {
-            setItems(items.map(i =>
-                i.product_id === selectedProduct.value ? newItem : i
-            ));
-        } else {
-            setItems([...items, newItem]);
-        }
-
+        setItems([...items, newItem]);
         setSelectedProduct(null);
-        setStagedQty('');
-        setStagedPrice('');
+        setStagedItem({
+            carton_qty: "0",
+            piece_qty: "0",
+            carton_price: 0,
+            piece_price: 0,
+            total: 0,
+            sale_item_id: null,
+        });
     };
 
-    const removeItem = (index) => {
-        setItems(items.filter((_, i) => i !== index));
+    const handleRemoveItem = (index) => {
+        const updated = [...items];
+        updated.splice(index, 1);
+        setItems(updated);
     };
 
-    const totalReturnAmount = items.reduce((sum, i) => sum + i.total_price, 0);
+    const totalReturnAmount = items.reduce((sum, item) => sum + item.total_price, 0);
 
-    const handleSave = async () => {
-        if (items.length === 0) {
-            SweetAlert.error('Error', 'Please add at least one product');
-            return;
-        }
-        if (!formData.approved_by) {
-            return SweetAlert.error('Validation', 'Please select who approved this return.');
-        }
+    // ---- Back button with confirmation if data exists ----
+    const handleBack = async () => {
 
         const result = await SweetAlert.confirm(
-            'Confirm Sales Return',
-            `Total return amount: ${totalReturnAmount.toFixed(2)}. Proceed?`
+            "Unsaved Changes",
+            "You have unsaved return data. Are you sure you want to leave?"
         );
         if (!result.isConfirmed) return;
 
-        setLoading(true);
-        try {
-            const payload = {
-                customer_id: customer.value,
-                return_invoice_no: returnInvoiceNo,
-                date: formData.date,
-                note: formData.note,
-                approved_by: formData.approved_by?.label || 'N/A',
-                items: items.map(i => ({
-                    product_id: i.product_id,
-                    quantity: i.quantity,
-                    unit_price: i.unit_price,
-                })),
-            };
+        navigate(-1);
+    };
 
-            const response = await axios.post('/sales-return-store', payload);
-            if (response.data.status === 'success') {
-                SweetAlert.success('Success', 'Sales return processed successfully.');
-                window.open(`/sales-return-invoice-pdf/${response.data.invoice}`, '_blank');
-                navigate('/sales-return');
+    // ---- Submit with confirmation ----
+    const handleSave = async () => {
+        // First validate required fields
+        if (!formData.approved_by) {
+            return SweetAlert.error("Validation Error", "Please select an approver.");
+        }
+        if (items.length === 0) {
+            return SweetAlert.warning("Empty Cart", "Please add at least one product to return.");
+        }
+
+        // Show confirmation dialog
+        const confirmResult = await SweetAlert.confirm(
+            "Confirm Sales Return",
+            "Are you sure you want to submit this sales return? This action will update stock and customer ledger."
+        );
+        if (!confirmResult.isConfirmed) return;
+
+        setLoading(true);
+        const payload = {
+            invoice_no: invoiceNo,
+            customer_id: customer.id,
+            date: formData.date,
+            note: formData.note,
+            approved_by: formData.approved_by?.label || formData.approved_by,
+            items: items.map((i) => ({
+                product_id: i.product_id,
+                quantity: i.piece_qty,
+                unit_price: i.unit_price,
+                total_price: i.total_price,
+                sale_item_id: i.sale_item_id,
+            })),
+        };
+
+        try {
+            const res = await axios.post("/api/sales-return-store", payload);
+            if (res.data.status === "success") {
+                SweetAlert.success("Success", res.data.message || "Sales Return Processed.");
+                window.open(`/api/sales-return-invoice-pdf/${res.data.return_invoice_no}`, "_blank");
+                navigate(-1);
             }
         } catch (error) {
-            SweetAlert.error('Error', error.response?.data?.message || 'Something went wrong.');
+            const errorMsg = error.response?.data?.message || "Something went wrong during saving.";
+            SweetAlert.error("Error", errorMsg);
         } finally {
             setLoading(false);
         }
     };
 
     const columns = [
-        { header: 'Product Name', key: 'name' },
-        { header: 'Code', key: 'code' },
-        { header: 'Qty (Pcs)', render: row => row.quantity },
-        { header: 'Unit Price', render: row => row.unit_price.toFixed(2) },
-        { header: 'Total', render: row => row.total_price.toFixed(2), align: 'text-right font-bold' },
+        { header: "Product", key: "name", align: "text-left" },
+        { header: "Qty (Pcs)", render: (row) => `${row.piece_qty} ${row.unit_name}` },
+        { header: "Unit Price", render: (row) => row.unit_price.toFixed(2) },
         {
-            header: 'Action',
+            header: "Total",
+            render: (row) => row.total_price.toFixed(2),
+            align: "text-right font-bold",
+        },
+        {
+            header: "Action",
             render: (_, index) => (
                 <Trash2
-                    size={18}
-                    className="text-red-500 cursor-pointer hover:scale-125 transition"
-                    onClick={() => removeItem(index)}
+                    size={16}
+                    className="text-red-500 cursor-pointer"
+                    onClick={() => handleRemoveItem(index)}
                 />
             ),
         },
     ];
 
     return (
-        <div>
+        <div className="">
             <div className="p-3 flex justify-between items-center">
-                <button onClick={() => navigate(-1)} className="back-btn">
+                <button onClick={handleBack} className="back-btn">
                     <ArrowLeft size={20} /> Back
                 </button>
                 <div className="flex items-center gap-2 text-red-700">
@@ -191,105 +247,172 @@ const SalesReturnCreate = () => {
                 </div>
             </div>
 
-            <div className="p-3 mx-auto">
-                {/* Customer Info */}
-                <div className="bg-white p-4 mb-4 border border-[var(--border)] rounded">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div>
+            <div className="p-3">
+                <div className="bg-white p-2 mb-4 border-[var(--border)] border rounded">
+                    <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
                             <span className="text-xs font-bold text-gray-800">Customer</span>
-                            <p className="text-sm font-bold text-red-700">{customer?.label}</p>
+                            <p className="text-sm font-bold text-red-700">
+                                {customer?.organization_name || "N/A"}
+                            </p>
                         </div>
-                        <div>
-                            <span className="text-xs font-bold text-gray-800">Return Date</span>
-                            <Input
-                                type="date"
-                                value={formData.date}
-                                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                                className="block"
-                            />
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-xs font-bold text-gray-800">Owner</span>
+                            <p className="text-sm font-bold text-red-700">
+                                {customer?.owner_name || "N/A"}
+                            </p>
                         </div>
-                        <div>
-                            <span className="text-xs font-bold text-gray-800">Received By</span>
-                            <Select
-                                options={users}
-                                value={formData.approved_by}
-                                onChange={(opt) => setFormData({ ...formData, approved_by: opt })}
-                                placeholder="Select authority"
-                                isClearable
-                            />
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-xs font-bold text-gray-800">Phone</span>
+                            <p className="text-sm font-bold text-red-700">
+                                {customer?.phone || "N/A"}
+                            </p>
                         </div>
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-xs font-bold text-gray-800">Address</span>
+                            <p className="text-sm font-bold text-red-700">
+                                {customer?.address || "N/A"}
+                            </p>
+                        </div>
+                        <div className="border-l-2 border-[#D1DBE5] pl-3">
+                            <span className="text-xs font-bold text-gray-800">Sale Invoice No</span>
+                            <p className="text-sm font-bold text-red-700">
+                                {invoiceNo || "N/A"}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="p-3">
+                        <label className="form-label">Search & Select Product</label>
+                        <Select
+                            options={productOptions}
+                            value={selectedProduct}
+                            onChange={handleProductSelect}
+                            isClearable
+                            placeholder="Search product..."
+                            theme={(theme) => ({
+                                ...theme,
+                                colors: { ...theme.colors, primary: "#ed8e8e" },
+                            })}
+                        />
+                        {selectedProduct && (
+                            <div className="grid grid-cols-2 md:grid-cols-5 items-center justify-center gap-3 mt-4">
+                                <Input
+                                    label="Ctn Qty"
+                                    type="text"
+                                    className="outline-none"
+                                    value={stagedItem.carton_qty}
+                                    onChange={(e) =>
+                                        updateStagedItem("carton_qty", e.target.value)
+                                    }
+                                />
+                                <Input
+                                    label={`Pcs Qty (Max: ${selectedProduct?.raw?.available_qty})`}
+                                    type="text"
+                                    className={`outline-none ${parseNumber(stagedItem.piece_qty) >
+                                        selectedProduct?.raw?.available_qty
+                                        ? "bg-red-50 text-red-600"
+                                        : ""
+                                        }`}
+                                    value={stagedItem.piece_qty}
+                                    onChange={(e) =>
+                                        updateStagedItem("piece_qty", e.target.value)
+                                    }
+                                />
+                                <Input
+                                    label="Pcs Price"
+                                    type="text"
+                                    className="outline-none bg-gray-100"
+                                    value={stagedItem.piece_price}
+                                    readOnly
+                                />
+                                <Input
+                                    label="Total Price"
+                                    type="text"
+                                    readOnly
+                                    className="outline-none bg-gray-50 font-bold"
+                                    value={stagedItem.total.toFixed(2)}
+                                />
+                                <button
+                                    onClick={handleAddItem}
+                                    className="bg-red-600 text-white btn rounded font-bold hover:bg-red-700 transition"
+                                >
+                                    Add to Cart
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
 
-                {/* Product Selection */}
-                <div className="bg-white p-4 mb-4 border border-[var(--border)] rounded">
-                    <label className="form-label">Select Product</label>
-                    <Select
-                        options={products}
-                        value={selectedProduct}
-                        onChange={handleProductSelect}
-                        isClearable
-                        placeholder="Search product..."
+                <div className="mb-3">
+                    <Table
+                        columns={columns}
+                        data={items}
+                        loading={loading}
+                        totalItems={items.length}
+                        itemsPerPage={100}
                     />
-                    {selectedProduct && (
-                        <div className="grid grid-cols-3 md:grid-cols-5 gap-4 mt-4">
-                            <Input
-                                label="Quantity (Pcs)"
-                                type="number"
-                                value={stagedQty}
-                                onChange={(e) => setStagedQty(e.target.value)}
-                                min="0.01"
-                                step="any"
+                </div>
+
+                <div className="flex flex-col md:flex-row gap-2">
+                    <div className="w-full md:w-1/3 p-4 bg-white rounded border border-[var(--border)]">
+                        <Input
+                            label="Return Date"
+                            type="date"
+                            className="outline-none"
+                            value={formData.date}
+                            onChange={(e) =>
+                                setFormData({ ...formData, date: e.target.value })
+                            }
+                        />
+                        <div className="">
+                            <label className="form-label">
+                                Approved By <span className="text-red-500">*</span>
+                            </label>
+                            <Select
+                                options={users.map((u) => ({ value: u.id, label: u.name }))}
+                                value={formData.approved_by}
+                                onChange={(opt) =>
+                                    setFormData({ ...formData, approved_by: opt })
+                                }
+                                placeholder="Select Authority"
+                                isClearable
+                                theme={(theme) => ({
+                                    ...theme,
+                                    colors: { ...theme.colors, primary: "#ed8e8e" },
+                                })}
                             />
-                            <Input
-                                label="Unit Price"
-                                type="number"
-                                value={stagedPrice}
-                                onChange={(e) => setStagedPrice(e.target.value)}
-                                min="0"
-                                step="any"
-                            />
-                            <div className="flex items-end">
-                                <button
-                                    onClick={addItem}
-                                    className="bg-red-600 text-white btn rounded font-bold hover:bg-red-700 transition"
-                                >
-                                    Add
-                                </button>
-                            </div>
                         </div>
-                    )}
-                </div>
-
-                {/* Items Table */}
-                <div className="mb-4">
-                    <Table columns={columns} data={items} loading={loading} totalItems={items.length} itemsPerPage={50} />
-                </div>
-
-                {/* Footer */}
-                <div className="flex flex-col md:flex-row gap-4">
-                    <div className="w-full md:w-1/3 p-4 bg-white border border-[#D1DBE5] rounded">
                         <div className="flex justify-between items-center py-2 font-bold">
-                            <span>Total Amount:</span>
-                            <span className="text-red-700">{totalReturnAmount.toFixed(2)}</span>
+                            <span className="text-xs font-bold text-gray-800">
+                                Total Amount:
+                            </span>
+                            <span className="text-sm text-red-700">
+                                {totalReturnAmount.toFixed(2)}
+                            </span>
                         </div>
                         <button
                             onClick={handleSave}
                             disabled={loading || items.length === 0}
                             className="bg-red-600 text-white btn rounded font-bold hover:bg-red-700 transition flex gap-2 w-full items-center justify-center"
                         >
-                            <Save size={20} /> {loading ? 'Processing...' : 'Submit Return'}
+                            <Save size={20} />{" "}
+                            {loading ? "Processing..." : "Submit Return"}
                         </button>
                     </div>
                     <div className="w-full md:w-2/3">
-                        <label className="text-sm form-label">Return Reason / Note</label>
+                        <label className="text-sm form-label">
+                            Return Reason / Note
+                        </label>
                         <textarea
-                            className="w-full p-4 outline-none rounded bg-white"
-                            placeholder="Reason for return..."
+                            className="w-full p-4 rounded border border-[var(--border)] outline-none bg-white"
+                            placeholder="Returning reason....."
+                            rows={8}
                             value={formData.note}
-                            rows={6}
-                            onChange={(e) => setFormData({ ...formData, note: e.target.value })}
-                        />
+                            onChange={(e) =>
+                                setFormData({ ...formData, note: e.target.value })
+                            }
+                        ></textarea>
                     </div>
                 </div>
             </div>

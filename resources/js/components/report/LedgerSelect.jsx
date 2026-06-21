@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';   // ✅ fixed typo
+import { useNavigate } from 'react-router-dom'; 
 import Select from 'react-select';
 import CustomerLedgerSelect from '../customer/CustomerLedgerSelect';
 import SupplierLedgerSelect from '../supplier/SupplierLedgerSelect';
@@ -12,7 +12,7 @@ import { DollarSignIcon } from 'lucide-react';
 import Input from '../form/Input';
 
 const LedgerSelect = () => {
-    const navigate = useNavigate();   // ✅ fixed
+    const navigate = useNavigate(); 
     const userRole = localStorage.getItem('user_role');
 
     const [depots, setDepots] = useState([]);

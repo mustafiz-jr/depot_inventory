@@ -53,6 +53,22 @@
             line-height: 1.4;
         }
 
+        .watermark {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            opacity: 0.08;
+            font-size: 50px;
+            color: #000;
+            width: 100%;
+            text-align: center;
+            z-index: -1000;
+            font-weight: bold;
+            text-transform: uppercase;
+            pointer-events: none;
+        }
+
         .header-fixed {
             position: fixed;
             top: 40px;
@@ -68,7 +84,7 @@
         }
 
         .print-header-space {
-            height: 200px;
+            height: 220px;
         }
 
         .print-footer-space {
@@ -77,6 +93,7 @@
 
         .content-area {
             padding: 0 30px;
+            font-size: 13px !important;
         }
 
         .primary-color {
@@ -84,7 +101,7 @@
         }
 
         .company-name {
-            font-size: 24px;
+            font-size: 22px;
             font-weight: bold;
             text-align: center;
             margin: 0;
@@ -94,19 +111,19 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 10px;
-            font-size: 9px;
+            font-size: 11px;
         }
 
         table.data-table th {
             background-color: #f3f4f6;
             border: 1px solid #999;
             padding: 5px;
-            font-weight: 700;
+            font-weight: bold;
             text-align: center;
         }
 
         table.data-table td {
-            border: 1px solid #ccc;
+            border: 1px solid #999;
             padding: 4px;
             text-align: center;
         }
@@ -126,6 +143,7 @@
         }
 
         .info-label {
+            font-size: 13px;
             font-weight: bold;
         }
 
@@ -134,7 +152,7 @@
             background: #f9fafb;
             border: 1px solid #ddd;
             padding: 8px;
-            font-size: 10px;
+            font-size: 11px;
         }
 
         .fw-bold {
@@ -145,17 +163,32 @@
             color: #15803d;
             font-weight: bold;
         }
+
+        .footer-fixed {
+            position: fixed;
+            bottom: 30px;
+            right: 40px;
+            z-index: 1000;
+        }
+
+        .signature-box-1 {
+            width: 150px;
+            float: right;
+            text-align: center;
+            border-top: 1px solid #333;
+            padding-top: 5px;
+            font-weight: bold;
+            font-size: 11px;
+        }
     </style>
 </head>
 
 <body>
-    <!-- Fixed Header -->
+    <div class="watermark">{{ $depot->name ?? 'Company Name' }}</div>
     <div class="header-fixed">
         <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
-            <h1 class="company-name primary-color">{{ $depot->name ?? 'WAREHOUSE REPORT' }}</h1>
-            <p style="text-align:center; margin: 2px 0; font-weight: bold;">
-                Monthly / Yearly Profit Report
-            </p>
+            <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
+            <p style="text-align:center; margin: 2px 0; font-weight: bold;">Monthly / Yearly Profit Report</p>
         </div>
         <div style="width:90%; margin: 10px auto 0 auto;" class="clearfix">
             <div style="float: left; width: 50%;">
@@ -164,12 +197,11 @@
                 <span class="info-label">By:</span> {{ auth()->user()->depot->owner_name ?? 'System' }}
             </div>
             <div style="float: right; width: 50%; text-align: right;">
-                <span class="info-label">Date Range:</span>
-                {{ date('d-m-Y', strtotime($start_date)) }} to {{ date('d-m-Y', strtotime($end_date)) }}
+                <span class="info-label">Date Range:</span> {{ date('d-m-Y', strtotime($start_date)) }} to
+                {{ date('d-m-Y', strtotime($end_date)) }}
             </div>
         </div>
     </div>
-
     <table class="main-wrapper">
         <thead>
             <tr>
@@ -220,17 +252,13 @@
                                     @endforeach
                                 </tbody>
                             </table>
-
-                            <!-- Grand Total Profit -->
                             <div class="summary-box" style="margin-top: 20px;">
-                                <div class="summary-line fw-bold" style="font-size: 12px;">
-                                    Total Profit for {{ $period_label }}:
-                                    <span class="profit-positive">{{ number_format($totalProfit, 2) }} TK</span>
-                                </div>
-                                <div class="summary-line" style="margin-top: 5px; font-size: 9px;">
-                                    * Profit = (Net Sale Price - Buy Price) × Quantity<br>
-                                    * Net Sale Price already includes any line discount.
-                                </div>
+                                <div class="summary-line fw-bold" style="font-size: 11px;">Total Profit for
+                                    {{ $period_label }}: <span
+                                        class="profit-positive">{{ number_format($totalProfit, 2) }} TK</span></div>
+                                <div class="summary-line" style="margin-top: 5px; font-size: 11px;">* Profit = (Net Sale
+                                    Price - Buy Price) × Quantity<br>* Net Sale Price already includes any line
+                                    discount.</div>
                             </div>
                         @endif
                     </div>
@@ -245,6 +273,9 @@
             </tr>
         </tfoot>
     </table>
+    <div class="footer-fixed clearfix">
+        <div class="signature-box-1">Authorized Signature</div>
+    </div>
 </body>
 
 </html>

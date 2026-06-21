@@ -27,9 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->whereNotNull('deactivation_scheduled_at')
                 ->where('deactivation_scheduled_at', '<=', now())
                 ->update(['status' => 0]);
-
             Log::info("Deactivated {$count} users at " . now());
         })->everyMinute();
+        $schedule->command('notifications:generate')->everyFiveMinutes();
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

@@ -86,12 +86,20 @@ const LoanLedgerSelect = ({ selectedDepot }) => {
             SweetAlert.error('Missing Information', 'Please select a loan and choose both start and end dates.');
             return;
         }
-
-        let url = `/ledger?type=loan&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}`;
+        const params = new URLSearchParams({
+            type: 'loan',
+            id: filter.id,
+            start_date: filter.startDate,
+            end_date: filter.endDate,
+        });
         if (userRole === 'super-admin' && selectedDepot) {
-            url += `&depot_id=${Number(selectedDepot)}`;
+            params.append('depot_id', selectedDepot);
         }
-        navigate(url);
+        if (userRole === 'super-admin') {
+            navigate(`/ledger?${params.toString()}`);
+        } else {
+            window.open(`/api/ledger-print?${params.toString()}`, '_blank');
+        }
     };
 
     return (

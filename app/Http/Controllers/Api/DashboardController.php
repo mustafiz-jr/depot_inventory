@@ -5,12 +5,21 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Models\Notification;
+use App\Models\Product;
+use App\Models\Supplier;
+use App\Models\Customer;
+use App\Models\EmployeePayment;
+use App\Models\Loan;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 
 class DashboardController extends Controller
 {
     public function dashboardData()
     {
-        $depotId = auth()->user()->depot_id ?? 0;
+        $user = auth()->user();
+        $depotId = $user->depot_id ?? 0;
         if (!$depotId) {
             return $this->emptyResponse();
         }
@@ -27,7 +36,7 @@ class DashboardController extends Controller
         $yearIncome = $this->getIncomeSum($depotId, $currentYearStart, $today);
         $yearExpense = $this->getExpenseSum($depotId, $currentYearStart, $today);
 
-        // ---- Stock Value (based on sale price small unit) ----
+        // ---- Stock Value ----
         $stockValue = DB::table('products')
             ->where('depot_id', $depotId)
             ->sum(DB::raw('stock_in_pcs * sale_price_small_unit'));
@@ -60,95 +69,82 @@ class DashboardController extends Controller
             $chartData[] = ['date' => $date, 'income' => $vals['income'], 'expense' => $vals['expense']];
         }
 
-        // ---- Today's Entries (from original source tables, because ledgers don't store details) ----
+        // ---- Today's Entries ----
         $todayIncomeEntries = $this->getTodayIncomeEntries($depotId, $today);
         $todayExpenseEntries = $this->getTodayExpenseEntries($depotId, $today);
-        try {
-            return response()->json([
-                'stats' => [
-                    'today_income'        => $todayIncome,
-                    'this_month_income'   => $monthIncome,
-                    'this_year_income'    => $yearIncome,
-                    'today_expense'       => $todayExpense,
-                    'this_month_expense'  => $monthExpense,
-                    'this_year_expense'   => $yearExpense,
-                    'total_stock_value'   => (float) $stockValue,
-                ],
-                'chartData'          => $chartData,
-                'todayIncomeEntries' => $todayIncomeEntries,
-                'todayExpenseEntries' => $todayExpenseEntries,
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()  // optional
-            ], 500);
-        }
+
+        // ---- Notifications ----
+        $this->generateAllNotifications($depotId, $user->id);
+        $notifications = Notification::where('user_id', $user->id)
+            ->where('is_read', false)
+            ->orderBy('created_at', 'desc')
+            ->get(['id', 'title', 'message', 'type', 'trigger_type', 'created_at']);
+
+        return response()->json([
+            'stats' => [
+                'today_income'        => $todayIncome,
+                'this_month_income'   => $monthIncome,
+                'this_year_income'    => $yearIncome,
+                'today_expense'       => $todayExpense,
+                'this_month_expense'  => $monthExpense,
+                'this_year_expense'   => $yearExpense,
+                'total_stock_value'   => (float) $stockValue,
+            ],
+            'chartData'          => $chartData,
+            'todayIncomeEntries' => $todayIncomeEntries,
+            'todayExpenseEntries' => $todayExpenseEntries,
+            'notifications'      => $notifications,
+        ]);
     }
-    /**
-     * Income sources (credit):
-     * - Customer payments (credit in customer_ledgers)
-     * - Purchase returns (money back from supplier) – not in ledgers, query purchase_returns
-     * - New loans taken (credit in loan_ledgers)
-     */
+
+    // ---------- Income/Expense Helpers (existing) ----------
     private function getIncomeSum($depotId, $startDate, $endDate)
     {
-        // Customer payments (credit)
-        $customerCredits = DB::table('customer_ledgers')
-            ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->sum('credit');
+        $cacheKey = "income_sum_{$depotId}_{$startDate}_{$endDate}";
+        return Cache::remember($cacheKey, 300, function () use ($depotId, $startDate, $endDate) {
+            $customerCredits = DB::table('customer_ledgers')
+                ->where('depot_id', $depotId)
+                ->whereBetween('date', [$startDate, $endDate])
+                ->sum('credit');
 
-        // Purchase returns (direct table)
-        $purchaseReturns = DB::table('purchase_returns')
-            ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->sum('total_amount');
+            $purchaseReturns = DB::table('purchase_returns')
+                ->where('depot_id', $depotId)
+                ->whereBetween('date', [$startDate, $endDate])
+                ->sum('total_amount');
 
-        // Loans taken (credit in loan_ledgers where type = 'loan_taken' or simply sum credit)
-        // Note: loan_ledgers credit = principal received
-        $loanCredits = DB::table('loan_ledgers')
-            ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->sum('credit');
+            $loanCredits = DB::table('loan_ledgers')
+                ->where('depot_id', $depotId)
+                ->whereBetween('date', [$startDate, $endDate])
+                ->sum('credit');
 
-        return (float) (($customerCredits + $purchaseReturns + $loanCredits));
+            return (float) ($customerCredits + $purchaseReturns + $loanCredits);
+        });
     }
 
-    /**
-     * Expense sources (debit):
-     * - Supplier payments (debit in supplier_ledgers)
-     * - Sales returns (refund to customer) – debit in customer_ledgers? Actually sales return reduces customer debit, but we treat as expense separately
-     * - Loan repayments (debit in loan_ledgers)
-     * - Employee salary payments (debit in employee_ledgers)
-     */
+
     private function getExpenseSum($depotId, $startDate, $endDate)
     {
-        // Supplier payments (debit) – using created_at as date
         $supplierDebits = DB::table('supplier_ledgers')
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
+            ->whereBetween('date', [$startDate, $endDate])
             ->sum('debit');
 
-        // Sales returns – date column is date-only, so whereBetween works fine
         $salesReturns = DB::table('sales_returns')
             ->where('depot_id', $depotId)
             ->whereBetween('date', [$startDate, $endDate])
             ->sum('total_amount');
 
-        // Loan repayments (debit)
         $loanDebits = DB::table('loan_ledgers')
             ->where('depot_id', $depotId)
             ->whereBetween('date', [$startDate, $endDate])
             ->sum('debit');
 
-        // Employee salary payments
         $employeeDebits = DB::table('employee_ledgers')
             ->where('depot_id', $depotId)
             ->whereBetween('date', [$startDate, $endDate])
             ->sum('debit');
 
-        return (float) (($supplierDebits + $salesReturns + $loanDebits + $employeeDebits));
+        return (float) ($supplierDebits + $salesReturns + $loanDebits + $employeeDebits);
     }
 
     private function getIncomeDaily($depotId, $startDate, $endDate)
@@ -190,11 +186,10 @@ class DashboardController extends Controller
 
     private function getExpenseDaily($depotId, $startDate, $endDate)
     {
-        // Supplier ledgers use created_at (no date column)
         $supplierDaily = DB::table('supplier_ledgers')
             ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(debit) as total'))
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate->format('Y-m-d'), $endDate->format('Y-m-d')])
+            ->whereBetween('date', [$startDate, $endDate])
             ->groupBy(DB::raw('DATE(date)'))
             ->get();
 
@@ -233,12 +228,10 @@ class DashboardController extends Controller
         return $result;
     }
 
-    // ---- Today's Entries (সংশোধিত এবং সুরক্ষিত সংস্করণ) ----
     private function getTodayIncomeEntries($depotId, $today)
     {
         $entries = collect();
 
-        // 1. Customer Payments (income) – use customer_ledgers.reference_no
         $payments = DB::table('customer_payments as cp')
             ->leftJoin('customer_ledgers as cl', 'cl.payment_id', '=', 'cp.id')
             ->where('cp.depot_id', $depotId)
@@ -253,16 +246,15 @@ class DashboardController extends Controller
             $entries->push([
                 'type'       => 'Customer Collection',
                 'reference'  => "{$referenceNo} || {$customerName}",
-                'amount'     => (float) ($p->amount),
+                'amount'     => (float) $p->amount,
                 'date'       => $p->payment_date,
             ]);
         }
 
-        // 2. Purchase Returns – ('date' কলামটি select-এ যুক্ত করা হয়েছে)
         $returns = DB::table('purchase_returns')
             ->where('depot_id', $depotId)
             ->whereDate('date', $today)
-            ->select('id', 'total_amount', 'return_invoice_no', 'supplier_id', 'date') // যুক্ত করা হয়েছে
+            ->select('id', 'total_amount', 'return_invoice_no', 'supplier_id', 'date')
             ->get();
 
         foreach ($returns as $r) {
@@ -270,12 +262,11 @@ class DashboardController extends Controller
             $entries->push([
                 'type'       => 'Purchase Return',
                 'reference'  => "{$r->return_invoice_no} || {$supplierName}",
-                'amount'     => (float) ($r->total_amount),
+                'amount'     => (float) $r->total_amount,
                 'date'       => $r->date ?? $today->format('Y-m-d'),
             ]);
         }
 
-        // 3. Loans Taken – use loan ID and lender_name
         $loans = DB::table('loans')
             ->where('depot_id', $depotId)
             ->whereDate('start_date', $today)
@@ -286,7 +277,7 @@ class DashboardController extends Controller
             $entries->push([
                 'type'       => 'Loan Received',
                 'reference'  => "Loan #{$l->id} || {$l->lender_name}",
-                'amount'     => (float) ($l->principal_amount),
+                'amount'     => (float) $l->principal_amount,
                 'date'       => $l->start_date ?? $today->format('Y-m-d'),
             ]);
         }
@@ -298,7 +289,6 @@ class DashboardController extends Controller
     {
         $entries = collect();
 
-        // 1. Supplier Payments – use supplier_ledgers.reference_no
         $payments = DB::table('supplier_payments as sp')
             ->leftJoin('supplier_ledgers as sl', 'sl.payment_id', '=', 'sp.id')
             ->where('sp.depot_id', $depotId)
@@ -312,16 +302,15 @@ class DashboardController extends Controller
             $entries->push([
                 'type'       => 'Supplier Payment',
                 'reference'  => "{$referenceNo} || {$supplierName}",
-                'amount'     => (float) ($p->amount),
+                'amount'     => (float) $p->amount,
                 'date'       => $p->payment_date,
             ]);
         }
 
-        // 2. Sales Returns – ('date' কলামটি select-এ যুক্ত করা হয়েছে)
         $returns = DB::table('sales_returns')
             ->where('depot_id', $depotId)
             ->whereDate('date', $today)
-            ->select('id', 'total_amount', 'return_invoice_no', 'customer_id', 'date') // যুক্ত করা হয়েছে
+            ->select('id', 'total_amount', 'return_invoice_no', 'customer_id', 'date')
             ->get();
 
         foreach ($returns as $r) {
@@ -329,12 +318,11 @@ class DashboardController extends Controller
             $entries->push([
                 'type'       => 'Sales Return',
                 'reference'  => "{$r->return_invoice_no} || {$customerName}",
-                'amount'     => (float) ($r->total_amount),
+                'amount'     => (float) $r->total_amount,
                 'date'       => $r->date ?? $today->format('Y-m-d'),
             ]);
         }
 
-        // 3. Loan Repayments – use loan_ledgers.reference_no
         $loanPayments = DB::table('loan_payments as lp')
             ->leftJoin('loan_ledgers as ll', 'll.payment_id', '=', 'lp.id')
             ->where('lp.depot_id', $depotId)
@@ -348,12 +336,11 @@ class DashboardController extends Controller
             $entries->push([
                 'type'       => 'Loan Repayment',
                 'reference'  => "{$referenceNo} || {$lenderName}",
-                'amount'     => (float) ($lp->amount),
+                'amount'     => (float) $lp->amount,
                 'date'       => $lp->paid_at,
             ]);
         }
 
-        // 4. Employee Salary Payments – use employee_ledgers.reference_no
         $employeePayments = DB::table('employee_payments as ep')
             ->leftJoin('employee_ledgers as el', 'el.salary_id', '=', 'ep.id')
             ->where('ep.depot_id', $depotId)
@@ -364,27 +351,196 @@ class DashboardController extends Controller
 
         foreach ($employeePayments as $ep) {
             $employee = DB::table('employees')->where('id', $ep->employee_id)->first(['name', 'designation']);
-            if ($employee) {
-                $employeeName = $employee->name;
-                $designation = $employee->designation ? " ({$employee->designation})" : '';
-                $referenceNo = $ep->reference_no ?? "Salary #{$ep->id}";
-                $entries->push([
-                    'type'       => 'Salary Payment',
-                    'reference'  => "{$referenceNo} || {$employeeName}{$designation}",
-                    'amount'     => (float) ($ep->net_salary),
-                    'date'       => $ep->payment_date,
-                ]);
-            } else {
-                $entries->push([
-                    'type'       => 'Salary Payment',
-                    'reference'  => "Payment #{$ep->id} || Unknown Employee",
-                    'amount'     => (float) ($ep->net_salary),
-                    'date'       => $ep->payment_date,
-                ]);
-            }
+            $employeeName = $employee->name ?? 'Unknown';
+            $designation = isset($employee->designation) ? " ({$employee->designation})" : '';
+            $referenceNo = $ep->reference_no ?? "Salary #{$ep->id}";
+            $entries->push([
+                'type'       => 'Salary Payment',
+                'reference'  => "{$referenceNo} || {$employeeName}{$designation}",
+                'amount'     => (float) $ep->net_salary,
+                'date'       => $ep->payment_date,
+            ]);
         }
 
         return $entries->sortByDesc('date')->values();
+    }
+
+    // ---------- Notification Generation ----------
+    private function generateAllNotifications($depotId, $userId)
+    {
+        $this->generateLowStockNotifications($depotId, $userId);
+        $this->generateSupplierPayableNotifications($depotId, $userId);
+        $this->generateCustomerDueNotifications($depotId, $userId);
+        $this->generateEmployeeSalaryNotifications($depotId, $userId);
+        $this->generateLoanPayableNotifications($depotId, $userId);
+        $this->generateUserDeactivationNotifications($depotId, $userId);
+    }
+
+    private function generateLowStockNotifications($depotId, $userId)
+    {
+        $products = Product::where('depot_id', $depotId)
+            ->whereNotNull('stock_in_pcs')
+            ->whereNotNull('low_stock_level')
+            ->where('stock_in_pcs', '>', 0)
+            ->where('low_stock_level', '>', 0)
+            ->whereColumn('stock_in_pcs', '<=', 'low_stock_level')
+            ->get();
+
+        foreach ($products as $product) {
+            $title = 'Low Stock Alert';
+            $message = "Product '{$product->name}' has stock of {$product->stock_in_pcs} pcs, which is at or below low stock level ({$product->low_stock_level} pcs).";
+            $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'warning', 'low_stock', 'product', $product->id);
+        }
+    }
+
+    private function generateSupplierPayableNotifications($depotId, $userId)
+    {
+        $suppliers = DB::table('supplier_ledgers')
+            ->select('supplier_id', DB::raw('SUM(credit) - SUM(debit) as payable'))
+            ->where('depot_id', $depotId)
+            ->groupBy('supplier_id')
+            ->having('payable', '>', 0)
+            ->get();
+
+        foreach ($suppliers as $item) {
+            $supplier = Supplier::find($item->supplier_id);
+            if (!$supplier) continue;
+            $title = 'Supplier Payable';
+            $message = "You owe {$supplier->company_name} an amount of {$item->payable} Taka.";
+            $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'warning', 'supplier_payable', 'supplier', $supplier->id);
+        }
+    }
+
+    private function generateCustomerDueNotifications($depotId, $userId)
+    {
+        $customers = DB::table('customer_ledgers')
+            ->select('customer_id', DB::raw('SUM(debit) - SUM(credit) as due'))
+            ->where('depot_id', $depotId)
+            ->groupBy('customer_id')
+            ->having('due', '>', 0)
+            ->get();
+
+        foreach ($customers as $item) {
+            $customer = Customer::find($item->customer_id);
+            if (!$customer) continue;
+            $title = 'Customer Due';
+            $message = "{$customer->organization_name} owes you {$item->due} Taka.";
+            $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'info', 'customer_due', 'customer', $customer->id);
+        }
+    }
+
+
+    private function generateEmployeeSalaryNotifications($depotId, $userId)
+    {
+        $today = Carbon::today();
+        $day = $today->day;
+
+        if ($day < 10 || $day > 28) {
+            return;
+        }
+
+        $month = $today->format('Y-m');
+
+        $pendingSalaries = EmployeePayment::where('depot_id', $depotId)
+            ->where('status', 'pending')
+            ->where('month', $month)
+            ->whereHas('employee', function ($query) {
+                $query->where('status', 'active');
+            })
+            ->with('employee')
+            ->get();
+
+        foreach ($pendingSalaries as $salary) {
+            $employee = $salary->employee;
+
+            if (!$employee) {
+                continue;
+            }
+
+            $title = 'Employee Salary Payable';
+            $message = "Salary for {$employee->name} ({$month}) of {$salary->net_salary} Taka is pending.";
+
+            $this->createOrUpdateNotification(
+                $userId,
+                $depotId,
+                $title,
+                $message,
+                'warning',
+                'employee_salary',
+                'employee_payment',
+                $salary->id
+            );
+        }
+    }
+
+    private function generateLoanPayableNotifications($depotId, $userId)
+    {
+        $day = Carbon::today()->day;
+        if ($day < 10 || $day > 28) return;
+
+        $loans = Loan::where('depot_id', $depotId)
+            ->where('status', 'active')
+            ->get();
+
+        foreach ($loans as $loan) {
+            $totalPaid = DB::table('loan_payments')
+                ->where('loan_id', $loan->id)
+                ->sum('principal_paid');
+            $remaining = $loan->principal_amount - $totalPaid;
+            if ($remaining > 0) {
+                $title = 'Loan Payment Due';
+                $message = "Loan from {$loan->lender_name}: remaining principal {$remaining} Taka. Please make payment.";
+                $this->createOrUpdateNotification($userId, $depotId, $title, $message, 'danger', 'loan_payable', 'loan', $loan->id);
+            }
+        }
+    }
+
+    private function generateUserDeactivationNotifications($depotId, $userId)
+    {
+        $today = Carbon::today();
+        $sevenDaysLater = $today->copy()->addDays(7);
+
+        $users = User::where('depot_id', $depotId)
+            ->whereNotNull('deactivation_scheduled_at')
+            ->whereDate('deactivation_scheduled_at', '>=', $today)
+            ->whereDate('deactivation_scheduled_at', '<=', $sevenDaysLater)
+            ->get();
+
+        foreach ($users as $user) {
+            $daysLeft = $today->diffInDays($user->deactivation_scheduled_at);
+            $title = 'Account Deactivation Warning';
+            $message = "Your account is scheduled for deactivation on {$user->deactivation_scheduled_at}. Only {$daysLeft} day(s) left.";
+            $this->createOrUpdateNotification($user->id, $depotId, $title, $message, 'danger', 'user_deactivation', 'user', $user->id);
+        }
+    }
+
+    private function createOrUpdateNotification($userId, $depotId, $title, $message, $type, $triggerType, $referenceType, $referenceId)
+    {
+        $existing = Notification::where('user_id', $userId)
+            ->where('trigger_type', $triggerType)
+            ->where('reference_type', $referenceType)
+            ->where('reference_id', $referenceId)
+            ->where('is_read', false)
+            ->first();
+
+        if ($existing) {
+            if ($existing->message !== $message || $existing->title !== $title) {
+                $existing->update(['title' => $title, 'message' => $message]);
+            }
+            return;
+        }
+
+        Notification::create([
+            'user_id'       => $userId,
+            'depot_id'      => $depotId,
+            'title'         => $title,
+            'message'       => $message,
+            'type'          => $type,
+            'trigger_type'  => $triggerType,
+            'reference_type' => $referenceType,
+            'reference_id'  => $referenceId,
+            'is_read'       => false,
+        ]);
     }
 
     private function emptyResponse()
@@ -402,6 +558,7 @@ class DashboardController extends Controller
             'chartData'          => [],
             'todayIncomeEntries' => [],
             'todayExpenseEntries' => [],
+            'notifications'      => [],
         ]);
     }
 }

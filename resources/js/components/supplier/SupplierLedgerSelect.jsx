@@ -97,11 +97,22 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
             return;
         }
 
-        let url = `/ledger?type=supplier&id=${filter.id}&start_date=${filter.startDate}&end_date=${filter.endDate}`;
+        const params = new URLSearchParams({
+            type: 'supplier',
+            id: filter.id,
+            start_date: filter.startDate,
+            end_date: filter.endDate,
+        });
+
         if (userRole === 'super-admin' && selectedDepot) {
-            url += `&depot_id=${selectedDepot}`;
+            params.append('depot_id', selectedDepot);
         }
-        navigate(url);
+
+        if (userRole === 'super-admin') {
+            navigate(`/ledger?${params.toString()}`);
+        } else {
+            window.open(`/api/ledger-print?${params.toString()}`, '_blank');
+        }
     };
 
     return (

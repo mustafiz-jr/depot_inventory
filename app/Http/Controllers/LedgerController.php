@@ -37,22 +37,21 @@ class LedgerController extends Controller
             $data = $this->fetchLedgerData($type, $entityId, $startDate, $endDate, $depotId);
             $depot = $data['depot'] ?? Depot::find($depotId);
 
-
-
             $viewData = array_merge($data, [
                 'depot'         => $depot,
                 'type'          => $type,
                 'startDate'     => $startDate,
                 'endDate'       => $endDate,
             ]);
-            $pdf = Pdf::view('pdf.ledger_report', $viewData);
+            $pdf = Pdf::view('pdf.ledger_report', $viewData)->format('A4')->name('Ledger Report');
+
             return $pdf->inline();
         } catch (\Exception $e) {
             return response()->json(['error' => 'Failed to generate ledger report: ' . $e->getMessage()], 500);
         }
     }
 
-    private function fetchLedgerData($type, $entityId, $startDate, $endDate,)
+    private function fetchLedgerData($type, $entityId, $startDate, $endDate)
     {
         switch ($type) {
             case 'customer':
@@ -63,7 +62,8 @@ class LedgerController extends Controller
                     ->selectRaw('SUM(credit - debit) as balance')
                     ->value('balance') ?? 0;
 
-                $entries = CustomerLedger::with('payment')
+                // Eager load payment, sale, salesReturn
+                $entries = CustomerLedger::with(['payment', 'sale', 'salesReturn'])
                     ->where('customer_id', $entityId)
                     ->whereBetween('date', [$startDate, $endDate])
                     ->orderBy('date', 'asc')
@@ -73,11 +73,35 @@ class LedgerController extends Controller
                 $entityInfo = $customer->only(['id', 'organization_name', 'owner_name', 'phone', 'email', 'address']);
                 $debitLabel = 'Debit (Sale / Due)';
                 $creditLabel = 'Credit (Collection)';
+
                 $particularsBuilder = function ($entry) {
                     $parts = [];
-                    if ($entry->type) $parts[] = "<strong>Type:</strong> " . ucfirst($entry->type);
-                    if ($entry->payment && $entry->payment->payment_method) $parts[] = "<strong>Method:</strong> " . $entry->payment->payment_method;
-                    if ($entry->payment && $entry->payment->note) $parts[] = "<strong>Note:</strong> " . e($entry->payment->note);
+                    $type = strtolower($entry->type);
+
+                    if (in_array($type, ['payment', 'adjustment']) && $entry->payment) {
+                        if ($entry->payment->transaction_type) {
+                            $parts[] = "<strong>Type:</strong> " . ucfirst($entry->payment->transaction_type);
+                        }
+                        if ($entry->payment->payment_method) {
+                            $parts[] = "<strong>Method:</strong> " . $entry->payment->payment_method;
+                        }
+                        if ($entry->payment->note) {
+                            $parts[] = "<strong>Note:</strong> " . e($entry->payment->note);
+                        }
+                    } elseif ($type == 'sale' && $entry->sale) {
+                        $parts[] = "<strong>Type:</strong> Sale";
+                        if ($entry->sale->note) {
+                            $parts[] = "<strong>Note:</strong> " . e($entry->sale->note);
+                        }
+                    } elseif ($type == 'return' && $entry->salesReturn) {
+                        $parts[] = "<strong>Type:</strong> Sales Return";
+                        if ($entry->salesReturn->note) {
+                            $parts[] = "<strong>Note:</strong> " . e($entry->salesReturn->note);
+                        }
+                    } else {
+                        $parts[] = "<strong>Type:</strong> " . ucfirst($type);
+                    }
+
                     return implode('<br>', $parts) ?: '—';
                 };
                 break;
@@ -90,7 +114,8 @@ class LedgerController extends Controller
                     ->selectRaw('SUM(debit) - SUM(credit) as balance')
                     ->value('balance') ?? 0;
 
-                $entries = SupplierLedger::with('payment')
+                // Eager load payment, purchase, purchaseReturn
+                $entries = SupplierLedger::with(['payment', 'purchase', 'purchaseReturn'])
                     ->where('supplier_id', $entityId)
                     ->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59'])
                     ->orderBy('created_at', 'asc')
@@ -100,14 +125,39 @@ class LedgerController extends Controller
                 $entityInfo = $supplier->only(['id', 'company_name', 'agent_name', 'phone', 'email', 'address']);
                 $debitLabel = 'Debit (Payment)';
                 $creditLabel = 'Credit (Purchase)';
+
                 $particularsBuilder = function ($entry) {
                     $parts = [];
-                    if ($entry->type) $parts[] = "<strong>Type:</strong> " . ucfirst($entry->type);
-                    if ($entry->payment && $entry->payment->payment_method) $parts[] = "<strong>Method:</strong> " . $entry->payment->payment_method;
-                    if ($entry->payment && $entry->payment->note) $parts[] = "<strong>Note:</strong> " . e($entry->payment->note);
+                    $type = strtolower($entry->type);
+
+                    if (in_array($type, ['payment', 'adjustment']) && $entry->payment) {
+                        if ($entry->payment->transaction_type) {
+                            $parts[] = "<strong>Type:</strong> " . ucfirst($entry->payment->transaction_type);
+                        }
+                        if ($entry->payment->payment_method) {
+                            $parts[] = "<strong>Method:</strong> " . $entry->payment->payment_method;
+                        }
+                        if ($entry->payment->note) {
+                            $parts[] = "<strong>Note:</strong> " . e($entry->payment->note);
+                        }
+                    } elseif ($type == 'purchase' && $entry->purchase) {
+                        $parts[] = "<strong>Type:</strong> Purchase";
+                        if ($entry->purchase->note) {
+                            $parts[] = "<strong>Note:</strong> " . e($entry->purchase->note);
+                        }
+                    } elseif ($type == 'return' && $entry->purchaseReturn) {
+                        $parts[] = "<strong>Type:</strong> Purchase Return";
+                        if ($entry->purchaseReturn->note) {
+                            $parts[] = "<strong>Note:</strong> " . e($entry->purchaseReturn->note);
+                        }
+                    } else {
+                        $parts[] = "<strong>Type:</strong> " . ucfirst($type);
+                    }
+
                     return implode('<br>', $parts) ?: '—';
                 };
                 break;
+
 
             case 'employee':
                 $employee = Employee::findOrFail($entityId);
@@ -253,7 +303,7 @@ class LedgerController extends Controller
                         ->where('supplier_id', $entity->id)->sum('credit');
                     $totalDebit = SupplierLedger::where('depot_id', $depotId)
                         ->where('supplier_id', $entity->id)->sum('debit');
-                    $balance = $totalCredit - $totalDebit;
+                    $balance = $totalDebit - $totalCredit;
                     $rows[] = [
                         'company' => $entity->company_name,
                         'agent' => $entity->agent_name,
@@ -381,7 +431,9 @@ class LedgerController extends Controller
             'period_label' => $periodLabel,
             'reportData'   => $reportData,
             'totalProfit'  => $totalProfit,
-        ])->format('A4')->name('profit_report_' . date('Ymd_His') . '.pdf');
+        ])->format('A4')
+            ->name('profit_report_' . date('Ymd_His') . '.pdf')
+            ->inline();
 
         return $pdf->inline(); // view in browser
     }
