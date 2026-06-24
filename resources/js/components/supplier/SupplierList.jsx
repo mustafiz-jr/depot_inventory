@@ -116,7 +116,6 @@ const SupplierList = () => {
         }
     };
 
-    // Table columns with icons in headers and cell content
     const columns = [
         {
             header: (

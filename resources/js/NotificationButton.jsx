@@ -17,7 +17,7 @@ const NotificationButton = () => {
             setTime(bdTime);
         };
 
-        updateTime(); // initial call
+        updateTime(); 
         const interval = setInterval(updateTime, 1000);
 
         return () => clearInterval(interval);

@@ -25,7 +25,7 @@ const Table = ({
                 <table className="ui-table">
                     <thead>
                         <tr>
-                            {/* Manual Sl header removed as it was causing duplication */}
+                         
                             {columns.map((col, index) => (
                                 <th key={index} className={`text-table-head ${col.align || ""}`} style={{ width: col.width || "auto" }}>
                                     {col.header}

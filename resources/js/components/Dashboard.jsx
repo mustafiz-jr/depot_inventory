@@ -96,7 +96,6 @@ const Dashboard = () => {
         }
     };
 
-    // ---- Notification handlers ----
     const dismissNotification = async (notificationId) => {
         try {
             await axios.post('/api/notifications/mark-read', { notification_id: notificationId });
@@ -110,7 +109,6 @@ const Dashboard = () => {
 
     const unreadCount = notifications.length;
 
-    // ---- Stats widgets ----
     const statsWidgets = [
         { title: "Today's Income", amount: stats.today_income, delta: "Today", icon: DollarSign },
         { title: "This Month Income", amount: stats.this_month_income, delta: "Current month", icon: Calendar },
@@ -186,8 +184,8 @@ const Dashboard = () => {
                                     </div>
                                 ) : (
                                     notifications.map((notif) => {
-                                        // Set border-left color based on type
-                                        let borderColor = '#567c8d'; // default info
+                                      
+                                        let borderColor = '#567c8d'; 
                                         if (notif.type === 'danger') borderColor = '#ef4444';
                                         else if (notif.type === 'warning') borderColor = '#f59e0b';
                                         else if (notif.type === 'success') borderColor = '#2f4156';

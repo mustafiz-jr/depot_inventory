@@ -214,7 +214,7 @@ const ProductReportSelection = () => {
             SweetAlert.error("Please select a report type!");
             return;
         }
-        // Performance report requires supplier
+       
         if (supplierReportType === "performance" && !selectedSupplierId) {
             SweetAlert.error("Supplier is required for Performance Report!");
             return;
@@ -226,7 +226,6 @@ const ProductReportSelection = () => {
             token: token,
         };
 
-        // Only add supplier if selected (except performance, already handled)
         if (selectedSupplierId) {
             baseParams.supplier = selectedSupplierId;
         }
@@ -243,9 +242,7 @@ const ProductReportSelection = () => {
             case "non-moving":
             case "stock-price-list":
             case "out-of-stock":
-                // These use the product-stock endpoint
                 url = `/api/reports/product-stock?type=${supplierReportType}`;
-                // Append depot and optional supplier
                 url += '&' + params.toString();
                 break;
             case "performance":
@@ -456,7 +453,7 @@ const ProductReportSelection = () => {
 
                         <button
                             onClick={handleSupplierWiseReport}
-                            disabled={!supplierReportType || !selectedDepot} // Supplier optional
+                            disabled={!supplierReportType || !selectedDepot} 
                             className="btn btn-primary flex items-center w-full justify-center"
                         >
                             View Supplier Report <ArrowRight className="ml-2" size={16} />

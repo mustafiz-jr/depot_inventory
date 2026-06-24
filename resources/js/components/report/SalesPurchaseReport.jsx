@@ -53,7 +53,7 @@ const SalesPurchaseReport = () => {
             return Swal.fire("Error", "Please enter a sales return invoice number", "error");
         }
         const baseUrl = axios.defaults.baseURL || window.location.origin;
-        // Logic mapping to sales_return_invoice.blade.php
+    
         const pdfUrl = `${baseUrl}/api/sales-return-invoice-pdf/${salesReturnInv.trim()}`;
         window.open(pdfUrl, '_blank');
     };

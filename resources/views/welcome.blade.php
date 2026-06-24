@@ -16,7 +16,7 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
         <style>
-            /*! tailwindcss v4.0.7 | MIT License | https://tailwindcss.com */
+          
             @layer theme {
 
                 :root,

@@ -142,7 +142,7 @@ const ProductList = () => {
             .map((s) => ({ value: String(s.id), label: s.company_name })),
     ];
 
-    // Updated columns with icons in headers and cells
+   
     const columns = [
         {
             header: (

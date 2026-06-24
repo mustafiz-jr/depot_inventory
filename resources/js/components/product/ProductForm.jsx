@@ -169,7 +169,7 @@ const ProductForm = () => {
                 <div className="flex justify-between items-center mb-4">
                     <button
                         type="button"
-                        onClick={() => navigate('/product-list')}
+                        onClick={() => navigate('/product-inventory')}
                         className="back-btn"
                     >
                         <ArrowLeft size={18} /> Back to Products

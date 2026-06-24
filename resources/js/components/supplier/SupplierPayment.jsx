@@ -163,7 +163,6 @@ const SupplierPayment = () => {
     const handleChange = (e) => {
         const { name, value } = e.target;
         if (name === 'amount') {
-            // Allow only digits and a single decimal point
             let cleaned = value.replace(/[^0-9.]/g, '');
             const firstDotIndex = cleaned.indexOf('.');
             if (firstDotIndex !== -1) {
@@ -171,7 +170,7 @@ const SupplierPayment = () => {
                 const afterDot = cleaned.slice(firstDotIndex + 1).replace(/\./g, '');
                 cleaned = beforeDot + afterDot;
             }
-            // Limit to 2 decimal places
+
             if (cleaned.includes('.')) {
                 const parts = cleaned.split('.');
                 if (parts[1] && parts[1].length > 2) {
@@ -241,7 +240,6 @@ const SupplierPayment = () => {
 
         const finalDepotId = userRole === "super-admin" ? formData.depot_id : userDepotId;
 
-        // Send amount as float – exactly what user entered
         const amountValue = parseFloat(formData.amount);
 
         const payload = {

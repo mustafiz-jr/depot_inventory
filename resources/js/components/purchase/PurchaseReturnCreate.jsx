@@ -156,9 +156,9 @@ const PurchaseReturnCreate = () => {
         0,
     );
 
-    // ========== NEW: Back button with confirmation ==========
+
     const handleBack = async () => {
-        // If there are items or form data filled, ask for confirmation
+   
         const result = await SweetAlert.confirm(
             "Are you sure?",
             "Any unsaved changes will be lost. Do you want to leave?"
@@ -167,7 +167,7 @@ const PurchaseReturnCreate = () => {
 
         navigate(-1);
     };
-    // ========================================================
+  
 
     const handleSave = async () => {
         if (!formData.returned_by) {

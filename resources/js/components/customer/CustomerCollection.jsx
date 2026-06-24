@@ -91,7 +91,7 @@ const CustomerCollection = () => {
                     );
                     const data = editRes.data;
 
-                    // Backend returns amount as decimal (string or number) – use directly
+                 
                     const amountValue = data.amount !== undefined && data.amount !== null
                         ? data.amount.toString()
                         : "";
@@ -163,7 +163,7 @@ const CustomerCollection = () => {
     const handleChange = (e) => {
         const { name, value } = e.target;
         if (name === "amount") {
-            // Allow only digits and one decimal point
+        
             let cleaned = value.replace(/[^0-9.]/g, "");
             const firstDotIndex = cleaned.indexOf(".");
             if (firstDotIndex !== -1) {
@@ -171,7 +171,7 @@ const CustomerCollection = () => {
                 const afterDot = cleaned.slice(firstDotIndex + 1).replace(/\./g, "");
                 cleaned = beforeDot + afterDot;
             }
-            // Limit decimal places to 2
+          
             if (cleaned.includes(".")) {
                 const parts = cleaned.split(".");
                 if (parts[1] && parts[1].length > 2) {
@@ -218,7 +218,7 @@ const CustomerCollection = () => {
         setFormData((prev) => ({
             ...prev,
             transaction_type: prev.transaction_type === type ? "" : type,
-            amount: "", // reset amount on type change
+            amount: "", 
         }));
     };
 
@@ -253,7 +253,7 @@ const CustomerCollection = () => {
         const finalDepotId =
             userRole === "super-admin" ? formData.depot_id : userDepotId;
 
-        // Send amount as number (float) – exactly what user entered
+      
         const amountValue = parseFloat(formData.amount);
 
         const payload = {

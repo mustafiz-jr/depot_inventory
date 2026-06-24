@@ -54,7 +54,7 @@ const SalesReturnCreate = () => {
         if (selected) {
             const raw = selected.raw;
             const pcsPerCarton = parseFloat(raw.pcs_per_carton) || 1;
-            const unitPrice = parseFloat(raw.unit_price) || 0; // from sale item
+            const unitPrice = parseFloat(raw.unit_price) || 0; 
 
             setStagedItem({
                 carton_qty: "0",
@@ -154,7 +154,7 @@ const SalesReturnCreate = () => {
 
     const totalReturnAmount = items.reduce((sum, item) => sum + item.total_price, 0);
 
-    // ---- Back button with confirmation if data exists ----
+   
     const handleBack = async () => {
 
         const result = await SweetAlert.confirm(
@@ -166,9 +166,9 @@ const SalesReturnCreate = () => {
         navigate(-1);
     };
 
-    // ---- Submit with confirmation ----
+ 
     const handleSave = async () => {
-        // First validate required fields
+      
         if (!formData.approved_by) {
             return SweetAlert.error("Validation Error", "Please select an approver.");
         }
@@ -176,7 +176,7 @@ const SalesReturnCreate = () => {
             return SweetAlert.warning("Empty Cart", "Please add at least one product to return.");
         }
 
-        // Show confirmation dialog
+      
         const confirmResult = await SweetAlert.confirm(
             "Confirm Sales Return",
             "Are you sure you want to submit this sales return? This action will update stock and customer ledger."

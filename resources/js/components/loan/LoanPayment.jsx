@@ -89,7 +89,7 @@ const LoanPayment = () => {
                     );
                     const data = editRes.data;
 
-                    // Convert backend numbers to decimal strings for display
+              
                     const principalValue = data.principal_paid !== undefined && data.principal_paid !== null
                         ? data.principal_paid.toString()
                         : "";
@@ -120,7 +120,7 @@ const LoanPayment = () => {
         fetchData();
     }, [id, isEditMode, userRole]);
 
-    // Recalculate total amount whenever principal or interest changes
+   
     useEffect(() => {
         const principal = parseFloat(formData.principal_paid) || 0;
         const interest = parseFloat(formData.interest_paid) || 0;
@@ -129,7 +129,7 @@ const LoanPayment = () => {
     }, [formData.principal_paid, formData.interest_paid]);
 
     const handleDecimalChange = (value) => {
-        // Allow only digits and a single decimal point, limit to 2 decimals
+   
         let cleaned = value.replace(/[^0-9.]/g, "");
         const firstDotIndex = cleaned.indexOf(".");
         if (firstDotIndex !== -1) {

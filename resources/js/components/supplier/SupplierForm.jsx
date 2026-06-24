@@ -4,7 +4,7 @@ import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import { useNavigate, useParams } from 'react-router-dom';
 import Input from '../form/Input';
-import Select from 'react-select'; // react-select ইমপোর্ট করা হয়েছে
+import Select from 'react-select';
 
 const SupplierForm = () => {
     const navigate = useNavigate();
@@ -103,7 +103,7 @@ const SupplierForm = () => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
-    // handle change for react-select
+ 
     const handleSelectChange = (selectedOption) => {
         setFormData({
             ...formData,

@@ -30,7 +30,7 @@ const UniversalLedger = () => {
     const [entityInfo, setEntityInfo] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // ================= CONFIGURATION PER LEDGER TYPE =================
+   
     const config = useMemo(() => {
         const base = {
             customer: {
@@ -154,7 +154,7 @@ const UniversalLedger = () => {
         return base[type] || base.customer;
     }, [type]);
 
-    // ================= FETCH LEDGER DATA =================
+  
 
     const fetchLedgerData = async () => {
         if (!entityId || !type) return;
@@ -190,7 +190,7 @@ const UniversalLedger = () => {
         fetchLedgerData();
     }, [entityId, type, startDate, endDate, depotId]);
 
-    // ================= PROCESS ROWS WITH RUNNING BALANCE =================
+  
     const rows = useMemo(() => {
         let running = openingBalance;
         return ledgerEntries.map((entry, idx) => {
@@ -216,7 +216,7 @@ const UniversalLedger = () => {
         });
     }, [ledgerEntries, openingBalance, type]);
 
-    // ================= DELETE HANDLER =================
+   
     const handleDelete = async (row) => {
         const targetId = row.id;
 
@@ -242,7 +242,7 @@ const UniversalLedger = () => {
         }
     };
 
-    // ================= EDIT HANDLER =================
+    
     const handleEdit = (row) => {
         let targetId = null;
         if (config.idField === 'salary_id') {
@@ -257,7 +257,7 @@ const UniversalLedger = () => {
         navigate(`${config.editPath}/${targetId}`);
     };
 
-    // ================= TABLE COLUMNS =================
+
     const columns = useMemo(() => {
         const cols = [
             { header: "SL", render: (row) => <span className="text-xs">{row.sl}</span> },
@@ -339,7 +339,6 @@ const UniversalLedger = () => {
         return cols;
     }, [config, userRole, rows]);
 
-    // ================= TOTALS =================
     const totalDebit = rows.reduce((sum, r) => sum + r.debit, 0);
     const totalCredit = rows.reduce((sum, r) => sum + r.credit, 0);
 

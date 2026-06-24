@@ -62,12 +62,12 @@ const LoanForm = () => {
         }),
     };
 
-    // -------- Interest Calculation (matches backend) --------
+  
     const calculateInterest = (principal, rate, years, type) => {
         if (type === "flat") {
             return (principal * rate * years) / 100;
         } else {
-            // Reducing balance (same formula as backend)
+         
             const months = years * 12;
             if (months <= 0) return 0;
             const monthlyRate = (rate / 100) / 12;
@@ -75,7 +75,7 @@ const LoanForm = () => {
         }
     };
 
-    // -------- Update Estimated Total --------
+   
     useEffect(() => {
         const principal = parseFloat(formData.principal_amount) || 0;
         const rate = parseFloat(formData.annual_interest_rate) || 0;
@@ -95,10 +95,10 @@ const LoanForm = () => {
         formData.annual_interest_rate,
         formData.loan_duration_value,
         formData.loan_duration_unit,
-        formData.interest_type, // ✅ now interest_type triggers recalculation
+        formData.interest_type, 
     ]);
 
-    // -------- Fetch Data --------
+  
     useEffect(() => {
         if (isSuperAdmin) {
             axios

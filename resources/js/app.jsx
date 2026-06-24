@@ -301,7 +301,6 @@ const App = () => {
     );
 };
 
-// Mount the app
 const rootElement = document.getElementById("app");
 if (rootElement) {
     ReactDOM.createRoot(rootElement).render(

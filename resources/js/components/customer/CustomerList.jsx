@@ -90,7 +90,7 @@ const CustomerList = () => {
         fetchData();
     }, []);
 
-    // Updated columns with proper icons in headers and cell content
+  
     const columns = [
         {
             header: (

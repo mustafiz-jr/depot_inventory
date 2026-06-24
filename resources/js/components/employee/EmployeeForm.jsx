@@ -2,14 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, Building2 } from 'lucide-react';
 import axios from 'axios';
-import Select from 'react-select'; // react-select ইমপোর্ট করা হয়েছে
+import Select from 'react-select';
 import SweetAlert from '../form/SweetAlert';
 import Input from '../form/Input';
 
 const EmployeeForm = ({ initialData }) => {
     const navigate = useNavigate();
     const { id } = useParams();
-    const [depotOptions, setDepotOptions] = useState([]); // react-select এর জন্য স্টেট
+    const [depotOptions, setDepotOptions] = useState([]); 
     const [loading, setLoading] = useState(false);
 
     const [formData, setFormData] = useState({
@@ -94,7 +94,7 @@ const EmployeeForm = ({ initialData }) => {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    // handle change for react-select
+    
     const handleSelectChange = (selectedOption) => {
         setFormData({
             ...formData,

@@ -96,7 +96,7 @@ const EmployeePayment = () => {
                     );
                     const data = editRes.data;
 
-                    // Convert backend numbers to decimal strings for display
+
                     const baseSalaryValue = data.base_salary !== undefined && data.base_salary !== null
                         ? data.base_salary.toString()
                         : "";
@@ -190,7 +190,7 @@ const EmployeePayment = () => {
     };
 
     const handleDecimalChange = (value) => {
-        // Allow only digits and a single decimal point, limit to 2 decimals
+
         let cleaned = value.replace(/[^0-9.]/g, "");
         const firstDotIndex = cleaned.indexOf(".");
         if (firstDotIndex !== -1) {
@@ -218,7 +218,7 @@ const EmployeePayment = () => {
         }
     };
 
-    // Auto calculate net salary
+
     useEffect(() => {
         const base = parseFloat(formData.base_salary) || 0;
         const bonus = parseFloat(formData.bonus) || 0;
@@ -260,7 +260,7 @@ const EmployeePayment = () => {
             ? `/api/employee-salary-update/${id}`
             : "/api/employee-salary-pay";
 
-        // Convert amounts to float before sending
+
         const payload = {
             ...formData,
             depot_id: finalDepotId,

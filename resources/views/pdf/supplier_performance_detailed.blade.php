@@ -180,7 +180,7 @@
             font-size: 11px;
         }
 
-        /* অতিরিক্ত স্টাইল যা আগে ছিল */
+    
         .product-block {
             page-break-inside: avoid;
         }
@@ -220,7 +220,7 @@
             color: #666;
         }
 
-        /* ছোট টেবিলগুলোর জন্য */
+       
         table.detail-table {
             width: 100%;
             border-collapse: collapse;
@@ -252,7 +252,7 @@
 <body>
     <div class="watermark">{{ $depot->name ?? 'Company' }}</div>
 
-    <!-- ফিক্সড হেডার -->
+  
     <div class="header-fixed">
         <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
             <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
@@ -274,7 +274,7 @@
         </div>
     </div>
 
-    <!-- মূল কনটেন্ট টেবিল -->
+   
     <table class="main-wrapper">
         <thead>
             <tr>

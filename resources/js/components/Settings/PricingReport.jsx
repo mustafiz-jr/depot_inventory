@@ -146,7 +146,6 @@ const PricingReport = () => {
                             onChange={(option) => {
                                 setSelectedDepotOption(option);
                                 setSelectedDepot(option ? option.value : "");
-                                // reset dependent fields
                                 setSelectedSupplierOption(null);
                                 setSelectedSupplierId("");
                                 setReportType("");

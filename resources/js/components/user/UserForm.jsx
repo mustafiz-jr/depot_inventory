@@ -5,7 +5,7 @@ import {
     Building2,
     ShieldCheck,
     Power,
-    Clock, // ← নতুন আইকন
+    Clock, 
 } from "lucide-react";
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
@@ -28,7 +28,7 @@ const UserForm = () => {
         role_id: "",
         depot_id: "",
         status: 1,
-        deactivation_scheduled_at: '' // ← নতুন ফিল্ড
+        deactivation_scheduled_at: '' 
     });
 
     const [depots, setDepots] = useState([]);
@@ -97,7 +97,7 @@ const UserForm = () => {
                     role_id: String(userData.role_id) || "",
                     depot_id: String(userData.depot_id) || "",
                     status: userData.status,
-                    deactivation_scheduled_at: userData.deactivation_scheduled_at || "" // ← এখানে
+                    deactivation_scheduled_at: userData.deactivation_scheduled_at || ""
                 });
             } catch {
                 SweetAlert.error("Error!", "Could not load user data.");
@@ -149,8 +149,6 @@ const UserForm = () => {
                     delete dataToSubmit.password;
                 }
 
-                // যদি deactivation_scheduled_at খালি থাকে, তাহলে null পাঠাবেন (ব্যাকএন্ডে nullable)
-                // অথবা ফিল্ডটি বাদ দিতে পারেন
                 if (!dataToSubmit.deactivation_scheduled_at) {
                     delete dataToSubmit.deactivation_scheduled_at;
                 }

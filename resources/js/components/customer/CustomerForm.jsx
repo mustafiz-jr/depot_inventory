@@ -12,7 +12,7 @@ import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
 import { useNavigate, useParams } from "react-router-dom";
 import Input from "../form/Input";
-import Select from "react-select"; // react-select ইমপোর্ট করা হয়েছে
+import Select from "react-select"; 
 
 const CustomerForm = () => {
     const navigate = useNavigate();
@@ -32,7 +32,7 @@ const CustomerForm = () => {
         address: "",
     });
 
-    const [depotOptions, setDepotOptions] = useState([]); // react-select এর ফরম্যাটে ডাটা
+    const [depotOptions, setDepotOptions] = useState([]); 
     const [loading, setLoading] = useState(false);
 
     const customSelectStyles = {
@@ -112,7 +112,7 @@ const CustomerForm = () => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
-    // react-select handle change
+   
     const handleSelectChange = (selectedOption) => {
         setFormData({
             ...formData,

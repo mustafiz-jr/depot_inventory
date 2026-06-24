@@ -11,17 +11,17 @@ return new class extends Migration
         Schema::create('notifications', function (Blueprint $table) {
             $table->id();
 
-            // Foreign keys
+          
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
 
-            // Notification content
+        
             $table->string('title');
             $table->text('message');
-            $table->string('type'); // info, warning, danger, success
-            $table->string('trigger_type')->nullable(); // low_stock, customer_due, etc.
+            $table->string('type');
+            $table->string('trigger_type')->nullable(); 
 
-            // Reference to source record (optional)
+          
             $table->string('reference_type')->nullable();
             $table->unsignedBigInteger('reference_id')->nullable();
             $table->index(['reference_type', 'reference_id']);

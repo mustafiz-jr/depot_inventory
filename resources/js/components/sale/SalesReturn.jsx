@@ -16,7 +16,7 @@ const SalesReturn = () => {
             return;
         }
 
-        // Show confirmation dialog before proceeding
+     
         const confirmResult = await SweetAlert.confirm(
             'Confirm Return',
             `Are you sure you want to process a return for invoice ${invoiceNo.trim()}?`

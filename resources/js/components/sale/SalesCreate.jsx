@@ -192,7 +192,6 @@ const SalesCreate = () => {
         setSelectedProduct(null);
     };
 
-    // Calculations
     const subtotal = items.reduce((acc, item) => acc + item.total, 0);
     const discountAmount = parseFloat(formData.discount_amount) || 0;
     const afterDiscount = subtotal - discountAmount;
@@ -218,9 +217,9 @@ const SalesCreate = () => {
         });
     };
 
-    // ========== NEW: Back button with confirmation ==========
+  
     const handleBack = async () => {
-        // Check if there are unsaved changes
+     
         const result = await SweetAlert.confirm(
             "Are you sure?",
             "Any unsaved changes will be lost. Do you want to leave?"
@@ -228,7 +227,7 @@ const SalesCreate = () => {
         if (!result.isConfirmed) return;
         navigate(-1);
     };
-    // ========================================================
+ 
 
     const handleSave = async () => {
         if (!formData.date || !formData.approved_by || items.length === 0) {
