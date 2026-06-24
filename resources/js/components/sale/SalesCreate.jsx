@@ -99,10 +99,7 @@ const SalesCreate = () => {
 
                     setFormData((prev) => ({
                         ...prev,
-                        approved_by: {
-                            value: data.current_user.name,
-                            label: data.current_user.name,
-                        },
+                        approved_by: null,
                     }));
                 })
                 .catch(() =>
@@ -217,9 +214,9 @@ const SalesCreate = () => {
         });
     };
 
-  
+
     const handleBack = async () => {
-     
+
         const result = await SweetAlert.confirm(
             "Are you sure?",
             "Any unsaved changes will be lost. Do you want to leave?"
@@ -227,7 +224,7 @@ const SalesCreate = () => {
         if (!result.isConfirmed) return;
         navigate(-1);
     };
- 
+
 
     const handleSave = async () => {
         if (!formData.date || !formData.approved_by || items.length === 0) {
@@ -407,7 +404,6 @@ const SalesCreate = () => {
                                 <Input
                                     label="Ctn Qty"
                                     type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                     value={stagedItem.carton_qty}
                                     onChange={(e) =>
                                         updateStagedItem(
@@ -419,7 +415,6 @@ const SalesCreate = () => {
                                 <Input
                                     label="Pcs Qty"
                                     type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                     value={stagedItem.piece_qty}
                                     onChange={(e) =>
                                         updateStagedItem(
@@ -431,7 +426,6 @@ const SalesCreate = () => {
                                 <Input
                                     label="Price/Ctn"
                                     type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                     value={stagedItem.carton_price}
                                     onChange={(e) =>
                                         updateStagedItem(
@@ -443,7 +437,6 @@ const SalesCreate = () => {
                                 <Input
                                     label="Price/Pcs"
                                     type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                     value={stagedItem.piece_price}
                                     onChange={(e) =>
                                         updateStagedItem(
@@ -455,7 +448,6 @@ const SalesCreate = () => {
                                 <Input
                                     label="Bonus"
                                     type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                     value={stagedItem.bonus_piece}
                                     onChange={(e) =>
                                         updateStagedItem(
@@ -467,7 +459,6 @@ const SalesCreate = () => {
                                 <Input
                                     label="Disc/Ctn"
                                     type="text"
-                                    className="p-1 border focus:outline-none rounded text-md focus:border-b-[#567C8D] focus:ring-0 text-center"
                                     value={stagedItem.discount_per_ctn}
                                     onChange={(e) =>
                                         updateStagedItem(
@@ -480,7 +471,6 @@ const SalesCreate = () => {
                                     label="Total"
                                     type="text"
                                     disabled
-                                    className="text-center"
                                     value={stagedItem.total.toFixed(2)}
                                 />
                                 <div className="flex flex-col">

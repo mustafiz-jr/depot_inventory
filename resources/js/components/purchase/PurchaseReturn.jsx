@@ -117,7 +117,7 @@ export default function PurchaseReturn() {
                         onClick={handleStockReturn}
                         className='btn-primary btn mt-4'
                     >
-                        Go Forward
+                        Go to Purchase Return
                     </button>
                 </div>
             </div>

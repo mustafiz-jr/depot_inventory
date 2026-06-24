@@ -165,7 +165,7 @@
         }
 
         .text-left {
-            text-align: left;
+            text-align: left !important;
         }
 
         .text-right {
@@ -341,7 +341,7 @@
                                                 <td>{{ number_format($purchase->total_amount, 2) }}</td>
                                             </tr>
                                             <tr style="font-weight: bold;">
-                                                <td>Total Payable:</td>
+                                                <td>Outstanding Balance:</td>
                                                 <td>{{ number_format($purchase->prev_balance - $purchase->total_amount, 2) }}
                                                 </td>
                                             </tr>

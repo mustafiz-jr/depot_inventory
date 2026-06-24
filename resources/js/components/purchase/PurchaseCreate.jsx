@@ -102,10 +102,7 @@ const PurchaseCreate = () => {
 
                     setFormData((prev) => ({
                         ...prev,
-                        approved_by: {
-                            value: data.current_user.name,
-                            label: data.current_user.name,
-                        },
+                        approved_by: null,
                     }));
                 })
                 .catch((err) => {
@@ -474,7 +471,7 @@ const PurchaseCreate = () => {
                                 </div>
                                 <div className="flex flex-col">
                                     <Input
-                                        label="Bonus"
+                                        label="Bonus Pcs"
                                         type="text"
 
                                         value={stagedItem.bonus_piece}

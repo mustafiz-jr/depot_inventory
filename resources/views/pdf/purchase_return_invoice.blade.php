@@ -117,7 +117,7 @@
         }
 
         .text-left {
-            text-align: left;
+            text-align: left !important;
         }
 
         .text-right {
@@ -223,7 +223,7 @@
                                         <th class="text-left">Product Description</th>
                                         <th>Ctn</th>
                                         <th>Pcs</th>
-                                        <th>Bonus</th>
+
                                         <th>Ctn Rate</th>
                                         <th>Pcs Rate</th>
                                         <th>Total</th>
@@ -242,7 +242,7 @@
                                             <td>{{ number_format($item->quantity / ($item->product->pcs_per_carton ?: 1), 2) }}
                                             </td>
                                             <td>{{ number_format($item->quantity, 0) }}</td>
-                                            <td>{{ number_format($item->bonus_piece, 0) }}</td>
+
                                             <td>{{ number_format($item->unit_price * $item->product->pcs_per_carton, 2) }}
                                             </td>
                                             <td>{{ number_format($item->unit_price, 2) }}</td>
@@ -254,7 +254,7 @@
                                             <td colspan="2" class="text-right">Total:</td>
                                             <td>{{ number_format($tCtn, 2) }}</td>
                                             <td>{{ number_format($tQty, 0) }}</td>
-                                            <td>{{ number_format($tBonus, 0) }}</td>
+
                                             <td colspan="2"></td>
                                             <td class="text-right">
                                                 {{ number_format($purchaseReturn->total_amount, 2) }}</td>
@@ -299,7 +299,7 @@
                                                     {{ number_format($purchaseReturn->total_amount, 2) }}</td>
                                             </tr>
                                             <tr style="font-weight: bold; border-top: 1px solid #333;">
-                                                <td class="text-left">Net Outstanding</td>
+                                                <td class="text-left">Outstanding Balance</td>
                                                 <td class="text-right">{{ number_format($netOutstanding, 2) }}</td>
                                             </tr>
                                         </table>

@@ -334,15 +334,15 @@
                                     <div style="width: 40%; float: right;">
                                         <table class="summary-table" style="width: 100%;">
                                             <tr>
-                                                <td class="text-left">Previous Balance</td>
+                                                <td class="text-right">Previous Balance</td>
                                                 <td class="text-right">{{ number_format($previousBalance, 2) }}</td>
                                             </tr>
                                             <tr>
-                                                <td class="text-left">Current Invoice Due</td>
+                                                <td class="text-right">Current Invoice Due</td>
                                                 <td class="text-right">{{ number_format($sale->due_amount, 2) }}</td>
                                             </tr>
                                             <tr style="font-weight: bold; border-top: 1px solid #000;">
-                                                <td class="text-left">Net Outstanding</td>
+                                                <td class="text-right">Outstanding Balance</td>
                                                 <td class="text-right">{{ number_format($netOutstanding, 2) }}</td>
                                             </tr>
                                         </table>

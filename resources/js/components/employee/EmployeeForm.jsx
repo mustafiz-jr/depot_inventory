@@ -181,14 +181,14 @@ const EmployeeForm = ({ initialData }) => {
                             )}
 
                             <div className={userRole !== 'super-admin' ? 'md:col-span-2' : ''}>
-                                <Input label="Full Name *" name="name" value={formData.name} onChange={handleChange} required className="form-control" />
+                                <Input label="Full Name " name="name" value={formData.name} onChange={handleChange} required className="form-control" />
                             </div>
 
-                            <Input label="Designation *" name="designation" value={formData.designation} onChange={handleChange} required />
+                            <Input label="Designation " name="designation" value={formData.designation} onChange={handleChange} required />
                             <Input label="Contact Number" name="phone" value={formData.phone} onChange={handleChange} />
                             <Input label="Email Address" name="email" type="email" value={formData.email} onChange={handleChange} />
-                            <Input label="Basic Salary (BDT) *" name="salary" type="text" value={formData.salary} onChange={handleChange} required />
-                            <Input label="Joining Date *" name="joining_date" type="date" value={formData.joining_date} onChange={handleChange} required />
+                            <Input label="Basic Salary (BDT) " name="salary" type="text" value={formData.salary} onChange={handleChange} required />
+                            <Input label="Joining Date " name="joining_date" type="date" value={formData.joining_date} onChange={handleChange} required />
 
                             <div className="form-group">
                                 <label className="form-label">Status</label>
@@ -199,7 +199,7 @@ const EmployeeForm = ({ initialData }) => {
                             </div>
 
                             <div className="md:col-span-2 form-group">
-                                <label className="form-label">Residential Address</label>
+                                <label className="form-label">Present Address</label>
                                 <textarea
                                     name="address"
                                     rows="3"

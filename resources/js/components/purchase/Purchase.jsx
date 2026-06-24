@@ -119,7 +119,7 @@ const Purchase = ({ onNext }) => {
                         disabled={!selectedOption}
                         className="btn btn-primary disabled:opacity-50"
                     >
-                        Go to Next Step
+                        Go to Purchase
                     </button>
                 </div>
 

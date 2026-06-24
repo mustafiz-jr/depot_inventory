@@ -17,8 +17,8 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(
             [
-                // SuperAdminSeeder::class,
-                UserSeeder::class,
+                SuperAdminSeeder::class,
+                //   UserSeeder::class,
                 // SupplierSeeder::class,
                 // CustomerSeeder::class,
                 // ProductSeeder::class,

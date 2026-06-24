@@ -625,7 +625,7 @@ class ProductController extends Controller
                 break;
 
             case 'non-moving':
-                $query->where('updated_at', '<', now()->subDays(15));
+                $query->where('updated_at', '<', now()->subDays(30));
                 break;
 
             case 'out-of-stock':
