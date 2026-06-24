@@ -423,7 +423,7 @@ class LedgerController extends Controller
             $totalProfit += $lineProfit;
         }
 
-        // Generate PDF
+      
         $pdf = Pdf::view('pdf.monthly_yearly_profit_report', [
             'depot'        => $depot,
             'start_date'   => $startDate,
@@ -435,6 +435,6 @@ class LedgerController extends Controller
             ->name('profit_report_' . date('Ymd_His') . '.pdf')
             ->inline();
 
-        return $pdf->inline(); // view in browser
+        return $pdf->inline(); 
     }
 }

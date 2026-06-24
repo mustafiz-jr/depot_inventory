@@ -113,7 +113,6 @@ class CustomerController extends Controller
 
     // ledger related funcitons 
 
-
     public function collection(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -449,7 +448,6 @@ class CustomerController extends Controller
             ->selectRaw('SUM(credit - debit) as balance')
             ->value('balance') ?? 0;
 
-        // Eager load payment, sale, salesReturn
         $ledgers = $baseQuery
             ->whereBetween('date', [$request->start_date, $request->end_date])
             ->with(['payment', 'sale', 'salesReturn'])

@@ -9,6 +9,7 @@ use App\Models\LoanPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Illuminate\Container\Attributes\Log;
 
 class LoanController extends Controller
 {
@@ -24,7 +25,7 @@ class LoanController extends Controller
         return $datePart . $newSerial;
     }
 
-    // ------------------- LOAN CRUD -------------------
+
     public function loanList()
     {
         $user = auth()->user();
@@ -150,7 +151,7 @@ class LoanController extends Controller
                 ]);
             }
 
-            // Adjustment entry if payments already exist and total changes
+
             $difference = $newTotal - $oldDebit;
             if (abs($difference) > 0.01) {
                 $adjustmentRef = $this->generateReference();
@@ -161,7 +162,7 @@ class LoanController extends Controller
                     'date'         => now()->toDateString(),
                     'debit'        => $difference > 0 ? $difference : 0,
                     'credit'       => $difference < 0 ? abs($difference) : 0,
-                    // note column not used; it exists only in payments table
+
                 ]);
             }
 
@@ -193,7 +194,7 @@ class LoanController extends Controller
         return response()->json(Loan::findOrFail($id));
     }
 
-    // ------------------- LOAN PAYMENTS -------------------
+
     public function storePayment(Request $request)
     {
         $request->validate([
@@ -213,7 +214,7 @@ class LoanController extends Controller
 
                 $totalAmount = (float)$request->principal_paid + (float)$request->interest_paid;
 
-                // Payment validation: cannot exceed current balance
+
                 $currentBalance = $loan->ledgers->sum('debit') - $loan->ledgers->sum('credit');
                 if ($totalAmount > $currentBalance + 0.01) {
                     throw new \Exception("Payment amount ({$totalAmount}) exceeds current balance ({$currentBalance})");
@@ -242,7 +243,7 @@ class LoanController extends Controller
                     'credit'       => $totalAmount,
                 ]);
 
-                // Auto-update loan status after payment
+
                 $loan->updateStatusAutomatically();
 
                 return response()->json([
@@ -272,7 +273,7 @@ class LoanController extends Controller
                 $loan = Loan::findOrFail($payment->loan_id);
                 $totalAmount = (float)$request->principal_paid + (float)$request->interest_paid;
 
-                // Validation against available balance (excluding current payment)
+
                 $previousCredit = $payment->amount;
                 $currentBalance = $loan->ledgers->sum('debit') - $loan->ledgers->sum('credit');
                 $effectiveBalance = $currentBalance + $previousCredit;
@@ -343,7 +344,7 @@ class LoanController extends Controller
         });
     }
 
-    // ------------------- LEDGER SHOW -------------------
+
     public function ledgerShow(Request $request)
     {
         try {
@@ -408,7 +409,7 @@ class LoanController extends Controller
                 'errors' => $e->errors()
             ], 422);
         } catch (\Exception $e) {
-            \Log::error('Loan Ledger Error: ' . $e->getMessage());
+            Log::error('Loan Ledger Error: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
                 'message' => 'Server error: ' . $e->getMessage()
@@ -421,7 +422,6 @@ class LoanController extends Controller
         return response()->json(LoanPayment::with('loan')->findOrFail($id));
     }
 
-    // ------------------- INTEREST GENERATION (PRIVATE INVESTOR) -------------------
     public function generatePrivateInvestorLoanInterest($loanId)
     {
         $loan = Loan::findOrFail($loanId);
@@ -430,7 +430,7 @@ class LoanController extends Controller
             return response()->json(['message' => 'Interest generation only allowed for active private investors'], 400);
         }
 
-        $years = 1 / 12; // one month
+        $years = 1 / 12;
         $interestAmount = $loan->calculateInterest(
             $loan->principal_amount,
             $loan->annual_interest_rate,
@@ -438,7 +438,7 @@ class LoanController extends Controller
             $loan->interest_type
         );
 
-        return \DB::transaction(function () use ($loan, $interestAmount) {
+        return DB::transaction(function () use ($loan, $interestAmount) {
             $payment = LoanPayment::create([
                 'loan_id'        => $loan->id,
                 'depot_id'       => $loan->depot_id,
