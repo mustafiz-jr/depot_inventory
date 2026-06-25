@@ -5,6 +5,8 @@ import SweetAlert from '../form/SweetAlert';
 import { useNavigate } from 'react-router-dom';
 import Table from '../table/Table';
 import Select from 'react-select';
+import ListImportExport from '../ListImportExport';
+
 
 const SupplierList = () => {
     const navigate = useNavigate();
@@ -212,6 +214,10 @@ const SupplierList = () => {
                             Total: <span className="text-[var(--primary)] font-bold">{filteredSuppliers.length}</span> Suppliers
                         </p>
                     </div>
+                    <ListImportExport
+                        listType="suppliers"
+                        onImportSuccess={fetchData}
+                    />
                     <button
                         onClick={() => navigate('/supplier-create')}
                         className="btn btn-primary flex items-center justify-center gap-2 py-2 text-xs"

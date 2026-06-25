@@ -7,6 +7,7 @@ import {
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
+import ListImportExport from '../ListImportExport';
 
 const DepotList = () => {
     const navigate = useNavigate();
@@ -158,7 +159,10 @@ const DepotList = () => {
                         Registered Depots: <span className="font-bold">{filteredDepots.length}</span>
                     </p>
                 </div>
-
+                <ListImportExport
+                    listType="depots"
+                    onImportSuccess={fetchData}
+                />
                 <button
                     onClick={() => navigate('/depot-create')}
                     className="btn flex justify-center items-center gap-2 btn-primary"

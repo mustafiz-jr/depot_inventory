@@ -9,6 +9,7 @@ import { useNavigate } from "react-router-dom";
 import SweetAlert from "../form/SweetAlert";
 import Select from "react-select";
 import Table from "../table/Table";
+import ListImportExport from "../ListImportExport";
 
 const LoanList = () => {
     const navigate = useNavigate();
@@ -390,6 +391,10 @@ const LoanList = () => {
                         <CreditCard size={20} className="text-primary" />
                         Loan Registry
                     </h1>
+                    <ListImportExport
+                        listType="loans"
+                        onImportSuccess={fetchLoans}
+                    />
                     <button
                         onClick={() => navigate("/loan-create")}
                         className="btn btn-primary flex items-center gap-2"

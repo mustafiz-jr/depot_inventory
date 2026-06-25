@@ -15,6 +15,8 @@ import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 import Select from 'react-select';
+import ListImportExport from '../ListImportExport';
+
 
 const CustomerList = () => {
     const navigate = useNavigate();
@@ -90,7 +92,7 @@ const CustomerList = () => {
         fetchData();
     }, []);
 
-  
+
     const columns = [
         {
             header: (
@@ -211,6 +213,10 @@ const CustomerList = () => {
                         Active Database Records: <span className="font-semibold">{filteredCustomers.length}</span>
                     </p>
                 </div>
+                <ListImportExport
+                    listType="customers"
+                    onImportSuccess={fetchData}
+                />
                 <button
                     onClick={() => navigate('/customer-create')}
                     className="btn btn-primary flex justify-center gap-2"

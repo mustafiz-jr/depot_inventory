@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\GeneralController;
 use App\Http\Controllers\LedgerController;
+use App\Http\Controllers\ListImportExportController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
@@ -29,6 +30,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // dashboard routes
     Route::get('/dashboard', [DashboardController::class, 'dashboardData']);
     Route::post('/notifications/mark-read', [NotificationController::class, 'markAsRead']);
+
+    Route::get('export/{listType}', [ListImportExportController::class, 'export']);
+    Route::post('import/{listType}', [ListImportExportController::class, 'import']);
+
 
     //User Routes
     Route::get('/user-list', [UserController::class, 'userList']);
@@ -145,7 +150,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/purchase-return-store', [PurchaseController::class, 'returnStore']);
     Route::get('/purchase-return-invoice-data/{id}', [PurchaseController::class, 'returnInvoiceData']);
     Route::get('/purchase-return-invoice-pdf/{invoice_no}', [PurchaseController::class, 'returnDownloadPdf']);
-
 
     // Sale flow
     Route::get('sale-create', [SalesController::class, 'salesCreate']);

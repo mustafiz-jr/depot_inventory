@@ -7,6 +7,8 @@ import {
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
+import ListImportExport from "../ListImportExport";
+
 
 const RoleList = () => {
     const navigate = useNavigate();
@@ -147,7 +149,10 @@ const RoleList = () => {
                                 Total: <span className="font-bold">{filteredRoles.length}</span> Roles
                             </p>
                         </div>
-
+                        <ListImportExport
+                            listType="roles"
+                            onImportSuccess={fetchData}
+                        />
                         <div>
                             <button
                                 onClick={() => navigate("/role-create")}

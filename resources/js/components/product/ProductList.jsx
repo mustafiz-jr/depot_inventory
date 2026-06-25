@@ -10,6 +10,7 @@ import axios from "axios";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
+import ListImportExport from "../ListImportExport";
 
 const ProductList = () => {
     const navigate = useNavigate();
@@ -142,7 +143,7 @@ const ProductList = () => {
             .map((s) => ({ value: String(s.id), label: s.company_name })),
     ];
 
-   
+
     const columns = [
         {
             header: (
@@ -295,6 +296,10 @@ const ProductList = () => {
                             </p>
                         </div>
                     </div>
+                    <ListImportExport
+                        listType="products"
+                        onImportSuccess={fetchProducts}
+                    />
                     <button
                         onClick={() => navigate("/products/create")}
                         className="btn btn-primary flex justify-center gap-2"

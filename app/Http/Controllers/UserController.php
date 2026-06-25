@@ -11,7 +11,17 @@ class UserController extends Controller
 {
     public function userList()
     {
-        $users = User::with(['role', 'depot'])->latest()->get();
+        $user = auth()->user();
+
+        $query = User::with(['role', 'depot']);
+
+
+        if (!($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin')) {
+
+            $query->where('depot_id', $user->depot_id);
+        }
+
+        $users = $query->latest()->get();
         return response()->json($users, 200);
     }
 

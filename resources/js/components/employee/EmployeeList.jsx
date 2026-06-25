@@ -8,6 +8,8 @@ import axios from "axios";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
+import ListImportExport from "../ListImportExport";
+
 
 const EmployeeList = () => {
     const navigate = useNavigate();
@@ -318,6 +320,10 @@ const EmployeeList = () => {
                             Total Employees: <span className="font-bold">{filteredEmployees.length}</span>
                         </p>
                     </div>
+                    <ListImportExport
+                        listType="employees"
+                        onImportSuccess={fetchData}
+                    />
                     <button
                         onClick={() => navigate("/employee-create")}
                         className="btn btn-primary flex justify-center gap-2"

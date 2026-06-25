@@ -9,6 +9,8 @@ import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 import Select from 'react-select';
+import ListImportExport from '../ListImportExport';
+
 
 const UserList = () => {
     const navigate = useNavigate();
@@ -243,7 +245,10 @@ const UserList = () => {
                             Total: <span className="font-bold">{filteredUsers.length}</span> Users
                         </p>
                     </div>
-
+                    <ListImportExport
+                        listType="users"
+                        onImportSuccess={fetchData}
+                    />
                     <div className="flex justify-end items-center gap-2">
                         <button
                             onClick={() => navigate('/user-create')}
