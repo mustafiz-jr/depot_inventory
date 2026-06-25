@@ -127,7 +127,8 @@ const DepotList = () => {
             try {
                 await axios.delete(`/api/depot-delete/${id}`);
                 setDepots(depots.filter(d => d.id !== id));
-                SweetAlert.success('Deleted!', 'Depot removed.');
+             
+                SweetAlert.toast('Depot Deleted!.', 'success');
             } catch (error) {
                 SweetAlert.error('Error!', 'Failed to delete depot.');
             }

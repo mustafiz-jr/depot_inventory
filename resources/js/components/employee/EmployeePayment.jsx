@@ -272,7 +272,8 @@ const EmployeePayment = () => {
 
         try {
             await axios.post(endpoint, payload, getAuthConfig());
-            SweetAlert.success("Success!", "Record saved successfully.");
+            // Replaced success alert with toast
+            SweetAlert.toast("Record saved successfully.", "success");
             navigate(-1);
         } catch (error) {
             SweetAlert.error("Failed", error.response?.data?.message || "Submit failed.");
@@ -328,8 +329,8 @@ const EmployeePayment = () => {
                                     }}
                                 >
                                     {currentBalance < 0
-                                        ? "ADVANCE PAID"
-                                        : "NET PAYABLE"}
+                                        ? "Advanced Paid"
+                                        : "Payable"}
                                 </span>
                             </div>
                         ) : (

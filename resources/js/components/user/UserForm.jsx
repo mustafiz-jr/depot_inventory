@@ -5,7 +5,7 @@ import {
     Building2,
     ShieldCheck,
     Power,
-    Clock, 
+    Clock,
 } from "lucide-react";
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
@@ -28,7 +28,7 @@ const UserForm = () => {
         role_id: "",
         depot_id: "",
         status: 1,
-        deactivation_scheduled_at: '' 
+        deactivation_scheduled_at: ''
     });
 
     const [depots, setDepots] = useState([]);
@@ -155,10 +155,12 @@ const UserForm = () => {
 
                 if (id) {
                     await axios.put(`/api/user-update/${id}`, dataToSubmit);
-                    SweetAlert.success("Updated!", "User modified successfully.");
+                  
+                    SweetAlert.toast("User modified successfully.", "success");
                 } else {
                     await axios.post("/api/user-store", dataToSubmit);
-                    SweetAlert.success("Created!", "User registered successfully.");
+                  
+                    SweetAlert.toast("User registered successfully.", "success");
                 }
                 navigate("/user-management");
             } catch (error) {

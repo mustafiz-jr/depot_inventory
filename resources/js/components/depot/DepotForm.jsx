@@ -84,10 +84,12 @@ const DepotForm = () => {
             try {
                 if (id) {
                     await axios.put(`/api/depot-update/${id}`, formData);
-                    SweetAlert.success('Success!', 'Depot updated successfully.');
+                    // Replaced success alert with toast
+                    SweetAlert.toast('Depot updated successfully.', 'success');
                 } else {
                     await axios.post('/api/depot-store', formData);
-                    SweetAlert.success('Created!', 'New Depot established successfully.');
+                    // Replaced success alert with toast
+                    SweetAlert.toast('New Depot Registered successfully.', 'success');
                 }
                 navigate('/depot-management');
             } catch (error) {

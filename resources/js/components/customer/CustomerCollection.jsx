@@ -273,7 +273,8 @@ const CustomerCollection = () => {
         try {
             const response = await axios.post(endpoint, payload, getAuthConfig());
             if (response.status === 201 || response.data.status === "success") {
-                SweetAlert.success("Successful!", response.data.message);
+                // Replaced success alert with toast
+                SweetAlert.toast(response.data.message, 'success');
                 navigate(-1);
             }
         } catch (error) {
@@ -361,7 +362,7 @@ const CustomerCollection = () => {
                                         color: presentBalance < 0 ? "var(--danger)" : "var(--success)",
                                     }}
                                 >
-                                    {presentBalance < 0 ? "TOTAL PAYABLE" : "ADVANCE PAID"}
+                                    {presentBalance < 0 ? "Payable" : "Advanced Paid"}
                                 </span>
                             </div>
                         ) : (

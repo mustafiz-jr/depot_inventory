@@ -62,12 +62,12 @@ const LoanForm = () => {
         }),
     };
 
-  
+
     const calculateInterest = (principal, rate, years, type) => {
         if (type === "flat") {
             return (principal * rate * years) / 100;
         } else {
-         
+
             const months = years * 12;
             if (months <= 0) return 0;
             const monthlyRate = (rate / 100) / 12;
@@ -75,7 +75,7 @@ const LoanForm = () => {
         }
     };
 
-   
+
     useEffect(() => {
         const principal = parseFloat(formData.principal_amount) || 0;
         const rate = parseFloat(formData.annual_interest_rate) || 0;
@@ -95,10 +95,10 @@ const LoanForm = () => {
         formData.annual_interest_rate,
         formData.loan_duration_value,
         formData.loan_duration_unit,
-        formData.interest_type, 
+        formData.interest_type,
     ]);
 
-  
+
     useEffect(() => {
         if (isSuperAdmin) {
             axios
@@ -157,7 +157,8 @@ const LoanForm = () => {
 
                 await axios[method](url, formData);
 
-                SweetAlert.success("Success", id ? "Loan updated!" : "Loan created!");
+                // Replaced info alert with toast
+                SweetAlert.toast(id ? "Loan updated!" : "Loan created!", "success");
                 navigate("/loan-list");
             } catch (error) {
                 SweetAlert.error("Failed", error.response?.data?.message || "Operation failed.");
@@ -304,15 +305,14 @@ const LoanForm = () => {
                             <label className="form-label">Status</label>
                             <select
                                 name="status"
-                                className={`form-control ${
-                                    formData.status === "active"
-                                        ? "text-green-600"
-                                        : formData.status === "inactive"
+                                className={`form-control ${formData.status === "active"
+                                    ? "text-green-600"
+                                    : formData.status === "inactive"
                                         ? "text-red-600"
                                         : formData.status === "completed"
-                                        ? "text-blue-600"
-                                        : ""
-                                }`}
+                                            ? "text-blue-600"
+                                            : ""
+                                    }`}
                                 value={formData.status}
                                 onChange={handleChange}
                             >
@@ -370,8 +370,8 @@ const LoanForm = () => {
                             {submitting
                                 ? "Processing..."
                                 : id
-                                ? "Update Loan"
-                                : "Register Loan"}
+                                    ? "Update Loan"
+                                    : "Register Loan"}
                         </button>
                     </div>
                 </form>

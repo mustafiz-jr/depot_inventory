@@ -66,7 +66,8 @@ const DepotSettings = () => {
             setLoading(true);
             try {
                 const response = await axios.put('/api/depot/profile/update', formData);
-                SweetAlert.success('Updated!', response.data.message);
+                // Replaced success alert with toast
+                SweetAlert.toast(response.data.message, 'success');
                 await fetchDepotProfile(); 
             } catch (error) {
                 const message = error.response?.data?.message || 'Update failed. Please try again.';

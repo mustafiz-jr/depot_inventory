@@ -270,10 +270,8 @@ const PurchaseCreate = () => {
         try {
             const response = await axios.post("/api/purchase-store", payload);
             if (response.data.status === "success") {
-                SweetAlert.success(
-                    "Success!",
-                    "Purchase confirmed successfully.",
-                );
+                // Replaced success alert with toast
+                SweetAlert.toast("Purchase confirmed successfully.", "success");
 
                 setTimeout(() => {
                     window.open(`/api/purchase-invoice-pdf/${invoiceNo}`, '_blank');

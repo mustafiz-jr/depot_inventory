@@ -158,7 +158,7 @@ const PurchaseReturnCreate = () => {
 
 
     const handleBack = async () => {
-   
+
         const result = await SweetAlert.confirm(
             "Are you sure?",
             "Any unsaved changes will be lost. Do you want to leave?"
@@ -167,7 +167,7 @@ const PurchaseReturnCreate = () => {
 
         navigate(-1);
     };
-  
+
 
     const handleSave = async () => {
         if (!formData.returned_by) {
@@ -200,7 +200,8 @@ const PurchaseReturnCreate = () => {
                 })),
             });
             if (response.data.status === "success") {
-                SweetAlert.success("Success", "Return saved.");
+                // Replaced success alert with toast
+                SweetAlert.toast("Return saved.", "success");
                 window.open(
                     `/api/purchase-return-invoice-pdf/${returnInvoiceNo}`,
                     "_blank",

@@ -119,7 +119,8 @@ const RoleList = () => {
                 await axios.delete(`/api/role-delete/${id}`);
                 setRoles(roles.filter((r) => r.id !== id));
 
-                SweetAlert.success("Deleted!", "Role has been removed.");
+                // Replaced success alert with toast
+                SweetAlert.toast("Role has been deleted.", "success");
             } catch (error) {
                 SweetAlert.error("Error!", "Failed to delete role.");
             }

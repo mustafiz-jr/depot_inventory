@@ -80,7 +80,8 @@ const ProductList = () => {
             try {
                 await axios.delete(`/api/product-delete/${id}`);
                 setProducts(products.filter((p) => p.id !== id));
-                SweetAlert.success("Deleted!", "Product has been removed.");
+                // Replaced success alert with toast
+                SweetAlert.toast("Product has been deleted.", "success");
             } catch (err) {
                 SweetAlert.error("Error!", "Failed to delete product.");
             }

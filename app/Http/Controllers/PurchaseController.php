@@ -18,6 +18,48 @@ use Spatie\LaravelPdf\Facades\Pdf;
 class PurchaseController extends Controller
 {
 
+
+    // PurchaseController.php
+
+    public function index(Request $request)
+    {
+        $user = auth()->user();
+        $depotId = $user->depot_id;
+
+        $query = Purchase::with(['supplier', 'depot']);
+
+        if ($user->role_id != 1) {
+            $query->where('depot_id', $depotId);
+        }
+
+        if ($request->has('depot_id') && $request->depot_id != 'all') {
+            $query->where('depot_id', $request->depot_id);
+        }
+
+        $purchases = $query->orderBy('date', 'desc')->get();
+        return response()->json($purchases);
+    }
+
+    public function returnIndex(Request $request)
+    {
+        $user = auth()->user();
+        $depotId = $user->depot_id;
+
+        $query = PurchaseReturn::with(['supplier', 'depot']);
+
+        if ($user->role_id != 1) {
+            $query->where('depot_id', $depotId);
+        }
+
+        if ($request->has('depot_id') && $request->depot_id != 'all') {
+            $query->where('depot_id', $request->depot_id);
+        }
+
+        $returns = $query->orderBy('date', 'desc')->get();
+        return response()->json($returns);
+    }
+
+
     // purchase functions 
 
     public function purchaseCreate(Request $request)

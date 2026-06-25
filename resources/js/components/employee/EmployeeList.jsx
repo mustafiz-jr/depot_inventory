@@ -87,17 +87,15 @@ const EmployeeList = () => {
     const handleDelete = async (id) => {
         const result = await SweetAlert.confirm(
             "Are you sure?",
-            "Employee record will be removed permanently.",
+            "Employee record will be deleted permanently.",
         );
 
         if (result.isConfirmed) {
             try {
                 await axios.delete(`/api/employee-delete/${id}`);
                 setEmployees(employees.filter((e) => e.id !== id));
-                SweetAlert.success(
-                    "Deleted!",
-                    "Employee record has been removed.",
-                );
+                // Replaced success alert with toast
+                SweetAlert.toast("Employee record has been deleted.", "success");
             } catch (err) {
                 SweetAlert.error("Error!", "Failed to delete employee record.");
             }
@@ -127,7 +125,8 @@ const EmployeeList = () => {
                 );
 
                 if (response.data.status === "success") {
-                    SweetAlert.success("Success!", response.data.message);
+                    // Replaced success alert with toast
+                    SweetAlert.toast(response.data.message, "success");
                     fetchData();
                 }
             } catch (err) {
@@ -160,7 +159,8 @@ const EmployeeList = () => {
                 );
 
                 if (response.data.status === "success") {
-                    SweetAlert.success("Done!", response.data.message);
+                    // Replaced success alert with toast
+                    SweetAlert.toast(response.data.message, "success");
                     fetchData();
                 }
             } catch (err) {
@@ -332,7 +332,7 @@ const EmployeeList = () => {
                     </button>
                 </div>
 
-                {/* FILTERS CARD */}
+             
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     <div className="flex items-center gap-2 px-4 border border-[var(--border)] rounded bg-white transition-all">
                         <Search className="text-muted-foreground" size={18} />
@@ -388,7 +388,6 @@ const EmployeeList = () => {
                     </button>
                 </div>
 
-                {/* TABLE SECTION */}
                 <div className="">
                     <Table
                         columns={columns}

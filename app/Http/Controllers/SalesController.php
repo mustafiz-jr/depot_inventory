@@ -19,6 +19,46 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class SalesController extends Controller
 {
+
+    public function index(Request $request)
+    {
+        $user = auth()->user();
+        $depotId = $user->depot_id;
+
+        $query = Sale::with(['customer', 'depot']);
+
+        if ($user->role_id != 1) {
+            $query->where('depot_id', $depotId);
+        }
+
+        if ($request->has('depot_id') && $request->depot_id != 'all') {
+            $query->where('depot_id', $request->depot_id);
+        }
+
+        $sales = $query->orderBy('date', 'desc')->get();
+        return response()->json($sales);
+    }
+
+    public function returnIndex(Request $request)
+    {
+        $user = auth()->user();
+        $depotId = $user->depot_id;
+
+        $query = SalesReturn::with(['customer', 'depot']);
+
+        if ($user->role_id != 1) {
+            $query->where('depot_id', $depotId);
+        }
+
+        if ($request->has('depot_id') && $request->depot_id != 'all') {
+            $query->where('depot_id', $request->depot_id);
+        }
+
+        $returns = $query->orderBy('date', 'desc')->get();
+        return response()->json($returns);
+    }
+
+
     public function salesCreate(Request $request)
     {
         $customerId = $request->customer_id;

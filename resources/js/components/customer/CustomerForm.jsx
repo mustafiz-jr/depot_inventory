@@ -146,16 +146,12 @@ const CustomerForm = () => {
 
                 if (id) {
                     await axios.put(`/api/customer-update/${id}`, dataToSubmit);
-                    SweetAlert.success(
-                        "Updated!",
-                        "Registry modified successfully.",
-                    );
+                    // Replaced success alert with toast
+                    SweetAlert.toast("Registry modified successfully.", 'success');
                 } else {
                     await axios.post("/api/customer-store", dataToSubmit);
-                    SweetAlert.success(
-                        "Saved!",
-                        "New customer enrollment completed.",
-                    );
+                    // Replaced success alert with toast
+                    SweetAlert.toast("New customer enrollment completed.", 'success');
                 }
                 navigate("/customer-list");
             } catch (error) {
@@ -206,7 +202,7 @@ const CustomerForm = () => {
                                         )}
                                         onChange={handleSelectChange}
                                         styles={customSelectStyles}
-                                        placeholder="-- SEARCH & SELECT TARGET DEPOT --"
+                                        placeholder="-- Search & Seelct Depot --"
                                         isSearchable={true}
                                         isClearable={true}
                                     />

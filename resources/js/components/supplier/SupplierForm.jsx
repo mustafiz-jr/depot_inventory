@@ -103,7 +103,7 @@ const SupplierForm = () => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
- 
+
     const handleSelectChange = (selectedOption) => {
         setFormData({
             ...formData,
@@ -134,10 +134,12 @@ const SupplierForm = () => {
 
                 if (id) {
                     await axios.put(`/api/supplier-update/${id}`, dataToSubmit);
-                    SweetAlert.success('Updated!', 'Supplier record updated successfully.');
+                    // Replaced success alert with toast
+                    SweetAlert.toast('Supplier record updated successfully.', 'success');
                 } else {
                     await axios.post('/api/supplier-store', dataToSubmit);
-                    SweetAlert.success('Saved!', 'Supplier registered successfully.');
+                    // Replaced success alert with toast
+                    SweetAlert.toast('Supplier registered successfully.', 'success');
                 }
                 navigate('/supplier-list');
             } catch (error) {

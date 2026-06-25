@@ -47,7 +47,6 @@ const RoleForm = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-
         const result = await SweetAlert.confirm(
             id ? 'Update Security Role?' : 'Define New Role?',
             "Please ensure role permissions are correctly intended."
@@ -58,10 +57,12 @@ const RoleForm = () => {
             try {
                 if (id) {
                     await axios.put(`/api/role-update/${id}`, formData);
-                    SweetAlert.success('Updated!', 'Security role modified successfully.');
+                    // Replaced success alert with toast
+                    SweetAlert.toast('Security role modified successfully.', 'success');
                 } else {
                     await axios.post('/api/role-store', formData);
-                    SweetAlert.success('Saved!', 'New role definition completed.');
+                    // Replaced success alert with toast
+                    SweetAlert.toast('New role definition completed.', 'success');
                 }
                 navigate('/role-permissions');
             } catch (error) {

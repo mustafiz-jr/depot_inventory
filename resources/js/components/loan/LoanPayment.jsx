@@ -246,7 +246,8 @@ const LoanPayment = () => {
             );
 
             if (data.status === "success") {
-                SweetAlert.success("Success", data.message);
+                // Replaced success alert with toast
+                SweetAlert.toast(data.message, "success");
                 setTimeout(() => navigate(-1), 2000);
             }
         } catch (error) {

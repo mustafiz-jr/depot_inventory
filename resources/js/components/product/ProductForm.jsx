@@ -126,7 +126,7 @@ const ProductForm = () => {
             try {
                 const url = id ? `/api/product-update/${id}` : `/api/product-store`;
                 await axios.post(url, formData);
-                SweetAlert.success('Success!', 'Inventory record saved successfully.');
+                SweetAlert.toast('Inventory record saved successfully.', 'success');
                 navigate('/product-inventory');
             } catch (error) {
                 const errorMsg = error.response?.data?.message || 'Failed to save product. Please check required fields.';
@@ -179,11 +179,9 @@ const ProductForm = () => {
                     </h2>
                 </div>
 
-                {/* FORM CARD */}
                 <div className="space-y-2">
                     <form onSubmit={handleSubmit} className=" space-y-2">
 
-                        {/* DEPOT & SUPPLIER SECTION */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                             {isSuperAdmin && (
                                 <div className="form-group">
@@ -286,7 +284,6 @@ const ProductForm = () => {
                                 value={formData.sale_price_small_unit}
                                 onChange={handleChange} />
 
-                            {/* STOCK SECTION */}
                             <Input
                                 label={`Opening Stock (${formData.big_unit_name})`}
                                 name="big_unit_stock"
@@ -309,7 +306,6 @@ const ProductForm = () => {
                             />
 
 
-                            {/* ACTION BUTTONS */}
                         </div>
                         <div className="flex gap-3">
                             <button

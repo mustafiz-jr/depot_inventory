@@ -139,26 +139,30 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/role-delete/{id}', [RoleController::class, 'destroy']);
 
     // Purchase flow
-    Route::get('purchase-create', [PurchaseController::class, 'purchaseCreate']);
+    Route::get('/purchase-list', [PurchaseController::class, 'index']);
+    Route::get('/purchase-create', [PurchaseController::class, 'purchaseCreate']);
     Route::post('/purchase-store', [PurchaseController::class, 'store']);
     Route::get('/purchase-invoice-data/{id}', [PurchaseController::class, 'invoiceData']);
     Route::get('/purchase-invoice-pdf/{invoice_no}', [PurchaseController::class, 'downloadPdf']);
     Route::get('/purchase-invoice-view/{id}', [PurchaseController::class, 'invoice']);
 
     // Purchase Return flow
-    Route::get('purchase-return-create', [PurchaseController::class, 'purchaseReturnCreate']);
+    Route::get('/purchase-return-list', [PurchaseController::class, 'returnIndex']);
+    Route::get('/purchase-return-create', [PurchaseController::class, 'purchaseReturnCreate']);
     Route::post('/purchase-return-store', [PurchaseController::class, 'returnStore']);
     Route::get('/purchase-return-invoice-data/{id}', [PurchaseController::class, 'returnInvoiceData']);
     Route::get('/purchase-return-invoice-pdf/{invoice_no}', [PurchaseController::class, 'returnDownloadPdf']);
 
     // Sale flow
-    Route::get('sale-create', [SalesController::class, 'salesCreate']);
+    Route::get('/sale-list', [SalesController::class, 'index']);
+    Route::get('/sale-create', [SalesController::class, 'salesCreate']);
     Route::post('/sale-store', [SalesController::class, 'store']);
     Route::get('/sale-invoice-data/{id}', [SalesController::class, 'invoiceData']);
     Route::get('/sale-invoice-pdf/{invoice_no}', [SalesController::class, 'downloadPdf']);
 
     // sales return
-    Route::get('sales-return-create', [SalesController::class, 'returnCreate']);
+    Route::get('/sales-return-list', [SalesController::class, 'returnIndex']);
+    Route::get('/sales-return-create', [SalesController::class, 'returnCreate']);
     Route::post('/sales-return-store', [SalesController::class, 'returnStore']);
     Route::get('/sales-return-invoice-data/{id}', [SalesController::class, 'returnInvoiceData']);
     Route::get('/sales-return-invoice-pdf/{invoice_no}', [SalesController::class, 'returnDownloadPdf']);

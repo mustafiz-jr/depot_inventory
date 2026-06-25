@@ -1,4 +1,3 @@
-// resources/js/components/SalesReturnCreate.jsx
 import React, { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Trash2, Save, RotateCcw } from "lucide-react";
@@ -54,7 +53,7 @@ const SalesReturnCreate = () => {
         if (selected) {
             const raw = selected.raw;
             const pcsPerCarton = parseFloat(raw.pcs_per_carton) || 1;
-            const unitPrice = parseFloat(raw.unit_price) || 0; 
+            const unitPrice = parseFloat(raw.unit_price) || 0;
 
             setStagedItem({
                 carton_qty: "0",
@@ -154,7 +153,7 @@ const SalesReturnCreate = () => {
 
     const totalReturnAmount = items.reduce((sum, item) => sum + item.total_price, 0);
 
-   
+
     const handleBack = async () => {
 
         const result = await SweetAlert.confirm(
@@ -166,9 +165,9 @@ const SalesReturnCreate = () => {
         navigate(-1);
     };
 
- 
+
     const handleSave = async () => {
-      
+
         if (!formData.approved_by) {
             return SweetAlert.error("Validation Error", "Please select an approver.");
         }
@@ -176,7 +175,7 @@ const SalesReturnCreate = () => {
             return SweetAlert.warning("Empty Cart", "Please add at least one product to return.");
         }
 
-      
+
         const confirmResult = await SweetAlert.confirm(
             "Confirm Sales Return",
             "Are you sure you want to submit this sales return? This action will update stock and customer ledger."
@@ -202,7 +201,8 @@ const SalesReturnCreate = () => {
         try {
             const res = await axios.post("/api/sales-return-store", payload);
             if (res.data.status === "success") {
-                SweetAlert.success("Success", res.data.message || "Sales Return Processed.");
+                // Replaced success alert with toast
+                SweetAlert.toast(res.data.message || "Sales Return Processed.", "success");
                 window.open(`/api/sales-return-invoice-pdf/${res.data.return_invoice_no}`, "_blank");
                 navigate(-1);
             }

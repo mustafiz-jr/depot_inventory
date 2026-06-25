@@ -72,7 +72,6 @@ const CustomerProductPerformance = ({ selectedDepot }) => {
                 <button onClick={generateReport} className="btn btn-primary">View Report</button>
 
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                     <label className="form-label">Customer</label>
                     <Select
@@ -95,6 +94,8 @@ const CustomerProductPerformance = ({ selectedDepot }) => {
                         styles={customSelectStyles}
                     />
                 </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
                 <div>
 
                     <Input label="Start Date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />

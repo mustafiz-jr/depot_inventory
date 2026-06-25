@@ -50,6 +50,10 @@ import SalesReturn from "./components/sale/SalesReturn";
 import SalesReturnCreate from "./components/sale/SalesReturnCreate";
 import Settings from "./components/Settings/Settings";
 import Sidebar from "./Sidebar";
+import PurchaseList from "./components/purchase/PurchaseList";
+import PurchaseReturnList from "./components/purchase/PurchaseReturnList";
+import SaleList from "./components/sale/SaleList";
+import SalesReturnList from "./components/sale/SalesReturnList";
 
 const handleLogout = async () => {
     try {
@@ -96,10 +100,14 @@ const sidebarGroups = [
         title: "Sales & Purchase",
         icon: LucideShoppingBag,
         items: [
-            { id: 'purchase-supplier-select', name: 'Purchase', icon: ShoppingBag, component: <Purchase /> },
-            { id: 'purchase-return', name: 'Purchase Return', icon: RotateCcw, component: <PurchaseReturn /> },
-            { id: 'sale', name: 'Sale', icon: BadgeDollarSign, component: <Sale /> },
-            { id: 'sales-return', name: 'Sales Return', icon: Undo2, component: <SalesReturn /> },
+            { id: 'purchase-supplier-select', name: 'Purchase Create', icon: ShoppingBag, component: <Purchase /> },
+            { id: 'purchase-return', name: 'Purchase Return Create', icon: RotateCcw, component: <PurchaseReturn /> },
+            { id: 'sale', name: 'Sale Create', icon: BadgeDollarSign, component: <Sale /> },
+            { id: 'sales-return', name: 'Sales Return Create', icon: Undo2, component: <SalesReturn /> },
+            { id: 'purchase-list', name: 'Purchase List', icon: ShoppingBag, component: <PurchaseList /> },
+            { id: 'purchase-return-list', name: 'Purchase Return List', icon: RotateCcw, component: <PurchaseReturnList /> },
+            { id: 'sale-list', name: 'Sale List', icon: BadgeDollarSign, component: <SaleList /> },
+            { id: 'sales-return-list', name: 'Sales Return List', icon: Undo2, component: <SalesReturnList /> },
         ]
     }] : []),
     {
@@ -280,6 +288,10 @@ const App = () => {
                                 <Route path="/purchase-return-create" element={<PurchaseReturnCreate />} />
                                 <Route path="/sale-create" element={<SalesCreate />} />
                                 <Route path="/sales-return-create" element={<SalesReturnCreate />} />
+                                <Route path="/purchase-list" element={<PurchaseList />} />
+                                <Route path="/purchase-return-list" element={<PurchaseReturnList />} />
+                                <Route path="/sale-list" element={<SaleList />} />
+                                <Route path="/sales-return-list" element={<SalesReturnList />} />
                                 <Route path="/settings" element={<Settings />} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>

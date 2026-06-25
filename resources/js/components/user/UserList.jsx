@@ -197,7 +197,7 @@ const UserList = () => {
                             : "bg-red-50 text-[var(--danger)] border border-red-200"
                         }`}>
                     <Activity size={9} />
-                    {row.status == 1 ? 'ACTIVE' : 'LOCKED'}
+                    {row.status == 1 ? 'Active' : 'Locked'}
                 </span>
             )
         }
@@ -208,14 +208,15 @@ const UserList = () => {
     const handleDelete = async (id) => {
         const result = await SweetAlert.confirm(
             'Delete User?',
-            'Access will be removed immediately!'
+            'Access will be deleted immediately!'
         );
 
         if (result.isConfirmed) {
             try {
                 await axios.delete(`/api/user-delete/${id}`);
                 setUsers(users.filter(u => u.id !== id));
-                SweetAlert.success('Deleted!', 'User record purged.');
+                // Replaced success alert with toast
+                SweetAlert.toast('User record purged.', 'success');
             } catch (error) {
                 SweetAlert.error('Error!', 'Failed to Delete account.');
             }

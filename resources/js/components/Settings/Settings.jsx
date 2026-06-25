@@ -31,7 +31,7 @@ const Settings = () => {
                     <PricingReport />
                     <CustomerProfitReport selectedDepot={selectedDepot} />
                 </div>
-             )} 
+            )}
         </div>
     );
 };

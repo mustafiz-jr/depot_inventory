@@ -9,7 +9,7 @@ import Input from '../form/Input';
 const EmployeeForm = ({ initialData }) => {
     const navigate = useNavigate();
     const { id } = useParams();
-    const [depotOptions, setDepotOptions] = useState([]); 
+    const [depotOptions, setDepotOptions] = useState([]);
     const [loading, setLoading] = useState(false);
 
     const [formData, setFormData] = useState({
@@ -94,7 +94,7 @@ const EmployeeForm = ({ initialData }) => {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    
+
     const handleSelectChange = (selectedOption) => {
         setFormData({
             ...formData,
@@ -131,7 +131,8 @@ const EmployeeForm = ({ initialData }) => {
                 : await axios.post('/api/employee-store', finalData);
 
             if (response.status === 200 || response.status === 201) {
-                SweetAlert.success('Success!', id ? 'Record updated.' : 'Employee added.');
+                // Replaced success alert with toast
+                SweetAlert.toast(id ? 'Record updated.' : 'Employee added.', 'success');
                 setTimeout(() => navigate(-1), 1500);
             }
         } catch (error) {
@@ -166,7 +167,7 @@ const EmployeeForm = ({ initialData }) => {
                             {userRole === 'super-admin' && (
                                 <div className="col-span-1 md:col-span-2">
                                     <label className="text-label mb-2 flex items-center gap-2">
-                                        <Building2 size={16} /> ASSIGNED DEPOT *
+                                        <Building2 size={16} /> Assign Depot *
                                     </label>
                                     <Select
                                         options={depotOptions}
@@ -224,7 +225,7 @@ const EmployeeForm = ({ initialData }) => {
                                 disabled={loading}
                                 className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3"
                             >
-                                <Save size={18} /> {loading ? 'PROCESSING...' : (id ? 'Update Employee Record' : 'Save Employee')}
+                                <Save size={18} /> {loading ? '...' : (id ? 'Update Employee Record' : 'Save Employee')}
                             </button>
                         </div>
                     </form>

@@ -254,7 +254,8 @@ const SalesCreate = () => {
         try {
             const response = await axios.post("/api/sale-store", payload);
             if (response.data.status === "success") {
-                SweetAlert.success("Success!", "Sales invoice created.");
+                // Replaced success alert with toast
+                SweetAlert.toast("Sales invoice created.", "success");
                 setTimeout(() => {
                     window.open(`/api/sale-invoice-pdf/${invoiceNo}`, "_blank");
                     navigate(-1);
