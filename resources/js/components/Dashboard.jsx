@@ -545,7 +545,6 @@ const Dashboard = () => {
                         {todayExpenseEntries.length === 0 && <p className="text-muted">No expense recorded today.</p>}
                     </div>
                 </section>
-
             </main>
 
             {/* Responsive & Theme CSS - unchanged */}

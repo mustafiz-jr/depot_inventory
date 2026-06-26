@@ -255,7 +255,8 @@ const SupplierPayment = () => {
         try {
             const response = await axios.post(endpoint, payload, getAuthConfig());
             if (response.data.status === 'success') {
-                SweetAlert.success('Successful!', response.data.message);
+                // Replaced SweetAlert.success with toast
+                SweetAlert.toast(response.data.message || 'Operation successful!', 'success');
                 navigate(-1);
             }
         } catch (error) {

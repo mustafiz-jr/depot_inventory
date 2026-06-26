@@ -30,7 +30,7 @@ const UniversalLedger = () => {
     const [entityInfo, setEntityInfo] = useState(null);
     const [loading, setLoading] = useState(true);
 
-   
+
     const config = useMemo(() => {
         const base = {
             customer: {
@@ -154,7 +154,7 @@ const UniversalLedger = () => {
         return base[type] || base.customer;
     }, [type]);
 
-  
+
 
     const fetchLedgerData = async () => {
         if (!entityId || !type) return;
@@ -190,7 +190,7 @@ const UniversalLedger = () => {
         fetchLedgerData();
     }, [entityId, type, startDate, endDate, depotId]);
 
-  
+
     const rows = useMemo(() => {
         let running = openingBalance;
         return ledgerEntries.map((entry, idx) => {
@@ -216,7 +216,7 @@ const UniversalLedger = () => {
         });
     }, [ledgerEntries, openingBalance, type]);
 
-   
+
     const handleDelete = async (row) => {
         const targetId = row.id;
 
@@ -233,7 +233,8 @@ const UniversalLedger = () => {
         if (confirmed.isConfirmed) {
             try {
                 await axios.delete(`${config.deleteApi}/${targetId}`);
-                SweetAlert.success('Deleted!', 'Transaction removed successfully.');
+                // Replaced SweetAlert.success with toast
+                SweetAlert.toast('Deleted! Transaction deleted successfully.', 'success');
                 fetchLedgerData();
             } catch (err) {
                 console.error(err);
@@ -242,7 +243,7 @@ const UniversalLedger = () => {
         }
     };
 
-    
+
     const handleEdit = (row) => {
         let targetId = null;
         if (config.idField === 'salary_id') {
@@ -322,14 +323,14 @@ const UniversalLedger = () => {
                                 className="btn btn-edit btn-tiny"
                                 title="Edit"
                             >
-                                <EditIcon size={14} />
+                                <EditIcon size={18} />
                             </button>
                             <button
                                 onClick={() => handleDelete(row)}
                                 className="btn btn-delete btn-tiny"
                                 title="Delete"
                             >
-                                <Trash size={14} />
+                                <Trash size={18} />
                             </button>
                         </div>
                     );

@@ -79,11 +79,19 @@ axios.interceptors.response.use(
         return Promise.reject(error);
     }
 );
-
 const userName = localStorage.getItem("user_name") || "User Name";
 const userRole = localStorage.getItem("user_role") || "Role";
 const userEmail = localStorage.getItem('user_email') || "companyemail@example.com";
 const depotName = localStorage.getItem('depot_name') || "Company Name";
+const depotUsername = localStorage.getItem('depot_username') || null;
+
+const basename = (userRole === 'super-admin' || !depotUsername)
+    ? '/'
+    : `/${depotUsername}`;
+
+if (basename !== '/' && window.location.pathname === '/') {
+    window.location.replace(basename + '/dashboard');
+}
 
 const sidebarGroups = [
     {
@@ -136,13 +144,10 @@ const sidebarGroups = [
 ];
 
 const App = () => {
-
     const location = useLocation();
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
-
-
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
     useEffect(() => {
@@ -257,7 +262,7 @@ const App = () => {
                         )}
                         <div className="max-w-[1600px] mx-auto">
                             <Routes>
-                                <Route path="/" element={<Navigate to="/dashboard" />} />
+                                <Route path="/" element={<Navigate to="/dashboard" replace />} />
                                 <Route path="/dashboard" element={<Dashboard />} />
                                 {sidebarGroups.flatMap(group => group.items.map(item => (
                                     <Route key={item.id} path={`/${item.id}`} element={item.component} />
@@ -304,7 +309,7 @@ const App = () => {
                     <footer className="h-10 px-6 shrink-0 bg-[var(--border)] flex items-center justify-between">
                         <div className="flex gap-4 text-xs text-slate-400 tracking-widest"></div>
                         <p className="text-[11px] text-slate-500 font-medium">
-                            Developed by <strong className="text-[#567C8D] hover:underline cursor-pointer transition-colors"></strong> &copy; Torvex
+                            Developed &copy; Torvex
                         </p>
                     </footer>
                 </div>
@@ -312,12 +317,11 @@ const App = () => {
         </div>
     );
 };
-
 const rootElement = document.getElementById("app");
 if (rootElement) {
     ReactDOM.createRoot(rootElement).render(
         <React.StrictMode>
-            <BrowserRouter>
+            <BrowserRouter basename={basename === '/' ? undefined : basename}>
                 <App />
             </BrowserRouter>
         </React.StrictMode>

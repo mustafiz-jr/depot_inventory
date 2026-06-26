@@ -120,7 +120,6 @@ const UserList = () => {
                         <div className="text-xs flex gap-1 items-center text-gray-500">
                             <Mail size={10} /> {row.email}
                         </div>
-
                     </div>
                 </div>
             )
@@ -215,7 +214,6 @@ const UserList = () => {
             try {
                 await axios.delete(`/api/user-delete/${id}`);
                 setUsers(users.filter(u => u.id !== id));
-                // Replaced success alert with toast
                 SweetAlert.toast('User record purged.', 'success');
             } catch (error) {
                 SweetAlert.error('Error!', 'Failed to Delete account.');

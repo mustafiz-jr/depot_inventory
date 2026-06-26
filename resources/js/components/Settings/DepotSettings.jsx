@@ -99,7 +99,6 @@ const DepotSettings = () => {
                         name="username"
                         value={formData.username}
                         onChange={handleChange}
-                        readOnly
                         icon={AtSign}
                     />
                     <Input

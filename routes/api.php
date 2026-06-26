@@ -34,7 +34,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('export/{listType}', [ListImportExportController::class, 'export']);
     Route::post('import/{listType}', [ListImportExportController::class, 'import']);
 
-
     //User Routes
     Route::get('/user-list', [UserController::class, 'userList']);
     Route::get('/user-show/{id}', [UserController::class, 'userShow']);

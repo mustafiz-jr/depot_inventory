@@ -86,7 +86,7 @@ const SweetAlert = {
             toast: true,
             position: 'top-end',
             showConfirmButton: false,
-            timer: 3000,
+            timer: 2500,
             timerProgressBar: true,
             background: colors.primaryDark,
             color: '#FFFFFF',
