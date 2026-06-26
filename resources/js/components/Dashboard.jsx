@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 import {
-    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
+    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+    LineChart, Line, PieChart, Pie, Cell
 } from 'recharts';
 import {
-    TrendingDown, DollarSign, Calendar, Activity, Layers, Package, Bell, X
+    TrendingDown, DollarSign, Calendar, Activity, Layers, Package, Bell, X,
+    ShoppingBag, Users, Clock, RefreshCw, CreditCard
 } from 'lucide-react';
 import Table from './table/Table';
 
@@ -19,9 +21,20 @@ const Dashboard = () => {
     const [todayExpenseEntries, setTodayExpenseEntries] = useState([]);
     const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(true);
+
+
+    const [topProducts, setTopProducts] = useState([]);
+    const [topCustomers, setTopCustomers] = useState([]);
+    const [customerAging, setCustomerAging] = useState({ '0-30': 0, '31-60': 0, '61-90': 0, '90+': 0 });
+    const [supplierAging, setSupplierAging] = useState({ '0-30': 0, '31-60': 0, '61-90': 0, '90+': 0 });
+    const [inventoryTurnover, setInventoryTurnover] = useState({ turnover: 0, dio: 0 });
+    const [salesVsPurchase, setSalesVsPurchase] = useState([]);
+    const [paymentMethods, setPaymentMethods] = useState([]);
+    const [forecast, setForecast] = useState([]);
+
     const [showNotifications, setShowNotifications] = useState(false);
     const intervalRef = useRef(null);
-    const notificationRef = useRef(null); 
+    const notificationRef = useRef(null);
 
     const [incomePage, setIncomePage] = useState(1);
     const [expensePage, setExpensePage] = useState(1);
@@ -41,13 +54,30 @@ const Dashboard = () => {
                 chartData: newChart,
                 todayIncomeEntries: incomeEntries,
                 todayExpenseEntries: expenseEntries,
-                notifications: newNotifications
+                notifications: newNotifications,
+                topProducts: tp,
+                topCustomers: tc,
+                customerAging: ca,
+                supplierAging: sa,
+                inventoryTurnover: it,
+                salesVsPurchase: svp,
+                paymentMethods: pm,
+                forecast: fc,
             } = res.data;
+
             setStats(newStats);
             setChartData(newChart);
             setTodayIncomeEntries(incomeEntries);
             setTodayExpenseEntries(expenseEntries);
             setNotifications(newNotifications || []);
+            setTopProducts(tp || []);
+            setTopCustomers(tc || []);
+            setCustomerAging(ca || {});
+            setSupplierAging(sa || {});
+            setInventoryTurnover(it || { turnover: 0, dio: 0 });
+            setSalesVsPurchase(svp || []);
+            setPaymentMethods(pm || []);
+            setForecast(fc || []);
 
             setIncomePage(1);
             setExpensePage(1);
@@ -64,13 +94,13 @@ const Dashboard = () => {
         return () => clearInterval(intervalRef.current);
     }, [fetchAllData]);
 
+
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (notificationRef.current && !notificationRef.current.contains(event.target)) {
                 setShowNotifications(false);
             }
         };
-
         if (showNotifications) {
             document.addEventListener('mousedown', handleClickOutside);
         }
@@ -106,7 +136,6 @@ const Dashboard = () => {
     };
 
     const toggleNotifications = () => setShowNotifications(prev => !prev);
-
     const unreadCount = notifications.length;
 
     const statsWidgets = [
@@ -117,6 +146,9 @@ const Dashboard = () => {
         { title: "This Month Expense", amount: stats.this_month_expense, delta: "Current month", icon: Calendar },
         { title: "This Year Expense", amount: stats.this_year_expense, delta: "Year to date", icon: Activity },
     ];
+
+
+    const COLORS = ['#2f4156', '#567c8d', '#8aaec2', '#c4d7e0', '#e8f0f3'];
 
     return (
         <div className="dashboard-container">
@@ -129,7 +161,24 @@ const Dashboard = () => {
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-                    {/* Notification Bell - Updated Design */}
+
+                    {/* Date picker */}
+                    <input
+                        type="date"
+                        value={selectedDate}
+                        onChange={handleDateChange}
+                        style={{
+                            background: "var(--card-bg)",
+                            border: "1px solid var(--border-color)",
+                            borderRadius: "8px",
+                            padding: "8px 12px",
+                            cursor: "pointer",
+                            color: "var(--primary-dark)",
+                            fontSize: "14px"
+                        }}
+                    />
+
+                    {/* Notification Bell - unchanged */}
                     <div style={{ position: "relative" }} ref={notificationRef}>
                         <button
                             onClick={toggleNotifications}
@@ -154,7 +203,7 @@ const Dashboard = () => {
                                     background: "#ef4444",
                                     color: "white",
                                     borderRadius: "50%",
-                                    padding: "2px 6px",
+                                    padding: "2px 4px",
                                     fontSize: "10px",
                                     fontWeight: "bold"
                                 }}>
@@ -162,21 +211,20 @@ const Dashboard = () => {
                                 </span>
                             )}
                         </button>
-                        {/* Dropdown - New Design */}
+                        {/* Dropdown - unchanged */}
                         {showNotifications && (
                             <div style={{
                                 position: "absolute",
                                 right: 0,
                                 top: "calc(100% + 8px)",
-                                width: "380px",
+                                width: "320px",
                                 maxHeight: "420px",
                                 overflowY: "auto",
                                 background: "#ffffff",
                                 border: "1px solid #567c8d",
                                 borderRadius: "8px",
-                                boxShadow: "0 4px 12px rgba(47, 65, 86, 0.2)",
                                 zIndex: 1000,
-                                padding: "0.5rem"
+                                padding: "0.25rem"
                             }}>
                                 {notifications.length === 0 ? (
                                     <div style={{ padding: "1rem", textAlign: "center", color: "#2f4156" }}>
@@ -184,8 +232,7 @@ const Dashboard = () => {
                                     </div>
                                 ) : (
                                     notifications.map((notif) => {
-                                      
-                                        let borderColor = '#567c8d'; 
+                                        let borderColor = '#567c8d';
                                         if (notif.type === 'danger') borderColor = '#ef4444';
                                         else if (notif.type === 'warning') borderColor = '#f59e0b';
                                         else if (notif.type === 'success') borderColor = '#2f4156';
@@ -195,7 +242,7 @@ const Dashboard = () => {
                                                 display: "flex",
                                                 justifyContent: "space-between",
                                                 alignItems: "center",
-                                                padding: "0.75rem",
+                                                padding: "0.25rem",
                                                 borderBottom: "1px solid #e2e8f0",
                                                 borderLeft: `4px solid ${borderColor}`,
                                                 backgroundColor: "#ffffff",
@@ -221,7 +268,7 @@ const Dashboard = () => {
                                                         cursor: "pointer",
                                                         color: "#ef4444",
                                                         padding: "4px",
-                                                        marginLeft: "8px"
+                                                        marginLeft: "2px"
                                                     }}
                                                     title="Dismiss"
                                                 >
@@ -235,26 +282,11 @@ const Dashboard = () => {
                         )}
                     </div>
 
-                    {/* Date picker */}
-                    <input
-                        type="date"
-                        value={selectedDate}
-                        onChange={handleDateChange}
-                        style={{
-                            background: "var(--card-bg)",
-                            border: "1px solid var(--border-color)",
-                            borderRadius: "8px",
-                            padding: "8px 12px",
-                            cursor: "pointer",
-                            color: "var(--primary-dark)",
-                            fontSize: "14px"
-                        }}
-                    />
                 </div>
             </nav>
 
             <main style={{ padding: "1.5rem" }}>
-                {/* Stats Grid */}
+                {/* Stats Grid - unchanged */}
                 <section className="dashboard-grid" style={{ marginBottom: "1rem" }}>
                     {statsWidgets.map((stat, i) => {
                         const isExpense = stat.title.toLowerCase().includes("expense");
@@ -275,7 +307,7 @@ const Dashboard = () => {
                     })}
                 </section>
 
-                {/* Stock Value Card */}
+                {/* Stock Value Card - unchanged */}
                 <section style={{ marginBottom: "2rem" }}>
                     <div className="widget-card" style={{ borderLeft: "4px solid var(--primary)" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
@@ -290,7 +322,7 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Chart Section */}
+                {/* Chart Section - unchanged */}
                 <section className="chart-card" style={{ marginBottom: "2rem" }}>
                     <h3 className="text-heading">Last 7 Days – <span className='border-b-4 border-[var(--primary-light)]'>Income</span> vs <span className='border-b-4 border-[var(--primary-dark)]'>Expense</span></h3>
                     <p className="text-muted" style={{ marginBottom: "1.5rem" }}>Daily totals </p>
@@ -308,8 +340,173 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Today's Tables */}
-                <section className="tables-section" style={{ display: "grid", gap: "1.5rem" }}>
+                {/* Top Products & Top Customers */}
+                <section className="grid gap-6 mt-6 grid-cols-1 md:grid-cols-3">
+                    <div className="widget-card">
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "5px" }}>
+                            <ShoppingBag size={16} style={{ marginRight: "4px" }} /> Top Products by Revenue
+                        </h4>
+                        {topProducts.length === 0 ? (
+                            <p className="text-muted">No data</p>
+                        ) : (
+                            <div style={{ maxHeight: "250px", overflowY: "auto" }}>
+                                {topProducts.map((p, idx) => (
+                                    <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #e2e8f0" }}>
+                                        <span>{p.name}</span>
+                                        <span style={{ fontWeight: "bold" }}>{formatCurrency(p.revenue)}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                    <div className="widget-card">
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "5px" }}>
+                            <Users size={16} style={{ marginRight: "4px" }} /> Top Customers by Spending
+                        </h4>
+                        {topCustomers.length === 0 ? (
+                            <p className="text-muted">No data</p>
+                        ) : (
+                            <div style={{ maxHeight: "250px", overflowY: "auto" }}>
+                                {topCustomers.map((c, idx) => (
+                                    <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid #e2e8f0" }}>
+                                        <span>{c.organization_name}</span>
+                                        <span style={{ fontWeight: "bold" }}>{formatCurrency(c.total_spent)}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+
+                    {/* Aging Reports */}
+
+                    <div className="widget-card">
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--danger)", paddingLeft: "5px" }}>
+                            <Clock size={16} style={{ marginRight: "4px" }} /> Customer Aging
+                        </h4>
+                        {Object.keys(customerAging).length === 0 ? (
+                            <p className="text-muted">No data</p>
+                        ) : (
+                            <div>
+                                {Object.entries(customerAging).map(([bucket, amount]) => (
+                                    <div key={bucket} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
+                                        <span>{bucket} days</span>
+                                        <span style={{ fontWeight: "bold" }}>{formatCurrency(amount)}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                    <div className="widget-card">
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--danger)", paddingLeft: "5px" }}>
+                            <Clock size={16} style={{ marginRight: "4px" }} /> Supplier Aging
+                        </h4>
+                        {Object.keys(supplierAging).length === 0 ? (
+                            <p className="text-muted">No data</p>
+                        ) : (
+                            <div>
+                                {Object.entries(supplierAging).map(([bucket, amount]) => (
+                                    <div key={bucket} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
+                                        <span>{bucket} days</span>
+                                        <span style={{ fontWeight: "bold" }}>{formatCurrency(amount)}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="widget-card">
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "5px" }}>
+                            <RefreshCw size={16} style={{ marginRight: "4px" }} /> Inventory Efficiency
+                        </h4>
+                        <div style={{ display: "flex", gap: "2rem" }}>
+                            <div>
+                                <p className="text-muted" style={{ margin: 0 }}>Turnover Ratio</p>
+                                <h3 style={{ margin: "4px 0", color: "var(--primary-dark)" }}>{inventoryTurnover.turnover}</h3>
+                            </div>
+                            <div>
+                                <p className="text-muted" style={{ margin: 0 }}>Days of Inventory (DIO)</p>
+                                <h3 style={{ margin: "4px 0", color: "var(--primary-dark)" }}>{inventoryTurnover.dio}</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="widget-card">
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "5px" }}>
+                            <CreditCard size={16} style={{ marginRight: "4px" }} /> Payment Method Breakdown
+                        </h4>
+                        {paymentMethods.length === 0 ? (
+                            <p className="text-muted">No data</p>
+                        ) : (
+                            <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+                                <div style={{ flex: 1 }}>
+                                    {paymentMethods.map((pm, idx) => (
+                                        <div key={idx} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0" }}>
+                                            <span style={{ textTransform: "capitalize" }}>{pm.method}</span>
+                                            <span>{formatCurrency(pm.amount)}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                                <div style={{ width: 120, height: 120 }}>
+                                    <ResponsiveContainer width="100%" height="100%">
+                                        <PieChart>
+                                            <Pie
+                                                data={paymentMethods}
+                                                dataKey="amount"
+                                                nameKey="method"
+                                                cx="50%" cy="50%" innerRadius={25} outerRadius={50}
+                                                fill="#8884d8"
+                                                label={({ method }) => method.charAt(0).toUpperCase()}
+                                            >
+                                                {paymentMethods.map((entry, index) => (
+                                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                                ))}
+                                            </Pie>
+                                        </PieChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </section>
+
+
+
+
+
+                {/* Sales vs Purchase Chart */}
+                <section className="chart-card" style={{ marginTop: "2rem" }}>
+                    <h3 className="text-heading">Sales vs Purchase (Last 30 Days)</h3>
+                    <div className="chart-wrapper" style={{ height: 300 }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <LineChart data={salesVsPurchase}>
+                                <CartesianGrid strokeDasharray="3 3" />
+                                <XAxis dataKey="date" tick={{ fontSize: 12 }} angle={-15} textAnchor="end" height={50} />
+                                <YAxis />
+                                <Tooltip formatter={(value) => formatCurrency(value)} />
+                                <Line type="monotone" dataKey="sales" stroke="#2f4156" strokeWidth={2} name="Sales" />
+                                <Line type="monotone" dataKey="purchase" stroke="#567c8d" strokeWidth={2} name="Purchase" />
+                            </LineChart>
+                        </ResponsiveContainer>
+                    </div>
+                </section>
+
+                {/* Forecast */}
+                <section className="chart-card" style={{ marginTop: "2rem" }}>
+                    <h3 className="text-heading">7‑Day Sales Forecast</h3>
+                    <div className="chart-wrapper" style={{ height: 250 }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <LineChart data={forecast}>
+                                <CartesianGrid strokeDasharray="3 3" />
+                                <XAxis dataKey="date" tick={{ fontSize: 12 }} angle={-15} textAnchor="end" height={50} />
+                                <YAxis />
+                                <Tooltip formatter={(value) => formatCurrency(value)} />
+                                <Line type="monotone" dataKey="forecast" stroke="#8aaec2" strokeWidth={2} name="Forecast" strokeDasharray="5 5" />
+                            </LineChart>
+                        </ResponsiveContainer>
+                    </div>
+                </section>
+                {/* Today's Tables - unchanged */}
+                <section className="tables-section" style={{ display: "grid", gap: "1.5rem", marginTop: '1rem' }}>
                     <div className="">
                         <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>Today's Income Entries</h4>
                         <div className="table-responsive">
@@ -348,15 +545,15 @@ const Dashboard = () => {
                         {todayExpenseEntries.length === 0 && <p className="text-muted">No expense recorded today.</p>}
                     </div>
                 </section>
+
             </main>
 
-            {/* Responsive & Theme CSS */}
+            {/* Responsive & Theme CSS - unchanged */}
             <style>{`
                 :root {
                     --info-light: #e6f3ff;
                     --danger: #EF4444;
                 }
-
                 .dashboard-grid {
                     display: grid;
                     gap: 1rem;
@@ -372,7 +569,6 @@ const Dashboard = () => {
                         grid-template-columns: repeat(3, 1fr);
                     }
                 }
-
                 .chart-wrapper {
                     height: 350px;
                 }
@@ -381,12 +577,10 @@ const Dashboard = () => {
                         height: 250px;
                     }
                 }
-
                 .table-responsive {
                     overflow-x: auto;
                     -webkit-overflow-scrolling: touch;
                 }
-
                 .tables-section {
                     display: grid;
                     gap: 1.5rem;
@@ -397,7 +591,6 @@ const Dashboard = () => {
                         grid-template-columns: repeat(2, 1fr);
                     }
                 }
-
                 .page-header {
                     display: flex;
                     flex-direction: column;
@@ -410,7 +603,6 @@ const Dashboard = () => {
                         align-items: center;
                     }
                 }
-
                 @media (max-width: 640px) {
                     main {
                         padding: 1rem !important;
@@ -419,7 +611,6 @@ const Dashboard = () => {
                         padding: 0.875rem;
                     }
                 }
-
                 .text-title {
                     font-size: 1.5rem;
                     font-weight: 700;
@@ -454,13 +645,12 @@ const Dashboard = () => {
                     background: var(--card-bg);
                     padding: 1.25rem;
                     border-radius: 10px;
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
                 }
                 .chart-card {
                     background: var(--card-bg);
                     padding: 1.5rem;
                     border-radius: 10px;
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+                   
                 }
                 .border-b-4 {
                     border-bottom-width: 4px;

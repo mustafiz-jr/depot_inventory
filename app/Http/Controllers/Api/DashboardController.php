@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Models\Notification;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Cache;
 
 class DashboardController extends Controller
 {
-    public function dashboardData()
+    public function dashboardData(Request $request)
     {
         $user = auth()->user();
         $depotId = $user->depot_id ?? 0;
@@ -19,17 +20,25 @@ class DashboardController extends Controller
             return $this->emptyResponse();
         }
 
-        $cacheKey = 'controller_notify_depot_' . $depotId . '_user_' . $user->id;
-        if (!Cache::has($cacheKey)) {
-            Cache::put($cacheKey, true, 60);
-            $this->generateAllNotifications($depotId, $user->id);
-        }
+        $selectedDate = $request->input('date') ? Carbon::parse($request->input('date')) : Carbon::today();
+        $today = $selectedDate->copy();
+        $currentMonthStart = $today->copy()->startOfMonth();
+        $currentYearStart = $today->copy()->startOfYear();
 
-        $today = Carbon::today();
-        $currentMonthStart = Carbon::now()->startOfMonth();
-        $currentYearStart = Carbon::now()->startOfYear();
+        $cacheKey = 'dashboard_advanced_depot_' . $depotId . '_date_' . $today->format('Y-m-d');
+        $advancedData = Cache::remember($cacheKey, 600, function () use ($depotId, $today) {
+            return [
+                'top_products'            => $this->getTopProducts($depotId),
+                'top_customers'           => $this->getTopCustomers($depotId),
+                'customer_aging'          => $this->getCustomerAging($depotId, $today),
+                'supplier_aging'          => $this->getSupplierAging($depotId, $today),
+                'inventory_turnover'      => $this->getInventoryTurnover($depotId, $today),
+                'sales_vs_purchase'       => $this->getSalesVsPurchase($depotId, $today),
+                'payment_method_breakdown' => $this->getPaymentMethodBreakdown($depotId, $today),
+                'forecast'                => $this->getForecast($depotId, $today),
+            ];
+        });
 
-        // ---- Aggregates using ledgers ----
         $todayIncome = $this->getIncomeSum($depotId, $today, $today);
         $todayExpense = $this->getExpenseSum($depotId, $today, $today);
         $monthIncome = $this->getIncomeSum($depotId, $currentMonthStart, $today);
@@ -37,44 +46,34 @@ class DashboardController extends Controller
         $yearIncome = $this->getIncomeSum($depotId, $currentYearStart, $today);
         $yearExpense = $this->getExpenseSum($depotId, $currentYearStart, $today);
 
-        // ---- Stock Value ----
         $stockValue = DB::table('products')
             ->where('depot_id', $depotId)
             ->sum(DB::raw('stock_in_pcs * sale_price_small_unit'));
 
-        // ---- Last 7 days Chart Data ----
-        $endDate = Carbon::today();
-        $startDate = Carbon::today()->subDays(6);
+        $endDate = $today->copy();
+        $startDate = $today->copy()->subDays(6);
         $dateRange = [];
         for ($i = 0; $i < 7; $i++) {
             $date = $startDate->copy()->addDays($i)->format('Y-m-d');
             $dateRange[$date] = ['income' => 0, 'expense' => 0];
         }
-
         $incomeDaily = $this->getIncomeDaily($depotId, $startDate, $endDate);
         $expenseDaily = $this->getExpenseDaily($depotId, $startDate, $endDate);
-
         foreach ($incomeDaily as $inc) {
-            if (isset($dateRange[$inc->date])) {
-                $dateRange[$inc->date]['income'] = $inc->total;
-            }
+            if (isset($dateRange[$inc->date])) $dateRange[$inc->date]['income'] = $inc->total;
         }
         foreach ($expenseDaily as $exp) {
-            if (isset($dateRange[$exp->date])) {
-                $dateRange[$exp->date]['expense'] = $exp->total;
-            }
+            if (isset($dateRange[$exp->date])) $dateRange[$exp->date]['expense'] = $exp->total;
         }
-
         $chartData = [];
         foreach ($dateRange as $date => $vals) {
             $chartData[] = ['date' => $date, 'income' => $vals['income'], 'expense' => $vals['expense']];
         }
 
-        // ---- Today's Entries ----
         $todayIncomeEntries = $this->getTodayIncomeEntries($depotId, $today);
         $todayExpenseEntries = $this->getTodayExpenseEntries($depotId, $today);
 
-        // ---- Notifications Read ----
+        $this->generateAllNotifications($depotId, $user->id);
         $notifications = Notification::where('user_id', $user->id)
             ->where('is_read', false)
             ->orderBy('created_at', 'desc')
@@ -94,6 +93,14 @@ class DashboardController extends Controller
             'todayIncomeEntries' => $todayIncomeEntries,
             'todayExpenseEntries' => $todayExpenseEntries,
             'notifications'      => $notifications,
+            'topProducts'        => $advancedData['top_products'],
+            'topCustomers'       => $advancedData['top_customers'],
+            'customerAging'      => $advancedData['customer_aging'],
+            'supplierAging'      => $advancedData['supplier_aging'],
+            'inventoryTurnover'  => $advancedData['inventory_turnover'],
+            'salesVsPurchase'    => $advancedData['sales_vs_purchase'],
+            'paymentMethods'     => $advancedData['payment_method_breakdown'],
+            'forecast'           => $advancedData['forecast'],
         ]);
     }
 
@@ -292,7 +299,209 @@ class DashboardController extends Controller
         ]);
     }
 
-    // ---------- Income/Expense Helpers ----------
+
+    private function getTopProducts($depotId, $limit = 5)
+    {
+        return DB::table('sales_items')
+            ->join('products', 'sales_items.product_id', '=', 'products.id')
+            ->where('products.depot_id', $depotId)
+            ->select(
+                'products.name',
+                DB::raw('SUM(sales_items.quantity) as total_quantity'),
+                DB::raw('SUM(sales_items.total_price) as revenue')
+            )
+            ->groupBy('products.id', 'products.name')
+            ->orderByDesc('revenue')
+            ->limit($limit)
+            ->get();
+    }
+
+    private function getTopCustomers($depotId, $limit = 5)
+    {
+        return DB::table('sales')
+            ->join('customers', 'sales.customer_id', '=', 'customers.id')
+            ->where('sales.depot_id', $depotId)
+            ->select(
+                'customers.organization_name',
+                DB::raw('COUNT(sales.id) as order_count'),
+                DB::raw('SUM(sales.total_amount) as total_spent')
+            )
+            ->groupBy('customers.id', 'customers.organization_name')
+            ->orderByDesc('total_spent')
+            ->limit($limit)
+            ->get();
+    }
+
+    private function getCustomerAging($depotId, $today)
+    {
+        $aging = DB::table('customer_ledgers')
+            ->select('customer_id', DB::raw('SUM(debit) - SUM(credit) as balance'))
+            ->where('depot_id', $depotId)
+            ->groupBy('customer_id')
+            ->having('balance', '>', 0)
+            ->get();
+
+        $result = ['0-30' => 0, '31-60' => 0, '61-90' => 0, '90+' => 0];
+        foreach ($aging as $item) {
+            $lastPayment = DB::table('customer_payments')
+                ->where('customer_id', $item->customer_id)
+                ->where('depot_id', $depotId)
+                ->orderByDesc('payment_date')
+                ->value('payment_date');
+            if (!$lastPayment) {
+                $result['90+'] += $item->balance;
+                continue;
+            }
+            $days = $today->diffInDays(Carbon::parse($lastPayment));
+            if ($days <= 30) $result['0-30'] += $item->balance;
+            elseif ($days <= 60) $result['31-60'] += $item->balance;
+            elseif ($days <= 90) $result['61-90'] += $item->balance;
+            else $result['90+'] += $item->balance;
+        }
+        return $result;
+    }
+
+    private function getSupplierAging($depotId, $today)
+    {
+        $aging = DB::table('supplier_ledgers')
+            ->select('supplier_id', DB::raw('SUM(credit) - SUM(debit) as balance'))
+            ->where('depot_id', $depotId)
+            ->groupBy('supplier_id')
+            ->having('balance', '>', 0)
+            ->get();
+
+        $result = ['0-30' => 0, '31-60' => 0, '61-90' => 0, '90+' => 0];
+        foreach ($aging as $item) {
+            $lastPayment = DB::table('supplier_payments')
+                ->where('supplier_id', $item->supplier_id)
+                ->where('depot_id', $depotId)
+                ->orderByDesc('payment_date')
+                ->value('payment_date');
+            if (!$lastPayment) {
+                $result['90+'] += $item->balance;
+                continue;
+            }
+            $days = $today->diffInDays(Carbon::parse($lastPayment));
+            if ($days <= 30) $result['0-30'] += $item->balance;
+            elseif ($days <= 60) $result['31-60'] += $item->balance;
+            elseif ($days <= 90) $result['61-90'] += $item->balance;
+            else $result['90+'] += $item->balance;
+        }
+        return $result;
+    }
+
+    private function getInventoryTurnover($depotId, $today)
+    {
+        $cogs = DB::table('purchase_items')
+            ->join('purchases', 'purchase_items.purchase_id', '=', 'purchases.id')
+            ->where('purchases.depot_id', $depotId)
+            ->whereDate('purchases.date', '<=', $today)
+            ->sum(DB::raw('purchase_items.quantity * purchase_items.net_unit_price'));
+
+        $avgInventory = DB::table('products')
+            ->where('depot_id', $depotId)
+            ->sum(DB::raw('stock_in_pcs * sale_price_small_unit'));
+
+        if ($avgInventory == 0) return ['turnover' => 0, 'dio' => 0];
+
+        $start = $today->copy()->subMonths(12);
+        $cogs12 = DB::table('purchase_items')
+            ->join('purchases', 'purchase_items.purchase_id', '=', 'purchases.id')
+            ->where('purchases.depot_id', $depotId)
+            ->whereBetween('purchases.date', [$start, $today])
+            ->sum(DB::raw('purchase_items.quantity * purchase_items.net_unit_price'));
+
+        $turnover = ($cogs12 > 0) ? ($cogs12 / $avgInventory) : 0;
+        $dio = ($turnover > 0) ? (365 / $turnover) : 0;
+
+        return [
+            'turnover' => round($turnover, 2),
+            'dio'      => round($dio, 2),
+        ];
+    }
+
+    private function getSalesVsPurchase($depotId, $today, $days = 30)
+    {
+        $start = $today->copy()->subDays($days);
+        $sales = DB::table('sales')
+            ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(total_amount) as total'))
+            ->where('depot_id', $depotId)
+            ->whereBetween('date', [$start, $today])
+            ->groupBy(DB::raw('DATE(date)'))
+            ->get()
+            ->keyBy('date');
+
+        $purchases = DB::table('purchases')
+            ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(total_amount) as total'))
+            ->where('depot_id', $depotId)
+            ->whereBetween('date', [$start, $today])
+            ->groupBy(DB::raw('DATE(date)'))
+            ->get()
+            ->keyBy('date');
+
+        $dates = [];
+        for ($i = 0; $i < $days; $i++) {
+            $d = $start->copy()->addDays($i)->format('Y-m-d');
+            $dates[] = [
+                'date'     => $d,
+                'sales'    => $sales->has($d) ? $sales[$d]->total : 0,
+                'purchase' => $purchases->has($d) ? $purchases[$d]->total : 0,
+            ];
+        }
+        return $dates;
+    }
+
+    private function getPaymentMethodBreakdown($depotId, $today)
+    {
+        $customer = DB::table('customer_payments')
+            ->select('payment_method', DB::raw('SUM(amount) as total'))
+            ->where('depot_id', $depotId)
+            ->whereDate('payment_date', '<=', $today)
+            ->groupBy('payment_method')
+            ->get();
+
+        $supplier = DB::table('supplier_payments')
+            ->select('payment_method', DB::raw('SUM(amount) as total'))
+            ->where('depot_id', $depotId)
+            ->whereDate('payment_date', '<=', $today)
+            ->groupBy('payment_method')
+            ->get();
+
+        $combined = [];
+        foreach ($customer as $c) {
+            $combined[$c->payment_method] = ($combined[$c->payment_method] ?? 0) + $c->total;
+        }
+        foreach ($supplier as $s) {
+            $combined[$s->payment_method] = ($combined[$s->payment_method] ?? 0) + $s->total;
+        }
+
+        $result = [];
+        foreach ($combined as $method => $amount) {
+            $result[] = ['method' => $method, 'amount' => (float) $amount];
+        }
+        usort($result, fn($a, $b) => $b['amount'] <=> $a['amount']);
+        return $result;
+    }
+
+    private function getForecast($depotId, $today, $days = 7)
+    {
+        $start = $today->copy()->subDays(6);
+        $sales = DB::table('sales')
+            ->where('depot_id', $depotId)
+            ->whereBetween('date', [$start, $today])
+            ->sum('total_amount');
+
+        $avg = ($sales > 0) ? round($sales / 7, 2) : 0;
+
+        $forecast = [];
+        for ($i = 1; $i <= 7; $i++) {
+            $date = $today->copy()->addDays($i)->format('Y-m-d');
+            $forecast[] = ['date' => $date, 'forecast' => $avg];
+        }
+        return $forecast;
+    }
+
+
     private function getIncomeSum($depotId, $startDate, $endDate)
     {
         $customerCredits = DB::table('customer_ledgers')
@@ -574,6 +783,14 @@ class DashboardController extends Controller
             'todayIncomeEntries' => [],
             'todayExpenseEntries' => [],
             'notifications'      => [],
+            'topProducts'        => [],
+            'topCustomers'       => [],
+            'customerAging'      => [],
+            'supplierAging'      => [],
+            'inventoryTurnover'  => ['turnover' => 0, 'dio' => 0],
+            'salesVsPurchase'    => [],
+            'paymentMethods'     => [],
+            'forecast'           => [],
         ]);
     }
 }
