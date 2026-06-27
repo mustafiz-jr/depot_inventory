@@ -190,10 +190,10 @@ const UserList = () => {
             align: 'text-center',
             render: (row) => (
                 <span
-                    className={`text-xs font-bold py-1 px-2 rounded-full inline-flex items-center gap-1 w-fit
+                    className={`
                         ${row.status === 1
-                            ? "bg-green-50 text-[var(--primary)] border border-green-200"
-                            : "bg-red-50 text-[var(--danger)] border border-red-200"
+                            ? "active-badge"
+                            : "inactive-badge"
                         }`}>
                     <Activity size={9} />
                     {row.status == 1 ? 'Active' : 'Locked'}

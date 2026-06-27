@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Save, XCircle, Building2, User, Mail, Phone, MapPin, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Save, Building2, User, Mail, Phone, MapPin, Lock, ShieldCheck, Clock, Power } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Input from '../form/Input';
@@ -19,6 +19,8 @@ const DepotForm = () => {
         email: '',
         password: '',
         role_id: 2,
+        deactivation_scheduled_at: '',
+        status: 1,
     });
 
     const fetchDepotData = useCallback(async () => {
@@ -36,6 +38,8 @@ const DepotForm = () => {
                     email: data.user?.email || '',
                     password: '',
                     role_id: data.user?.role_id || 2,
+                    deactivation_scheduled_at: data.deactivation_scheduled_at || '',
+                    status: data.status ?? 1,
                 });
             } catch (error) {
                 SweetAlert.error('Error!', 'Failed to retrieve depot details.');
@@ -82,13 +86,24 @@ const DepotForm = () => {
         if (result.isConfirmed) {
             setLoading(true);
             try {
+                const dataToSubmit = { ...formData };
+
+
+                if (!dataToSubmit.deactivation_scheduled_at) {
+                    delete dataToSubmit.deactivation_scheduled_at;
+                }
+
+                if (id && !dataToSubmit.password) {
+                    delete dataToSubmit.password;
+                }
+
+                delete dataToSubmit.status;
+
                 if (id) {
-                    await axios.put(`/api/depot-update/${id}`, formData);
-                    // Replaced success alert with toast
+                    await axios.put(`/api/depot-update/${id}`, dataToSubmit);
                     SweetAlert.toast('Depot updated successfully.', 'success');
                 } else {
-                    await axios.post('/api/depot-store', formData);
-                    // Replaced success alert with toast
+                    await axios.post('/api/depot-store', dataToSubmit);
                     SweetAlert.toast('New Depot Registered successfully.', 'success');
                 }
                 navigate('/depot-management');
@@ -119,8 +134,6 @@ const DepotForm = () => {
                 </div>
 
                 <div className=''>
-
-
                     <form onSubmit={handleSubmit} className="space-y-2">
                         {/* Section 1: Entity Information */}
                         <div className="space-y-2">
@@ -134,7 +147,7 @@ const DepotForm = () => {
                                     className="form-control"
                                 />
                                 <Input
-                                    label=" System Username "
+                                    label="System Username"
                                     name="username"
                                     value={formData.username}
                                     onChange={handleChange}
@@ -175,7 +188,7 @@ const DepotForm = () => {
 
                         {/* Section 2: Credentials */}
                         <div className="p-4">
-                            <h3 className="text-xs  font-bold border-l-4 pl-2 tracking-wide mb-4" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
+                            <h3 className="text-xs font-bold border-l-4 pl-2 tracking-wide mb-4" style={{ color: 'var(--primary)', borderColor: 'var(--primary)' }}>
                                 Account Credentials
                             </h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -198,6 +211,46 @@ const DepotForm = () => {
                                     placeholder={id ? "Leave blank to keep current" : "Min 6 chars"}
                                     className="form-control"
                                 />
+                            </div>
+                        </div>
+
+                        <div className="p-4 border-t border-gray-200">
+                            <h3 className="text-xs font-bold border-l-4 pl-2 tracking-wide mb-4" style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}>
+                                <Clock size={14} className="inline mr-1" /> Deactivation Schedule
+                            </h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                <div className="form-group">
+                                    <label className="text-label flex items-center gap-1 mb-1">
+                                        <Clock size={14} /> Schedule Deactivation
+                                    </label>
+                                    <input
+                                        type="datetime-local"
+                                        name="deactivation_scheduled_at"
+                                        value={formData.deactivation_scheduled_at}
+                                        onChange={handleChange}
+                                        className="form-control"
+                                    />
+                                    <small className="text-xs text-gray-500">
+                                        Set date & time when this depot will be automatically deactivated.
+                                        Leave blank to remove schedule.
+                                    </small>
+                                </div>
+
+                                {id && (
+                                    <div className="form-group flex items-end">
+                                        <div className="w-full p-3 rounded-lg border" style={{ borderColor: formData.status === 1 ? 'var(--success)' : 'var(--danger)' }}>
+                                            <div className="flex items-center gap-2">
+                                                <Power size={16} className={formData.status === 1 ? 'active-badge' : 'inactive-badge'} />
+                                                <span className="font-medium">
+                                                    Current Status: {formData.status === 1 ? ' Active' : ' Inactive'}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-gray-500 mt-1">
+                                                Use the "Toggle Status" button in the depot list to change.
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
 

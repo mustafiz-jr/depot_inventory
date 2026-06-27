@@ -282,10 +282,10 @@ const EmployeeList = () => {
             render: (emp) => (
                 <div className="flex flex-col gap-1 items-center">
                     <span
-                        className={`text-xs font-bold py-1 px-2 rounded-full inline-flex items-center gap-1 w-fit
+                        className={`
                         ${emp.status === "active"
-                                ? "bg-green-50 text-[var(--primary)] border border-green-200"
-                                : "bg-red-50 text-[var(--danger)] border border-red-200"
+                                ? "active-badge"
+                                : "inactive-badge"
                             }`}
                     >
                         <Activity size={10} />

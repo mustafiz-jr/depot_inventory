@@ -7,7 +7,9 @@ import {
     LogOut, Users2Icon, Users, ShoppingBag, SettingsIcon,
     CreditCard, BarChart3, Truck, UserMinus, Wallet, FileText, LayoutDashboard, WarehouseIcon,
     Menu, Languages, LucideShoppingBag, RotateCcw, BadgeDollarSign, Undo2, MoveLeft, Search, Bell, Moon,
-    UserCheck
+    UserCheck,
+    DollarSign,
+    DollarSignIcon
 } from "lucide-react";
 import { BeatLoader } from "react-spinners";
 
@@ -54,6 +56,9 @@ import PurchaseList from "./components/purchase/PurchaseList";
 import PurchaseReturnList from "./components/purchase/PurchaseReturnList";
 import SaleList from "./components/sale/SaleList";
 import SalesReturnList from "./components/sale/SalesReturnList";
+import DailyTransactionForm from "./components/transaction/DailyTransactionForm";
+import DailyTransactionList from "./components/transaction/DailyTransactionList";
+
 
 const handleLogout = async () => {
     try {
@@ -98,6 +103,7 @@ const sidebarGroups = [
         title: "Accounting",
         icon: CreditCard,
         items: [
+            { id: 'daily-transaction/create', name: 'Daily Cash Flow', icon: DollarSign, component: <DailyTransactionForm /> },
             { id: 'customer-accounts', name: 'Customer Accounts', icon: Wallet, component: <CustomerCollection /> },
             { id: 'supplier-accounts', name: 'Supplier Accounts', icon: CreditCard, component: <SupplierPayment /> },
             { id: 'loan-payment', name: 'Loan payment', icon: Wallet, component: <LoanPayment /> },
@@ -130,6 +136,7 @@ const sidebarGroups = [
             { id: 'employee-portal', name: 'Employee Portal', icon: Users, component: <EmployeeList /> },
             { id: 'product-inventory', name: 'Product List', icon: ShoppingBag, component: <ProductList /> },
             { id: 'loan-list', name: 'Loan Tracking', icon: UserMinus, component: <LoanList /> },
+            { id: 'daily-transactions', name: 'Daily Cash Flow List', icon: DollarSignIcon, component: <DailyTransactionList /> },
         ]
     },
     {
@@ -298,6 +305,7 @@ const App = () => {
                                 <Route path="/sale-list" element={<SaleList />} />
                                 <Route path="/sales-return-list" element={<SalesReturnList />} />
                                 <Route path="/settings" element={<Settings />} />
+                                <Route path="/daily-transaction/:id" element={<DailyTransactionForm />} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>
                                     <div className="text-sm">Page Not Found</div>

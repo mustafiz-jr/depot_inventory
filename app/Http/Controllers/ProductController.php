@@ -71,18 +71,17 @@ class ProductController extends Controller
         $supplier = Supplier::findOrFail($request->supplier_id);
 
         $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
+        $supplierIdPadded = str_pad($supplier->id, 2, '0', STR_PAD_LEFT);
         $depotIdPadded = str_pad($targetDepotId, 2, '0', STR_PAD_LEFT);
-        $prefix = $supplierCode . '_' . $depotIdPadded . '_'; // include trailing underscore
+        $prefix = $supplierCode . '_' . $supplierIdPadded . '_' . $depotIdPadded . '_';
 
-        // Find the max serial number for this prefix
         $lastProduct = Product::where('code', 'LIKE', $prefix . '%')
+            ->lockForUpdate()
             ->orderBy('id', 'desc')
             ->first();
 
         if ($lastProduct) {
-            // Extract the serial part after the last underscore
-            $parts = explode('_', $lastProduct->code);
-            $lastSerial = (int) end($parts);
+            $lastSerial = (int) substr($lastProduct->code, -5);
             $serial = $lastSerial + 1;
         } else {
             $serial = 1;
@@ -137,16 +136,23 @@ class ProductController extends Controller
 
         $productCode = $product->code;
 
-
+        // Check if supplier or depot changed
         if ($product->supplier_id != $request->supplier_id || $product->depot_id != $targetDepotId) {
-            $depot = Depot::findOrFail($targetDepotId);
             $supplier = Supplier::findOrFail($request->supplier_id);
-            $prefix = strtoupper(substr(preg_replace('/\s+/', '', $depot->name), 0, 3)) . '_' .
-                strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
+            $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
+            $supplierIdPadded = str_pad($request->supplier_id, 2, '0', STR_PAD_LEFT);
+            $depotIdPadded = str_pad($targetDepotId, 2, '0', STR_PAD_LEFT);
+            $prefix = $supplierCode . '_' . $supplierIdPadded . '_' . $depotIdPadded . '_';
 
-            $lastProduct = Product::where('code', 'LIKE', $prefix . '_%')->where('id', '!=', $id)->latest('id')->first();
-            $serial = $lastProduct ? ((int) substr($lastProduct->code, -4)) + 1 : 1;
-            $productCode = $prefix . '_' . str_pad($serial, 4, '0', STR_PAD_LEFT);
+            $lastProduct = Product::where('code', 'LIKE', $prefix . '%')
+                ->where('id', '!=', $id)
+                ->lockForUpdate()
+                ->orderBy('id', 'desc')
+                ->first();
+
+            $lastSerial = $lastProduct ? (int) substr($lastProduct->code, -5) : 0;
+            $serial = $lastSerial + 1;
+            $productCode = $prefix . str_pad($serial, 5, '0', STR_PAD_LEFT);
         }
 
         $product->update([
@@ -171,6 +177,7 @@ class ProductController extends Controller
             'data'    => $product
         ], 200);
     }
+
 
     public function show($id)
     {
@@ -200,60 +207,16 @@ class ProductController extends Controller
         if ($isAdmin && !$isSuperAdmin && $product->depot_id !== $user->depot_id) {
             return response()->json(['message' => 'Unauthorized depot access'], 403);
         }
-        if ($product->stock_in_pcs > 0) {
+
             return response()->json([
                 'message' => 'Cannot delete product. Stock is not empty.',
                 'current_stock' => $product->stock_in_pcs
             ], 422);
         }
+
         $product->delete();
         return response()->json(['message' => 'Product deleted successfully']);
     }
-
-    // public function getProducStockReport(Request $request)
-    // {
-    //     $depotId = $request->depotId;
-    //     $supplierId = $request->supplierId;
-    //     $reportType = $request->reportType;
-
-    //     $query = Product::query();
-
-    //     $query->when($depotId, fn($q) => $q->where('depot_id', $depotId))
-    //         ->when($supplierId, fn($q) => $q->where('supplier_id', $supplierId));
-
-    //     switch ($reportType) {
-    //         case 'low-stock':
-    //             $query->where('stock_in_pcs', '>', 0)
-    //                 ->where('low_stock_level', '>', 0)
-    //                 ->whereRaw('stock_in_pcs <= low_stock_level');
-    //             break;
-
-    //         case 'out-of-stock':
-    //             $query->where('stock_in_pcs', '<=', 0);
-    //             break;
-
-    //         case 'non-moving':
-    //             $query->where('updated_at', '<', now()->subDays(30));
-    //             break;
-
-    //         case 'buy-price':
-    //         case 'sale-price':
-    //         case 'combined-price':
-    //             break;
-    //     }
-    //     dd($query->toSql(), $query->getBindings());
-    //     $products = $query->get();
-
-    //     $depot = $depotId ? Depot::find($depotId) : null;
-    //     $supplier = $supplierId ? Supplier::find($supplierId) : null;
-
-    //     return response()->json([
-    //         'products' => $products,
-    //         'depot' => $depot,
-    //         'supplier' => $supplier
-    //     ]);
-    // }
-
 
     public function getProductPriceReport(Request $request)
     {

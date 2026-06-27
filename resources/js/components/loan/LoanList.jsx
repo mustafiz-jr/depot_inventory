@@ -357,15 +357,15 @@ const LoanList = () => {
                         </div>
                     )}
                     <span
-                        className={`text-xs py-0.5 px-2 rounded-full flex items-center gap-1 w-fit ${row.status === "active"
-                            ? "bg-green-50 text-green-700 border-green-50"
+                        className={` ${row.status === "active"
+                            ? "active-badge"
                             : row.status === "completed"
-                                ? "bg-blue-50 text-blue-700 border-blue-50"
-                                : "bg-red-50 text-red-700 border-red-50"
+                                ? "success-badge"
+                                : "inactive-badge"
                             }`}
                     >
                         <Activity size={10} />
-                        {row.status.toUpperCase()}
+                        {row.status}
                     </span>
                     {row.lender_type === "private_investor" && (
                         <button

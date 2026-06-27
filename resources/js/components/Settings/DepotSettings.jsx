@@ -57,24 +57,45 @@ const DepotSettings = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+
         const result = await SweetAlert.confirm(
             'Update Depot Info',
             'Are you sure you want to update your depot information?'
         );
 
-        if (result.isConfirmed) {
-            setLoading(true);
-            try {
-                const response = await axios.put('/api/depot/profile/update', formData);
-                // Replaced success alert with toast
-                SweetAlert.toast(response.data.message, 'success');
-                await fetchDepotProfile(); 
-            } catch (error) {
-                const message = error.response?.data?.message || 'Update failed. Please try again.';
-                SweetAlert.error('Error', message);
-            } finally {
-                setLoading(false);
+        if (!result.isConfirmed) return;
+
+        // Step 2: Ask for password
+        const password = await SweetAlert.passwordPrompt(
+            'Verify Password',
+            'Please enter your account password to confirm the update.'
+        );
+
+        if (password === undefined) return;
+
+        try {
+            const verifyResponse = await axios.post('/api/checkPass', { password });
+            if (!verifyResponse.data.success) {
+                SweetAlert.toast(verifyResponse.data.message || 'Password mismatched!', 'error');
+                return;
             }
+        } catch (error) {
+            const msg = error.response?.data?.message || 'An error occurred. Please try again.';
+            SweetAlert.toast(msg, 'error');
+            return;
+        }
+
+
+        setLoading(true);
+        try {
+            const response = await axios.put('/api/depot/profile/update', formData);
+            SweetAlert.toast(response.data.message, 'success');
+            await fetchDepotProfile(); // refresh data
+        } catch (error) {
+            const message = error.response?.data?.message || 'Update failed. Please try again.';
+            SweetAlert.error('Error', message);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -140,7 +161,6 @@ const DepotSettings = () => {
                     </button>
                 </div>
             </form>
-
         </div>
     );
 };

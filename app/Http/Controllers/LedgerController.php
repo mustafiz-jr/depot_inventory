@@ -109,16 +109,16 @@ class LedgerController extends Controller
             case 'supplier':
                 $supplier = Supplier::findOrFail($entityId);
                 $depot = $supplier->depot;
+
                 $openingBalance = SupplierLedger::where('supplier_id', $entityId)
-                    ->where('created_at', '<', $startDate . ' 00:00:00')
+                    ->where('date', '<', $startDate)
                     ->selectRaw('SUM(debit) - SUM(credit) as balance')
                     ->value('balance') ?? 0;
 
-                // Eager load payment, purchase, purchaseReturn
                 $entries = SupplierLedger::with(['payment', 'purchase', 'purchaseReturn'])
                     ->where('supplier_id', $entityId)
-                    ->whereBetween('created_at', [$startDate . ' 00:00:00', $endDate . ' 23:59:59'])
-                    ->orderBy('created_at', 'asc')
+                    ->whereBetween('date', [$startDate, $endDate])
+                    ->orderBy('date', 'asc')
                     ->orderBy('id', 'asc')
                     ->get();
 
@@ -423,7 +423,7 @@ class LedgerController extends Controller
             $totalProfit += $lineProfit;
         }
 
-      
+
         $pdf = Pdf::view('pdf.monthly_yearly_profit_report', [
             'depot'        => $depot,
             'start_date'   => $startDate,
@@ -435,6 +435,6 @@ class LedgerController extends Controller
             ->name('profit_report_' . date('Ymd_His') . '.pdf')
             ->inline();
 
-        return $pdf->inline(); 
+        return $pdf->inline();
     }
 }

@@ -5,12 +5,21 @@ namespace App\Http\Controllers;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
 use App\Models\SupplierPayment;
+use App\Models\DailyTransactionFlow;
+use App\Traits\ReferenceNumberGenerator;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+
 
 class SupplierController extends Controller
 {
+    use ReferenceNumberGenerator;
+
+    private function isSuperAdmin($user)
+    {
+        return ($user->role_id == 1) || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+    }
+
     public function index(Request $request)
     {
         $user = auth()->user();
@@ -18,18 +27,24 @@ class SupplierController extends Controller
 
         if ($request->has('depot_id') && !empty($request->depot_id)) {
             $query->where('depot_id', $request->depot_id);
-        } elseif ($user->role_id !== 1) {
+        } elseif (!$this->isSuperAdmin($user)) {
             $query->where('depot_id', $user->depot_id);
         }
 
         $suppliers = $query->with('depot')->latest()->get();
-
         return response()->json($suppliers, 200);
     }
 
     public function store(Request $request)
     {
         try {
+            $user = auth()->user();
+            $depotId = $request->depot_id;
+
+            if (!$this->isSuperAdmin($user) && $depotId != $user->depot_id) {
+                return response()->json(['message' => 'You cannot create supplier for another depot.'], 403);
+            }
+
             $validatedData = $request->validate([
                 'company_name' => 'required|string|max:255',
                 'agent_name'   => 'required|string|max:255',
@@ -55,7 +70,16 @@ class SupplierController extends Controller
     public function update(Request $request, $id)
     {
         try {
+            $user = auth()->user();
             $supplier = Supplier::findOrFail($id);
+            $depotId = $request->depot_id;
+
+            if (!$this->isSuperAdmin($user) && $supplier->depot_id != $user->depot_id) {
+                return response()->json(['message' => 'You cannot update supplier from another depot.'], 403);
+            }
+            if (!$this->isSuperAdmin($user) && $depotId != $user->depot_id) {
+                return response()->json(['message' => 'You cannot change depot to another.'], 403);
+            }
 
             $validatedData = $request->validate([
                 'company_name' => 'required|string|max:255',
@@ -80,7 +104,13 @@ class SupplierController extends Controller
     public function show($id)
     {
         try {
+            $user = auth()->user();
             $supplier = Supplier::with('depot')->findOrFail($id);
+
+            if (!$this->isSuperAdmin($user) && $supplier->depot_id != $user->depot_id) {
+                return response()->json(['message' => 'You cannot view supplier from another depot.'], 403);
+            }
+
             return response()->json($supplier, 200);
         } catch (\Exception $e) {
             return response()->json(['message' => 'Supplier not found'], 404);
@@ -89,42 +119,40 @@ class SupplierController extends Controller
 
     public function destroy($id)
     {
+        $user = auth()->user();
         $supplier = Supplier::findOrFail($id);
+
+        if (!$this->isSuperAdmin($user) && $supplier->depot_id != $user->depot_id) {
+            return response()->json(['message' => 'You cannot delete supplier from another depot.'], 403);
+        }
+
         $supplier->delete();
         return response()->json(['message' => 'Supplier deleted successfully'], 200);
     }
 
-
-
-
-
-
+    // ---------- Payment & Adjustment ----------
 
     public function payment(Request $request)
     {
         $validated = $request->validate([
-            'supplier_id'  => 'required|exists:suppliers,id',
-            'amount'       => 'required|numeric|min:1',
-            'payment_date' => 'required|date',
-            'note'         => 'nullable|string',
-            'payment_method' => 'string',
-            'depot_id'     => 'required|exists:depots,id',
+            'supplier_id'    => 'required|exists:suppliers,id',
+            'amount'         => 'required|numeric|min:1',
+            'payment_date'   => 'required|date',
+            'note'           => 'nullable|string',
+            'payment_method' => 'required|string',
+            'depot_id'       => 'required|exists:depots,id',
         ]);
 
         return DB::transaction(function () use ($validated, $request) {
             $user = auth()->user();
-
             $depotId = $request->depot_id ?? $user->depot_id;
-
             $supplierId = $validated['supplier_id'];
 
-            $count = SupplierPayment::where('depot_id', $depotId)
-                ->where('supplier_id', $supplierId)
-                ->count();
+            if (!$this->isSuperAdmin($user) && $depotId != $user->depot_id) {
+                throw new \Exception('You cannot make payment for another depot.');
+            }
 
-            $referenceNo = str_pad($depotId, 2, '0', STR_PAD_LEFT) .
-                str_pad($supplierId, 2, '0', STR_PAD_LEFT) .
-                str_pad($count + 1, 8, '0', STR_PAD_LEFT);
+            $referenceNo = $this->generatePattern3(new SupplierLedger(), 'reference_no');
 
             $payment = SupplierPayment::create([
                 'depot_id'         => $depotId,
@@ -146,11 +174,30 @@ class SupplierController extends Controller
                 'reference_no' => $referenceNo,
                 'debit'        => $validated['amount'],
                 'credit'       => 0.00,
-                'date'          => $validated['payment_date'],
-                'created_at'   => now(),
+                'date'         => $validated['payment_date'],
             ]);
 
-            return response()->json(['status' => 'success', 'message' => 'Payment posted successfully!', 'reference_no' => $referenceNo]);
+            $supplierName = $payment->supplier->company_name ?? 'Unknown Supplier';
+            $noteText = 'Supplier payment to ' . $supplierName;
+            DailyTransactionFlow::updateOrCreate(
+                [
+                    'depot_id'     => $depotId,
+                    'category'     => 'supplier_payment',
+                    'reference_no' => $referenceNo,
+                ],
+                [
+                    'date'    => $validated['payment_date'],
+                    'type'    => 'expense',
+                    'amount'  => $validated['amount'],
+                    'note'    => $noteText,
+                ]
+            );
+
+            return response()->json([
+                'status'       => 'success',
+                'message'      => 'Payment posted successfully!',
+                'reference_no' => $referenceNo,
+            ]);
         });
     }
 
@@ -166,19 +213,15 @@ class SupplierController extends Controller
 
         return DB::transaction(function () use ($validated, $request) {
             $user = auth()->user();
-
-
             $depotId = $request->depot_id ?? $user->depot_id;
-
             $supplierId = $validated['supplier_id'];
 
-            $count = SupplierPayment::where('depot_id', $depotId)
-                ->where('supplier_id', $supplierId)
-                ->count();
+            if (!$this->isSuperAdmin($user) && $depotId != $user->depot_id) {
+                throw new \Exception('You cannot make adjustment for another depot.');
+            }
 
-            $referenceNo = str_pad($depotId, 2, '0', STR_PAD_LEFT) .
-                str_pad($supplierId, 2, '0', STR_PAD_LEFT) .
-                str_pad($count + 1, 8, '0', STR_PAD_LEFT);
+            // Pattern 3 ব্যবহার করে রেফারেন্স জেনারেট
+            $referenceNo = $this->generatePattern3(new SupplierLedger(), 'reference_no');
 
             $adjustment = SupplierPayment::create([
                 'depot_id'         => $depotId,
@@ -200,56 +243,97 @@ class SupplierController extends Controller
                 'reference_no' => $referenceNo,
                 'debit'        => 0.00,
                 'credit'       => $validated['amount'],
-                'date'          => $validated['payment_date'],
-                'created_at'   => now(),
+                'date'         => $validated['payment_date'],
             ]);
 
-            return response()->json(['status' => 'success', 'message' => 'Adjustment posted successfully!', 'reference_no' => $referenceNo]);
+            $supplierName = $adjustment->supplier->company_name ?? 'Unknown Supplier';
+            $noteText = 'Supplier adjustment from ' . $supplierName;
+            DailyTransactionFlow::updateOrCreate(
+                [
+                    'depot_id'     => $depotId,
+                    'category'     => 'supplier_adjustment',
+                    'reference_no' => $referenceNo,
+                ],
+                [
+                    'date'    => $validated['payment_date'],
+                    'type'    => 'income',
+                    'amount'  => $validated['amount'],
+                    'note'    => $noteText,
+                ]
+            );
+
+            return response()->json([
+                'status'       => 'success',
+                'message'      => 'Adjustment posted successfully!',
+                'reference_no' => $referenceNo,
+            ]);
         });
     }
 
-
-
     public function getPaymentDetails($id)
     {
+        $user = auth()->user();
         $payment = SupplierPayment::with('supplier')->findOrFail($id);
+
+        if (!$this->isSuperAdmin($user) && $payment->depot_id != $user->depot_id) {
+            return response()->json(['message' => 'You cannot view this payment.'], 403);
+        }
+
         return response()->json($payment);
     }
-
-
 
     public function updatePayment(Request $request, $id)
     {
         $validated = $request->validate([
             'amount'         => 'required|numeric|min:0',
             'payment_date'   => 'required|date',
-            'payment_method' => 'required|in:cash,bank,check,discount,other',
+            'payment_method' => 'required|in:cash,bank,cheque,card,discount,gift,other',
             'note'           => 'nullable|string',
         ]);
 
         try {
             return DB::transaction(function () use ($validated, $id) {
+                $user = auth()->user();
                 $payment = SupplierPayment::findOrFail($id);
 
+                if (!$this->isSuperAdmin($user) && $payment->depot_id != $user->depot_id) {
+                    throw new \Exception('You cannot update payment from another depot.');
+                }
+
+                $ledger = SupplierLedger::where('payment_id', $id)->first();
+                $oldRef = $ledger ? $ledger->reference_no : null;
 
                 $payment->update($validated);
-
 
                 SupplierLedger::where('payment_id', $id)->update([
                     'debit'  => $validated['amount'],
                     'credit' => 0.00,
+                    'date'   => $validated['payment_date'],
                 ]);
 
+                if ($oldRef) {
+                    DailyTransactionFlow::where('depot_id', $payment->depot_id)
+                        ->where('category', 'supplier_payment')
+                        ->where('reference_no', $oldRef)
+                        ->update([
+                            'date'    => $validated['payment_date'],
+                            'amount'  => $validated['amount'],
+                            'note'    => 'Supplier payment to ' . ($payment->supplier->company_name ?? 'Unknown Supplier'),
+                        ]);
+                }
 
-
-
-                return response()->json(['status' => 'success', 'message' => 'Payment updated successfully']);
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Payment updated successfully',
+                ]);
             });
         } catch (\Exception $e) {
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+            return response()->json([
+                'status'  => 'error',
+                'message' => $e->getMessage(),
+            ], 500);
         }
     }
-
 
     public function updateAdjustment(Request $request, $id)
     {
@@ -261,24 +345,47 @@ class SupplierController extends Controller
 
         try {
             return DB::transaction(function () use ($validated, $id) {
+                $user = auth()->user();
                 $payment = SupplierPayment::findOrFail($id);
+
+                if (!$this->isSuperAdmin($user) && $payment->depot_id != $user->depot_id) {
+                    throw new \Exception('You cannot update adjustment from another depot.');
+                }
+
+                $ledger = SupplierLedger::where('payment_id', $id)->first();
+                $oldRef = $ledger ? $ledger->reference_no : null;
 
                 $payment->update($validated);
 
                 SupplierLedger::where('payment_id', $id)->update([
                     'debit'  => 0.00,
                     'credit' => $validated['amount'],
+                    'date'   => $validated['payment_date'],
                 ]);
 
+                if ($oldRef) {
+                    DailyTransactionFlow::where('depot_id', $payment->depot_id)
+                        ->where('category', 'supplier_adjustment')
+                        ->where('reference_no', $oldRef)
+                        ->update([
+                            'date'    => $validated['payment_date'],
+                            'amount'  => $validated['amount'],
+                            'note'    => 'Supplier adjustment from ' . ($payment->supplier->company_name ?? 'Unknown Supplier'),
+                        ]);
+                }
 
-
-                return response()->json(['status' => 'success', 'message' => 'Adjustment updated successfully']);
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Adjustment updated successfully',
+                ]);
             });
         } catch (\Exception $e) {
-            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+            return response()->json([
+                'status'  => 'error',
+                'message' => $e->getMessage(),
+            ], 500);
         }
     }
-
 
     public function getBalance(Request $request)
     {
@@ -289,11 +396,11 @@ class SupplierController extends Controller
         $user = auth()->user();
         $supplier = Supplier::findOrFail($request->supplier_id);
 
-        if ($user->role_id == 1) {
-            $depotId = $supplier->depot_id;
-        } else {
-            $depotId = $user->depot_id;
+        if (!$this->isSuperAdmin($user) && $supplier->depot_id != $user->depot_id) {
+            return response()->json(['message' => 'You cannot view balance of another depot.'], 403);
         }
+
+        $depotId = $this->isSuperAdmin($user) ? $supplier->depot_id : $user->depot_id;
 
         $balance = SupplierLedger::where('supplier_id', $request->supplier_id)
             ->where('depot_id', $depotId)
@@ -308,16 +415,34 @@ class SupplierController extends Controller
 
     public function destroyLedger($id)
     {
+        $user = auth()->user();
         $ledger = SupplierLedger::findOrFail($id);
-        $supplierId = $ledger->supplier_id;
 
-        if ($ledger->payment_id) {
-            SupplierPayment::find($ledger->payment_id)->delete();
+        if (!$this->isSuperAdmin($user) && $ledger->depot_id != $user->depot_id) {
+            return response()->json(['message' => 'You cannot delete ledger from another depot.'], 403);
         }
 
-        $ledger->delete();
+        $category = ($ledger->type == 'adjustment') ? 'supplier_adjustment' : 'supplier_payment';
 
-        return response()->json(['status' => 'success', 'message' => 'Entry deleted']);
+        DailyTransactionFlow::where('depot_id', $ledger->depot_id)
+            ->where('category', $category)
+            ->where('reference_no', $ledger->reference_no)
+            ->delete();
+
+        if ($ledger->payment_id) {
+            $payment = SupplierPayment::find($ledger->payment_id);
+            $ledger->delete();
+            if ($payment) {
+                $payment->delete();
+            }
+        } else {
+            $ledger->delete();
+        }
+
+        return response()->json([
+            'status'  => 'success',
+            'message' => 'Entry deleted',
+        ]);
     }
 
     public function ledgerShow(Request $request)
@@ -331,11 +456,11 @@ class SupplierController extends Controller
         $user = auth()->user();
         $supplier = Supplier::findOrFail($request->supplier_id);
 
-        if ($user->role_id == 1) {
-            $depotId = $supplier->depot_id;
-        } else {
-            $depotId = $user->depot_id;
+        if (!$this->isSuperAdmin($user) && $supplier->depot_id != $user->depot_id) {
+            return response()->json(['message' => 'You cannot view ledger of another depot.'], 403);
         }
+
+        $depotId = $this->isSuperAdmin($user) ? $supplier->depot_id : $user->depot_id;
 
         $baseQuery = SupplierLedger::where('supplier_id', $request->supplier_id)
             ->where('depot_id', $depotId);
@@ -345,9 +470,8 @@ class SupplierController extends Controller
             ->selectRaw('SUM(debit) - SUM(credit) as balance')
             ->value('balance') ?? 0;
 
-        // Eager load payment, purchase, purchaseReturn
         $ledgers = $baseQuery
-            ->whereBetween('date', [$request->start_date . ' 00:00:00', $request->end_date . ' 23:59:59'])
+            ->whereBetween('date', [$request->start_date, $request->end_date])
             ->with(['payment', 'purchase', 'purchaseReturn'])
             ->orderBy('date', 'asc')
             ->orderBy('id', 'asc')
@@ -384,8 +508,8 @@ class SupplierController extends Controller
             'ledger_data'     => $ledgerData,
             'meta'            => [
                 'supplier' => $supplier->only(['id', 'company_name', 'agent_name', 'phone', 'email', 'address']),
-                'period'   => $request->start_date . ' to ' . $request->end_date
-            ]
+                'period'   => $request->start_date . ' to ' . $request->end_date,
+            ],
         ]);
     }
 
@@ -394,13 +518,11 @@ class SupplierController extends Controller
         $user = auth()->user();
         $query = Supplier::query();
 
-        if ($user->role_id === 1) {
+        if ($this->isSuperAdmin($user)) {
             $depotId = $request->query('depot_id');
-
             if (!$depotId) {
                 return response()->json([]);
             }
-
             $query->where('depot_id', $depotId);
         } else {
             $query->where('depot_id', $user->depot_id);

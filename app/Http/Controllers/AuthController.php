@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
@@ -16,6 +17,14 @@ class AuthController extends Controller
         ]);
 
         if (Auth::attempt(['email' => $credentials['email'], 'password' => $credentials['password'], 'status' => 1], $request->remember)) {
+            $user = Auth::user();
+
+            if ($user->depot && $user->depot->status != 1) {
+                Auth::logout();
+                throw ValidationException::withMessages([
+                    'email' => ['Your depot is currently deactivated. Please contact administrator.'],
+                ]);
+            }
 
             $request->session()->regenerate();
             $user = Auth::user()->load('role', 'depot');
@@ -37,26 +46,23 @@ class AuthController extends Controller
         ]);
     }
 
-
     public function checkStatus(Request $request)
     {
         $user = $request->user();
 
-
-        if (!$user || $user->status != 1) {
+        if (!$user || $user->status != 1 || ($user->depot && $user->depot->status != 1)) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return response()->json([
                 'active' => false,
-                'message' => 'Account deactivated'
+                'message' => 'Account or depot deactivated'
             ], 401);
         }
 
         return response()->json(['active' => true]);
     }
-
 
     public function logout(Request $request)
     {
@@ -67,6 +73,31 @@ class AuthController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Logged out successfully'
+        ]);
+    }
+
+
+    public function checkPass(Request $request)
+    {
+        $request->validate([
+            'password' => 'required|string'
+        ]);
+
+        $user = auth()->user();
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User not authenticated.'
+            ], 401);
+        }
+
+        if (Hash::check($request->password, $user->password)) {
+            return response()->json(['success' => true]);
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Password mismatched!'
         ]);
     }
 }

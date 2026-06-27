@@ -24,12 +24,10 @@ class SupplierLedger extends Model
         return $this->belongsTo(SupplierPayment::class, 'payment_id');
     }
 
-
     public function purchase()
     {
         return $this->belongsTo(Purchase::class, 'reference_no', 'invoice_no');
     }
-
 
     public function purchaseReturn()
     {
@@ -38,13 +36,11 @@ class SupplierLedger extends Model
 
     public function reference()
     {
-        switch ($this->type) {
-            case 'purchase':
-                return $this->belongsTo(Purchase::class, 'reference_no');
-            case 'return':
-                return $this->belongsTo(PurchaseReturn::class, 'reference_no');
-            case 'payment':
-                return $this->belongsTo(SupplierPayment::class, 'reference_no');
-        }
+        return match ($this->type) {
+            'purchase' => Purchase::where('invoice_no', $this->reference_no)->first(),
+            'return'   => PurchaseReturn::where('return_invoice_no', $this->reference_no)->first(),
+            'payment'  => SupplierPayment::where('reference_no', $this->reference_no)->first(),
+            default    => null,
+        };
     }
 }

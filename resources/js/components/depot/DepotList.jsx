@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Plus, Search, Building2, MapPin, Phone, User, Hash,
-    Home, Users, Activity
+    Home, Users, Activity, Power, Edit, EyeOff
 } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
@@ -23,7 +23,7 @@ const DepotList = () => {
             const response = await axios.get('/api/depot-list');
             setDepots(response.data || []);
         } catch (error) {
-            Swal.fire('Error', 'Failed to load depot data', 'error');
+            SweetAlert.error('Error', 'Failed to load depot data');
         } finally {
             setLoading(false);
         }
@@ -33,6 +33,48 @@ const DepotList = () => {
         fetchData();
     }, []);
 
+    // ✅ টগল স্ট্যাটাস
+    const handleToggleStatus = async (id, currentStatus) => {
+        const action = currentStatus ? 'deactivate' : 'activate';
+        const confirmText = currentStatus
+            ? 'This will deactivate the depot. Users will not be able to log in.'
+            : 'This will activate the depot. Users will be able to log in.';
+
+        const result = await SweetAlert.confirm(
+            `${action.charAt(0).toUpperCase() + action.slice(1)} Depot?`,
+            confirmText
+        );
+
+        if (result.isConfirmed) {
+            try {
+                await axios.put(`/api/depot-toggle-status/${id}`);
+                SweetAlert.toast(`Depot ${action}d successfully.`, 'success');
+                fetchData(); // রিফ্রেশ
+            } catch (error) {
+                SweetAlert.error('Error!', error.response?.data?.message || 'Failed to toggle status.');
+            }
+        }
+    };
+
+    // ✅ এডিট
+    const handleEdit = (row) => {
+        navigate(`/depot-update/${row.id}`);
+    };
+
+    // ✅ সার্চ ফিল্টার
+    const filteredDepots = depots.filter(d =>
+        (d.name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+        (d.username?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+        (d.owner_name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+        (d.phone?.toLowerCase() || "").includes(searchTerm.toLowerCase())
+    );
+
+    const paginatedData = filteredDepots.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
+
+    // ✅ কলাম ডেফিনেশন (অ্যাকশন কলাম সহ)
     const columns = [
         {
             header: (
@@ -56,7 +98,7 @@ const DepotList = () => {
                     <span>Depot Details</span>
                 </div>
             ),
-            width: "35%",
+            width: "30%",
             render: (row) => (
                 <div className="flex items-center gap-2">
                     <div className="bg-primary/10 p-1.5 rounded-md text-primary">
@@ -80,7 +122,7 @@ const DepotList = () => {
                     <span>Management</span>
                 </div>
             ),
-            width: "25%",
+            width: "20%",
             render: (row) => (
                 <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-1.5">
@@ -97,55 +139,56 @@ const DepotList = () => {
         {
             header: (
                 <div className="flex items-center gap-1.5">
-                    <MapPin size={14} className="text-primary" />
-                    <span>Location</span>
+                    <Activity size={14} className="text-primary" />
+                    <span>Status</span>
                 </div>
             ),
-            width: "25%",
+            width: "15%",
             render: (row) => (
-                <div className="flex items-start gap-1.5">
-                    <MapPin size={12} className="text-muted-foreground shrink-0 mt-0.5" />
-                    <span className="text-body break-words">
-                        {row.address || 'No Address Provided'}
-                    </span>
+                <div className={`${row.status === 1
+                    ? 'active-badge'
+                    : 'inactive-badge'
+                    }`}>
+                    <span className={`w-2 h-2 rounded-full ${row.status === 1 ? 'bg-green-500' : 'bg-red-500'}`}></span>
+                    {row.status === 1 ? 'Active' : 'Inactive'}
+                </div>
+            )
+        },
+        {
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <Activity size={14} className="text-primary" />
+                    <span>Actions</span>
+                </div>
+            ),
+            width: "15%",
+            align: "text-center",
+            render: (row) => (
+                <div className="flex items-center justify-center gap-2">
+                    {/* Edit */}
+                    <button
+                        onClick={() => handleEdit(row)}
+                        className="btn btn-edit"
+                        title="Edit Depot"
+                    >
+                        <Edit size={16} />
+                    </button>
+
+                    {/* Toggle Status */}
+                    <button
+                        onClick={() => handleToggleStatus(row.id, row.status)}
+                        className={`btn ${row.status === 1
+                            ? 'btn-delete'
+                            : 'btn-confirm'
+                            }`}
+                        title={row.status === 1 ? 'Deactivate Depot' : 'Activate Depot'}
+                    >
+                        <Power size={16} />
+                    </button>
                 </div>
             )
         }
     ];
-
-    const handleEdit = (row) => {
-        navigate(`/depot-update/${row.id}`);
-    };
-
-    const handleDelete = async (id) => {
-        const result = await SweetAlert.confirm(
-            'Delete Depot?',
-            'This will remove all associated records!'
-        );
-
-        if (result.isConfirmed) {
-            try {
-                await axios.delete(`/api/depot-delete/${id}`);
-                setDepots(depots.filter(d => d.id !== id));
-             
-                SweetAlert.toast('Depot Deleted!.', 'success');
-            } catch (error) {
-                SweetAlert.error('Error!', 'Failed to delete depot.');
-            }
-        }
-    };
-
-    const filteredDepots = depots.filter(d =>
-        (d.name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
-        (d.username?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
-        (d.owner_name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
-        (d.phone?.toLowerCase() || "").includes(searchTerm.toLowerCase())
-    );
-
-    const paginatedData = filteredDepots.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
-    );
 
     return (
         <div className="">
@@ -189,12 +232,9 @@ const DepotList = () => {
                 </div>
             </div>
 
-            {/* Table */}
             <Table
                 columns={columns}
                 data={paginatedData}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
                 currentPage={currentPage}
                 itemsPerPage={itemsPerPage}
                 setCurrentPage={setCurrentPage}

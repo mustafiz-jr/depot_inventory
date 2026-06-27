@@ -21,7 +21,7 @@ class SupplierPayment extends Model
 
     public function ledger()
     {
-        return $this->hasOne(SupplierLedger::class, 'reference_id')
+        return $this->hasOne(SupplierLedger::class, 'payment_id')
             ->where('type', 'payment');
     }
 }

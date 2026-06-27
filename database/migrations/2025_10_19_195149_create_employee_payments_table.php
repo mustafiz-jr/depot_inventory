@@ -21,7 +21,7 @@ return new class extends Migration
             $table->decimal('deduction', 10, 2)->default(0);
             $table->decimal('net_salary', 10, 2);
             $table->date('payment_date')->nullable();
-            $table->enum('payment_type', ['salary pay', 'advance', 'bonus', 'salary generated']);
+            $table->enum('payment_type', ['salary pay', 'advance', 'bonus', 'ta da', 'salary generated']);
             $table->enum('status', ['pending', 'paid'])->default('pending');
             $table->text('note')->nullable();
             $table->timestamps();

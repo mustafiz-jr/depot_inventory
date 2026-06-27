@@ -54,6 +54,46 @@
     font-weight: 500;
 }
 
+.active-badge {
+    text-align: center;
+    font-weight: 600;
+    background-color: #00ff5e27;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    justify-content: center;
+    padding: 3px 7px;
+    color: green;
+    border-radius: 37px;
+}
+
+.inactive-badge {
+    text-align: center;
+    font-weight: 600;
+    background-color: rgba(255, 0, 0, 0.203);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    justify-content: center;
+    padding: 3px 7px;
+    color: red;
+    border-radius: 37px;
+}
+
+
+.success-badge {
+    text-align: center;
+    font-weight: 600;
+    background-color: #567c8d2f;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    justify-content: center;
+    padding: 3px 7px;
+    color: var(--primary);
+    border-radius: 37px;
+}
+
 
 .ui-card {
     background: var(--bg-card);

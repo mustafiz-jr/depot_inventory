@@ -21,7 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'check.dashboard' => \App\Http\Middleware\CheckDashboardAccess::class,
         ]);
-    })->withSchedule(function (Schedule $schedule) {
+    })
+    ->withSchedule(function (Schedule $schedule) {
         $schedule->call(function () {
             $count = User::where('status', 1)
                 ->whereNotNull('deactivation_scheduled_at')
@@ -29,7 +30,13 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->update(['status' => 0]);
             Log::info("Deactivated {$count} users at " . now());
         })->everyMinute();
+
+        $schedule->call(function () {
+            $count = \App\Models\Depot::where('status', 1)
+                ->whereNotNull('deactivation_scheduled_at')
+                ->where('deactivation_scheduled_at', '<=', now())
+                ->update(['status' => 0]);
+            Log::info("Deactivated {$count} depots at " . now());
+        })->everyMinute();
     })
-    ->withExceptions(function (Exceptions $exceptions) {
-        
-    })->create();
+    ->withExceptions(function (Exceptions $exceptions) {})->create();

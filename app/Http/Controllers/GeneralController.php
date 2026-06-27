@@ -9,9 +9,13 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-
 class GeneralController extends Controller
 {
+    private function isSuperAdmin($user)
+    {
+        return ($user->role_id == 1) || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+    }
+
     public function depotList()
     {
         return response()->json(Depot::with('user:id,depot_id,email,status')->orderBy('id', 'desc')->get());
@@ -19,9 +23,7 @@ class GeneralController extends Controller
 
     public function depotStore(Request $request)
     {
-
         $generatedUsername = Str::lower(str_replace(' ', '_', $request->name));
-
         $request->merge(['username' => $generatedUsername]);
 
         $validated = $request->validate([
@@ -31,7 +33,7 @@ class GeneralController extends Controller
             'phone' => 'required',
             'email' => 'required|email|unique:users,email',
             'password' => 'required|min:6',
-            'role_id' => 'required'
+            'role_id' => 'required|exists:roles,id'
         ]);
 
         return DB::transaction(function () use ($validated, $request) {
@@ -41,6 +43,7 @@ class GeneralController extends Controller
                 'owner_name' => $validated['owner_name'],
                 'phone' => $validated['phone'],
                 'address' => $request->address ?? null,
+                'status' => 1,
             ]);
 
             User::create([
@@ -91,24 +94,50 @@ class GeneralController extends Controller
         return response()->json(['message' => 'Updated successfully']);
     }
 
-    public function depotDestroy($id)
+    public function depotToggleStatus($id)
     {
-        try {
-            $depot = Depot::findOrFail($id);
-            $depot->delete();
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Depot and associated admin user deleted successfully.'
-            ]);
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Failed to delete depot: ' . $e->getMessage()
-            ], 500);
+        $user = auth()->user();
+        if (!$this->isSuperAdmin($user)) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
         }
+
+        $depot = Depot::findOrFail($id);
+        $depot->status = !$depot->status;
+        $depot->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Depot " . ($depot->status ? 'activated' : 'deactivated') . " successfully.",
+            'is_active' => (bool) $depot->status
+        ]);
     }
 
+    public function depotScheduleDeactivation(Request $request, $id)
+    {
+        $user = auth()->user();
+        if (!$this->isSuperAdmin($user)) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        $request->validate([
+            'deactivation_scheduled_at' => 'required|date|after:now',
+        ]);
+
+        $depot = Depot::findOrFail($id);
+        $depot->deactivation_scheduled_at = $request->deactivation_scheduled_at;
+        $depot->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Deactivation scheduled.',
+            'scheduled_at' => $depot->deactivation_scheduled_at
+        ]);
+    }
+
+    public function depotDestroy($id)
+    {
+        return response()->json(['message' => 'Depot cannot be deleted. Use deactivation instead.'], 403);
+    }
 
     public function depotProfile(Request $request)
     {
@@ -131,7 +160,6 @@ class GeneralController extends Controller
         ]);
 
         $depot->update($validated);
-
         $user->name = $validated['name'];
         $user->save();
 

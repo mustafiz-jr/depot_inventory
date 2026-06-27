@@ -59,28 +59,11 @@ const RoleList = () => {
                     <span>Role Name</span>
                 </div>
             ),
-            width: "30%",
+            width: "20%",
             render: (row) => (
                 <div className="flex items-center gap-2">
                     <ShieldCheck size={14} className="text-primary/70" />
                     <span className="font-medium">{row.name}</span>
-                </div>
-            ),
-        },
-        {
-            header: (
-                <div className="flex items-center gap-1.5">
-                    <FileText size={14} className="text-primary" />
-                    <span>Description</span>
-                </div>
-            ),
-            width: "50%",
-            render: (row) => (
-                <div className="flex items-start gap-1.5 text-xs">
-                    <FileText size={12} className="text-muted-foreground shrink-0 mt-0.5" />
-                    <span className="text-muted-foreground">
-                        {row.description || "No description provided"}
-                    </span>
                 </div>
             ),
         },
@@ -92,11 +75,12 @@ const RoleList = () => {
                 </div>
             ),
             align: "text-center",
+            width:'20%',
             render: (row) => (
                 <span
-                    className={`px-2 py-0.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 ${row.is_active
-                        ? "bg-green-50 text-green-700 border border-green-200"
-                        : "bg-red-50 text-red-700 border border-red-200"
+                    className={` ${row.is_active
+                        ? "active-badge"
+                        : "inactive-badge"
                         }`}
                 >
                     <Activity size={10} />
@@ -104,6 +88,24 @@ const RoleList = () => {
                 </span>
             ),
         },
+        {
+            header: (
+                <div className="flex items-center gap-1.5">
+                    <FileText size={14} className="text-primary" />
+                    <span>Description</span>
+                </div>
+            ),
+            width: "%",
+            render: (row) => (
+                <div className="flex items-start gap-1.5 text-xs">
+                    <FileText size={12} className="text-muted-foreground shrink-0 mt-0.5" />
+                    <span className="text-muted-foreground">
+                        {row.description || "No description provided"}
+                    </span>
+                </div>
+            ),
+        },
+
     ];
 
     const handleEdit = (row) => navigate(`/role-update/${row.id}`);

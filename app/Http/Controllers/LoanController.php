@@ -6,25 +6,16 @@ use App\Models\Depot;
 use App\Models\Loan;
 use App\Models\LoanLedger;
 use App\Models\LoanPayment;
+use App\Models\DailyTransactionFlow;
+use App\Traits\ReferenceNumberGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
-use Illuminate\Container\Attributes\Log;
+use Illuminate\Support\Facades\Log;
 
 class LoanController extends Controller
 {
-    private function generateReference()
-    {
-        $datePart = now()->format('dmy');
-        $maxSerial = DB::table('loan_ledgers')
-            ->where('reference_no', 'like', $datePart . '%')
-            ->selectRaw('MAX(CAST(SUBSTRING(reference_no, 7) AS UNSIGNED)) as max_serial')
-            ->value('max_serial') ?? 0;
-
-        $newSerial = str_pad($maxSerial + 1, 6, '0', STR_PAD_LEFT);
-        return $datePart . $newSerial;
-    }
-
+    use ReferenceNumberGenerator;
 
     public function loanList()
     {
@@ -88,7 +79,7 @@ class LoanController extends Controller
             $loan->status = $request->status ?: 'active';
             $loan->save();
 
-            $referenceNo = $this->generateReference();
+            $referenceNo = $this->generatePattern3(new LoanLedger(), 'reference_no');
 
             LoanLedger::create([
                 'loan_id'      => $loan->id,
@@ -99,9 +90,28 @@ class LoanController extends Controller
                 'credit'       => 0,
             ]);
 
+            $noteText = 'Loan from ' . ($request->lender_name ?? 'Unknown Lender');
+            DailyTransactionFlow::updateOrCreate(
+                [
+                    'depot_id'     => $request->depot_id,
+                    'category'     => 'loan_creation',
+                    'reference_no' => $referenceNo,
+                ],
+                [
+                    'date'    => $request->start_date,
+                    'type'    => 'income',
+                    'amount'  => $principal,
+                    'note'    => $noteText,
+                ]
+            );
+
             DB::commit();
 
-            return response()->json(['status' => 'success', 'message' => 'Loan recorded successfully']);
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Loan recorded successfully',
+                'reference_no' => $referenceNo,
+            ]);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
@@ -143,6 +153,7 @@ class LoanController extends Controller
 
             $ledger = LoanLedger::where('loan_id', $id)->whereNull('payment_id')->first();
             $oldDebit = $ledger ? $ledger->debit : 0;
+            $oldRef = $ledger ? $ledger->reference_no : null;
             if ($ledger) {
                 $ledger->update([
                     'depot_id' => $request->depot_id,
@@ -151,10 +162,20 @@ class LoanController extends Controller
                 ]);
             }
 
+            if ($oldRef && abs($principal - $oldDebit) > 0.01) {
+                DailyTransactionFlow::where('depot_id', $request->depot_id)
+                    ->where('category', 'loan_creation')
+                    ->where('reference_no', $oldRef)
+                    ->update([
+                        'date'    => $request->start_date,
+                        'amount'  => $principal,
+                        'note'    => 'Loan from ' . ($request->lender_name ?? 'Unknown Lender'),
+                    ]);
+            }
 
             $difference = $newTotal - $oldDebit;
             if (abs($difference) > 0.01) {
-                $adjustmentRef = $this->generateReference();
+                $adjustmentRef = $this->generatePattern3(new LoanLedger(), 'reference_no');
                 LoanLedger::create([
                     'loan_id'      => $id,
                     'depot_id'     => $request->depot_id,
@@ -162,7 +183,6 @@ class LoanController extends Controller
                     'date'         => now()->toDateString(),
                     'debit'        => $difference > 0 ? $difference : 0,
                     'credit'       => $difference < 0 ? abs($difference) : 0,
-
                 ]);
             }
 
@@ -179,13 +199,22 @@ class LoanController extends Controller
     {
         try {
             DB::beginTransaction();
+
+            // Delete related daily transaction flows
+            $ledgers = LoanLedger::where('loan_id', $id)->get();
+            foreach ($ledgers as $ledger) {
+                DailyTransactionFlow::where('depot_id', $ledger->depot_id)
+                    ->where('reference_no', $ledger->reference_no)
+                    ->delete();
+            }
+
             LoanLedger::where('loan_id', $id)->delete();
             Loan::findOrFail($id)->delete();
             DB::commit();
             return response()->json(['message' => 'Loan deleted successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
-            return response()->json(['status' => 'error', 'message' => 'Delete failed'], 500);
+            return response()->json(['status' => 'error', 'message' => 'Delete failed: ' . $e->getMessage()], 500);
         }
     }
 
@@ -194,12 +223,11 @@ class LoanController extends Controller
         return response()->json(Loan::findOrFail($id));
     }
 
-
     public function storePayment(Request $request)
     {
         $request->validate([
             'loan_id'        => 'required|exists:loans,id',
-            'depot_id'       => 'required',
+            'depot_id'       => 'required|exists:depots,id',
             'principal_paid' => 'required|numeric|min:0',
             'interest_paid'  => 'required|numeric|min:0',
             'paid_at'        => 'required|date',
@@ -210,10 +238,9 @@ class LoanController extends Controller
         try {
             return DB::transaction(function () use ($request) {
                 $loan = Loan::findOrFail($request->loan_id);
-                $depotId = $loan->depot_id;
+                $depotId = $request->depot_id;
 
                 $totalAmount = (float)$request->principal_paid + (float)$request->interest_paid;
-
 
                 $currentBalance = $loan->ledgers->sum('debit') - $loan->ledgers->sum('credit');
                 if ($totalAmount > $currentBalance + 0.01) {
@@ -231,7 +258,7 @@ class LoanController extends Controller
                     'note'           => $request->note,
                 ]);
 
-                $referenceNo = $this->generateReference();
+                $referenceNo = $this->generatePattern3(new LoanLedger(), 'reference_no');
 
                 LoanLedger::create([
                     'loan_id'      => $payment->loan_id,
@@ -243,13 +270,28 @@ class LoanController extends Controller
                     'credit'       => $totalAmount,
                 ]);
 
+                $noteText = 'Loan payment to ' . ($loan->lender_name ?? 'Unknown Lender');
+                DailyTransactionFlow::updateOrCreate(
+                    [
+                        'depot_id'     => $depotId,
+                        'category'     => 'loan_payment',
+                        'reference_no' => $referenceNo,
+                    ],
+                    [
+                        'date'    => $request->paid_at,
+                        'type'    => 'expense',
+                        'amount'  => $totalAmount,
+                        'note'    => $noteText,
+                    ]
+                );
 
                 $loan->updateStatusAutomatically();
 
                 return response()->json([
                     'status'  => 'success',
                     'message' => 'Payment posted successfully',
-                    'data'    => $payment
+                    'data'    => $payment,
+                    'reference_no' => $referenceNo,
                 ]);
             });
         } catch (\Exception $e) {
@@ -273,7 +315,6 @@ class LoanController extends Controller
                 $loan = Loan::findOrFail($payment->loan_id);
                 $totalAmount = (float)$request->principal_paid + (float)$request->interest_paid;
 
-
                 $previousCredit = $payment->amount;
                 $currentBalance = $loan->ledgers->sum('debit') - $loan->ledgers->sum('credit');
                 $effectiveBalance = $currentBalance + $previousCredit;
@@ -292,6 +333,7 @@ class LoanController extends Controller
                 ]);
 
                 $ledger = LoanLedger::where('payment_id', $payment->id)->first();
+                $oldRef = $ledger ? $ledger->reference_no : null;
                 if ($ledger) {
                     $ledger->update([
                         'loan_id'    => $payment->loan_id,
@@ -301,8 +343,8 @@ class LoanController extends Controller
                         'credit'     => $totalAmount,
                     ]);
                 } else {
-                    $referenceNo = $this->generateReference();
-                    LoanLedger::create([
+                    $referenceNo = $this->generatePattern3(new LoanLedger(), 'reference_no');
+                    $ledger = LoanLedger::create([
                         'loan_id'      => $payment->loan_id,
                         'depot_id'     => $payment->depot_id,
                         'payment_id'   => $payment->id,
@@ -311,6 +353,19 @@ class LoanController extends Controller
                         'debit'        => 0,
                         'credit'       => $totalAmount,
                     ]);
+                    $oldRef = $referenceNo;
+                }
+
+                // Update daily transaction flow
+                if ($oldRef) {
+                    DailyTransactionFlow::where('depot_id', $payment->depot_id)
+                        ->where('category', 'loan_payment')
+                        ->where('reference_no', $oldRef)
+                        ->update([
+                            'date'    => $request->paid_at,
+                            'amount'  => $totalAmount,
+                            'note'    => 'Loan payment to ' . ($loan->lender_name ?? 'Unknown Lender'),
+                        ]);
                 }
 
                 $loan->updateStatusAutomatically();
@@ -318,13 +373,13 @@ class LoanController extends Controller
                 return response()->json([
                     'status'  => 'success',
                     'message' => 'Payment updated successfully',
-                    'data'    => $payment
+                    'data'    => $payment,
                 ]);
             });
         } catch (\Exception $e) {
             return response()->json([
                 'status'  => 'error',
-                'message' => 'Update failed: ' . $e->getMessage()
+                'message' => 'Update failed: ' . $e->getMessage(),
             ], 500);
         }
     }
@@ -335,6 +390,15 @@ class LoanController extends Controller
             $payment = LoanPayment::findOrFail($id);
             $loan = Loan::findOrFail($payment->loan_id);
 
+            // Delete daily transaction flow
+            $ledger = LoanLedger::where('payment_id', $id)->first();
+            if ($ledger) {
+                DailyTransactionFlow::where('depot_id', $ledger->depot_id)
+                    ->where('category', 'loan_payment')
+                    ->where('reference_no', $ledger->reference_no)
+                    ->delete();
+            }
+
             LoanLedger::where('payment_id', $id)->delete();
             $payment->delete();
 
@@ -343,7 +407,6 @@ class LoanController extends Controller
             return response()->json(['message' => 'Payment deleted successfully']);
         });
     }
-
 
     public function ledgerShow(Request $request)
     {
@@ -361,7 +424,7 @@ class LoanController extends Controller
                 if ($loan->depot_id != $request->depot_id) {
                     return response()->json([
                         'status' => 'error',
-                        'message' => 'Loan does not belong to selected depot'
+                        'message' => 'Loan does not belong to selected depot',
                     ], 403);
                 }
             }
@@ -399,20 +462,20 @@ class LoanController extends Controller
                 'ledger_data'     => $ledgerData,
                 'meta'            => [
                     'loan' => $loan->only(['id', 'lender_name', 'lender_email', 'annual_interest_rate', 'loan_duration_value', 'loan_duration_unit', 'note', 'lender_type', 'principal_amount', 'start_date', 'end_date']),
-                    'period' => $request->start_date . ' to ' . $request->end_date
-                ]
+                    'period' => $request->start_date . ' to ' . $request->end_date,
+                ],
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Validation failed',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             Log::error('Loan Ledger Error: ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
-                'message' => 'Server error: ' . $e->getMessage()
+                'message' => 'Server error: ' . $e->getMessage(),
             ], 500);
         }
     }
@@ -450,7 +513,7 @@ class LoanController extends Controller
                 'note'           => "Generated monthly interest",
             ]);
 
-            $referenceNo = $this->generateReference();
+            $referenceNo = $this->generatePattern3(new LoanLedger(), 'reference_no');
 
             LoanLedger::create([
                 'loan_id'      => $loan->id,
@@ -468,6 +531,7 @@ class LoanController extends Controller
                 'message' => 'Interest generated successfully',
                 'interest_amount' => $interestAmount,
                 'payment_id' => $payment->id,
+                'reference_no' => $referenceNo,
             ]);
         });
     }
@@ -492,6 +556,7 @@ class LoanController extends Controller
         return DB::transaction(function () use ($loans) {
             $generatedCount = 0;
             $totalInterestAmount = 0;
+            $referenceNos = [];
 
             foreach ($loans as $loan) {
                 $years = 1 / 12;
@@ -513,7 +578,7 @@ class LoanController extends Controller
                     'note'           => "Bulk generated interest",
                 ]);
 
-                $referenceNo = $this->generateReference();
+                $referenceNo = $this->generatePattern3(new LoanLedger(), 'reference_no');
 
                 LoanLedger::create([
                     'loan_id'      => $loan->id,
@@ -525,15 +590,18 @@ class LoanController extends Controller
                     'credit'       => 0,
                 ]);
 
+
                 $loan->updateStatusAutomatically();
 
                 $generatedCount++;
                 $totalInterestAmount += $interestAmount;
+                $referenceNos[] = $referenceNo;
             }
 
             return response()->json([
                 'message' => "Interest generated for $generatedCount loans.",
-                'total_interest_added' => $totalInterestAmount
+                'total_interest_added' => $totalInterestAmount,
+                'reference_nos' => $referenceNos,
             ]);
         });
     }

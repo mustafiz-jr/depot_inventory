@@ -1,3 +1,4 @@
+// SweetAlert.jsx
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 
@@ -99,6 +100,32 @@ const SweetAlert = {
             icon: icon,
             title: title
         });
+    },
+
+    passwordPrompt: async (title = 'Enter Password', text = 'Please enter your password to access this section.') => {
+        const { value: password } = await MySwal.fire({
+            title: title,
+            text: text,
+            input: 'password',
+            inputPlaceholder: 'Enter your password',
+            showCancelButton: true,
+            confirmButtonColor: colors.primary,
+            cancelButtonColor: colors.danger,
+            confirmButtonText: 'OK',
+            background: colors.bgCard,
+            color: colors.primaryDark,
+            inputAttributes: {
+                autocapitalize: 'off',
+                autocomplete: 'current-password'
+            },
+            customClass: {
+                popup: 'rounded-lg border-2 border-[var(--border)] font-[Poppins,sans-serif]',
+                title: 'font-black text-lg text-[var(--primary-dark)]',
+                confirmButton: 'px-6 py-2 font-bold text-xs',
+                cancelButton: 'px-6 py-2 font-bold text-xs'
+            }
+        });
+        return password; 
     }
 };
 

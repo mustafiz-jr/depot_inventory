@@ -449,6 +449,7 @@ const EmployeePayment = () => {
                         >
                             <option value="">Select Type</option>
                             <option value="salary pay">Salary</option>
+                            <option value="ta da">TA/DA</option>
                             <option value="advance">Advance</option>
                             <option value="bonus">Bonus</option>
                         </select>

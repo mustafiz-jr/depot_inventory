@@ -9,6 +9,7 @@ use App\Models\PurchaseReturn;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
 use App\Models\User;
+use App\Traits\ReferenceNumberGenerator;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,7 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class PurchaseController extends Controller
 {
-
+    use ReferenceNumberGenerator;
 
     // PurchaseController.php
 
@@ -74,21 +75,12 @@ class PurchaseController extends Controller
 
             $selectedSupplierId = $request->query('supplier_id');
 
-
             $users = User::where('depot_id', $depotId)
                 ->select('id', 'name')
                 ->orderBy('name', 'asc')
                 ->get();
 
-
-            $datePart = date('dmy');
-            $lastInvoice = Purchase::where('depot_id', $depotId)
-                ->where('invoice_no', 'like', $datePart . '%')
-                ->orderBy('id', 'desc')
-                ->first();
-
-            $serialNumber = $lastInvoice ? (intval(substr($lastInvoice->invoice_no, -4)) + 1) : 1;
-            $invoiceNo = $datePart . str_pad($serialNumber, 6, '0', STR_PAD_LEFT);
+            $invoiceNo = $this->generatePattern3(new Purchase(), 'invoice_no');
 
             $data = [
                 'current_user'      => ['id' => $currentUser->id, 'name' => $currentUser->name],
@@ -97,7 +89,6 @@ class PurchaseController extends Controller
                 'selected_supplier' => null,
                 'products'          => []
             ];
-
 
             if ($selectedSupplierId) {
                 $supplier = Supplier::where('id', $selectedSupplierId)
@@ -139,16 +130,7 @@ class PurchaseController extends Controller
 
         DB::beginTransaction();
         try {
-
-            $datePart = date('dmy');
-            $lastInvoice = Purchase::where('invoice_no', 'like', $datePart . '%')
-                ->lockForUpdate()
-                ->orderBy('id', 'desc')
-                ->first();
-
-            $serialNumber = $lastInvoice ? (intval(substr($lastInvoice->invoice_no, -4)) + 1) : 1;
-            $invoiceNo = $datePart . str_pad($serialNumber, 6, '0', STR_PAD_LEFT);
-
+            $invoiceNo = $this->generatePattern3(new Purchase(), 'invoice_no');
 
             $purchase = Purchase::create([
                 'depot_id'         => $request->depot_id,
@@ -165,7 +147,6 @@ class PurchaseController extends Controller
                 'approved_by'      => $request->approved_by_name,
             ]);
 
-
             foreach ($request->items as $item) {
                 PurchaseItem::create([
                     'purchase_id'     => $purchase->id,
@@ -181,13 +162,6 @@ class PurchaseController extends Controller
                 Product::where('id', $item['product_id'])
                     ->increment('stock_in_pcs', ((float)$item['quantity'] + (float)($item['free_quantity'] ?? 0)));
             }
-
-            $totals = SupplierLedger::where('supplier_id', $request->supplier_id)
-                ->where('depot_id', $request->depot_id)
-                ->selectRaw('SUM(debit) - SUM(credit) as balance')
-                ->first();
-
-            $previousBalance = $totals->balance ?? 0;
 
             SupplierLedger::create([
                 'depot_id'     => $request->depot_id,
@@ -211,7 +185,6 @@ class PurchaseController extends Controller
             Log::error("Purchase Store Error: " . $e->getMessage());
             return response()->json([
                 'status'  => 'error',
-
                 'message' => 'Failed to save purchase: ' . $e->getMessage()
             ], 500);
         }
@@ -270,7 +243,6 @@ class PurchaseController extends Controller
     public function purchaseReturnCreate(Request $request)
     {
         $supplierId = $request->supplier_id;
-
         $depotId = $request->depot_id ?? auth()->user()->depot_id;
 
         $supplier = Supplier::where('id', $supplierId)
@@ -295,22 +267,7 @@ class PurchaseController extends Controller
                 'pcs_per_carton'
             ]);
 
-
-        $datePart = date('dmy');
-
-
-        $lastReturn = PurchaseReturn::where('depot_id', $depotId)
-            ->where('return_invoice_no', 'like', '%' . $datePart)
-            ->orderBy('id', 'desc')
-            ->first();
-
-
-        $serialNumber = $lastReturn ? (intval(substr($lastReturn->return_invoice_no, 0, 4)) + 1) : 1;
-
-
-        $returnInvoiceNo = str_pad($serialNumber, 6, '0', STR_PAD_LEFT) . $datePart;
-
-
+        $returnInvoiceNo = $this->generatePattern5(new PurchaseReturn(), 'return_invoice_no');
 
         $totals = SupplierLedger::where('supplier_id', $supplierId)
             ->where('depot_id', $depotId)
@@ -336,17 +293,17 @@ class PurchaseController extends Controller
         try {
             $depotId = auth()->user()->depot_id;
 
+            $returnInvoiceNo = $this->generatePattern5(new PurchaseReturn(), 'return_invoice_no');
 
             $purchaseReturn = PurchaseReturn::create([
                 'depot_id' => $depotId,
                 'supplier_id' => $request->supplier_id,
-                'return_invoice_no' => $request->return_invoice_no,
+                'return_invoice_no' => $returnInvoiceNo,
                 'date' => $request->date,
                 'total_amount' => $request->total_amount,
                 'note' => $request->note,
                 'returned_by' => $request->returned_by,
             ]);
-
 
             foreach ($request->items as $item) {
                 $purchaseReturn->items()->create([
@@ -363,19 +320,22 @@ class PurchaseController extends Controller
                 $product->decrement('stock_in_pcs', $item['quantity']);
             }
 
-
             SupplierLedger::create([
                 'depot_id' => $depotId,
                 'supplier_id' => $request->supplier_id,
                 'type' => 'return',
                 'date' => $request->date,
-                'reference_no' => $request->return_invoice_no,
+                'reference_no' => $returnInvoiceNo,
                 'debit' => $request->total_amount,
                 'credit' => 0,
             ]);
 
             DB::commit();
-            return response()->json(['status' => 'success', 'message' => 'Return processed successfully.']);
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Return processed successfully.',
+                'return_invoice_no' => $returnInvoiceNo,
+            ]);
         } catch (Exception $e) {
             DB::rollBack();
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);

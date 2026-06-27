@@ -11,6 +11,7 @@ use App\Models\CustomerLedger;
 use App\Models\SalesItem;
 use App\Models\SalesReturn;
 use App\Models\SalesReturnItem;
+use App\Traits\ReferenceNumberGenerator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +20,7 @@ use Spatie\LaravelPdf\Facades\Pdf;
 
 class SalesController extends Controller
 {
+    use ReferenceNumberGenerator;
 
     public function index(Request $request)
     {
@@ -78,13 +80,7 @@ class SalesController extends Controller
 
         $users = User::where('depot_id', $depotId)->get(['id', 'name']);
 
-        $datePart = date('ymd');
-        $lastInvoice = Sale::where('invoice_no', 'like', $datePart . '%')
-            ->orderBy('invoice_no', 'desc')
-            ->first();
-
-        $serialNumber = $lastInvoice ? (intval(substr($lastInvoice->invoice_no, 6)) + 1) : 1;
-        $invoiceNo = $datePart . str_pad($serialNumber, 6, '0', STR_PAD_LEFT);
+        $invoiceNo = $this->generatePattern3(new Sale(), 'invoice_no');
 
         return response()->json([
             'status' => 'success',
@@ -101,28 +97,26 @@ class SalesController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'depot_id' => 'required',
-            'customer_id' => 'required',
-            'invoice_no' => 'required|unique:sales,invoice_no',
+            'depot_id' => 'required|exists:depots,id',
+            'customer_id' => 'required|exists:customers,id',
             'date' => 'required|date',
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required',
-            'items.*.piece_qty' => 'required|numeric',
-            'bonus_piece' => 'numeric',
-            'items.*.piece_price' => 'required|numeric',
-            'total_amount' => 'required|numeric',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.piece_qty' => 'required|numeric|min:0.01',
+            'items.*.piece_price' => 'required|numeric|min:0',
+            'total_amount' => 'required|numeric|min:0',
         ]);
 
         try {
             return DB::transaction(function () use ($request) {
-                $invoiceNo = $request->invoice_no;
+                $invoiceNo = $this->generatePattern3(new Sale(), 'invoice_no');
 
                 $sale = Sale::create([
                     'depot_id' => $request->depot_id,
                     'customer_id' => $request->customer_id,
                     'invoice_no' => $invoiceNo,
                     'date' => $request->date,
-                    'subtotal_amount' => $request->subtotal_amount,
+                    'subtotal_amount' => $request->subtotal_amount ?? 0,
                     'discount_amount' => $request->discount_amount ?? 0,
                     'discount_percent' => $request->discount_percent ?? 0,
                     'total_amount' => $request->total_amount,
@@ -139,8 +133,8 @@ class SalesController extends Controller
                         'free_quantity' => $item['bonus_piece'] ?? 0,
                         'unit_price' => $item['piece_price'],
                         'discount_amount' => $item['discount_per_ctn'] ?? 0,
-                        'net_unit_price' => $item['net_carton_price'],
-                        'total_price' => $item['total'],
+                        'net_unit_price' => $item['net_carton_price'] ?? $item['piece_price'],
+                        'total_price' => $item['total'] ?? ($item['piece_qty'] * $item['piece_price']),
                     ]);
 
                     Product::where('id', $item['product_id'])
@@ -180,7 +174,7 @@ class SalesController extends Controller
             ->inline();
     }
 
-    // sales return fucntion  
+    // sales return functions  
 
     public function returnCreate(Request $request)
     {
@@ -233,12 +227,15 @@ class SalesController extends Controller
 
         $users = User::where('depot_id', $depotId)->get(['id', 'name']);
 
+        $returnInvoiceNo = $this->generatePattern5(new SalesReturn(), 'return_invoice_no');
+
         return response()->json([
             'status'              => 'success',
             'customer'            => $customer,
             'sale'                => $sale,
             'returnable_products' => $returnableProducts,
-            'users'               => $users
+            'users'               => $users,
+            'return_invoice_no'   => $returnInvoiceNo,
         ]);
     }
 
@@ -263,7 +260,6 @@ class SalesController extends Controller
         $customerId = $request->customer_id;
         $invoiceNo = $request->invoice_no;
 
-        // Verify customer belongs to this depot
         $customer = Customer::where('id', $customerId)->where('depot_id', $depotId)->first();
         if (!$customer) {
             return response()->json([
@@ -272,7 +268,6 @@ class SalesController extends Controller
             ], 403);
         }
 
-        // Fetch the original sale
         $sale = Sale::where('invoice_no', $invoiceNo)
             ->where('depot_id', $depotId)
             ->first();
@@ -286,20 +281,7 @@ class SalesController extends Controller
 
         DB::beginTransaction();
         try {
-            // --- Generate return invoice number: 6‑digit serial + ymd ---
-            $datePart = Carbon::parse($request->date)->format('ymd'); // e.g., "260617"
-
-            // Find the latest return invoice that matches the pattern: 6 digits + datePart
-            $lastReturn = DB::table('sales_returns')
-                ->where('return_invoice_no', 'like', '______' . $datePart) // 6 underscores + date
-                ->orderBy('return_invoice_no', 'desc')
-                ->lockForUpdate()
-                ->first();
-
-            // Extract the serial (first 6 characters) from the last found invoice
-            $lastSerial = $lastReturn ? intval(substr($lastReturn->return_invoice_no, 0, 6)) : 0;
-            $newSerial = str_pad($lastSerial + 1, 6, '0', STR_PAD_LEFT);
-            $returnInvoiceNo = $newSerial . $datePart; // e.g., "000003260617"
+            $returnInvoiceNo = $this->generatePattern5(new SalesReturn(), 'return_invoice_no');
 
             $totalReturnAmount = 0;
             $itemsToInsert = [];
@@ -310,7 +292,6 @@ class SalesController extends Controller
                 $unitPrice = (float) $item['unit_price'];
                 $saleItemId = $item['sale_item_id'];
 
-                // Ensure the sale item belongs to this sale and product
                 $saleItem = SalesItem::where('id', $saleItemId)
                     ->where('sale_id', $sale->id)
                     ->where('product_id', $productId)
@@ -320,7 +301,6 @@ class SalesController extends Controller
                     throw new \Exception("Invalid sale item provided for product ID {$productId}.");
                 }
 
-                // Check already returned for this sale item
                 $alreadyReturned = SalesReturnItem::where('sale_item_id', $saleItemId)->sum('quantity');
                 $availableQty = $saleItem->quantity - $alreadyReturned;
 
@@ -343,12 +323,10 @@ class SalesController extends Controller
                     'updated_at'   => Carbon::now(),
                 ];
 
-                // Update stock: increment product stock (in pieces)
                 Product::where('id', $productId)->where('depot_id', $depotId)
                     ->increment('stock_in_pcs', $returnQty);
             }
 
-            // Create sales return header
             $salesReturnId = DB::table('sales_returns')->insertGetId([
                 'depot_id'          => $depotId,
                 'customer_id'       => $customerId,
@@ -361,13 +339,11 @@ class SalesController extends Controller
                 'updated_at'        => Carbon::now(),
             ]);
 
-            // Insert return items
             foreach ($itemsToInsert as &$item) {
                 $item['sales_return_id'] = $salesReturnId;
             }
             DB::table('sales_return_items')->insert($itemsToInsert);
 
-            // Customer ledger: credit (since return increases customer balance)
             CustomerLedger::create([
                 'depot_id'     => $depotId,
                 'customer_id'  => $customerId,

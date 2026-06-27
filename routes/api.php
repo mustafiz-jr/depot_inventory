@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\DailyTransactionController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\GeneralController;
 use App\Http\Controllers\LedgerController;
@@ -47,9 +48,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/depot-show/{id}', [GeneralController::class, 'depotShow']);
     Route::post('/depot-store', [GeneralController::class, 'depotStore']);
     Route::put('/depot-update/{id}', [GeneralController::class, 'depotUpdate']);
-    Route::delete('/depot-delete/{id}', [GeneralController::class, 'depotDestroy']);
+    Route::put('/depot-toggle-status/{id}', [GeneralController::class, 'depotToggleStatus']);
+    Route::put('/depot-schedule-deactivation/{id}', [GeneralController::class, 'depotScheduleDeactivation']);
     Route::get('/depot/profile', [GeneralController::class, 'depotProfile']);
     Route::put('/depot/profile/update', [GeneralController::class, 'depotUpdateProfile']);
+
 
     // Loan Management Routes
     Route::get('/loan-list', [LoanController::class, 'loanList']);
@@ -175,6 +178,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/date-wise-sales-report', [SalePurchaseReportController::class, 'dateWiseSalesReport']);
     Route::get('/customer-profit-report', [SalePurchaseReportController::class, 'customerProfitReport']);
 
+    // daily transactions flow
+    Route::get('/daily-transactions', [DailyTransactionController::class, 'index']);
+    Route::post('/daily-transaction-income', [DailyTransactionController::class, 'store']);
+    Route::post('/daily-transaction-expense', [DailyTransactionController::class, 'store']);
+    Route::get('/daily-transaction/{id}', [DailyTransactionController::class, 'show']);
+    Route::put('/daily-transaction/{id}', [DailyTransactionController::class, 'update']);
+    Route::delete('/daily-transaction/{id}', [DailyTransactionController::class, 'destroy']);
+
+    Route::post('/checkPass', [AuthController::class, 'checkPass']);
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);
     Route::post('/logout', [AuthController::class, 'logout']);
 });
