@@ -185,6 +185,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/daily-transaction/{id}', [DailyTransactionController::class, 'show']);
     Route::put('/daily-transaction/{id}', [DailyTransactionController::class, 'update']);
     Route::delete('/daily-transaction/{id}', [DailyTransactionController::class, 'destroy']);
+    Route::get('daily-transaction-report', [DailyTransactionController::class, 'report']);
 
     Route::post('/checkPass', [AuthController::class, 'checkPass']);
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);

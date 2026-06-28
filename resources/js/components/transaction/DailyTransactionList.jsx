@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Plus, Search, DollarSign } from "lucide-react";
+import { Plus, Search, DollarSign, Calendar, Printer } from "lucide-react";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
 
@@ -10,6 +10,8 @@ const DailyTransactionList = () => {
     const [transactions, setTransactions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
+    const [startDate, setStartDate] = useState("");
+    const [endDate, setEndDate] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
 
@@ -44,6 +46,47 @@ const DailyTransactionList = () => {
             }
         }
     };
+
+    const clearDateFilter = () => {
+        setStartDate("");
+        setEndDate("");
+        setCurrentPage(1);
+    };
+
+    const handlePrintSummary = () => {
+        if (!startDate || !endDate) {
+            SweetAlert.warning(
+                "Select Date Range",
+                "Please select both Start Date and End Date to generate the report."
+            );
+            return;
+        }
+        const url = `/api/daily-transaction-report?start_date=${startDate}&end_date=${endDate}`;
+        window.open(url, "_blank");
+    };
+
+    // Filter transactions based on search term and date range
+    const filteredData = transactions.filter(t => {
+        // Search filter
+        const matchesSearch =
+            (t.category || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (t.reference_no || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            (t.note || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+            t.date.includes(searchTerm);
+
+        if (!matchesSearch) return false;
+
+        // Date filter
+        if (startDate && t.date < startDate) return false;
+        if (endDate && t.date > endDate) return false;
+
+        return true;
+    });
+
+    const paginatedData = filteredData.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    );
 
     const columns = [
         {
@@ -91,18 +134,6 @@ const DailyTransactionList = () => {
         }
     ];
 
-    const filteredData = transactions.filter(t =>
-        (t.category || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (t.reference_no || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (t.note || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-        t.date.includes(searchTerm)
-    );
-
-    const paginatedData = filteredData.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
-    );
-
     return (
         <div className="p-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -123,8 +154,10 @@ const DailyTransactionList = () => {
                 </button>
             </div>
 
-            <div className="form-group mt-3">
-                <div className="flex items-center gap-2 w-full pl-2 pr-4 py-2 border border-[var(--border)] rounded-sm text-sm bg-white">
+            {/* Filter Bar */}
+            <div className="form-group mt-3 flex flex-wrap items-center gap-3">
+                {/* Search */}
+                <div className="flex items-center gap-2 w-full sm:w-64 pl-2 pr-4 py-2 border border-[var(--border)] rounded-sm text-sm bg-white">
                     <Search size={16} className="text-muted-foreground" />
                     <input
                         type="text"
@@ -136,6 +169,56 @@ const DailyTransactionList = () => {
                             setCurrentPage(1);
                         }}
                     />
+                </div>
+
+                {/* Date From */}
+                <div className="flex flex-col">
+                    <label htmlFor="" className="form-label">Start Date</label>
+                    <input
+                        type="date"
+                        className="border border-[var(--border)] rounded-sm px-2 py-1.5 text-sm bg-white focus:outline-none"
+                        value={startDate}
+                        onChange={(e) => {
+                            setStartDate(e.target.value);
+                            setCurrentPage(1);
+                        }}
+                    />
+                </div>
+
+                <span className="text-muted-foreground text-sm">to</span>
+
+                {/* Date To */}
+                <div className="flex flex-col">
+                    <label htmlFor="" className="form-label">End Date</label>
+                    <input
+                        type="date"
+                        className="border border-[var(--border)] rounded-sm px-2 py-1.5 text-sm bg-white focus:outline-none"
+                        value={endDate}
+                        onChange={(e) => {
+                            setEndDate(e.target.value);
+                            setCurrentPage(1);
+                        }}
+                    />
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-2 mt-2 sm:mt-0">
+                    {(startDate || endDate) && (
+                        <button
+                            onClick={clearDateFilter}
+                            className="text-sm text-red-500 hover:text-red-700 underline"
+                        >
+                            Clear
+                        </button>
+                    )}
+
+                    <button
+                        onClick={handlePrintSummary}
+                        className="btn btn-primary flex gap-2"
+                    >
+                        <Printer size={16} />
+                        Print Summary
+                    </button>
                 </div>
             </div>
 

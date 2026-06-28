@@ -628,144 +628,50 @@ class DashboardController extends Controller
         return $result;
     }
 
+    
     private function getTodayIncomeEntries($depotId, $today)
     {
-        $entries = collect();
-
-        $payments = DB::table('customer_payments as cp')
-            ->leftJoin('customer_ledgers as cl', 'cl.payment_id', '=', 'cp.id')
-            ->where('cp.depot_id', $depotId)
-            ->where('cp.transaction_type', 'payment')
-            ->whereDate('cp.payment_date', $today)
-            ->select('cp.id', 'cp.amount', 'cp.payment_date', 'cp.customer_id', 'cl.reference_no')
-            ->get();
-
-        foreach ($payments as $p) {
-            $customer = DB::table('customers')->where('id', $p->customer_id)->first(['organization_name']);
-            $customerName = $customer->organization_name ?? 'Unknown';
-            $referenceNo = $p->reference_no ?? "Payment #{$p->id}";
-            $entries->push([
-                'type'       => 'Customer Collection',
-                'reference'  => "{$referenceNo} || {$customerName}",
-                'amount'     => (float) $p->amount,
-                'date'       => $p->payment_date,
-            ]);
-        }
-
-        $returns = DB::table('purchase_returns')
+        return DB::table('daily_transaction_flows')
             ->where('depot_id', $depotId)
-            ->whereDate('date', $today)
-            ->select('id', 'total_amount', 'return_invoice_no', 'supplier_id', 'date')
-            ->get();
-
-        foreach ($returns as $r) {
-            $supplierName = DB::table('suppliers')->where('id', $r->supplier_id)->value('company_name') ?? 'Unknown';
-            $entries->push([
-                'type'       => 'Purchase Return',
-                'reference'  => "{$r->return_invoice_no} || {$supplierName}",
-                'amount'     => (float) $r->total_amount,
-                'date'       => $r->date ?? $today->format('Y-m-d'),
-            ]);
-        }
-
-        $loans = DB::table('loans')
-            ->where('depot_id', $depotId)
-            ->whereDate('start_date', $today)
-            ->select('id', 'principal_amount', 'lender_name', 'start_date')
-            ->get();
-
-        foreach ($loans as $l) {
-            $entries->push([
-                'type'       => 'Loan Received',
-                'reference'  => "Loan #{$l->id} || {$l->lender_name}",
-                'amount'     => (float) $l->principal_amount,
-                'date'       => $l->start_date ?? $today->format('Y-m-d'),
-            ]);
-        }
-
-        return $entries->sortByDesc('date')->values();
+            ->whereDate('date', $today->toDateString())
+            ->where('type', 'income')
+            ->select(
+                'category as type',
+                'reference_no as reference',
+                'amount',
+                'note'
+            )
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($item) {
+                return (array) $item;
+            })
+            ->toArray();
     }
 
+    /**
+     * Get today's expense entries from daily_transaction_flows.
+     */
     private function getTodayExpenseEntries($depotId, $today)
     {
-        $entries = collect();
-
-        $payments = DB::table('supplier_payments as sp')
-            ->leftJoin('supplier_ledgers as sl', 'sl.payment_id', '=', 'sp.id')
-            ->where('sp.depot_id', $depotId)
-            ->where('sp.transaction_type', 'payment')
-            ->whereDate('sp.payment_date', $today)
-            ->select('sp.id', 'sp.amount', 'sp.payment_date', 'sp.supplier_id', 'sl.reference_no')
-            ->get();
-
-        foreach ($payments as $p) {
-            $supplierName = DB::table('suppliers')->where('id', $p->supplier_id)->value('company_name') ?? 'Unknown';
-            $referenceNo = $p->reference_no ?? "Payment #{$p->id}";
-            $entries->push([
-                'type'       => 'Supplier Payment',
-                'reference'  => "{$referenceNo} || {$supplierName}",
-                'amount'     => (float) $p->amount,
-                'date'       => $p->payment_date,
-            ]);
-        }
-
-        $returns = DB::table('sales_returns')
+        return DB::table('daily_transaction_flows')
             ->where('depot_id', $depotId)
-            ->whereDate('date', $today)
-            ->select('id', 'total_amount', 'return_invoice_no', 'customer_id', 'date')
-            ->get();
-
-        foreach ($returns as $r) {
-            $customerName = DB::table('customers')->where('id', $r->customer_id)->value('organization_name') ?? 'Unknown';
-            $entries->push([
-                'type'       => 'Sales Return',
-                'reference'  => "{$r->return_invoice_no} || {$customerName}",
-                'amount'     => (float) $r->total_amount,
-                'date'       => $r->date ?? $today->format('Y-m-d'),
-            ]);
-        }
-
-        $loanPayments = DB::table('loan_payments as lp')
-            ->leftJoin('loan_ledgers as ll', 'll.payment_id', '=', 'lp.id')
-            ->where('lp.depot_id', $depotId)
-            ->whereDate('lp.paid_at', $today)
-            ->select('lp.id', 'lp.amount', 'lp.paid_at', 'lp.loan_id', 'll.reference_no')
-            ->get();
-
-        foreach ($loanPayments as $lp) {
-            $lenderName = DB::table('loans')->where('id', $lp->loan_id)->value('lender_name') ?? 'Unknown';
-            $referenceNo = $lp->reference_no ?? "Repayment #{$lp->id}";
-            $entries->push([
-                'type'       => 'Loan Repayment',
-                'reference'  => "{$referenceNo} || {$lenderName}",
-                'amount'     => (float) $lp->amount,
-                'date'       => $lp->paid_at,
-            ]);
-        }
-
-        $employeePayments = DB::table('employee_payments as ep')
-            ->leftJoin('employee_ledgers as el', 'el.salary_id', '=', 'ep.id')
-            ->where('ep.depot_id', $depotId)
-            ->where('ep.status', 'paid')
-            ->whereDate('ep.payment_date', $today)
-            ->select('ep.id', 'ep.net_salary', 'ep.payment_date', 'ep.employee_id', 'el.reference_no')
-            ->get();
-
-        foreach ($employeePayments as $ep) {
-            $employee = DB::table('employees')->where('id', $ep->employee_id)->first(['name', 'designation']);
-            $employeeName = $employee->name ?? 'Unknown';
-            $designation = isset($employee->designation) ? " ({$employee->designation})" : '';
-            $referenceNo = $ep->reference_no ?? "Salary #{$ep->id}";
-            $entries->push([
-                'type'       => 'Salary Payment',
-                'reference'  => "{$referenceNo} || {$employeeName}{$designation}",
-                'amount'     => (float) $ep->net_salary,
-                'date'       => $ep->payment_date,
-            ]);
-        }
-
-        return $entries->sortByDesc('date')->values();
+            ->whereDate('date', $today->toDateString())
+            ->where('type', 'expense')
+            ->select(
+                'category as type',
+                'reference_no as reference',
+                'amount',
+                'note'
+            )
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function ($item) {
+                return (array) $item;
+            })
+            ->toArray();
     }
+
 
     private function emptyResponse()
     {

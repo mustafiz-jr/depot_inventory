@@ -23,7 +23,7 @@ class DatabaseSeeder extends Seeder
                 CustomerSeeder::class,
                 ProductSeeder::class,
                 EmployeeSeeder::class,
-                LoanSeeder::class,
+                // LoanSeeder::class,
                 // PurchaseSeeder::class,
                 // SaleSeeder::class,
             ]

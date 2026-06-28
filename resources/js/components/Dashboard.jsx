@@ -22,7 +22,6 @@ const Dashboard = () => {
     const [notifications, setNotifications] = useState([]);
     const [loading, setLoading] = useState(true);
 
-
     const [topProducts, setTopProducts] = useState([]);
     const [topCustomers, setTopCustomers] = useState([]);
     const [customerAging, setCustomerAging] = useState({ '0-30': 0, '31-60': 0, '61-90': 0, '90+': 0 });
@@ -94,7 +93,6 @@ const Dashboard = () => {
         return () => clearInterval(intervalRef.current);
     }, [fetchAllData]);
 
-
     useEffect(() => {
         const handleClickOutside = (event) => {
             if (notificationRef.current && !notificationRef.current.contains(event.target)) {
@@ -111,19 +109,8 @@ const Dashboard = () => {
 
     const formatCurrency = (amount) => Number(amount).toLocaleString('en-IN');
 
-    const formatDisplayDate = (dateString) => {
-        const date = new Date(dateString);
-        return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-    };
-
     const handleDateChange = (e) => {
         setSelectedDate(e.target.value);
-    };
-
-    const openCalendar = () => {
-        if (dateInputRef.current) {
-            dateInputRef.current.showPicker();
-        }
     };
 
     const dismissNotification = async (notificationId) => {
@@ -147,7 +134,6 @@ const Dashboard = () => {
         { title: "This Year Expense", amount: stats.this_year_expense, delta: "Year to date", icon: Activity },
     ];
 
-
     const COLORS = ['#2f4156', '#567c8d', '#8aaec2', '#c4d7e0', '#e8f0f3'];
 
     return (
@@ -161,8 +147,6 @@ const Dashboard = () => {
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-
-                    {/* Date picker */}
                     <input
                         type="date"
                         value={selectedDate}
@@ -178,7 +162,6 @@ const Dashboard = () => {
                         }}
                     />
 
-                    {/* Notification Bell - unchanged */}
                     <div style={{ position: "relative" }} ref={notificationRef}>
                         <button
                             onClick={toggleNotifications}
@@ -211,7 +194,6 @@ const Dashboard = () => {
                                 </span>
                             )}
                         </button>
-                        {/* Dropdown - unchanged */}
                         {showNotifications && (
                             <div style={{
                                 position: "absolute",
@@ -281,12 +263,11 @@ const Dashboard = () => {
                             </div>
                         )}
                     </div>
-
                 </div>
             </nav>
 
             <main style={{ padding: "1.5rem" }}>
-                {/* Stats Grid - unchanged */}
+                {/* Stats Grid */}
                 <section className="dashboard-grid" style={{ marginBottom: "1rem" }}>
                     {statsWidgets.map((stat, i) => {
                         const isExpense = stat.title.toLowerCase().includes("expense");
@@ -307,7 +288,7 @@ const Dashboard = () => {
                     })}
                 </section>
 
-                {/* Stock Value Card - unchanged */}
+                {/* Stock Value Card */}
                 <section style={{ marginBottom: "2rem" }}>
                     <div className="widget-card" style={{ borderLeft: "4px solid var(--primary)" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
@@ -322,7 +303,7 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Chart Section - unchanged */}
+                {/* Chart Section */}
                 <section className="chart-card" style={{ marginBottom: "2rem" }}>
                     <h3 className="text-heading">Last 7 Days – <span className='border-b-4 border-[var(--primary-light)]'>Income</span> vs <span className='border-b-4 border-[var(--primary-dark)]'>Expense</span></h3>
                     <p className="text-muted" style={{ marginBottom: "1.5rem" }}>Daily totals </p>
@@ -340,7 +321,7 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Top Products & Top Customers */}
+                {/* Top Products, Top Customers, Aging, Payment Methods */}
                 <section className="grid gap-6 mt-6 grid-cols-1 md:grid-cols-3">
                     <div className="widget-card">
                         <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "5px" }}>
@@ -376,9 +357,6 @@ const Dashboard = () => {
                             </div>
                         )}
                     </div>
-
-
-                    {/* Aging Reports */}
 
                     <div className="widget-card">
                         <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--danger)", paddingLeft: "5px" }}>
@@ -469,10 +447,6 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-
-
-
-
                 {/* Sales vs Purchase Chart */}
                 <section className="chart-card" style={{ marginTop: "2rem" }}>
                     <h3 className="text-heading">Sales vs Purchase (Last 30 Days)</h3>
@@ -505,15 +479,18 @@ const Dashboard = () => {
                         </ResponsiveContainer>
                     </div>
                 </section>
-                {/* Today's Tables - unchanged */}
+
+                {/* Today's Tables – only Category, Reference, Amount */}
                 <section className="tables-section" style={{ display: "grid", gap: "1.5rem", marginTop: '1rem' }}>
                     <div className="">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>Today's Income Entries</h4>
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>
+                            Today's Income Entries
+                        </h4>
                         <div className="table-responsive">
                             <Table
                                 columns={[
-                                    { header: "Type", key: "type" },
-                                    { header: "Reference / Details", key: "reference" },
+                                    { header: "Category", key: "type" },
+                                    { header: "Reference", key: "reference" },
                                     { header: "Amount", key: "amount", align: "right", render: (row) => formatCurrency(row.amount) }
                                 ]}
                                 data={todayIncomeEntries.slice((incomePage - 1) * 5, incomePage * 5)}
@@ -527,12 +504,14 @@ const Dashboard = () => {
                     </div>
 
                     <div className="">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>Today's Expense Entries</h4>
+                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>
+                            Today's Expense Entries
+                        </h4>
                         <div className="table-responsive">
                             <Table
                                 columns={[
-                                    { header: "Type", key: "type" },
-                                    { header: "Reference / Details", key: "reference" },
+                                    { header: "Category", key: "type" },
+                                    { header: "Reference", key: "reference" },
                                     { header: "Amount", key: "amount", align: "right", render: (row) => formatCurrency(row.amount) }
                                 ]}
                                 data={todayExpenseEntries.slice((expensePage - 1) * 5, expensePage * 5)}
@@ -547,7 +526,7 @@ const Dashboard = () => {
                 </section>
             </main>
 
-            {/* Responsive & Theme CSS - unchanged */}
+            {/* Responsive & Theme CSS – unchanged */}
             <style>{`
                 :root {
                     --info-light: #e6f3ff;
@@ -649,7 +628,6 @@ const Dashboard = () => {
                     background: var(--card-bg);
                     padding: 1.5rem;
                     border-radius: 10px;
-                   
                 }
                 .border-b-4 {
                     border-bottom-width: 4px;

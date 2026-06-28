@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\DailyTransactionFlow;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Spatie\LaravelPdf\Facades\Pdf;
 
 class DailyTransactionController extends Controller
 {
@@ -147,5 +150,62 @@ class DailyTransactionController extends Controller
             'status'  => 'success',
             'message' => 'Transaction deleted successfully.',
         ]);
+    }
+
+    public function report(Request $request)
+    {
+        $request->validate([
+            'start_date' => 'required|date',
+            'end_date'   => 'required|date|after_or_equal:start_date',
+        ]);
+
+        $user = auth()->user();
+        $depotId = $user->depot_id ?? 0;
+        if (!$depotId) {
+            return response()->json(['error' => 'No depot assigned.'], 403);
+        }
+
+        $startDate = Carbon::parse($request->start_date);
+        $endDate   = Carbon::parse($request->end_date);
+
+        $transactions = DB::table('daily_transaction_flows')
+            ->where('depot_id', $depotId)
+            ->whereBetween('date', [$startDate, $endDate])  
+            ->orderBy('date', 'asc')
+            ->get();
+
+        $totalIncome  = $transactions->where('type', 'income')->sum('amount');
+        $totalExpense = $transactions->where('type', 'expense')->sum('amount');
+        $netBalance   = $totalIncome - $totalExpense;
+
+        $rows = [];
+        $sl = 1;
+        foreach ($transactions as $tx) {
+            $rows[] = [
+                'sl'        => $sl++,
+                'date'      => Carbon::parse($tx->date)->format('d-m-Y'),
+                'category'  => $tx->category,
+                'reference' => $tx->reference_no ?? '—',
+                'type'      => ucfirst($tx->type),
+                'income'    => ($tx->type === 'income') ? $tx->amount : 0,
+                'expense'   => ($tx->type === 'expense') ? $tx->amount : 0,
+            ];
+        }
+
+        $depot = DB::table('depots')->find($depotId);
+        $data = [
+            'depot'         => $depot,
+            'startDate'     => $startDate->format('d-m-Y'),
+            'endDate'       => $endDate->format('d-m-Y'),
+            'rows'          => $rows,
+            'totalIncome'   => $totalIncome,
+            'totalExpense'  => $totalExpense,
+            'netBalance'    => $netBalance,
+            'generatedBy'   => $user->name ?? 'System',
+        ];
+
+        return Pdf::view('pdf.daily_transaction_flow', $data)
+            ->format('A4')
+            ->inline('daily_transaction_summary.pdf');
     }
 }
