@@ -49,7 +49,7 @@ class SupplierController extends Controller
                 'company_name' => 'required|string|max:255',
                 'agent_name'   => 'required|string|max:255',
                 'email'        => 'nullable|email|max:255',
-                'phone'        => 'nullable|string|max:20',
+                'phone'        => 'nullable|string|max:30',
                 'address'      => 'nullable|string',
                 'depot_id'     => 'required|exists:depots,id',
             ]);
@@ -85,7 +85,7 @@ class SupplierController extends Controller
                 'company_name' => 'required|string|max:255',
                 'agent_name'   => 'required|string|max:255',
                 'email'        => 'nullable|email|max:255',
-                'phone'        => 'nullable|string|max:20',
+                'phone'        => 'nullable|string|max:30',
                 'address'      => 'nullable|string',
                 'depot_id'     => 'required|exists:depots,id',
             ]);
@@ -136,7 +136,7 @@ class SupplierController extends Controller
     {
         $validated = $request->validate([
             'supplier_id'    => 'required|exists:suppliers,id',
-            'amount'         => 'required|numeric|min:1',
+            'amount'         => 'required|numeric',
             'payment_date'   => 'required|date',
             'note'           => 'nullable|string',
             'payment_method' => 'required|string',
@@ -205,7 +205,7 @@ class SupplierController extends Controller
     {
         $validated = $request->validate([
             'supplier_id'  => 'required|exists:suppliers,id',
-            'amount'       => 'required|numeric|min:1',
+            'amount'       => 'required|numeric',
             'payment_date' => 'required|date',
             'note'         => 'nullable|string',
             'depot_id'     => 'required|exists:depots,id',
@@ -220,7 +220,6 @@ class SupplierController extends Controller
                 throw new \Exception('You cannot make adjustment for another depot.');
             }
 
-            // Pattern 3 ব্যবহার করে রেফারেন্স জেনারেট
             $referenceNo = $this->generatePattern3(new SupplierLedger(), 'reference_no');
 
             $adjustment = SupplierPayment::create([

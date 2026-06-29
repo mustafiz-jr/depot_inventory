@@ -121,7 +121,7 @@ class CustomerController extends Controller
             'depot_id'         => 'required|exists:depots,id',
             'transaction_type' => 'required|in:payment,adjustment',
             'payment_date'     => 'required|date',
-            'amount'           => 'required|numeric|min:1',
+            'amount'           => 'required|numeric',
             'payment_method'   => 'required|in:cash,bank,cheque,card,discount,gift,other',
             'note'             => 'nullable|string',
         ]);
@@ -202,7 +202,7 @@ class CustomerController extends Controller
             'depot_id'         => 'required|exists:depots,id',
             'transaction_type' => 'required|in:payment,adjustment',
             'payment_date'     => 'required|date',
-            'amount'           => 'required|numeric|min:1',
+            'amount'           => 'required|numeric|min:0',
             'payment_method'   => 'required',
             'note'             => 'nullable|string',
         ]);
@@ -283,7 +283,7 @@ class CustomerController extends Controller
     public function updateCollection(Request $request, $id)
     {
         $validated = $request->validate([
-            'amount'         => 'required|numeric|min:1',
+            'amount'         => 'required|numeric|min:0',
             'payment_date'   => 'required|date',
             'payment_method' => 'required|in:cash,bank,cheque,card,discount,gift,other',
             'note'           => 'nullable|string',
@@ -341,7 +341,7 @@ class CustomerController extends Controller
     public function updateAdjustment(Request $request, $id)
     {
         $validated = $request->validate([
-            'amount'       => 'required|numeric|min:1',
+            'amount'       => 'required|numeric|min:0',
             'payment_date' => 'required|date',
             'note'         => 'nullable|string',
         ]);

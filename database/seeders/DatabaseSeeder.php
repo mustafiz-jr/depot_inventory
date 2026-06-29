@@ -19,13 +19,26 @@ class DatabaseSeeder extends Seeder
             [
                 // SuperAdminSeeder::class,
                 UserSeeder::class,
-                SupplierSeeder::class,
-                CustomerSeeder::class,
+
+                SupplierSeeder::class,    
+                CustomerSeeder::class,    
+                EmployeeSeeder::class,    
+                LoanSeeder::class,        
+
                 ProductSeeder::class,
-                EmployeeSeeder::class,
-                // LoanSeeder::class,
-                // PurchaseSeeder::class,
-                // SaleSeeder::class,
+
+                PurchaseSeeder::class,
+                SaleSeeder::class,
+
+                PurchaseReturnSeeder::class,
+                SalesReturnSeeder::class,
+
+                SupplierPaymentSeeder::class,
+                CustomerPaymentSeeder::class,
+                EmployeePaymentSeeder::class,
+                LoanPaymentSeeder::class,
+
+                DailyTransactionFlowSeeder::class,
             ]
         );
     }

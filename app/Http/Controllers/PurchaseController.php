@@ -123,7 +123,7 @@ class PurchaseController extends Controller
         $request->validate([
             'supplier_id'   => 'required|exists:suppliers,id',
             'depot_id'      => 'required|exists:depots,id',
-            'items'         => 'required|array|min:1',
+            'items'         => 'required|array|min:0',
             'total_amount'  => 'required|numeric',
             'date'          => 'required|date',
         ]);
