@@ -144,9 +144,8 @@
 
         .summary-box {
             margin-top: 15px;
-            border-top: 2px solid {{ $selectedColor }};
             padding-top: 10px;
-            font-size: 12px;
+            font-size: 11px;
         }
 
         .summary-line {

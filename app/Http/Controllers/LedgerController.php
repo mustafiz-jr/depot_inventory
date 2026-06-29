@@ -46,7 +46,7 @@ class LedgerController extends Controller
             $pdf = Pdf::loadView('pdf.ledger_report', $viewData)
                 ->setPaper('A4')
                 ->stream('Ledger Report');
-            return $pdf->inline();
+            return $pdf;
         } catch (\Exception $e) {
             return response()->json(['error' => 'Failed to generate ledger report: ' . $e->getMessage()], 500);
         }
