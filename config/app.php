@@ -27,7 +27,14 @@ return [
     */
 
     'env' => env('APP_ENV', 'production'),
+    'providers' => [
+        Barryvdh\DomPDF\ServiceProvider::class,
+    ],
 
+
+    'aliases' => [
+        'PDF' => Barryvdh\DomPDF\Facade\Pdf::class,
+    ],
     /*
     |--------------------------------------------------------------------------
     | Application Debug Mode
@@ -52,7 +59,7 @@ return [
     |
     */
 
-    'url' => env('APP_URL', 'http://depot_inventory.test'),
+    'url' => env('APP_URL', ''),
 
     /*
     |--------------------------------------------------------------------------

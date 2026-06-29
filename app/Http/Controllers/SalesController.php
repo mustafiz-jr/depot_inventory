@@ -16,7 +16,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Spatie\LaravelPdf\Facades\Pdf;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class SalesController extends Controller
 {
@@ -168,17 +168,9 @@ class SalesController extends Controller
             ->where('invoice_no', $invoice_no)
             ->firstOrFail();
 
-        return Pdf::view('pdf.sales_invoice', ['sale' => $sale])
-            ->withBrowsershot(function ($browsershot) {
-                $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                    ->setOption('env', [
-                        'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                        'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                    ]);
-            })
-            ->name('Invoice-' . $sale->invoice_no . '.pdf')
-            ->format('A4')
-            ->inline();
+        return Pdf::loadView('pdf.sales_invoice', ['sale' => $sale])
+            ->stream('Invoice-' . $sale->invoice_no . '.pdf')
+            ->setpaper('A4');
     }
 
     // sales return functions  
@@ -433,18 +425,11 @@ class SalesController extends Controller
             ->selectRaw('SUM(credit - debit) as balance')
             ->first()->balance ?? 0;
 
-        return Pdf::view('pdf.sales_return_invoice', [
+        return Pdf::loadView('pdf.sales_return_invoice', [
             'salesReturn'     => $salesReturn,
             'previousBalance' => $previousBalance,
-        ])->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-            ->name('Sales Return-' . $salesReturn->return_invoice_no . '.pdf')
-            ->format('A4')
-            ->inline();
+        ])
+            ->stream('Sales Return-' . $salesReturn->return_invoice_no . '.pdf')
+            ->setpaper('A4');
     }
 }

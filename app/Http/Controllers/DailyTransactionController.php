@@ -6,7 +6,7 @@ use App\Models\DailyTransactionFlow;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Spatie\LaravelPdf\Facades\Pdf;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class DailyTransactionController extends Controller
 {
@@ -204,15 +204,8 @@ class DailyTransactionController extends Controller
             'generatedBy'   => $user->name ?? 'System',
         ];
 
-        return Pdf::view('pdf.daily_transaction_flow', $data)
-            ->withBrowsershot(function ($browsershot) {
-                $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                    ->setOption('env', [
-                        'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                        'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                    ]);
-            })
-            ->format('A4')
-            ->inline('daily_transaction_summary.pdf');
+        return Pdf::loadView('pdf.daily_transaction_flow', $data)
+            ->setPaper('A4')
+            ->stream('daily_transaction_summary.pdf');
     }
 }

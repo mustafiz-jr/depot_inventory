@@ -13,7 +13,7 @@ use App\Models\SalesItem;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
 use Illuminate\Http\Request;
-use Spatie\LaravelPdf\Facades\Pdf;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class LedgerController extends Controller
 {
@@ -43,17 +43,9 @@ class LedgerController extends Controller
                 'startDate'     => $startDate,
                 'endDate'       => $endDate,
             ]);
-            $pdf = Pdf::view('pdf.ledger_report', $viewData)
-                ->withBrowsershot(function ($browsershot) {
-                    $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                        ->setOption('env', [
-                            'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                            'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                        ]);
-                })
-                ->format('A4')
-                ->name('Ledger Report');
-
+            $pdf = Pdf::loadView('pdf.ledger_report', $viewData)
+                ->setPaper('A4')
+                ->stream('Ledger Report');
             return $pdf->inline();
         } catch (\Exception $e) {
             return response()->json(['error' => 'Failed to generate ledger report: ' . $e->getMessage()], 500);
@@ -271,16 +263,9 @@ class LedgerController extends Controller
         $depotId = $request->get('depot_id') ?? session('depot_id') ?? auth()->user()->depot_id;
         $data = $this->prepareDueData($type, $depotId);
 
-        return Pdf::view('pdf.due_report', $data)
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-            ->format('A4')
-            ->name($type . '_due_list_' . date('Ymd_His') . '.pdf');
+        return Pdf::loadView('pdf.due_report', $data)
+            ->setPaper('A4')
+            ->stream($type . '_due_list_' . date('Ymd_His') . '.pdf');
     }
 
 
@@ -440,7 +425,7 @@ class LedgerController extends Controller
         }
 
 
-        $pdf = Pdf::view('pdf.monthly_yearly_profit_report', [
+        $pdf = Pdf::loadView('pdf.monthly_yearly_profit_report', [
             'depot'        => $depot,
             'start_date'   => $startDate,
             'end_date'     => $endDate,
@@ -448,17 +433,8 @@ class LedgerController extends Controller
             'reportData'   => $reportData,
             'totalProfit'  => $totalProfit,
         ])
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-        ->format('A4')
-            ->name('profit_report_' . date('Ymd_His') . '.pdf')
-            ->inline();
-
-        return $pdf->inline();
+            ->setPaper('A4')
+            ->stream('profit_report_' . date('Ymd_His') . '.pdf');
+        return $pdf;
     }
 }

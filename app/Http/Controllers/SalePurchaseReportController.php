@@ -10,7 +10,7 @@ use App\Models\SalesItem;
 use App\Models\SalesReturnItem;
 use App\Models\Supplier;
 use Illuminate\Support\Facades\DB;
-use Spatie\LaravelPdf\Facades\Pdf;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class SalePurchaseReportController extends Controller
 {
@@ -100,7 +100,7 @@ class SalePurchaseReportController extends Controller
         $smallUnit = $product->small_unit_name ?? 'Pcs';
         $pcsPerCarton = $product->pcs_per_carton ?? 1;
 
-        return Pdf::view('pdf.customer_product_performance', [
+        return Pdf::loadView('pdf.customer_product_performance', [
             'depot'          => $depot,
             'customer'       => $customer,
             'product'        => $product,
@@ -117,14 +117,7 @@ class SalePurchaseReportController extends Controller
             'netQty'         => $netQty,
             'netValue'       => $netValue,
         ])
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-        ->format('A4')->name("customer_{$customer->id}_product_{$product->id}_performance.pdf");
+            ->setPaper('A4')->stream("customer_{$customer->id}_product_{$product->id}_performance.pdf");
     }
 
 
@@ -153,7 +146,7 @@ class SalePurchaseReportController extends Controller
 
         if ($productIds->isEmpty()) {
             // No products from this supplier – return empty report
-            return Pdf::view('pdf.supplier_customer_performance_report', [
+            return Pdf::loadView('pdf.supplier_customer_performance_report', [
                 'supplier' => $supplier,
                 'customer' => $customer,
                 'rows' => collect(),
@@ -167,14 +160,7 @@ class SalePurchaseReportController extends Controller
                 'netValue' => 0,
                 'depot' => $depot,
             ])
-             ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-            ->format('A4')->name("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
+                ->setPaper('A4')->stream("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
         }
 
         // Sales items (with product & sale)
@@ -235,7 +221,7 @@ class SalePurchaseReportController extends Controller
         $netQty  = $totalSaleQty - $totalReturnQty;
         $netValue = $totalSaleValue - $totalReturnValue;
 
-        return Pdf::view('pdf.supplier_customer_performance_report', [
+        return Pdf::loadView('pdf.supplier_customer_performance_report', [
             'supplier' => $supplier,
             'customer' => $customer,
             'rows' => $rows,
@@ -248,15 +234,7 @@ class SalePurchaseReportController extends Controller
             'netQty' => $netQty,
             'netValue' => $netValue,
             'depot' => $depot,
-        ])
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-        ->format('A4')->name("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
+        ])->setPaper('A4')->stream("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
     }
 
     public function dateWiseSalesReport(Request $request)
@@ -293,7 +271,7 @@ class SalePurchaseReportController extends Controller
         $totalQuantity = $salesData->sum('total_quantity');
         $totalAmount   = $salesData->sum('total_amount');
 
-        $pdf = Pdf::view('pdf.date_wise_sales_report', [
+        $pdf = Pdf::loadView('pdf.date_wise_sales_report', [
             'depot'        => $depot,
             'startDate'    => $startDate,
             'endDate'      => $endDate,
@@ -301,14 +279,7 @@ class SalePurchaseReportController extends Controller
             'totalQuantity' => $totalQuantity,
             'totalAmount'  => $totalAmount,
         ])
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-        ->format('A4')->name("date_wise_sales_{$startDate}_to_{$endDate}.pdf");
+            ->setPaper('A4')->stream("date_wise_sales_{$startDate}_to_{$endDate}.pdf");
 
         return $pdf;
     }
@@ -351,7 +322,7 @@ class SalePurchaseReportController extends Controller
         $totalCost       = $salesProfit->sum('total_cost');
         $totalProfit     = $salesProfit->sum('profit');
 
-        $pdf = Pdf::view('pdf.customer_profit_report', [
+        $pdf = Pdf::loadView('pdf.customer_profit_report', [
             'depot'           => $depot,
             'customer'        => $customer,
             'startDate'       => $startDate,
@@ -361,14 +332,7 @@ class SalePurchaseReportController extends Controller
             'totalCost'       => $totalCost,
             'totalProfit'     => $totalProfit,
         ])
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-        ->format('A4')->name("customer_{$customer->id}_profit_{$startDate}_to_{$endDate}.pdf");
+            ->setPaper('A4')->stream("customer_{$customer->id}_profit_{$startDate}_to_{$endDate}.pdf");
 
         return $pdf;
     }

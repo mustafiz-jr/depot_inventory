@@ -12,7 +12,7 @@ use App\Models\SalesItem;
 use App\Models\SalesReturnItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Spatie\LaravelPdf\Facades\Pdf;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class ProductController extends Controller
 {
@@ -479,16 +479,9 @@ class ProductController extends Controller
             'total_sales_value'       => $totalSalesValue,
         ];
 
-        return Pdf::view('pdf.product_movement_report', $data)
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-            ->format('A4')
-            ->name("product-movement-{$product->code}.pdf");
+        return Pdf::loadView('pdf.product_movement_report', $data)
+            ->setPaper('A4')
+            ->stream("product-movement-{$product->code}.pdf");
     }
 
 
@@ -615,16 +608,9 @@ class ProductController extends Controller
             'depot'      => $depot
         ];
 
-        return Pdf::view('pdf.product_report', $data)
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-            ->format('A4')
-            ->name("report-{$reportType}.pdf");
+        return Pdf::loadView('pdf.product_report', $data)
+            ->setPaper('A4')
+            ->stream("report-{$reportType}.pdf");
     }
 
 
@@ -720,16 +706,9 @@ class ProductController extends Controller
             'end_date'   => $endDate,
         ];
 
-        return Pdf::view('pdf.product_bonus_report', $data)
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-            ->format('A4')
-            ->name("bonus-{$product->code}.pdf");
+        return Pdf::loadView('pdf.product_bonus_report', $data)
+            ->setPaper('A4')
+            ->stream("bonus-{$product->code}.pdf");
     }
 
     public function getDamageTrackingReport(Request $request)
@@ -821,16 +800,9 @@ class ProductController extends Controller
             'end_date'   => $endDate,
         ];
 
-        return Pdf::view('pdf.product_damage_report', $data)
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-            ->format('A4')
-            ->name("damage-{$product->code}.pdf");
+        return Pdf::loadView('pdf.product_damage_report', $data)
+            ->setPaper('A4')
+            ->stream("damage-{$product->code}.pdf");
     }
 
     public function getPerformanceReport(Request $request)
@@ -912,7 +884,7 @@ class ProductController extends Controller
                 ->get(['id', 'name', 'code', 'pcs_per_carton']);
 
             if ($products->isEmpty()) {
-                $pdf = Pdf::view('pdf.supplier_performance_detailed', [
+                $pdf = Pdf::loadView('pdf.supplier_performance_detailed', [
                     'depot'      => $depot,
                     'supplier'   => $supplier,
                     'startDate'  => $startDate,
@@ -920,15 +892,9 @@ class ProductController extends Controller
                     'reportData' => [],
                     'formatQty'  => $formatQty,
                 ]);
-                 ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-                return $pdf->format('A4')
-                    ->name("supplier_performance_{$supplier->id}.pdf");
+
+                return $pdf->setPaper('A4')
+                    ->stream("supplier_performance_{$supplier->id}.pdf");
             }
 
             $productIds = $products->pluck('id')->toArray();
@@ -1151,21 +1117,15 @@ class ProductController extends Controller
                 ];
             }
 
-            $pdf = Pdf::view('pdf.supplier_performance_detailed', [
+            $pdf = Pdf::loadView('pdf.supplier_performance_detailed', [
                 'depot' => $depot,
                 'supplier' => $supplier,
                 'startDate' => $startDate,
                 'endDate' => $endDate,
                 'reportData' => $reportData,
                 'formatQty' => $formatQty,
-            ]);
-            return $pdf->name("supplier_performance_{$supplier->id}.pdf") ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        });
+            ])->setPaper("A4");
+            return $pdf->stream("supplier_performance_{$supplier->id}.pdf");
         }
 
         // --------------------------------------------------------------
@@ -1354,7 +1314,7 @@ class ProductController extends Controller
             'pendingReturnValue'
         );
 
-        $pdf = Pdf::view('pdf.product_performance_detailed', [
+        $pdf = Pdf::loadView('pdf.product_performance_detailed', [
             'depot' => $depot,
             'product' => $product,
             'startDate' => $startDate,
@@ -1366,15 +1326,8 @@ class ProductController extends Controller
             'totals' => $totals,
             'formatQty' => $formatQty,
         ]);
-        return $pdf->format('A4')
-         ->withBrowsershot(function ($browsershot) {
-            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
-                ->setOption('env', [
-                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
-                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
-                ]);
-        })
-            ->name("product_performance_{$product->id}.pdf");
+        return $pdf->setPaper('A4')
+            ->stream("product_performance_{$product->id}.pdf");
     }
     private function formatQtyHelper($pieces, $pcsPerCarton)
     {
