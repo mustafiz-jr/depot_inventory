@@ -69,15 +69,12 @@ class ProductController extends Controller
 
         $supplier = Supplier::findOrFail($request->supplier_id);
 
-        // Build prefix
         $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
         $supplierIdPadded = str_pad($supplier->id, 2, '0', STR_PAD_LEFT);
         $depotIdPadded = str_pad($targetDepotId, 2, '0', STR_PAD_LEFT);
         $prefix = $supplierCode . '_' . $supplierIdPadded . '_' . $depotIdPadded . '_';
 
-        // Use transaction to prevent duplicate codes
         $product = DB::transaction(function () use ($prefix, $request, $targetDepotId) {
-            // Lock the table for the prefix to avoid race conditions
             $lastProduct = Product::where('code', 'LIKE', $prefix . '%')
                 ->orderBy('id', 'desc')
                 ->lockForUpdate()
@@ -135,7 +132,6 @@ class ProductController extends Controller
 
         $productCode = $product->code;
 
-        // Check if supplier or depot changed
         if ($product->supplier_id != $request->supplier_id || $product->depot_id != $targetDepotId) {
             $supplier = Supplier::findOrFail($request->supplier_id);
             $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
@@ -383,7 +379,6 @@ class ProductController extends Controller
                 }
             });
 
-        // 5. Sales Bonus (free quantity given to customer)
         SalesItem::with('sale.customer')
             ->where('product_id', $productId)
             ->where('free_quantity', '>', 0)
@@ -406,7 +401,6 @@ class ProductController extends Controller
                 ]);
             });
 
-        // 6. Sales Return
         SalesReturnItem::with('salesReturn.customer')
             ->where('product_id', $productId)
             ->whereHas('salesReturn', function ($q) use ($depotId, $startDate, $endDate) {
@@ -430,10 +424,8 @@ class ProductController extends Controller
                 }
             });
 
-        // Sort by date
         $transactions = $transactions->sortBy('date')->values();
 
-        // Calculate running stock (including all bonuses)
         $runningStock = $openingStockPcs;
         $transactions->transform(function ($tx) use (&$runningStock, $pcsPerCarton) {
             $netChange = $tx->qty_in_pcs - $tx->qty_out_pcs;
@@ -449,7 +441,6 @@ class ProductController extends Controller
         $closingStockPcs = $runningStock;
         $closingStockCtn = $closingStockPcs / $pcsPerCarton;
 
-        // Totals for summary
         $totalPurchaseQtyPcs     = $transactions->where('type', 'Purchase')->sum('qty_in_pcs');
         $totalPurchaseBonusPcs   = $transactions->where('type', 'Purchase Bonus')->sum('qty_in_pcs');
         $totalPurchaseReturnPcs  = $transactions->where('type', 'Purchase Return')->sum('qty_out_pcs');
