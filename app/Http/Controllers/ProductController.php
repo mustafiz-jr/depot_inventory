@@ -67,43 +67,42 @@ class ProductController extends Controller
             return response()->json(['message' => 'Depot ID is required!'], 422);
         }
 
-        $depot = Depot::findOrFail($targetDepotId);
         $supplier = Supplier::findOrFail($request->supplier_id);
 
+        // Build prefix
         $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
         $supplierIdPadded = str_pad($supplier->id, 2, '0', STR_PAD_LEFT);
         $depotIdPadded = str_pad($targetDepotId, 2, '0', STR_PAD_LEFT);
         $prefix = $supplierCode . '_' . $supplierIdPadded . '_' . $depotIdPadded . '_';
 
-        $lastProduct = Product::where('code', 'LIKE', $prefix . '%')
-            ->lockForUpdate()
-            ->orderBy('id', 'desc')
-            ->first();
+        // Use transaction to prevent duplicate codes
+        $product = DB::transaction(function () use ($prefix, $request, $targetDepotId) {
+            // Lock the table for the prefix to avoid race conditions
+            $lastProduct = Product::where('code', 'LIKE', $prefix . '%')
+                ->orderBy('id', 'desc')
+                ->lockForUpdate()
+                ->first();
 
-        if ($lastProduct) {
-            $lastSerial = (int) substr($lastProduct->code, -5);
+            $lastSerial = $lastProduct ? (int) substr($lastProduct->code, -5) : 0;
             $serial = $lastSerial + 1;
-        } else {
-            $serial = 1;
-        }
+            $productCode = $prefix . str_pad($serial, 5, '0', STR_PAD_LEFT);
 
-        $productCode = $prefix . str_pad($serial, 5, '0', STR_PAD_LEFT);
-
-        $product = Product::create([
-            'depot_id'              => $targetDepotId,
-            'supplier_id'           => $request->supplier_id,
-            'name'                  => $request->name,
-            'code'                  => $productCode,
-            'pcs_per_carton'        => $request->pcs_per_carton,
-            'stock_in_pcs'          => $request->stock_in_pcs,
-            'low_stock_level'       => $request->low_stock_level,
-            'buy_price_big_unit'    => $request->buy_price_big_unit,
-            'sale_price_big_unit'   => $request->sale_price_big_unit,
-            'buy_price_small_unit'  => $request->buy_price_small_unit,
-            'sale_price_small_unit' => $request->sale_price_small_unit,
-            'big_unit_name'         => $request->big_unit_name,
-            'small_unit_name'       => $request->small_unit_name,
-        ]);
+            return Product::create([
+                'depot_id'              => $targetDepotId,
+                'supplier_id'           => $request->supplier_id,
+                'name'                  => $request->name,
+                'code'                  => $productCode,
+                'pcs_per_carton'        => $request->pcs_per_carton,
+                'stock_in_pcs'          => $request->stock_in_pcs,
+                'low_stock_level'       => $request->low_stock_level,
+                'buy_price_big_unit'    => $request->buy_price_big_unit,
+                'sale_price_big_unit'   => $request->sale_price_big_unit,
+                'buy_price_small_unit'  => $request->buy_price_small_unit,
+                'sale_price_small_unit' => $request->sale_price_small_unit,
+                'big_unit_name'         => $request->big_unit_name,
+                'small_unit_name'       => $request->small_unit_name,
+            ]);
+        });
 
         return response()->json([
             'status'  => 'success',
@@ -208,6 +207,7 @@ class ProductController extends Controller
             return response()->json(['message' => 'Unauthorized depot access'], 403);
         }
 
+        if ($product->stock_in_pcs > 0) {
             return response()->json([
                 'message' => 'Cannot delete product. Stock is not empty.',
                 'current_stock' => $product->stock_in_pcs
