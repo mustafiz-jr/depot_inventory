@@ -17,7 +17,7 @@ class ProductSeeder extends Seeder
         $depots = Depot::all();
 
         foreach ($depots as $depot) {
-            for ($i = 1; $i <= 45; $i++) {
+            for ($i = 1; $i <= 145; $i++) {
                 $supplier = Supplier::where('depot_id', $depot->id)->inRandomOrder()->first();
 
                 Product::create([

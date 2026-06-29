@@ -69,35 +69,52 @@
             pointer-events: none;
         }
 
+        /* হেডার – ফিক্সড, সব পৃষ্ঠায় */
         .header-fixed {
             position: fixed;
-            top: 40px;
+            top: 0;
             left: 0;
             right: 0;
-            height: 160px;
+            height: 190px;
             z-index: 1000;
+            background: white;
+            padding-top: 20px;
+            box-sizing: border-box;
         }
 
-        .main-wrapper {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .print-header-space {
-            height: 220px;
-        }
-
-        .print-footer-space {
+        /* ফুটার – ফিক্সড, সব পৃষ্ঠায় */
+        .footer-fixed {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
             height: 80px;
+            z-index: 1000;
+            background: white;
+            padding: 0 40px 20px 40px;
+            box-sizing: border-box;
         }
 
+        /* কন্টেন্ট – হেডার ও ফুটারের জন্য প্যাডিং (সব পৃষ্ঠায়) */
         .content-area {
-            padding: 0 30px;
+            padding: 170px 40px 100px 40px;
+            /* হেডার 140px + 30px গ্যাপ, ফুটার 80px + 20px গ্যাপ */
             font-size: 13px !important;
         }
 
+        .corner-design {
+            position: absolute;
+            top: 10px;
+            left: -20px;
+            width: 45px;
+            height: 180px;
+            background-color: {{ $selectedColor }} !important;
+            border-radius: 10px;
+            z-index: -1;
+        }
+
         .primary-color {
-            color: {{ $selectedColor }};
+            color: {{ $selectedColor }} !important;
         }
 
         .company-name {
@@ -114,18 +131,16 @@
             font-size: 11px;
         }
 
-        table.data-table th {
-            background-color: #f3f4f6;
+        table.data-table th,
+        table.data-table td {
             border: 1px solid #999;
-            padding: 5px;
-            font-weight: bold;
+            padding: 3px;
             text-align: center;
         }
 
-        table.data-table td {
-            border: 1px solid #999;
-            padding: 4px;
-            text-align: center;
+        table.data-table th {
+            background-color: #f3f4f6;
+            font-weight: bold;
         }
 
         .text-left {
@@ -163,26 +178,20 @@
             font-weight: bold;
         }
 
-        .footer-fixed {
-            position: fixed;
-            bottom: 30px;
-            right: 40px;
-            z-index: 1000;
-        }
-
-        .signature-box-1 {
-            width: 150px;
-            float: right;
+        .signature-box {
+            width: 30%;
+            float: left;
             text-align: center;
-            border-top: 1px solid #333;
+            border-top: 1px solid #000;
             padding-top: 5px;
             font-weight: bold;
             font-size: 11px;
+            margin: 0 1.6%;
         }
 
-    
         .product-block {
             page-break-inside: avoid;
+            margin-bottom: 30px;
         }
 
         .product-title {
@@ -220,7 +229,6 @@
             color: #666;
         }
 
-       
         table.detail-table {
             width: 100%;
             border-collapse: collapse;
@@ -252,11 +260,12 @@
 <body>
     <div class="watermark">{{ $depot->name ?? 'Company' }}</div>
 
-  
+   
     <div class="header-fixed">
-        <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
+        <div class="corner-design"></div>
+        <div class="primary-color" style="border-bottom:3px solid; width:90%; margin:0 auto;">
             <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
-            <p style="text-align:center; margin: 2px 0; font-weight: bold;">Supplier Performance (Detailed)</p>
+            <p style="text-align:center; color:#000; margin: 2px 0;">Supplier Performance (Detailed)</p>
         </div>
         <div style="width:90%; margin: 10px auto 0 auto;" class="clearfix">
             <div style="float: left; width: 50%;">
@@ -274,262 +283,229 @@
         </div>
     </div>
 
-   
-    <table class="main-wrapper">
-        <thead>
-            <tr>
-                <td>
-                    <div class="print-header-space"></div>
-                </td>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>
-                    <div class="content-area">
-                        @if (empty($reportData))
-                            <p style="text-align:center; margin-top:50px;">No data found for this supplier.</p>
-                        @else
-                            @foreach ($reportData as $index => $pd)
-                                <div class="product-block">
-                                    <div class="product-title">
-                                        {{ $index + 1 }}. {{ $pd['product']->name }} ({{ $pd['product']->code }})
-                                        <span class="badge" style="float:right;">Profit:
-                                            {{ number_format($pd['totals']['profit'], 2) }} TK</span>
-                                    </div>
+    <div class="footer-fixed">
+        <div class="signature-container clearfix">
+            <div class="signature-box">Authorized Signature</div>
+        </div>
+    </div>
 
-                                    <!-- Purchase Transactions -->
-                                    <table class="detail-table">
-                                        <caption>Purchase Transactions</caption>
-                                        <thead>
-                                            <tr>
-                                                <th>Date</th>
-                                                <th>Invoice No</th>
-                                                <th>CTN</th>
-                                                <th>Pcs</th>
-                                                <th>Price/Pcs</th>
-                                                <th>Total</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @forelse($pd['purchase_items'] as $pi)
-                                                @php $qty = $formatQty($pi->quantity, $pd['product']->pcs_per_carton); @endphp
-                                                <tr>
-                                                    <td>{{ date('d-m-Y', strtotime($pi->purchase->date)) }}</td>
-                                                    <td>{{ $pi->purchase->invoice_no }}</td>
-                                                    <td>{{ number_format($pi->quantity / $pd['product']->pcs_per_carton, 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($pi->quantity, 2) }}</td>
-                                                    <td>{{ number_format($pi->net_unit_price / $pd['product']->pcs_per_carton, 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($pi->total_price, 2) }}</td>
-                                                </tr>
-                                            @empty
-                                                <tr>
-                                                    <td colspan="6">No purchases</td>
-                                                </tr>
-                                            @endforelse
-                                        </tbody>
-                                    </table>
+  
+    <div class="content-area">
+        @if (empty($reportData))
+            <p style="text-align:center; margin-top:50px;">No data found for this supplier.</p>
+        @else
+            @foreach ($reportData as $index => $pd)
+                <div class="product-block">
+                    <div class="product-title">
+                        {{ $index + 1 }}. {{ $pd['product']->name }} ({{ $pd['product']->code }})
+                        <span class="badge" style="float:right;">Profit:
+                            {{ number_format($pd['totals']['profit'], 2) }} TK</span>
+                    </div>
 
-                                    <!-- Purchase Returns -->
-                                    <table class="detail-table">
-                                        <caption>Purchase Returns</caption>
-                                        <thead>
-                                            <tr>
-                                                <th>Date</th>
-                                                <th>Return Invoice</th>
-                                                <th>CTN</th>
-                                                <th>Pcs</th>
-                                                <th>Price/Pcs</th>
-                                                <th>Total</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @forelse($pd['purchase_return_items'] as $pri)
-                                                @php $qty = $formatQty($pri->quantity, $pd['product']->pcs_per_carton); @endphp
-                                                <tr>
-                                                    <td>{{ date('d-m-Y', strtotime($pri->purchaseReturn->date)) }}</td>
-                                                    <td>{{ $pri->purchaseReturn->invoice_no }}</td>
-                                                    <td>{{ number_format($pri->quantity / $pd['product']->pcs_per_carton, 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($pri->quantity, 2) }}</td>
-                                                    <td>{{ number_format($pri->unit_price, 2) }}</td>
-                                                    <td>{{ number_format($pri->total_price, 2) }}</td>
-                                                </tr>
-                                            @empty
-                                                <tr>
-                                                    <td colspan="6">No purchase returns</td>
-                                                </tr>
-                                            @endforelse
-                                        </tbody>
-                                    </table>
+                    <!-- Purchase Transactions -->
+                    <table class="detail-table">
+                        <caption>Purchase Transactions</caption>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Invoice No</th>
+                                <th>CTN</th>
+                                <th>Pcs</th>
+                                <th>Price/Pcs</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($pd['purchase_items'] as $pi)
+                                @php $qty = $formatQty($pi->quantity, $pd['product']->pcs_per_carton); @endphp
+                                <tr>
+                                    <td>{{ date('d-m-Y', strtotime($pi->purchase->date)) }}</td>
+                                    <td>{{ $pi->purchase->invoice_no }}</td>
+                                    <td>{{ number_format($pi->quantity / $pd['product']->pcs_per_carton, 2) }}</td>
+                                    <td>{{ number_format($pi->quantity, 2) }}</td>
+                                    <td>{{ number_format($pi->net_unit_price / $pd['product']->pcs_per_carton, 2) }}
+                                    </td>
+                                    <td>{{ number_format($pi->total_price, 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6">No purchases</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
 
-                                    <!-- Sales to Customers -->
-                                    <table class="detail-table">
-                                        <caption>Sales to Customers</caption>
-                                        <thead>
-                                            <tr>
-                                                <th>Customer</th>
-                                                <th>Date</th>
-                                                <th>Invoice</th>
-                                                <th>CTN</th>
-                                                <th>Pcs</th>
-                                                <th>Unit Price</th>
-                                                <th>Total</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @forelse($pd['sales_by_customer'] as $custData)
-                                                @foreach ($custData['invoices'] as $inv)
-                                                    <tr>
-                                                        <td>{{ $custData['customer']->organization_name ?? $custData['customer']->owner_name }}
-                                                        </td>
-                                                        <td>{{ date('d-m-Y', strtotime($inv->date)) }}</td>
-                                                        <td>{{ $inv->invoice_no }}</td>
-                                                        <td>{{ number_format($inv->quantity / $pd['product']->pcs_per_carton, 2) }}
-                                                        </td>
-                                                        <td>{{ number_format($inv->quantity, 2) }}</td>
-                                                        <td>{{ number_format($inv->unit_price / $pd['product']->pcs_per_carton, 2) }}
-                                                        </td>
-                                                        <td>{{ number_format($inv->total_price, 2) }}</td>
-                                                    </tr>
-                                                @endforeach
-                                                <tr style="background:#f3f4f6;">
-                                                    <td colspan="4"><strong>Subtotal
-                                                            ({{ $custData['customer']->organization_name }})
-                                                        </strong>
-                                                    </td>
-                                                    <td><strong>{{ number_format($custData['total_qty'], 2) }}</strong>
-                                                    </td>
-                                                    <td></td>
-                                                    <td><strong>{{ number_format($custData['total_amount'], 2) }}</strong>
-                                                    </td>
-                                                </tr>
-                                            @empty
-                                                <tr>
-                                                    <td colspan="7">No sales</td>
-                                                </tr>
-                                            @endforelse
-                                        </tbody>
-                                    </table>
+                    <!-- Purchase Returns -->
+                    <table class="detail-table">
+                        <caption>Purchase Returns</caption>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Return Invoice</th>
+                                <th>CTN</th>
+                                <th>Pcs</th>
+                                <th>Price/Pcs</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($pd['purchase_return_items'] as $pri)
+                                @php $qty = $formatQty($pri->quantity, $pd['product']->pcs_per_carton); @endphp
+                                <tr>
+                                    <td>{{ date('d-m-Y', strtotime($pri->purchaseReturn->date)) }}</td>
+                                    <td>{{ $pri->purchaseReturn->invoice_no }}</td>
+                                    <td>{{ number_format($pri->quantity / $pd['product']->pcs_per_carton, 2) }}</td>
+                                    <td>{{ number_format($pri->quantity, 2) }}</td>
+                                    <td>{{ number_format($pri->unit_price, 2) }}</td>
+                                    <td>{{ number_format($pri->total_price, 2) }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6">No purchase returns</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
 
-                                    <!-- Sales Returns -->
-                                    <table class="detail-table">
-                                        <caption>Sales Returns from Customers</caption>
-                                        <thead>
-                                            <tr>
-                                                <th>Customer</th>
-                                                <th>Date</th>
-                                                <th>Return Invoice</th>
-                                                <th>CTN</th>
-                                                <th>Pcs</th>
-                                                <th>Price/Pcs</th>
-                                                <th>Total</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @forelse($pd['sales_returns_by_customer'] as $retData)
-                                                @foreach ($retData['returns'] as $ret)
-                                                    <tr>
-                                                        <td>{{ $retData['customer']->organization_name ?? $retData['customer']->owner_name }}
-                                                        </td>
-                                                        <td>{{ date('d-m-Y', strtotime($ret->date)) }}</td>
-                                                        <td>{{ $ret->return_invoice_no }}</td>
-                                                        <td>{{ number_format($ret->quantity / $pd['product']->pcs_per_carton, 2) }}
-                                                        </td>
-                                                        <td>{{ number_format($ret->quantity, 2) }}</td>
-                                                        <td>{{ number_format($ret->unit_price, 2) }}</td>
-                                                        <td>{{ number_format($ret->total_price, 2) }}</td>
-                                                    </tr>
-                                                @endforeach
-                                                <tr style="background:#f3f4f6;">
-                                                    <td colspan="4"><strong>Subtotal
-                                                            ({{ $retData['customer']->organization_name }})
-                                                        </strong>
-                                                    </td>
-                                                    <td><strong>{{ number_format($retData['total_qty'], 2) }}</strong>
-                                                    </td>
-                                                    <td></td>
-                                                    <td><strong>{{ number_format($retData['total_amount'], 2) }}</strong>
-                                                    </td>
-                                                </tr>
-                                            @empty
-                                                <tr>
-                                                    <td colspan="7">No sales returns</td>
-                                                </tr>
-                                            @endforelse
-                                        </tbody>
-                                    </table>
+                    <!-- Sales to Customers -->
+                    <table class="detail-table">
+                        <caption>Sales to Customers</caption>
+                        <thead>
+                            <tr>
+                                <th>Customer</th>
+                                <th>Date</th>
+                                <th>Invoice</th>
+                                <th>CTN</th>
+                                <th>Pcs</th>
+                                <th>Unit Price</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($pd['sales_by_customer'] as $custData)
+                                @foreach ($custData['invoices'] as $inv)
+                                    <tr>
+                                        <td>{{ $custData['customer']->organization_name ?? $custData['customer']->owner_name }}
+                                        </td>
+                                        <td>{{ date('d-m-Y', strtotime($inv->date)) }}</td>
+                                        <td>{{ $inv->invoice_no }}</td>
+                                        <td>{{ number_format($inv->quantity / $pd['product']->pcs_per_carton, 2) }}
+                                        </td>
+                                        <td>{{ number_format($inv->quantity, 2) }}</td>
+                                        <td>{{ number_format($inv->unit_price / $pd['product']->pcs_per_carton, 2) }}
+                                        </td>
+                                        <td>{{ number_format($inv->total_price, 2) }}</td>
+                                    </tr>
+                                @endforeach
+                                <tr style="background:#f3f4f6;">
+                                    <td colspan="4"><strong>Subtotal
+                                            ({{ $custData['customer']->organization_name }})
+                                        </strong></td>
+                                    <td><strong>{{ number_format($custData['total_qty'], 2) }}</strong></td>
+                                    <td></td>
+                                    <td><strong>{{ number_format($custData['total_amount'], 2) }}</strong></td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7">No sales</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
 
-                                    <!-- Summary for this product -->
-                                    <div class="summary-box">
-                                        <div
-                                            style="background:#f3f4f6; padding:5px 8px; margin:-8px -8px 8px -8px; font-weight:bold;">
-                                            Summary for {{ $pd['product']->name }}
-                                        </div>
-                                        <div class="summary-line"><strong>Total Purchase:</strong>
-                                            {{ number_format($pd['totals']['totalPurchaseQty'], 2) }} Pcs | Value:
-                                            {{ number_format($pd['totals']['totalPurchaseAmount'], 2) }} TK</div>
-                                        <div class="summary-line"><strong>Total Purchase Return:</strong>
-                                            {{ number_format($pd['totals']['totalPurchaseReturnQty'], 2) }} Pcs |
-                                            Value:
-                                            {{ number_format($pd['totals']['totalPurchaseReturnAmount'], 2) }} TK</div>
-                                        <div class="summary-line"
-                                            style="border-bottom:1px dashed #aaa; padding-bottom:4px;">
-                                            <strong>Net Purchase (after returns):</strong>
-                                            {{ number_format($pd['totals']['netPurchasedQty'], 2) }} Pcs | Value:
-                                            {{ number_format($pd['totals']['netPurchasedAmount'], 2) }} TK
-                                        </div>
-                                        <div class="summary-line"><strong>Total Sale:</strong>
-                                            {{ number_format($pd['totals']['totalSaleQty'], 2) }} Pcs | Value:
-                                            {{ number_format($pd['totals']['totalSaleAmount'], 2) }} TK</div>
-                                        <div class="summary-line"><strong>Total Sale Return:</strong>
-                                            {{ number_format($pd['totals']['totalSaleReturnQty'], 2) }} Pcs | Value:
-                                            {{ number_format($pd['totals']['totalSaleReturnAmount'], 2) }} TK</div>
-                                        <div class="summary-line"
-                                            style="border-bottom:1px dashed #aaa; padding-bottom:4px;">
-                                            <strong>Net Sale (after returns):</strong>
-                                            {{ number_format($pd['totals']['netSoldQty'], 2) }} Pcs | Value (Revenue):
-                                            {{ number_format($pd['totals']['netRevenue'], 2) }} TK
-                                        </div>
-                                        <div class="summary-line"><strong>Average Purchase Cost / Unit:</strong>
-                                            {{ number_format($pd['totals']['avgCost'], 2) }} TK</div>
-                                        <div class="summary-line"><strong>COGS (Cost of Goods Sold):</strong>
-                                            {{ number_format($pd['totals']['cogs'], 2) }} TK</div>
-                                        <div class="summary-line"
-                                            style="border-bottom:1px dashed #aaa; padding-bottom:4px;">
-                                            <strong>Gross Profit / Loss:</strong>
-                                            {{ number_format($pd['totals']['profit'], 2) }} TK
-                                        </div>
-                                        <div class="summary-line"><strong>Pending Return to Supplier:</strong>
-                                            {{ number_format($pd['totals']['pendingReturnQty'], 2) }} Pcs | Value:
-                                            {{ number_format($pd['totals']['pendingReturnValue'], 2) }} TK</div>
-                                        <div class="summary-line" style="color:#555; margin-top:5px;">
-                                            *Pending Return = Sale Return not yet returned to supplier. Positive value
-                                            means you owe stock to supplier.
-                                        </div>
-                                    </div>
-                                </div> 
-                            @endforeach
-                            <div class="footer-note">Score = (Purchase + Sale) – (Purchase Returns + Sales Returns).
-                                Higher is better.</div>
-                        @endif
-                    </div> 
-                </td>
-            </tr>
-        </tbody>
-        <tfoot>
-            <tr>
-                <td>
-                    <div class="print-footer-space"></div>
-                </td>
-            </tr>
-        </tfoot>
-    </table>
+                    <!-- Sales Returns -->
+                    <table class="detail-table">
+                        <caption>Sales Returns from Customers</caption>
+                        <thead>
+                            <tr>
+                                <th>Customer</th>
+                                <th>Date</th>
+                                <th>Return Invoice</th>
+                                <th>CTN</th>
+                                <th>Pcs</th>
+                                <th>Price/Pcs</th>
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($pd['sales_returns_by_customer'] as $retData)
+                                @foreach ($retData['returns'] as $ret)
+                                    <tr>
+                                        <td>{{ $retData['customer']->organization_name ?? $retData['customer']->owner_name }}
+                                        </td>
+                                        <td>{{ date('d-m-Y', strtotime($ret->date)) }}</td>
+                                        <td>{{ $ret->return_invoice_no }}</td>
+                                        <td>{{ number_format($ret->quantity / $pd['product']->pcs_per_carton, 2) }}
+                                        </td>
+                                        <td>{{ number_format($ret->quantity, 2) }}</td>
+                                        <td>{{ number_format($ret->unit_price, 2) }}</td>
+                                        <td>{{ number_format($ret->total_price, 2) }}</td>
+                                    </tr>
+                                @endforeach
+                                <tr style="background:#f3f4f6;">
+                                    <td colspan="4"><strong>Subtotal
+                                            ({{ $retData['customer']->organization_name }})
+                                        </strong></td>
+                                    <td><strong>{{ number_format($retData['total_qty'], 2) }}</strong></td>
+                                    <td></td>
+                                    <td><strong>{{ number_format($retData['total_amount'], 2) }}</strong></td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7">No sales returns</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
 
-    <div class="footer-fixed clearfix">
-        <div class="signature-box-1">Authorized Signature</div>
+                    <!-- Summary -->
+                    <div class="summary-box">
+                        <div style="background:#f3f4f6; padding:5px 8px; margin:-8px -8px 8px -8px; font-weight:bold;">
+                            Summary for {{ $pd['product']->name }}
+                        </div>
+                        <div class="summary-line"><strong>Total Purchase:</strong>
+                            {{ number_format($pd['totals']['totalPurchaseQty'], 2) }} Pcs | Value:
+                            {{ number_format($pd['totals']['totalPurchaseAmount'], 2) }} TK</div>
+                        <div class="summary-line"><strong>Total Purchase Return:</strong>
+                            {{ number_format($pd['totals']['totalPurchaseReturnQty'], 2) }} Pcs | Value:
+                            {{ number_format($pd['totals']['totalPurchaseReturnAmount'], 2) }} TK</div>
+                        <div class="summary-line" style="border-bottom:1px dashed #aaa; padding-bottom:4px;">
+                            <strong>Net Purchase (after returns):</strong>
+                            {{ number_format($pd['totals']['netPurchasedQty'], 2) }} Pcs | Value:
+                            {{ number_format($pd['totals']['netPurchasedAmount'], 2) }} TK
+                        </div>
+                        <div class="summary-line"><strong>Total Sale:</strong>
+                            {{ number_format($pd['totals']['totalSaleQty'], 2) }} Pcs | Value:
+                            {{ number_format($pd['totals']['totalSaleAmount'], 2) }} TK</div>
+                        <div class="summary-line"><strong>Total Sale Return:</strong>
+                            {{ number_format($pd['totals']['totalSaleReturnQty'], 2) }} Pcs | Value:
+                            {{ number_format($pd['totals']['totalSaleReturnAmount'], 2) }} TK</div>
+                        <div class="summary-line" style="border-bottom:1px dashed #aaa; padding-bottom:4px;">
+                            <strong>Net Sale (after returns):</strong>
+                            {{ number_format($pd['totals']['netSoldQty'], 2) }} Pcs | Value (Revenue):
+                            {{ number_format($pd['totals']['netRevenue'], 2) }} TK
+                        </div>
+                        <div class="summary-line"><strong>Average Purchase Cost / Unit:</strong>
+                            {{ number_format($pd['totals']['avgCost'], 2) }} TK</div>
+                        <div class="summary-line"><strong>COGS (Cost of Goods Sold):</strong>
+                            {{ number_format($pd['totals']['cogs'], 2) }} TK</div>
+                        <div class="summary-line" style="border-bottom:1px dashed #aaa; padding-bottom:4px;">
+                            <strong>Gross Profit / Loss:</strong>
+                            {{ number_format($pd['totals']['profit'], 2) }} TK
+                        </div>
+                        <div class="summary-line"><strong>Pending Return to Supplier:</strong>
+                            {{ number_format($pd['totals']['pendingReturnQty'], 2) }} Pcs | Value:
+                            {{ number_format($pd['totals']['pendingReturnValue'], 2) }} TK</div>
+                        <div class="summary-line" style="color:#555; margin-top:5px;">
+                            *Pending Return = Sale Return not yet returned to supplier. Positive value means you owe
+                            stock to supplier.
+                        </div>
+                    </div>
+                </div> <!-- .product-block -->
+            @endforeach
+            <div class="footer-note">Score = (Purchase + Sale) – (Purchase Returns + Sales Returns). Higher is better.
+            </div>
+        @endif
     </div>
 </body>
 

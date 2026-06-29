@@ -97,7 +97,7 @@
         }
 
         .print-header-space {
-            height: 220px;
+            height: 190px;
         }
 
         .print-footer-space {
