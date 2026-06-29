@@ -170,7 +170,7 @@ class DailyTransactionController extends Controller
 
         $transactions = DB::table('daily_transaction_flows')
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])  
+            ->whereBetween('date', [$startDate, $endDate])
             ->orderBy('date', 'asc')
             ->get();
 
@@ -205,6 +205,13 @@ class DailyTransactionController extends Controller
         ];
 
         return Pdf::view('pdf.daily_transaction_flow', $data)
+            ->withBrowsershot(function ($browsershot) {
+                $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                    ->setOption('env', [
+                        'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                        'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                    ]);
+            })
             ->format('A4')
             ->inline('daily_transaction_summary.pdf');
     }

@@ -169,6 +169,13 @@ class SalesController extends Controller
             ->firstOrFail();
 
         return Pdf::view('pdf.sales_invoice', ['sale' => $sale])
+            ->withBrowsershot(function ($browsershot) {
+                $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                    ->setOption('env', [
+                        'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                        'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                    ]);
+            })
             ->name('Invoice-' . $sale->invoice_no . '.pdf')
             ->format('A4')
             ->inline();
@@ -429,7 +436,13 @@ class SalesController extends Controller
         return Pdf::view('pdf.sales_return_invoice', [
             'salesReturn'     => $salesReturn,
             'previousBalance' => $previousBalance,
-        ])
+        ])->withBrowsershot(function ($browsershot) {
+            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                ->setOption('env', [
+                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                ]);
+        })
             ->name('Sales Return-' . $salesReturn->return_invoice_no . '.pdf')
             ->format('A4')
             ->inline();

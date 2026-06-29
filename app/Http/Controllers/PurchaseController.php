@@ -228,6 +228,13 @@ class PurchaseController extends Controller
             $purchase->current_total_balance = $prevBalance + $purchase->total_amount;
 
             return Pdf::view('pdf.purchase_invoice', compact('purchase'))
+             ->withBrowsershot(function ($browsershot) {
+            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                ->setOption('env', [
+                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                ]);
+        })
                 ->format('A4')
                 ->name("purchase_invoice_{$invoice_no}.pdf")
                 ->inline();
@@ -382,6 +389,13 @@ class PurchaseController extends Controller
             $netOutstanding = $previousBalance + $returnAmount;
 
             return Pdf::view('pdf.purchase_return_invoice', compact('purchaseReturn', 'previousBalance', 'netOutstanding'))
+             ->withBrowsershot(function ($browsershot) {
+            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                ->setOption('env', [
+                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                ]);
+        })
                 ->format('A4')
                 ->name("purchase_return_{$invoice_no}.pdf")
                 ->inline();

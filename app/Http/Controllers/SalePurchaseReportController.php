@@ -116,7 +116,15 @@ class SalePurchaseReportController extends Controller
             'totalReturnValue' => $totalReturnValue,
             'netQty'         => $netQty,
             'netValue'       => $netValue,
-        ])->format('A4')->name("customer_{$customer->id}_product_{$product->id}_performance.pdf");
+        ])
+         ->withBrowsershot(function ($browsershot) {
+            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                ->setOption('env', [
+                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                ]);
+        })
+        ->format('A4')->name("customer_{$customer->id}_product_{$product->id}_performance.pdf");
     }
 
 
@@ -158,7 +166,15 @@ class SalePurchaseReportController extends Controller
                 'netQty' => 0,
                 'netValue' => 0,
                 'depot' => $depot,
-            ])->format('A4')->name("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
+            ])
+             ->withBrowsershot(function ($browsershot) {
+            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                ->setOption('env', [
+                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                ]);
+        })
+            ->format('A4')->name("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
         }
 
         // Sales items (with product & sale)
@@ -232,7 +248,15 @@ class SalePurchaseReportController extends Controller
             'netQty' => $netQty,
             'netValue' => $netValue,
             'depot' => $depot,
-        ])->format('A4')->name("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
+        ])
+         ->withBrowsershot(function ($browsershot) {
+            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                ->setOption('env', [
+                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                ]);
+        })
+        ->format('A4')->name("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
     }
 
     public function dateWiseSalesReport(Request $request)
@@ -276,7 +300,15 @@ class SalePurchaseReportController extends Controller
             'salesData'    => $salesData,
             'totalQuantity' => $totalQuantity,
             'totalAmount'  => $totalAmount,
-        ])->format('A4')->name("date_wise_sales_{$startDate}_to_{$endDate}.pdf");
+        ])
+         ->withBrowsershot(function ($browsershot) {
+            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                ->setOption('env', [
+                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                ]);
+        })
+        ->format('A4')->name("date_wise_sales_{$startDate}_to_{$endDate}.pdf");
 
         return $pdf;
     }
@@ -328,7 +360,15 @@ class SalePurchaseReportController extends Controller
             'totalSaleAmount' => $totalSaleAmount,
             'totalCost'       => $totalCost,
             'totalProfit'     => $totalProfit,
-        ])->format('A4')->name("customer_{$customer->id}_profit_{$startDate}_to_{$endDate}.pdf");
+        ])
+         ->withBrowsershot(function ($browsershot) {
+            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                ->setOption('env', [
+                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                ]);
+        })
+        ->format('A4')->name("customer_{$customer->id}_profit_{$startDate}_to_{$endDate}.pdf");
 
         return $pdf;
     }

@@ -43,7 +43,16 @@ class LedgerController extends Controller
                 'startDate'     => $startDate,
                 'endDate'       => $endDate,
             ]);
-            $pdf = Pdf::view('pdf.ledger_report', $viewData)->format('A4')->name('Ledger Report');
+            $pdf = Pdf::view('pdf.ledger_report', $viewData)
+                ->withBrowsershot(function ($browsershot) {
+                    $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                        ->setOption('env', [
+                            'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                            'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                        ]);
+                })
+                ->format('A4')
+                ->name('Ledger Report');
 
             return $pdf->inline();
         } catch (\Exception $e) {
@@ -263,6 +272,13 @@ class LedgerController extends Controller
         $data = $this->prepareDueData($type, $depotId);
 
         return Pdf::view('pdf.due_report', $data)
+         ->withBrowsershot(function ($browsershot) {
+            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                ->setOption('env', [
+                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                ]);
+        })
             ->format('A4')
             ->name($type . '_due_list_' . date('Ymd_His') . '.pdf');
     }
@@ -431,7 +447,15 @@ class LedgerController extends Controller
             'period_label' => $periodLabel,
             'reportData'   => $reportData,
             'totalProfit'  => $totalProfit,
-        ])->format('A4')
+        ])
+         ->withBrowsershot(function ($browsershot) {
+            $browsershot->setNodePath('/home/torvexpo/.nvm/versions/node/v20.20.2/bin/node')
+                ->setOption('env', [
+                    'PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/bin:/usr/local/bin:/bin:/usr/bin',
+                    'NODE_PATH' => '/home/torvexpo/.nvm/versions/node/v20.20.2/lib/node_modules'
+                ]);
+        })
+        ->format('A4')
             ->name('profit_report_' . date('Ymd_His') . '.pdf')
             ->inline();
 
