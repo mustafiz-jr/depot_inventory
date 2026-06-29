@@ -169,8 +169,8 @@ class SalesController extends Controller
             ->firstOrFail();
 
         return Pdf::loadView('pdf.sales_invoice', ['sale' => $sale])
-            ->stream('Invoice-' . $sale->invoice_no . '.pdf')
-            ->setpaper('A4');
+            ->setpaper('A4')
+            ->stream('Invoice-' . $sale->invoice_no . '.pdf');
     }
 
     // sales return functions  
@@ -429,7 +429,7 @@ class SalesController extends Controller
             'salesReturn'     => $salesReturn,
             'previousBalance' => $previousBalance,
         ])
-            ->stream('Sales Return-' . $salesReturn->return_invoice_no . '.pdf')
-            ->setpaper('A4');
+            ->setpaper('A4')
+            ->stream('Sales Return-' . $salesReturn->return_invoice_no . '.pdf');
     }
 }
