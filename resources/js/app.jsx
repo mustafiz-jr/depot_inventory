@@ -305,6 +305,7 @@ const App = () => {
                                 <Route path="/sale-list" element={<SaleList />} />
                                 <Route path="/sales-return-list" element={<SalesReturnList />} />
                                 <Route path="/settings" element={<Settings />} />
+                                <Route path="/daily-transaction/create" element={<DailyTransactionForm />} />
                                 <Route path="/daily-transaction/:id" element={<DailyTransactionForm />} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>

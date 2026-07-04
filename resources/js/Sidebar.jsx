@@ -13,7 +13,7 @@ const Sidebar = ({
     onClose = () => { },
 }) => {
     const location = useLocation();
-    const currentPathId = location.pathname.split("/")[1] || "dashboard";
+    const currentPathId = location.pathname.slice(1) || "dashboard";
 
 
     useEffect(() => {

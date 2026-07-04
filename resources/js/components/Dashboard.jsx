@@ -186,7 +186,7 @@ const Dashboard = () => {
                                     background: "#ef4444",
                                     color: "white",
                                     borderRadius: "50%",
-                                    padding: "2px 4px",
+                                    padding: "1px 5px",
                                     fontSize: "10px",
                                     fontWeight: "bold"
                                 }}>
@@ -324,7 +324,7 @@ const Dashboard = () => {
                 {/* Top Products, Top Customers, Aging, Payment Methods */}
                 <section className="grid gap-6 mt-6 grid-cols-1 md:grid-cols-3">
                     <div className="widget-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "5px" }}>
+                        <h4 className="text-subtitle flex border-l-3 border-[var(--primary)] pl-2 ">
                             <ShoppingBag size={16} style={{ marginRight: "4px" }} /> Top Products by Revenue
                         </h4>
                         {topProducts.length === 0 ? (
@@ -341,7 +341,7 @@ const Dashboard = () => {
                         )}
                     </div>
                     <div className="widget-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "5px" }}>
+                        <h4 className="text-subtitle flex border-l-3 border-[var(--primary)] pl-2 ">
                             <Users size={16} style={{ marginRight: "4px" }} /> Top Customers by Spending
                         </h4>
                         {topCustomers.length === 0 ? (
@@ -359,7 +359,7 @@ const Dashboard = () => {
                     </div>
 
                     <div className="widget-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--danger)", paddingLeft: "5px" }}>
+                        <h4 className="text-subtitle flex border-l-3 border-[var(--danger)] pl-2 ">
                             <Clock size={16} style={{ marginRight: "4px" }} /> Customer Aging
                         </h4>
                         {Object.keys(customerAging).length === 0 ? (
@@ -376,7 +376,7 @@ const Dashboard = () => {
                         )}
                     </div>
                     <div className="widget-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--danger)", paddingLeft: "5px" }}>
+                        <h4 className="text-subtitle flex border-l-3 border-[var(--danger)] pl-2 ">
                             <Clock size={16} style={{ marginRight: "4px" }} /> Supplier Aging
                         </h4>
                         {Object.keys(supplierAging).length === 0 ? (
@@ -394,7 +394,7 @@ const Dashboard = () => {
                     </div>
 
                     <div className="widget-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "5px" }}>
+                        <h4 className="text-subtitle flex border-l-3 border-[var(--primary)] pl-2 ">
                             <RefreshCw size={16} style={{ marginRight: "4px" }} /> Inventory Efficiency
                         </h4>
                         <div style={{ display: "flex", gap: "2rem" }}>
@@ -409,7 +409,7 @@ const Dashboard = () => {
                         </div>
                     </div>
                     <div className="widget-card">
-                        <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "5px" }}>
+                        <h4 className="text-subtitle flex border-l-3 border-[var(--primary)] pl-2 ">
                             <CreditCard size={16} style={{ marginRight: "4px" }} /> Payment Method Breakdown
                         </h4>
                         {paymentMethods.length === 0 ? (
