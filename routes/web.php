@@ -19,13 +19,10 @@ Route::middleware(['auth', 'check.dashboard'])->group(function () {
         $user = Auth::user();
         $allowedRoles = ['super-admin', 'admin', 'manager'];
 
-        if (in_array($user->role, $allowedRoles)) {
-            return view('dashboard');
-        }
         return view('home');
     })->name('dashboard');
 
-   
+
     Route::get('/{username}/{any?}', function ($username = null, $any = null) {
         $user = Auth::user();
         $allowedRoles = ['super-admin', 'admin', 'manager'];
