@@ -9,9 +9,13 @@ use Illuminate\Support\Facades\Validator;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use App\Traits\DepotAccessTrait;
 
 class ListImportExportController extends Controller
 {
+    use DepotAccessTrait;
+
+    
     protected function getModelClass(string $listType): string
     {
         return match ($listType) {
@@ -27,32 +31,31 @@ class ListImportExportController extends Controller
         };
     }
 
+    
     public function export(string $listType)
     {
         try {
             $user = Auth::user();
+
+            if (!in_array($user->role_id, [1, 2])) {
+                return response()->json(['message' => 'Unauthorized.'], 403);
+            }
+
             $modelClass = $this->getModelClass($listType);
             $query = $modelClass::query();
-            if ($listType !== 'roles') {
-                $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
-                if (!$isSuperAdmin) {
-                    $query->where('depot_id', $user->depot_id);
-                }
+
+            if ($user->role_id != 1) {
+                $query->where('depot_id', $user->depot_id);
             }
+
             $data = $query->get();
-            if ($data->isEmpty()) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'No data found to export for this list.'
-                ], 404);
-            }
+
             return Excel::download(
                 new GenericListExport($data),
                 "{$listType}_backup_" . now()->format('Y-m-d') . ".xlsx"
             );
         } catch (\Exception $e) {
             Log::error('Export Error: ' . $e->getMessage());
-            Log::error('Trace: ' . $e->getTraceAsString());
             return response()->json([
                 'status' => 'error',
                 'message' => 'Export failed: ' . $e->getMessage()
@@ -60,19 +63,35 @@ class ListImportExportController extends Controller
         }
     }
 
+   
     public function import(Request $request, string $listType)
     {
         $user = Auth::user();
+
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'file' => 'required|file|mimes:xlsx,xls|max:5120',
+            'depot_id' => 'required_if:listType,!=,roles|integer|exists:depots,id',
         ]);
+
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
+
+        $depotId = $request->depot_id ?? null;
+
+        if ($depotId) {
+            $this->validateDepotAccess($depotId);
+        }
+
         try {
             $modelClass = $this->getModelClass($listType);
-            $import = new GenericListImport($modelClass, $user, $listType);
+            $import = new GenericListImport($modelClass, $user, $listType, $depotId);
             Excel::import($import, $request->file('file'));
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Excel file imported successfully!',

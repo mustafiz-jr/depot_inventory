@@ -10,182 +10,169 @@ use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
-    public function userList()
+
+    private function isSuperAdmin($user)
     {
-        $user = auth()->user();
-
-        $query = User::with(['role', 'depot']);
-
-        $isSuperAdmin = ($user->role_id == 1) || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
-
-        if (!$isSuperAdmin) {
-            $query->where('depot_id', $user->depot_id);
-        }
-
-        $users = $query->latest()->get();
-        return response()->json($users, 200);
+        return ($user->role_id == 1) ||
+            (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
     }
 
-    public function userStore(Request $request)
+
+    public function index(Request $request)
+    {
+        $users = User::with(['role', 'depot'])->latest()->get();
+
+        return response()->json([
+            'success' => true,
+            'data'    => $users,
+        ], 200);
+    }
+
+    public function store(Request $request)
     {
         $user = auth()->user();
 
-        $isSuperAdmin = ($user->role_id == 1) || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+        if (!$this->isSuperAdmin($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not authorized to create users.'
+            ], 403);
+        }
 
         $validator = Validator::make($request->all(), [
             'name'     => 'required|string|max:255',
             'email'    => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:6',
+            'password' => 'required|string|min:6|confirmed',
             'role_id'  => 'required|exists:roles,id',
-            'depot_id' => 'nullable|exists:depots,id',
-            'status'   => 'boolean',
-            'deactivation_scheduled_at' => 'nullable|date',
+            'depot_id' => 'required|exists:depots,id',
+            'status'   => 'sometimes|boolean',
         ]);
 
         if ($validator->fails()) {
             return response()->json([
-                'status' => 'error',
-                'errors' => $validator->errors()
+                'success' => false,
+                'errors'  => $validator->errors()
             ], 422);
         }
 
-        $depotId = $request->depot_id;
-        if (!$isSuperAdmin) {
-            if ($depotId != $user->depot_id) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'You can only create users for your own depot.'
-                ], 403);
-            }
-        }
+        $validated = $validator->validated();
 
         $newUser = User::create([
-            'name'     => $request->name,
-            'email'    => $request->email,
-            'password' => Hash::make($request->password),
-            'role_id'  => $request->role_id,
-            'depot_id' => $depotId,
-            'status'   => $request->status ?? 1,
-            'deactivation_scheduled_at' => $request->deactivation_scheduled_at ?? null,
+            'name'     => $validated['name'],
+            'email'    => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role_id'  => $validated['role_id'],
+            'depot_id' => $validated['depot_id'],
+            'status'   => $validated['status'] ?? 1,
         ]);
 
         return response()->json([
-            'status'  => 'success',
-            'message' => 'User account created successfully',
-            'data'    => $newUser
+            'success' => true,
+            'message' => 'User created successfully',
+            'data'    => $newUser->load(['role', 'depot']),
         ], 201);
     }
 
-    public function userUpdate(Request $request, $id)
+
+    public function show($id)
     {
         $user = auth()->user();
-        $targetUser = User::find($id);
+        $targetUser = User::with(['role', 'depot'])->findOrFail($id);
 
-        if (!$targetUser) {
-            return response()->json(['message' => 'User not found'], 404);
+        if (!$this->isSuperAdmin($user) && $targetUser->depot_id != $user->depot_id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You cannot view this user.'
+            ], 403);
         }
 
-        $isSuperAdmin = ($user->role_id == 1) || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+        return response()->json([
+            'success' => true,
+            'data'    => $targetUser,
+        ], 200);
+    }
 
-        if (!$isSuperAdmin && $targetUser->depot_id != $user->depot_id) {
-            return response()->json(['message' => 'You cannot update users from other depots.'], 403);
+
+    public function update(Request $request, $id)
+    {
+        $user = auth()->user();
+
+        if (!$this->isSuperAdmin($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not authorized to update users.'
+            ], 403);
         }
 
-        if (!$isSuperAdmin) {
-            if ($request->has('role_id') || $request->has('depot_id')) {
-                return response()->json([
-                    'message' => 'You do not have permission to change Role or Depot.'
-                ], 403);
-            }
-        }
+        $targetUser = User::findOrFail($id);
+
+
 
         $validator = Validator::make($request->all(), [
             'name'     => 'required|string|max:255',
             'email'    => 'required|string|email|max:255|unique:users,email,' . $id,
-            'role_id'  => Rule::requiredIf($isSuperAdmin) . '|exists:roles,id',
-            'depot_id' => Rule::requiredIf($isSuperAdmin) . '|nullable|exists:depots,id',
+            'password' => 'nullable|string|min:6|confirmed',
+            'role_id'  => 'required|exists:roles,id',
+            'depot_id' => 'required|exists:depots,id',
             'status'   => 'required|in:0,1',
-            'password' => 'nullable|string|min:6',
-            'deactivation_scheduled_at' => 'nullable|date',
         ]);
 
         if ($validator->fails()) {
             return response()->json([
-                'status' => 'error',
-                'errors' => $validator->errors()
+                'success' => false,
+                'errors'  => $validator->errors()
             ], 422);
         }
 
+        $validated = $validator->validated();
+
         $data = [
-            'name'     => $request->name,
-            'email'    => $request->email,
-            'status'   => $request->status,
-            'deactivation_scheduled_at' => $request->deactivation_scheduled_at ?? null,
+            'name'     => $validated['name'],
+            'email'    => $validated['email'],
+            'role_id'  => $validated['role_id'],
+            'depot_id' => $validated['depot_id'],
+            'status'   => $validated['status'],
         ];
 
-        if ($isSuperAdmin) {
-            $data['role_id'] = $request->role_id;
-            $data['depot_id'] = $request->depot_id;
-        }
-
-        if ($request->filled('password')) {
-            $data['password'] = Hash::make($request->password);
+        if (!empty($validated['password'])) {
+            $data['password'] = Hash::make($validated['password']);
         }
 
         $targetUser->update($data);
 
         return response()->json([
-            'status'  => 'success',
-            'message' => 'User credentials updated successfully',
-            'data'    => $targetUser
+            'success' => true,
+            'message' => 'User updated successfully',
+            'data'    => $targetUser->fresh(['role', 'depot']),
         ], 200);
     }
 
-    public function userShow($id)
+
+    public function destroy($id)
     {
         $user = auth()->user();
-        $targetUser = User::with(['role', 'depot'])->find($id);
 
-        if (!$targetUser) {
-            return response()->json(['message' => 'User not found'], 404);
+        if (!$this->isSuperAdmin($user)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not authorized to delete users.'
+            ], 403);
         }
 
-        $isSuperAdmin = ($user->role_id == 1) || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
-
-        if (!$isSuperAdmin && $targetUser->depot_id != $user->depot_id) {
-            return response()->json(['message' => 'You cannot view users from other depots.'], 403);
-        }
-
-        return response()->json([
-            'status' => 'success',
-            'data'   => $targetUser
-        ], 200);
-    }
-
-    public function userDestroy($id)
-    {
-        $user = auth()->user();
-        $targetUser = User::find($id);
-
-        if (!$targetUser) {
-            return response()->json(['message' => 'User not found'], 404);
-        }
+        $targetUser = User::findOrFail($id);
 
         if ($user->id == $id) {
-            return response()->json(['message' => 'You cannot delete your own account.'], 403);
-        }
-
-        $isSuperAdmin = ($user->role_id == 1) || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
-
-        if (!$isSuperAdmin && $targetUser->depot_id != $user->depot_id) {
-            return response()->json(['message' => 'You cannot delete users from other depots.'], 403);
+            return response()->json([
+                'success' => false,
+                'message' => 'You cannot delete your own account.'
+            ], 403);
         }
 
         $targetUser->delete();
 
         return response()->json([
-            'status'  => 'success',
-            'message' => 'User removed from system'
+            'success' => true,
+            'message' => 'User deleted successfully',
         ], 200);
     }
 }

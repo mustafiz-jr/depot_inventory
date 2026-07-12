@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('customer_payments', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
-            $table->foreignId('customer_id')->constrained('customers')->cascadeOnDelete();
+            $table->foreignId('depot_id')->constrained('depots')->nullOnDelete();
+            $table->foreignId('customer_id')->constrained('customers')->nullOnDelete();
             $table->enum('transaction_type', ['payment', 'adjustment', 'sale', 'sales return'])->default('payment');
             $table->date('payment_date');
             $table->enum('payment_method', ['cash', 'bank', 'cheque', 'card', 'discount', 'gift', 'other'])->default('cash');

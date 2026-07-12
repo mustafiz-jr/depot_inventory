@@ -56,7 +56,6 @@ const PurchaseList = () => {
         }),
     };
 
-    // Fetch all purchases (only once on mount)
     const fetchPurchases = async () => {
         setLoading(true);
         try {
@@ -71,7 +70,6 @@ const PurchaseList = () => {
         }
     };
 
-    // Fetch depots (only for super admin)
     const fetchDepots = async () => {
         try {
             const res = await axios.get("/api/depot-list");
@@ -85,7 +83,6 @@ const PurchaseList = () => {
         }
     };
 
-    // Fetch suppliers
     const fetchSuppliers = async () => {
         try {
             const res = await axios.get("/api/supplier-list");
@@ -105,22 +102,18 @@ const PurchaseList = () => {
         fetchSuppliers();
     }, []);
 
-    // Client‑side filtering (all filters applied here)
     const filteredPurchases = useMemo(() => {
         return purchases.filter((p) => {
-            // 1. Depot filter
             if (selectedDepot !== "all" && String(p.depot_id) !== selectedDepot) {
                 return false;
             }
 
-            // 2. Supplier filter
             if (selectedSupplier && String(p.supplier_id) !== selectedSupplier.value) {
                 return false;
             }
 
-            // 3. Date range filter
             if (fromDate) {
-                const purchaseDate = p.date?.split('T')[0]; // assuming date is ISO string
+                const purchaseDate = p.date?.split('T')[0];
                 if (purchaseDate < fromDate) return false;
             }
             if (toDate) {
@@ -128,7 +121,6 @@ const PurchaseList = () => {
                 if (purchaseDate > toDate) return false;
             }
 
-            // 4. Search filter (invoice or supplier name)
             const search = searchTerm.toLowerCase();
             if (search) {
                 const matchInvoice = p.invoice_no?.toLowerCase().includes(search);
@@ -145,7 +137,6 @@ const PurchaseList = () => {
         currentPage * itemsPerPage
     );
 
-    // Reset to page 1 whenever filters change
     useEffect(() => {
         setCurrentPage(1);
     }, [searchTerm, selectedDepot, selectedSupplier, fromDate, toDate]);
@@ -219,11 +210,12 @@ const PurchaseList = () => {
                         <FileText size={20} className="text-primary" />
                         Purchase List
                     </h1>
+                    <button className="btn btn-primary" onClick={() => navigate("/purchase")}>
+                        + New Purchase
+                    </button>
                 </div>
 
-                {/* Filters row – responsive flex layout */}
                 <div className="flex flex-wrap items-end gap-3 px-4">
-                    {/* Search */}
                     <div className="relative flex-1 min-w-[180px]">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 z-10" size={16} />
                         <input
@@ -235,7 +227,6 @@ const PurchaseList = () => {
                         />
                     </div>
 
-                    {/* Depot filter (Super Admin only) */}
                     {isSuperAdmin && (
                         <div className="flex-1 min-w-[150px]">
                             <Select
@@ -254,7 +245,6 @@ const PurchaseList = () => {
                         </div>
                     )}
 
-                    {/* Supplier filter */}
                     <div className="flex-1 min-w-[150px]">
                         <Select
                             options={suppliers}
@@ -268,7 +258,6 @@ const PurchaseList = () => {
                         />
                     </div>
 
-                    {/* Date range */}
                     <div className="flex flex-1 min-w-[220px] gap-2">
                         <div className="flex flex-col">
                             <label className="form-label">Start Date</label>
@@ -294,7 +283,6 @@ const PurchaseList = () => {
                     </div>
                 </div>
 
-                {/* Table */}
                 <div className="px-4">
                     <Table
                         columns={columns}

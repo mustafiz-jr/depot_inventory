@@ -7,8 +7,6 @@ import {
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
-import ListImportExport from "../ListImportExport";
-
 
 const RoleList = () => {
     const navigate = useNavigate();
@@ -18,6 +16,8 @@ const RoleList = () => {
 
     const [roles, setRoles] = useState([]);
     const [loading, setLoading] = useState(true);
+
+    const isSuperAdmin = localStorage.getItem("role_id") === "1";
 
     const fetchData = async () => {
         setLoading(true);
@@ -75,7 +75,7 @@ const RoleList = () => {
                 </div>
             ),
             align: "text-center",
-            width:'20%',
+            width: '20%',
             render: (row) => (
                 <span
                     className={` ${row.is_active
@@ -109,7 +109,6 @@ const RoleList = () => {
     ];
 
     const handleEdit = (row) => navigate(`/role-update/${row.id}`);
-
     const handleDelete = async (id) => {
         const result = await SweetAlert.confirm(
             "Delete Role?",
@@ -120,11 +119,10 @@ const RoleList = () => {
             try {
                 await axios.delete(`/api/role-delete/${id}`);
                 setRoles(roles.filter((r) => r.id !== id));
-
-                // Replaced success alert with toast
                 SweetAlert.toast("Role has been deleted.", "success");
             } catch (error) {
-                SweetAlert.error("Error!", "Failed to delete role.");
+                const msg = error.response?.data?.message || "Failed to delete role.";
+                SweetAlert.error("Error!", msg);
             }
         }
     };
@@ -152,10 +150,6 @@ const RoleList = () => {
                                 Total: <span className="font-bold">{filteredRoles.length}</span> Roles
                             </p>
                         </div>
-                        <ListImportExport
-                            listType="roles"
-                            onImportSuccess={fetchData}
-                        />
                         <div>
                             <button
                                 onClick={() => navigate("/role-create")}
@@ -188,8 +182,8 @@ const RoleList = () => {
                 <Table
                     columns={columns}
                     data={paginatedData}
-                    onEdit={handleEdit}
-                    onDelete={handleDelete}
+                    onEdit={isSuperAdmin ? handleEdit : null}   
+                    onDelete={isSuperAdmin ? handleDelete : null} 
                     currentPage={currentPage}
                     itemsPerPage={itemsPerPage}
                     setCurrentPage={setCurrentPage}

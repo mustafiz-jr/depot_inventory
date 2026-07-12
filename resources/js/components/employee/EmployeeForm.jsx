@@ -131,7 +131,6 @@ const EmployeeForm = ({ initialData }) => {
                 : await axios.post('/api/employee-store', finalData);
 
             if (response.status === 200 || response.status === 201) {
-                // Replaced success alert with toast
                 SweetAlert.toast(id ? 'Record updated.' : 'Employee added.', 'success');
                 setTimeout(() => navigate(-1), 1500);
             }
@@ -163,7 +162,6 @@ const EmployeeForm = ({ initialData }) => {
                     <form onSubmit={handleDirectSubmit} className="space-y-2">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
 
-                            {/* Depot Selection with react-select (Super Admin Only) */}
                             {userRole === 'super-admin' && (
                                 <div className="col-span-1 md:col-span-2">
                                     <label className="text-label mb-2 flex items-center gap-2">

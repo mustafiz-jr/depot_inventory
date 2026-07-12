@@ -27,15 +27,28 @@ class Loan extends Model
     }
 
 
-    public function calculateInterest(float $principal, float $rate, float $years, string $type = 'flat'): float
+    public function calculateInterest($principal, $rate, $years, $type)
     {
-        if ($type === 'flat') {
-            return ($principal * $rate * $years) / 100;
+        if ($principal <= 0 || $rate < 0 || $years <= 0) {
+            return 0;
         }
+
+        $annualRate = $rate / 100;
+
+        if ($type === 'flat') {
+            return $principal * $annualRate * $years;
+        }
+
+        $monthlyRate = $annualRate / 12;
         $months = $years * 12;
-        if ($months <= 0) return 0;
-        $monthlyRate = ($rate / 100) / 12;
-        return $principal * $monthlyRate * ($months + 1) / 2;
+
+        if ($monthlyRate == 0) {
+            return 0;
+        }
+
+        $emi = $principal * $monthlyRate * pow(1 + $monthlyRate, $months) / (pow(1 + $monthlyRate, $months) - 1);
+        $totalPayable = $emi * $months;
+        return $totalPayable - $principal;
     }
 
     public function updateStatusAutomatically(): void

@@ -8,6 +8,7 @@ use App\Models\LoanLedger;
 use App\Models\LoanPayment;
 use App\Models\DailyTransactionFlow;
 use App\Traits\ReferenceNumberGenerator;
+use App\Traits\DepotAccessTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -15,17 +16,15 @@ use Illuminate\Support\Facades\Log;
 
 class LoanController extends Controller
 {
-    use ReferenceNumberGenerator;
+    use ReferenceNumberGenerator, DepotAccessTrait;
 
+    // ==================== LIST ====================
     public function loanList()
     {
         $user = auth()->user();
-        $roleName = strtolower(trim($user->role ?? ''));
-        $roleId = $user->role_id;
-
         $query = Loan::with(['depot', 'ledgers']);
 
-        if ($roleName !== 'super-admin' && $roleId != 1) {
+        if ($user->role_id != 1) {
             $query->where('depot_id', $user->depot_id);
         }
 
@@ -41,8 +40,14 @@ class LoanController extends Controller
         return response()->json($loans);
     }
 
+    // ==================== STORE ====================
     public function loanStore(Request $request)
     {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
         $request->validate([
             'depot_id' => 'required|exists:depots,id',
             'lender_name' => 'required|string|max:255',
@@ -54,6 +59,8 @@ class LoanController extends Controller
             'start_date' => 'required|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);
+
+        $this->validateDepotAccess($request->depot_id);
 
         try {
             DB::beginTransaction();
@@ -79,7 +86,13 @@ class LoanController extends Controller
             $loan->status = $request->status ?: 'active';
             $loan->save();
 
-            $referenceNo = $this->generatePattern3(new LoanLedger(), 'reference_no');
+            // 🔑 Reference: L = Loan Creation
+            $referenceNo = $this->generateUniqueReference(
+                $request->depot_id,
+                new LoanLedger(),
+                'reference_no',
+                'LP'
+            );
 
             LoanLedger::create([
                 'loan_id'      => $loan->id,
@@ -114,13 +127,21 @@ class LoanController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+            Log::error('Loan Store Error: ' . $e->getMessage());
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
 
+    // ==================== UPDATE ====================
     public function loanUpdate(Request $request, $id)
     {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
         $loan = Loan::findOrFail($id);
+        $this->validateDepotAccess($loan->depot_id);
 
         $request->validate([
             'depot_id' => 'required|exists:depots,id',
@@ -130,6 +151,10 @@ class LoanController extends Controller
             'start_date' => 'required|date',
             'interest_type' => 'required|in:flat,reducing',
         ]);
+
+        if ($request->depot_id != $loan->depot_id) {
+            $this->validateDepotAccess($request->depot_id);
+        }
 
         try {
             DB::beginTransaction();
@@ -175,7 +200,13 @@ class LoanController extends Controller
 
             $difference = $newTotal - $oldDebit;
             if (abs($difference) > 0.01) {
-                $adjustmentRef = $this->generatePattern3(new LoanLedger(), 'reference_no');
+                $adjustmentRef = $this->generateUniqueReference(
+                    $request->depot_id,
+                    new LoanLedger(),
+                    'reference_no',
+                    'LP'
+                );
+
                 LoanLedger::create([
                     'loan_id'      => $id,
                     'depot_id'     => $request->depot_id,
@@ -191,40 +222,73 @@ class LoanController extends Controller
             return response()->json(['status' => 'success', 'message' => 'Loan updated successfully']);
         } catch (\Exception $e) {
             DB::rollBack();
+            Log::error('Loan Update Error: ' . $e->getMessage());
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
 
+    // ==================== DESTROY ====================
     public function loanDestroy($id)
     {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        $loan = Loan::findOrFail($id);
+        $this->validateDepotAccess($loan->depot_id);
+
         try {
             DB::beginTransaction();
 
-            // Delete related daily transaction flows
             $ledgers = LoanLedger::where('loan_id', $id)->get();
             foreach ($ledgers as $ledger) {
                 DailyTransactionFlow::where('depot_id', $ledger->depot_id)
+                    ->whereIn('category', ['loan_creation', 'loan_payment'])
                     ->where('reference_no', $ledger->reference_no)
                     ->delete();
             }
 
+            $payments = LoanPayment::where('loan_id', $id)->get();
+            foreach ($payments as $payment) {
+                $paymentLedger = LoanLedger::where('payment_id', $payment->id)->first();
+                if ($paymentLedger) {
+                    DailyTransactionFlow::where('depot_id', $paymentLedger->depot_id)
+                        ->where('category', 'loan_payment')
+                        ->where('reference_no', $paymentLedger->reference_no)
+                        ->delete();
+                }
+            }
+
             LoanLedger::where('loan_id', $id)->delete();
-            Loan::findOrFail($id)->delete();
+            LoanPayment::where('loan_id', $id)->delete();
+            $loan->delete();
+
             DB::commit();
             return response()->json(['message' => 'Loan deleted successfully!']);
         } catch (\Exception $e) {
             DB::rollBack();
+            Log::error('Loan Destroy Error: ' . $e->getMessage());
             return response()->json(['status' => 'error', 'message' => 'Delete failed: ' . $e->getMessage()], 500);
         }
     }
 
+    // ==================== SHOW ====================
     public function loanShow($id)
     {
-        return response()->json(Loan::findOrFail($id));
+        $loan = Loan::findOrFail($id);
+        $this->validateDepotAccess($loan->depot_id);
+        return response()->json($loan);
     }
 
+    // ==================== STORE PAYMENT ====================
     public function storePayment(Request $request)
     {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
         $request->validate([
             'loan_id'        => 'required|exists:loans,id',
             'depot_id'       => 'required|exists:depots,id',
@@ -235,10 +299,16 @@ class LoanController extends Controller
             'note'           => 'nullable|string',
         ]);
 
+        $this->validateDepotAccess($request->depot_id);
+
         try {
             return DB::transaction(function () use ($request) {
                 $loan = Loan::findOrFail($request->loan_id);
                 $depotId = $request->depot_id;
+
+                if ($loan->depot_id != $depotId) {
+                    throw new \Exception('Loan does not belong to this depot.');
+                }
 
                 $totalAmount = (float)$request->principal_paid + (float)$request->interest_paid;
 
@@ -258,7 +328,12 @@ class LoanController extends Controller
                     'note'           => $request->note,
                 ]);
 
-                $referenceNo = $this->generatePattern3(new LoanLedger(), 'reference_no');
+                $referenceNo = $this->generateUniqueReference(
+                    $depotId,
+                    new LoanLedger(),
+                    'reference_no',
+                    'LP'
+                );
 
                 LoanLedger::create([
                     'loan_id'      => $payment->loan_id,
@@ -295,23 +370,37 @@ class LoanController extends Controller
                 ]);
             });
         } catch (\Exception $e) {
+            Log::error('Store Payment Error: ' . $e->getMessage());
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
 
+    // ==================== UPDATE PAYMENT ====================
     public function updatePayment(Request $request, $id)
     {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        $payment = LoanPayment::findOrFail($id);
+        $this->validateDepotAccess($payment->depot_id);
+
         $request->validate([
             'principal_paid' => 'required|numeric|min:0',
             'interest_paid'  => 'required|numeric|min:0',
             'paid_at'        => 'required|date',
             'payment_method' => 'required|string',
             'note'           => 'nullable|string',
+            'depot_id'       => 'nullable|exists:depots,id',
         ]);
 
+        if ($request->has('depot_id') && $request->depot_id != $payment->depot_id) {
+            $this->validateDepotAccess($request->depot_id);
+        }
+
         try {
-            return DB::transaction(function () use ($request, $id) {
-                $payment = LoanPayment::findOrFail($id);
+            return DB::transaction(function () use ($request, $payment) {
                 $loan = Loan::findOrFail($payment->loan_id);
                 $totalAmount = (float)$request->principal_paid + (float)$request->interest_paid;
 
@@ -334,6 +423,7 @@ class LoanController extends Controller
 
                 $ledger = LoanLedger::where('payment_id', $payment->id)->first();
                 $oldRef = $ledger ? $ledger->reference_no : null;
+
                 if ($ledger) {
                     $ledger->update([
                         'loan_id'    => $payment->loan_id,
@@ -343,7 +433,13 @@ class LoanController extends Controller
                         'credit'     => $totalAmount,
                     ]);
                 } else {
-                    $referenceNo = $this->generatePattern3(new LoanLedger(), 'reference_no');
+                    $referenceNo = $this->generateUniqueReference(
+                        $payment->depot_id,
+                        new LoanLedger(),
+                        'reference_no',
+                        'LP'
+                    );
+
                     $ledger = LoanLedger::create([
                         'loan_id'      => $payment->loan_id,
                         'depot_id'     => $payment->depot_id,
@@ -356,7 +452,6 @@ class LoanController extends Controller
                     $oldRef = $referenceNo;
                 }
 
-                // Update daily transaction flow
                 if ($oldRef) {
                     DailyTransactionFlow::where('depot_id', $payment->depot_id)
                         ->where('category', 'loan_payment')
@@ -377,6 +472,7 @@ class LoanController extends Controller
                 ]);
             });
         } catch (\Exception $e) {
+            Log::error('Update Payment Error: ' . $e->getMessage());
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Update failed: ' . $e->getMessage(),
@@ -384,30 +480,56 @@ class LoanController extends Controller
         }
     }
 
-    public function destroyPayment($id)
+    // ==================== DESTROY PAYMENT ====================
+    public function destroyLedger($id, Request $request)
     {
-        return DB::transaction(function () use ($id) {
-            $payment = LoanPayment::findOrFail($id);
-            $loan = Loan::findOrFail($payment->loan_id);
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
 
-            // Delete daily transaction flow
-            $ledger = LoanLedger::where('payment_id', $id)->first();
-            if ($ledger) {
-                DailyTransactionFlow::where('depot_id', $ledger->depot_id)
-                    ->where('category', 'loan_payment')
-                    ->where('reference_no', $ledger->reference_no)
-                    ->delete();
+        $ledger = LoanLedger::findOrFail($id);
+        $this->validateDepotAccess($ledger->depot_id);
+
+        $loanId = $request->query('loan_id');
+        $depotId = $request->query('depot_id');
+        $paymentId = $request->query('payment_id');
+
+        if ($loanId && $ledger->loan_id != $loanId) {
+            return response()->json(['message' => 'Loan ID mismatch.'], 400);
+        }
+        if ($depotId && $ledger->depot_id != $depotId) {
+            return response()->json(['message' => 'Depot ID mismatch.'], 400);
+        }
+        if ($paymentId && $ledger->payment_id != $paymentId) {
+            return response()->json(['message' => 'Payment ID mismatch.'], 400);
+        }
+
+        return DB::transaction(function () use ($ledger) {
+            DailyTransactionFlow::where('depot_id', $ledger->depot_id)
+                ->where('category', 'loan_payment')
+                ->where('reference_no', $ledger->reference_no)
+                ->delete();
+
+            if ($ledger->payment_id) {
+                $payment = LoanPayment::find($ledger->payment_id);
+                if ($payment) {
+                    $payment->delete();
+                }
             }
 
-            LoanLedger::where('payment_id', $id)->delete();
-            $payment->delete();
+            $ledger->delete();
 
-            $loan->updateStatusAutomatically();
+            $loan = Loan::find($ledger->loan_id);
+            if ($loan) {
+                $loan->updateStatusAutomatically();
+            }
 
-            return response()->json(['message' => 'Payment deleted successfully']);
+            return response()->json(['message' => 'Ledger entry and payment deleted successfully']);
         });
     }
 
+    // ==================== LEDGER SHOW ====================
     public function ledgerShow(Request $request)
     {
         try {
@@ -418,9 +540,10 @@ class LoanController extends Controller
             ]);
 
             $loan = Loan::with('depot')->findOrFail($request->loan_id);
-            $user = auth()->user();
+            $this->validateDepotAccess($loan->depot_id);
 
-            if ($user->role_id == 1 && $request->has('depot_id') && !empty($request->depot_id)) {
+            if (auth()->user()->role_id == 1 && $request->has('depot_id') && !empty($request->depot_id)) {
+                $this->validateDepotAccess($request->depot_id);
                 if ($loan->depot_id != $request->depot_id) {
                     return response()->json([
                         'status' => 'error',
@@ -480,14 +603,24 @@ class LoanController extends Controller
         }
     }
 
+    // ==================== SHOW PAYMENT DETAILS ====================
     public function showPaymentDetails($id)
     {
-        return response()->json(LoanPayment::with('loan')->findOrFail($id));
+        $payment = LoanPayment::with('loan')->findOrFail($id);
+        $this->validateDepotAccess($payment->depot_id);
+        return response()->json($payment);
     }
 
+    // ==================== SINGLE INTEREST GENERATION ====================
     public function generatePrivateInvestorLoanInterest($loanId)
     {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
         $loan = Loan::findOrFail($loanId);
+        $this->validateDepotAccess($loan->depot_id);
 
         if ($loan->lender_type !== 'private_investor' || $loan->status !== 'active') {
             return response()->json(['message' => 'Interest generation only allowed for active private investors'], 400);
@@ -513,7 +646,12 @@ class LoanController extends Controller
                 'note'           => "Generated monthly interest",
             ]);
 
-            $referenceNo = $this->generatePattern3(new LoanLedger(), 'reference_no');
+            $referenceNo = $this->generateUniqueReference(
+                $loan->depot_id,
+                new LoanLedger(),
+                'reference_no',
+                'I'
+            );
 
             LoanLedger::create([
                 'loan_id'      => $loan->id,
@@ -536,15 +674,26 @@ class LoanController extends Controller
         });
     }
 
+    // ==================== BULK INTEREST GENERATION ====================
     public function generateAllPrivateInvestorLoanInterest(Request $request)
     {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
         $depotId = $request->input('depot_id');
 
         $query = Loan::where('lender_type', 'private_investor')
             ->where('status', 'active');
 
-        if ($depotId && $depotId !== 'all') {
-            $query->where('depot_id', $depotId);
+        if ($user->role_id == 1) {
+            if ($depotId && $depotId !== 'all') {
+                $this->validateDepotAccess($depotId);
+                $query->where('depot_id', $depotId);
+            }
+        } else {
+            $query->where('depot_id', $user->depot_id);
         }
 
         $loans = $query->get();
@@ -578,7 +727,12 @@ class LoanController extends Controller
                     'note'           => "Bulk generated interest",
                 ]);
 
-                $referenceNo = $this->generatePattern3(new LoanLedger(), 'reference_no');
+                $referenceNo = $this->generateUniqueReference(
+                    $loan->depot_id,
+                    new LoanLedger(),
+                    'reference_no',
+                    'LI'
+                );
 
                 LoanLedger::create([
                     'loan_id'      => $loan->id,
@@ -589,7 +743,6 @@ class LoanController extends Controller
                     'debit'        => $interestAmount,
                     'credit'       => 0,
                 ]);
-
 
                 $loan->updateStatusAutomatically();
 

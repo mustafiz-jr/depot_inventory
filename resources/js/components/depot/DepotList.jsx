@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Plus, Search, Building2, MapPin, Phone, User, Hash,
-    Home, Users, Activity, Power, Edit, EyeOff
+    Home, Users, Activity, Power, Edit, Clock, Calendar
 } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
@@ -33,7 +33,6 @@ const DepotList = () => {
         fetchData();
     }, []);
 
-    // ✅ টগল স্ট্যাটাস
     const handleToggleStatus = async (id, currentStatus) => {
         const action = currentStatus ? 'deactivate' : 'activate';
         const confirmText = currentStatus
@@ -49,19 +48,50 @@ const DepotList = () => {
             try {
                 await axios.put(`/api/depot-toggle-status/${id}`);
                 SweetAlert.toast(`Depot ${action}d successfully.`, 'success');
-                fetchData(); // রিফ্রেশ
+                fetchData();
             } catch (error) {
                 SweetAlert.error('Error!', error.response?.data?.message || 'Failed to toggle status.');
             }
         }
     };
 
-    // ✅ এডিট
+
+    const handleScheduleDeactivation = async (id, currentSchedule) => {
+        const { value: datetime } = await SweetAlert.fire({
+            title: 'Schedule Deactivation',
+            html: `
+                <p class="text-sm">Set the date & time when this depot will be automatically deactivated.</p>
+                <input type="datetime-local" id="schedule-input" class="form-control" value="${currentSchedule || ''}" />
+                <p class="text-xs mt-2">Leave blank and confirm to remove the schedule.</p>
+            `,
+            preConfirm: () => {
+                return document.getElementById('schedule-input').value;
+            }
+        });
+
+        if (datetime === undefined) return; 
+
+
+        const payload = {
+            deactivation_scheduled_at: datetime || null
+        };
+
+        try {
+            await axios.put(`/api/depot-schedule-deactivation/${id}`, payload);
+            SweetAlert.toast(
+                datetime ? 'Deactivation scheduled successfully.' : 'Schedule removed.',
+                'success'
+            );
+            fetchData();
+        } catch (error) {
+            SweetAlert.error('Error!', error.response?.data?.message || 'Failed to update schedule.');
+        }
+    };
+
     const handleEdit = (row) => {
         navigate(`/depot-update/${row.id}`);
     };
 
-    // ✅ সার্চ ফিল্টার
     const filteredDepots = depots.filter(d =>
         (d.name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
         (d.username?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
@@ -74,7 +104,6 @@ const DepotList = () => {
         currentPage * itemsPerPage
     );
 
-    // ✅ কলাম ডেফিনেশন (অ্যাকশন কলাম সহ)
     const columns = [
         {
             header: (
@@ -98,7 +127,7 @@ const DepotList = () => {
                     <span>Depot Details</span>
                 </div>
             ),
-            width: "30%",
+            width: "25%",
             render: (row) => (
                 <div className="flex items-center gap-2">
                     <div className="bg-primary/10 p-1.5 rounded-md text-primary">
@@ -143,12 +172,9 @@ const DepotList = () => {
                     <span>Status</span>
                 </div>
             ),
-            width: "15%",
+            width: "12%",
             render: (row) => (
-                <div className={`${row.status === 1
-                    ? 'active-badge'
-                    : 'inactive-badge'
-                    }`}>
+                <div className={`${row.status === 1 ? 'active-badge' : 'inactive-badge'}`}>
                     <span className={`w-2 h-2 rounded-full ${row.status === 1 ? 'bg-green-500' : 'bg-red-500'}`}></span>
                     {row.status === 1 ? 'Active' : 'Inactive'}
                 </div>
@@ -157,30 +183,52 @@ const DepotList = () => {
         {
             header: (
                 <div className="flex items-center gap-1.5">
-                    <Activity size={14} className="text-primary" />
+                    <Clock size={14} className="text-primary" />
+                    <span>Schedule</span>
+                </div>
+            ),
+            width: "18%",
+            render: (row) => (
+                <div className="text-sm">
+                    {row.deactivation_scheduled_at ? (
+                        <span className="text-orange-600 font-medium">
+                            {new Date(row.deactivation_scheduled_at).toLocaleString()}
+                        </span>
+                    ) : (
+                        <span className="text-gray-400">Not scheduled</span>
+                    )}
+                </div>
+            )
+        },
+        {
+            header: (
+                <div className="flex items-center gap-1.5">
                     <span>Actions</span>
                 </div>
             ),
-            width: "15%",
-            align: "text-center",
+            width: "20%",
+            align: "center",
             render: (row) => (
-                <div className="flex items-center justify-center gap-2">
-                    {/* Edit */}
+                <div className="flex items-center justify-center gap-1.5">
                     <button
                         onClick={() => handleEdit(row)}
-                        className="btn btn-edit"
+                        className="btn btn-edit p-1.5"
                         title="Edit Depot"
                     >
                         <Edit size={16} />
                     </button>
 
-                    {/* Toggle Status */}
+                    <button
+                        onClick={() => handleScheduleDeactivation(row.id, row.deactivation_scheduled_at)}
+                        className="btn btn-primary p-1.5"
+                        title="Schedule Deactivation"
+                    >
+                        <Clock size={16} />
+                    </button>
+
                     <button
                         onClick={() => handleToggleStatus(row.id, row.status)}
-                        className={`btn ${row.status === 1
-                            ? 'btn-delete'
-                            : 'btn-confirm'
-                            }`}
+                        className={`btn p-1.5 ${row.status === 1 ? 'btn-delete' : 'btn-confirm'}`}
                         title={row.status === 1 ? 'Deactivate Depot' : 'Activate Depot'}
                     >
                         <Power size={16} />

@@ -134,11 +134,9 @@ const SupplierForm = () => {
 
                 if (id) {
                     await axios.put(`/api/supplier-update/${id}`, dataToSubmit);
-                    // Replaced success alert with toast
                     SweetAlert.toast('Supplier record updated successfully.', 'success');
                 } else {
                     await axios.post('/api/supplier-store', dataToSubmit);
-                    // Replaced success alert with toast
                     SweetAlert.toast('Supplier registered successfully.', 'success');
                 }
                 navigate('/supplier-list');
@@ -171,7 +169,6 @@ const SupplierForm = () => {
                     <form onSubmit={handleSubmit} className="space-y-2">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
 
-                            {/* Depot Selection with react-select */}
                             {isSuperAdmin && (
                                 <div className="col-span-1 md:col-span-2 ">
                                     <label className="form-label mb-2 flex items-center gap-2">

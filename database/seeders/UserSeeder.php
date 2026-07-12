@@ -22,19 +22,19 @@ class UserSeeder extends Seeder
         */
 
         $superAdminRole = Role::create([
-            'name' => 'Super Admin',
+            'name' => 'super-admin',
             'description' => 'System Super Administrator',
             'is_active' => true,
         ]);
 
         $adminRole = Role::create([
-            'name' => 'Admin',
+            'name' => 'admin',
             'description' => 'System Administrator',
             'is_active' => true,
         ]);
 
         $managerRole = Role::create([
-            'name' => 'Manager',
+            'name' => 'manager',
             'description' => 'Depot Manager',
             'is_active' => true,
         ]);
@@ -77,7 +77,7 @@ class UserSeeder extends Seeder
 
             User::create([
                 'depot_id' => $depot->id,
-                'role_id' => $adminRole->id,   
+                'role_id' => $adminRole->id,
                 'name' => $data['owner_name'],
                 'email' => "admin_" . ($index + 1) . "@example.com",
                 'password' => Hash::make('password'),

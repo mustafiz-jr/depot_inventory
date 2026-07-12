@@ -25,7 +25,6 @@ const PurchaseCreate = () => {
     const [loading, setLoading] = useState(false);
     const [items, setItems] = useState([]);
     const [users, setUsers] = useState([]);
-    const [invoiceNo, setInvoiceNo] = useState("");
 
     const [stagedItem, setStagedItem] = useState({
         carton_qty: 0,
@@ -74,8 +73,10 @@ const PurchaseCreate = () => {
         }),
     };
 
-    const inputClass =
-        "w-full p-1.5 border border-slate-200 bg-transparent text-sm  text-center transition-all outline-none focus:outline-0 focus:border-t-transparent focus:border-x-transparent focus:border-b-cyan-400 focus:ring-0";
+    const parseNumber = (value) => {
+        const cleaned = String(value).replace(/[^0-9.]/g, "");
+        return cleaned === "" || isNaN(cleaned) ? 0 : parseFloat(cleaned);
+    };
 
     useEffect(() => {
         if (supplierId) {
@@ -85,7 +86,6 @@ const PurchaseCreate = () => {
                 .then((res) => {
                     const data = res.data.data;
                     setSupplierData(data.selected_supplier);
-                    setInvoiceNo(data.invoice_no);
 
                     const userOptions = data.users.map((u) => ({
                         value: u.name,
@@ -111,11 +111,6 @@ const PurchaseCreate = () => {
                 .finally(() => setLoading(false));
         }
     }, [supplierId]);
-
-    const parseNumber = (value) => {
-        const cleaned = String(value).replace(/[^0-9.-]/g, "");
-        return cleaned === "" || isNaN(cleaned) ? 0 : parseFloat(cleaned);
-    };
 
     const handleProductSelect = (selected) => {
         setSelectedProduct(selected);
@@ -223,8 +218,8 @@ const PurchaseCreate = () => {
     const balanceColor = prevBalance < 0 ? "text-red-600" : "text-green-600";
     const discountAmount = parseFloat(formData.discount_amount) || 0;
     const afterDiscount = subtotal - discountAmount;
-    const outstanding = prevBalance - afterDiscount;
-    console.log(prevBalance);
+    const outstanding = prevBalance + afterDiscount; 
+
     const handleSave = async () => {
         if (!formData.date)
             return SweetAlert.error("Validation", "Purchase date is required.");
@@ -264,15 +259,16 @@ const PurchaseCreate = () => {
             subtotal_amount: subtotal,
             total_amount: afterDiscount,
             approved_by_name: formData.approved_by?.value || "",
-            prevBalance: prevBalance,
         };
+        
 
         try {
             const response = await axios.post("/api/purchase-store", payload);
             if (response.data.status === "success") {
-                // Replaced success alert with toast
                 SweetAlert.toast("Purchase confirmed successfully.", "success");
 
+               
+                const invoiceNo = response.data.invoice_no;
                 setTimeout(() => {
                     window.open(`/api/purchase-invoice-pdf/${invoiceNo}`, '_blank');
                     navigate(-1);
@@ -341,6 +337,7 @@ const PurchaseCreate = () => {
                 Please select a supplier first.
             </div>
         );
+
     return (
         <div className="">
             <div className="p-4 flex justify-between items-center">
@@ -362,7 +359,6 @@ const PurchaseCreate = () => {
             <div className="p-3 mx-auto">
                 <div className="bg-white p-2 mb-4 border-[var(--border)] border rounded">
 
-                    {/* Supplier Info */}
                     <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 font-bold">
                         <div className="flex flex-col border-l-2 border-[#567C8D] pl-3">
                             <span className="text-xs  text-[#567C8D]">
@@ -401,7 +397,6 @@ const PurchaseCreate = () => {
                         </div>
                     </div>
 
-                    {/* Staging Area - Product Search & Setup */}
                     <div className="p-4 mb-3 border-t-2 border-[var(--primary)]">
                         <label htmlFor="" className="form-label mb-2!">Search & Select Product</label>
                         <Select
@@ -419,6 +414,7 @@ const PurchaseCreate = () => {
                                     <Input
                                         label="Ctn Qty"
                                         type="text"
+                                        className="text-center"
                                         value={stagedItem.carton_qty}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -432,6 +428,7 @@ const PurchaseCreate = () => {
                                     <Input
                                         label=" Pcs Qty"
                                         type="text"
+                                        className="text-center"
                                         value={stagedItem.piece_qty}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -445,6 +442,7 @@ const PurchaseCreate = () => {
                                     <Input
                                         label="Ctn Price"
                                         type="text"
+                                        className="text-center"
                                         value={stagedItem.carton_price}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -458,6 +456,7 @@ const PurchaseCreate = () => {
                                     <Input
                                         label=" Pcs Price"
                                         type="text"
+                                        className="text-center"
                                         value={stagedItem.piece_price}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -471,7 +470,7 @@ const PurchaseCreate = () => {
                                     <Input
                                         label="Bonus Pcs"
                                         type="text"
-
+                                        className="text-center"
                                         value={stagedItem.bonus_piece}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -485,6 +484,7 @@ const PurchaseCreate = () => {
                                     <Input
                                         label=" Disc/Ctn"
                                         type="text"
+                                        className="text-center"
                                         value={stagedItem.discount_per_ctn}
                                         onChange={(e) =>
                                             updateStagedItem(
@@ -499,6 +499,7 @@ const PurchaseCreate = () => {
                                         label=" Net/Ctn"
                                         type="text"
                                         disabled
+                                        className="text-center"
                                         value={stagedItem.net_carton_price.toFixed(
                                             2,
                                         )}
@@ -509,6 +510,7 @@ const PurchaseCreate = () => {
                                         label=" Total Amount"
                                         type="text"
                                         disabled
+                                        className="text-center"
                                         value={stagedItem.total.toFixed(2)}
                                     />
                                 </div>
@@ -523,7 +525,6 @@ const PurchaseCreate = () => {
                     </div>
                 </div>
 
-                {/* Table Section */}
                 <div className="mb-3 overflow-hidden">
                     <Table
                         columns={columns}
@@ -537,7 +538,6 @@ const PurchaseCreate = () => {
                     />
                 </div>
 
-                {/* Footer Calculations */}
                 <div className="flex flex-col md:flex-row justify-between gap-4 mt-2 ">
                     <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-[var(--border)]">
                         <div className="grid grid-cols-1 gap-1 border-b border-[#D1DBE5] pb-3">
@@ -578,16 +578,16 @@ const PurchaseCreate = () => {
                         </div>
 
                         <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] pb-2 pt-1">
-                            <span className="text-[#567C8D] text-xs ">
+                            <span className="text-xs ">
                                 Previous Ledger Balance:
                             </span>
-                            <span className='text-xs  '>
+                            <span className='text-xs'>
                                 {prevBalance.toFixed(2)}
                             </span>
                         </div>
 
                         <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] pb-2">
-                            <span className="text-[#567C8D] text-xs ">
+                            <span className="text-red-600 text-xs ">
                                 Current Invoice Total:
                             </span>
                             <span className=" text-xs  text-red-600">
@@ -656,7 +656,7 @@ const PurchaseCreate = () => {
                     </div>
 
                     <div className="w-full md:w-2/3 flex flex-col">
-                        <label className="text-sm  text-[#567C8D] mb-2 block">
+                        <label className="form-label">
                             Note / Remarks
                         </label>
                         <textarea

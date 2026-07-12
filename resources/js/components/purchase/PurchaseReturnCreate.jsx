@@ -200,7 +200,7 @@ const PurchaseReturnCreate = () => {
                 })),
             });
             if (response.data.status === "success") {
-                // Replaced success alert with toast
+               
                 SweetAlert.toast("Return saved.", "success");
                 window.open(
                     `/api/purchase-return-invoice-pdf/${returnInvoiceNo}`,
@@ -244,7 +244,6 @@ const PurchaseReturnCreate = () => {
     return (
         <div className="">
             <div className="p-3 flex justify-between items-center ">
-                {/* Back button now calls handleBack */}
                 <button onClick={handleBack} className="back-btn">
                     <ArrowLeft size={20} /> Back
                 </button>
@@ -325,7 +324,7 @@ const PurchaseReturnCreate = () => {
                                 <Input
                                     label="Ctn Qty"
                                     type="text"
-                                    className="outline-none"
+                                    className="text-center"
                                     value={stagedItem.carton_qty}
                                     onChange={(e) =>
                                         updateStagedItem(
@@ -337,7 +336,7 @@ const PurchaseReturnCreate = () => {
                                 <Input
                                     label={`Pcs Qty (Max: ${selectedProduct?.stock})`}
                                     type="text"
-                                    className={` outline-none ${parseNumber(stagedItem.piece_qty) > selectedProduct?.stock ? "bg-red-50 text-red-600" : ""}`}
+                                    className={` text-center ${parseNumber(stagedItem.piece_qty) > selectedProduct?.stock ? "bg-red-50 text-red-600" : ""}`}
                                     value={stagedItem.piece_qty}
                                     onChange={(e) =>
                                         updateStagedItem(
@@ -349,7 +348,7 @@ const PurchaseReturnCreate = () => {
                                 <Input
                                     label="Pcs Price"
                                     type="text"
-                                    className=" outline-none"
+                                    className="text-center"
                                     value={stagedItem.piece_price}
                                     onChange={(e) =>
                                         updateStagedItem(
@@ -362,7 +361,7 @@ const PurchaseReturnCreate = () => {
                                     label="Total Price"
                                     type="text"
                                     readOnly
-                                    className=" outline-none bg-gray-50 font-bold"
+                                    className=" text-center bg-gray-50 font-bold"
                                     value={stagedItem.total.toFixed(2)}
                                 />
 

@@ -22,7 +22,6 @@ const RoleForm = () => {
             try {
                 const response = await axios.get(`/api/role-show/${id}`);
                 const roleData = response.data.data || response.data;
-
                 setFormData({
                     name: roleData.name || '',
                     description: roleData.description || '',
@@ -44,8 +43,32 @@ const RoleForm = () => {
         setFormData({ ...formData, [name]: value });
     };
 
+    const verifyPassword = async () => {
+        if (!id) return true;
+        const password = await SweetAlert.passwordPrompt(
+            'Verify Password',
+            'Please enter your password to update this role.'
+        );
+        if (password === undefined) return false;
+
+        try {
+            const response = await axios.post('/api/checkPass', { password });
+            if (response.data.success) return true;
+            SweetAlert.toast(response.data.message || 'Password mismatched!', 'error');
+            return false;
+        } catch (error) {
+            SweetAlert.toast(error.response?.data?.message || 'An error occurred.', 'error');
+            return false;
+        }
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
+
+        if (id) {
+            const verified = await verifyPassword();
+            if (!verified) return;
+        }
 
         const result = await SweetAlert.confirm(
             id ? 'Update Security Role?' : 'Define New Role?',
@@ -57,11 +80,9 @@ const RoleForm = () => {
             try {
                 if (id) {
                     await axios.put(`/api/role-update/${id}`, formData);
-                    // Replaced success alert with toast
                     SweetAlert.toast('Security role modified successfully.', 'success');
                 } else {
                     await axios.post('/api/role-store', formData);
-                    // Replaced success alert with toast
                     SweetAlert.toast('New role definition completed.', 'success');
                 }
                 navigate('/role-permissions');
@@ -77,8 +98,6 @@ const RoleForm = () => {
     return (
         <div className="p-4 w-full m-auto md:w-[80%]">
             <div className="space-y-2">
-
-                {/* Header */}
                 <div className="flex justify-between items-center mb-4">
                     <button
                         type="button"
@@ -94,13 +113,9 @@ const RoleForm = () => {
                     </h2>
                 </div>
 
-                {/* Card */}
                 <div className="">
                     <form onSubmit={handleSubmit} className="space-y-2">
-
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-
-                            {/* Role Name */}
                             <Input
                                 label="Role Name"
                                 name="name"
@@ -110,7 +125,6 @@ const RoleForm = () => {
                                 required
                             />
 
-                            {/* Status */}
                             <div className="form-group mt-1">
                                 <label className="text-label flex items-center gap-1">
                                     <ToggleLeft size={14} />
@@ -126,10 +140,8 @@ const RoleForm = () => {
                                     <option value={0}>Deactivated (Inactive)</option>
                                 </select>
                             </div>
-
                         </div>
 
-                        {/* Description */}
                         <div className="form-group">
                             <label className="text-label flex items-center gap-1">
                                 <AlignLeft size={14} />
@@ -145,7 +157,6 @@ const RoleForm = () => {
                             />
                         </div>
 
-                        {/* Actions */}
                         <div className="flex gap-3">
                             <button
                                 type="button"
@@ -164,10 +175,8 @@ const RoleForm = () => {
                                 {loading ? 'Processing...' : (id ? 'Update Registry' : 'Save Role')}
                             </button>
                         </div>
-
                     </form>
                 </div>
-
             </div>
         </div>
     );

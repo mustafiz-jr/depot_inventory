@@ -201,7 +201,6 @@ const SalesReturnCreate = () => {
         try {
             const res = await axios.post("/api/sales-return-store", payload);
             if (res.data.status === "success") {
-                // Replaced success alert with toast
                 SweetAlert.toast(res.data.message || "Sales Return Processed.", "success");
                 window.open(`/api/sales-return-invoice-pdf/${res.data.return_invoice_no}`, "_blank");
                 navigate(-1);
@@ -300,7 +299,7 @@ const SalesReturnCreate = () => {
                                 <Input
                                     label="Ctn Qty"
                                     type="text"
-                                    className="outline-none"
+                                    className="text-center"
                                     value={stagedItem.carton_qty}
                                     onChange={(e) =>
                                         updateStagedItem("carton_qty", e.target.value)
@@ -309,7 +308,7 @@ const SalesReturnCreate = () => {
                                 <Input
                                     label={`Pcs Qty (Max: ${selectedProduct?.raw?.available_qty})`}
                                     type="text"
-                                    className={`outline-none ${parseNumber(stagedItem.piece_qty) >
+                                    className={`text-center ${parseNumber(stagedItem.piece_qty) >
                                         selectedProduct?.raw?.available_qty
                                         ? "bg-red-50 text-red-600"
                                         : ""
@@ -322,7 +321,7 @@ const SalesReturnCreate = () => {
                                 <Input
                                     label="Pcs Price"
                                     type="text"
-                                    className="outline-none bg-gray-100"
+                                    className="text-center bg-gray-100"
                                     value={stagedItem.piece_price}
                                     readOnly
                                 />
@@ -330,7 +329,7 @@ const SalesReturnCreate = () => {
                                     label="Total Price"
                                     type="text"
                                     readOnly
-                                    className="outline-none bg-gray-50 font-bold"
+                                    className="text-center bg-gray-50 font-bold"
                                     value={stagedItem.total.toFixed(2)}
                                 />
                                 <button

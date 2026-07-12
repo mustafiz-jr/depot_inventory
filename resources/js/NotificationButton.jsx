@@ -26,7 +26,7 @@ const NotificationButton = () => {
     return (
         <button className="p-2 flex items-center gap-2">
 
-            {/* Real Time Clock */}
+
             <span className="text-sm font-medium">
                 {time}
             </span>

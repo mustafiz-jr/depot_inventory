@@ -4,7 +4,6 @@
 <head>
     <meta charset="UTF-8">
     <title>Daily Transaction Summary</title>
-
     @php
         $colors = [
             '#019185',
@@ -41,11 +40,10 @@
         $colorIndex = ($depotId - 1) % count($colors);
         $selectedColor = $colors[$colorIndex];
     @endphp
-
     <style>
         @page {
             size: A4;
-            margin: 0;
+            margin: 130px 40px 140px 40px;
         }
 
         body {
@@ -53,29 +51,16 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
-        }
-
-        .header-fixed {
-            position: fixed;
-            top: 40px;
-            left: 0;
-            right: 0;
-            height: 160px;
-            z-index: 1000;
-        }
-
-        .main-wrapper {
-            width: 100%;
-            border-collapse: collapse;
+            font-size: 12px;
         }
 
         .watermark {
             position: fixed;
-            top: 50%;
+            top: 40%;
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
-            opacity: 0.05;
-            font-size: 50px;
+            opacity: 0.04;
+            font-size: 55px;
             color: #000;
             width: 100%;
             text-align: center;
@@ -84,52 +69,116 @@
             text-transform: uppercase;
         }
 
-        .print-header-space {
-            height: 210px;
-        }
-
-        .print-footer-space {
-            height: 80px;
-        }
-
-        .content-area {
-            padding: 0 30px;
-            font-size: 13px !important;
+        /* ফিক্সড হেডার */
+        .header-fixed {
+            position: fixed;
+            top: -100px;
+            left: 0;
+            right: 0;
+            height: 90px;
+            text-align: center;
         }
 
         .primary-color {
-            color: {{ $selectedColor }};
+            color: {{ $selectedColor }} !important;
         }
 
         .company-name {
             font-size: 24px;
             font-weight: bold;
-            text-align: center;
             margin: 0;
+        }
+
+        .report-title {
+            font-size: 14px;
+            font-weight: bold;
+            margin-top: 3px;
+            letter-spacing: 0.5px;
+        }
+
+        .footer-fixed {
+            position: fixed;
+            bottom: -110px;
+            left: 0;
+            right: 0;
+            height: 100px;
+        }
+
+        .signature-container {
+            width: 100%;
+            margin-top: 45px;
+        }
+
+        .signature-box {
+            width: 200px;
+            float: right;
+            text-align: center;
+            border-top: 1px solid #000;
+            padding-top: 5px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .info-section {
+            width: 100%;
+            margin-bottom: 20px;
         }
 
         table.data-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 10px;
+            margin-top: 5px;
+            font-size: 11px;
         }
 
         table.data-table th,
         table.data-table td {
-            border: 1px solid #888;
-            padding: 5px 3px;
+            border: 0.5px solid #6b7280;
+            padding: 6px 5px;
             text-align: center;
-            font-size: 11px !important;
+        }
+
+        table.data-table th {
+            background-color: #f3f4f6;
+            font-weight: bold;
+        }
+
+        table.data-table thead {
+            display: table-header-group !important;
+        }
+
+        table.data-table tr {
+            page-break-inside: avoid !important;
         }
 
         .text-left {
             text-align: left !important;
-            padding-left: 6px;
         }
 
         .text-right {
             text-align: right !important;
-            padding-right: 6px;
+        }
+
+        .text-center {
+            text-align: center !important;
+        }
+
+        .summary-section {
+            width: 100%;
+            margin-top: 20px;
+            page-break-inside: avoid;
+        }
+
+        .summary-table {
+            width: 50%;
+            float: right;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+
+        .summary-table td {
+            border: 0.5px solid gray;
+            padding: 5px;
         }
 
         .clearfix::after {
@@ -137,141 +186,105 @@
             clear: both;
             display: table;
         }
-
-        .info-label {
-            font-weight: bold;
-        }
-
-        .summary-box {
-            margin-top: 15px;
-            padding-top: 10px;
-            font-size: 11px;
-        }
-
-        .summary-line {
-            display: flex;
-            justify-content: space-between;
-            padding: 4px 0;
-        }
-
-        .summary-total {
-            font-weight: bold;
-        }
-
-        .net-positive {
-            color: #166534;
-        }
-
-        .net-negative {
-            color: #B91C1C;
-        }
     </style>
 </head>
 
 <body>
-    <div class="watermark">{{ $depot->name ?? 'Company' }}</div>
+    <div class="watermark">{{ $depot->name ?? 'ERP SYSTEM' }}</div>
 
     <div class="header-fixed">
-        <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
-            <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
-            <p style="text-align:center; margin: 2px 0; font-weight: bold;">
-                Daily Transaction Summary
-            </p>
-        </div>
-        <div style="width:90%; margin: 10px auto 0 auto;" class="clearfix">
-            <div style="float: left; width: 50%;">
-                <span class="info-label">Depot:</span> {{ $depot->name ?? 'N/A' }}<br>
-                <span class="info-label">Address:</span> {{ $depot->address ?? 'N/A' }}
-            </div>
-            <div style="float: right; width: 50%; text-align: right;">
-                <span class="info-label">Period:</span> {{ $startDate }} → {{ $endDate }}<br>
-                <span class="info-label">Printed:</span> {{ now()->format('d-M-Y h:i A') }}<br>
-                <span class="info-label">Generated By:</span> {{ $generatedBy ?? 'System' }}
-            </div>
+        <div style="border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 5px;">
+            <h1 class="company-name primary-color">{{ $depot->name ?? 'ERP SYSTEM' }}</h1>
+            <div class="report-title ">Daily Transaction Summary</div>
         </div>
     </div>
 
-    <table class="main-wrapper">
-        <thead>
-            <tr>
-                <td>
-                    <div class="print-header-space"></div>
-                </td>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>
-                    <div class="content-area">
-                        @if (count($rows) > 0)
-                            <table class="data-table">
-                                <thead>
-                                    <tr>
-                                        <th width="5%">SL</th>
-                                        <th width="12%">Date</th>
-                                        <th width="18%">Category</th>
-                                        <th width="15%">Reference</th>
-                                        <th width="10%">Type</th>
-                                        <th width="15%" class="text-right">Income (TK)</th>
-                                        <th width="15%" class="text-right">Expense (TK)</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach ($rows as $row)
-                                        <tr>
-                                            <td>{{ $row['sl'] }}</td>
-                                            <td>{{ $row['date'] }}</td>
-                                            <td class="text-left">{{ $row['category'] }}</td>
-                                            <td>{{ $row['reference'] }}</td>
-                                            <td>{{ $row['type'] }}</td>
-                                            <td class="text-right">{{ number_format($row['income'], 2) }}</td>
-                                            <td class="text-right">{{ number_format($row['expense'], 2) }}</td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                                <tfoot>
-                                    <tr style="background-color: #f3f4f6; font-weight: bold;">
-                                        <td colspan="5" class="text-right">TOTAL</td>
-                                        <td class="text-right">{{ number_format($totalIncome, 2) }}</td>
-                                        <td class="text-right">{{ number_format($totalExpense, 2) }}</td>
-                                    </tr>
-                                </tfoot>
-                            </table>
+    <div class="footer-fixed">
+        <div class="signature-container clearfix">
+            <div class="signature-box">Authorized Signature</div>
+        </div>
+    </div>
 
-                            <!-- Summary Section -->
-                            <div class="summary-box">
-                                <div class="summary-line">
-                                    <span>Total Income</span>
-                                    <span>{{ number_format($totalIncome, 2) }} TK</span>
-                                </div>
-                                <div class="summary-line">
-                                    <span>Total Expense</span>
-                                    <span>{{ number_format($totalExpense, 2) }} TK</span>
-                                </div>
-                                <div class="summary-line summary-total">
-                                    <span>Net Balance</span>
-                                    <span class="{{ $netBalance >= 0 ? 'net-positive' : 'net-negative' }}">
-                                        {{ number_format($netBalance, 2) }} TK
-                                        ({{ $netBalance >= 0 ? 'Income' : 'Expense' }} Surplus)
-                                    </span>
-                                </div>
-                            </div>
-                        @else
-                            <p style="text-align:center; margin-top: 30px;">No transactions found for the selected
-                                period.</p>
-                        @endif
-                    </div>
-                </td>
-            </tr>
-        </tbody>
-        <tfoot>
+    <div class="content-area">
+        <table class="info-section" style="width:100%; border:none;">
             <tr>
-                <td>
-                    <div class="print-footer-space"></div>
+                <td style="border:none; text-align:left; padding:0; width: 55%; vertical-align: top; line-height: 1.6;">
+                    <strong>Depot:</strong> {{ $depot->name ?? 'All Depots' }}<br>
+                    <strong>Address:</strong> {{ $depot->address ?? 'N/A' }}
+                </td>
+                <td
+                    style="border:none; text-align:right; padding:0; width: 45%; vertical-align: top; line-height: 1.6;">
+                    <strong>Reporting Period:</strong> {{ $startDate }} to {{ $endDate }}<br>
+                    <strong>Generated At:</strong> {{ now()->format('d-m-Y h:i A') }}<br>
+                    <strong>Generated By:</strong> {{ $generatedBy ?? (auth()->user()->name ?? 'System') }}
                 </td>
             </tr>
-        </tfoot>
-    </table>
+        </table>
+
+        @if (count($rows) > 0)
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="width: 5%;">SL</th>
+                        <th style="width: 12%;">Date</th>
+                        <th style="width: 18%;">Ref / Invoice No</th>
+                        <th style="width: 25%;">Particulars</th>
+                        <th style="width: 10%;" class="text-right">Income</th>
+                        <th style="width: 10%;" class="text-right">Expense</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($rows as $row)
+                        <tr>
+                            <td class="text-center">{{ $row['sl'] ?? $loop->iteration }}</td>
+                            <td class="text-center">{{ $row['date'] }}</td>
+                            <td class="text-left"><strong>{{ $row['reference'] }}</strong></td>
+                            <td class="text-left">{{ $row['category'] ?? 'N/A' }}</td>
+                            <td class="text-right">{{ number_format($row['income'], 2) }}</td>
+                            <td class="text-right">{{ number_format($row['expense'], 2) }}</td>
+                        </tr>
+                    @endforeach
+
+                    <tr style="font-weight: bold; background-color: #f9fafb;">
+                        <td colspan="4" class="text-right">Grand Total:</td>
+                        <td class="text-right">{{ number_format($totalIncome, 2) }}</td>
+                        <td class="text-right">{{ number_format($totalExpense, 2) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="summary-section clearfix">
+                <table class="summary-table">
+                    <tr>
+                        <td class="text-left" style="width: 55%;">Total Cash Inflow (Income)</td>
+                        <td class="text-right" style="width: 45%; font-weight: 500;">
+                            {{ number_format($totalIncome, 2) }} TK</td>
+                    </tr>
+                    <tr>
+                        <td class="text-left">Total Cash Outflow (Expense)</td>
+                        <td class="text-right" style="width: 45%; font-weight: 500;">
+                            {{ number_format($totalExpense, 2) }} TK</td>
+                    </tr>
+                    <tr style="font-weight: bold; background-color: #f3f4f6;">
+                        <td class="text-left">Net Surplus / Balance</td>
+                        <td class="text-right">
+                            {{ number_format($netBalance, 2) }} TK
+                            <span style="font-size: 9px;display:block; ">
+                                ({{ $netBalance >= 0 ? 'Income' : 'Expense' }} Surplus)
+                            </span>
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        @else
+            <div
+                style="text-align:center; margin-top:50px; border: 1px dashed #cbd5e1; padding: 20px; border-radius: 4px;">
+                <p style="margin:0; font-style: italic; color: #64748b; font-size: 13px;">
+                    No transaction records found for the specified criteria.
+                </p>
+            </div>
+        @endif
+    </div>
 </body>
 
 </html>

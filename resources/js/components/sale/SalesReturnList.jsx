@@ -57,7 +57,6 @@ const SalesReturnList = () => {
         }),
     };
 
-    // Fetch all sales returns (only once on mount)
     const fetchReturns = async () => {
         setLoading(true);
         try {
@@ -72,7 +71,6 @@ const SalesReturnList = () => {
         }
     };
 
-    // Fetch depots (only for super admin)
     const fetchDepots = async () => {
         try {
             const res = await axios.get("/api/depot-list");
@@ -86,7 +84,6 @@ const SalesReturnList = () => {
         }
     };
 
-    // Fetch customers
     const fetchCustomers = async () => {
         try {
             const res = await axios.get("/api/customer-list");
@@ -106,20 +103,16 @@ const SalesReturnList = () => {
         fetchCustomers();
     }, []);
 
-    // Client‑side filtering (all filters applied here)
     const filteredReturns = useMemo(() => {
         return returns.filter((r) => {
-            // 1. Depot filter
             if (selectedDepot !== "all" && String(r.depot_id) !== selectedDepot) {
                 return false;
             }
 
-            // 2. Customer filter
             if (selectedCustomer && String(r.customer_id) !== selectedCustomer.value) {
                 return false;
             }
 
-            // 3. Date range filter
             if (fromDate) {
                 const returnDate = r.date?.split('T')[0];
                 if (returnDate < fromDate) return false;
@@ -129,7 +122,6 @@ const SalesReturnList = () => {
                 if (returnDate > toDate) return false;
             }
 
-            // 4. Search filter (invoice or customer name)
             const search = searchTerm.toLowerCase();
             if (search) {
                 const matchInvoice = r.return_invoice_no?.toLowerCase().includes(search);
@@ -146,7 +138,6 @@ const SalesReturnList = () => {
         currentPage * itemsPerPage
     );
 
-    // Reset to page 1 whenever filters change
     useEffect(() => {
         setCurrentPage(1);
     }, [searchTerm, selectedDepot, selectedCustomer, fromDate, toDate]);
@@ -205,13 +196,17 @@ const SalesReturnList = () => {
     return (
         <div>
             <div className="flex flex-col space-y-2">
-                <h1 className="page-title flex items-center gap-2 px-4 pt-4">
-                    <FileText size={20} className="text-primary" /> Sales Return List
-                </h1>
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
+                    <h1 className="text-title flex items-center gap-2">
+                        <FileText size={20} className="text-primary" />
+                        Sales Return List
+                    </h1>
+                    <button className="btn btn-primary" onClick={() => navigate("/sales-return")}>
+                        + New Sales Return
+                    </button>
+                </div>
 
-                {/* Filters row – responsive flex layout */}
                 <div className="flex flex-wrap items-end gap-3 px-4">
-                    {/* Search */}
                     <div className="relative flex-1 min-w-[180px]">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 z-10" size={16} />
                         <input
@@ -223,7 +218,6 @@ const SalesReturnList = () => {
                         />
                     </div>
 
-                    {/* Depot filter (Super Admin only) */}
                     {isSuperAdmin && (
                         <div className="flex-1 min-w-[150px]">
                             <Select
@@ -242,7 +236,6 @@ const SalesReturnList = () => {
                         </div>
                     )}
 
-                    {/* Customer filter */}
                     <div className="flex-1 min-w-[150px]">
                         <Select
                             options={customers}
@@ -256,7 +249,6 @@ const SalesReturnList = () => {
                         />
                     </div>
 
-                    {/* Date range */}
                     <div className="flex flex-1 min-w-[220px] gap-2">
                         <div className="flex flex-col">
 
@@ -282,8 +274,7 @@ const SalesReturnList = () => {
                     </div>
                 </div>
 
-                {/* Table */}
-                <div className="px-4">
+                <div>
                     <Table
                         columns={columns}
                         data={currentItems}

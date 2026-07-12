@@ -20,7 +20,6 @@ const Table = ({
 
     return (
         <div className="table-container">
-            {/* --- DESKTOP VIEW --- */}
             <div className="view-desktop">
                 <table className="ui-table">
                     <thead>
@@ -42,7 +41,6 @@ const Table = ({
                                 <tr key={row.id || rowIndex}>
                                     {columns.map((col, colIndex) => (
                                         <td key={colIndex} className={`text-body ${col.align || ""}`}>
-                                            {/* Logic to handle Sl calculation if current column is Sl */}
                                             {col.key === "sl" || col.header === "Sl" || col.header === "SL"
                                                 ? indexOfFirstItem + rowIndex + 1
                                                 : (col.render ? col.render(row, indexOfFirstItem + rowIndex) : row[col.key])
@@ -63,7 +61,6 @@ const Table = ({
                 </table>
             </div>
 
-            {/* --- MOBILE VIEW --- */}
             <div className="view-mobile">
                 <div className="mobile-table-header">
                     <div className="sl-header-mini">#</div>
@@ -104,7 +101,6 @@ const Table = ({
                 )}
             </div>
 
-            {/* --- PAGINATION --- */}
             {totalPages > 1 && (
                 <div className="pagi-container-mini">
                     <p className="pagi-info">

@@ -5,7 +5,6 @@ import {
     Building2,
     ShieldCheck,
     Power,
-    Clock,
 } from "lucide-react";
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
@@ -19,16 +18,22 @@ const UserForm = () => {
 
     const currentUserRole = localStorage.getItem("user_role")?.toLowerCase().trim();
     const isSuperAdmin = currentUserRole === 'super-admin' || localStorage.getItem("role_id") === "1";
-    const currentUserDepotId = localStorage.getItem("depot_id");
+
+    useEffect(() => {
+        if (!isSuperAdmin) {
+            SweetAlert.error("Access Denied", "You are not authorized to manage users.");
+            navigate("/user-management");
+        }
+    }, [isSuperAdmin, navigate]);
 
     const [formData, setFormData] = useState({
         name: "",
         email: "",
         password: "",
+        password_confirmation: "",
         role_id: "",
         depot_id: "",
         status: 1,
-        deactivation_scheduled_at: ''
     });
 
     const [depots, setDepots] = useState([]);
@@ -64,7 +69,7 @@ const UserForm = () => {
         try {
             const [roleRes, depotRes] = await Promise.all([
                 axios.get("/api/role-list"),
-                isSuperAdmin ? axios.get("/api/depot-list") : Promise.resolve({ data: [] }),
+                axios.get("/api/depot-list")
             ]);
 
             const roleOptions = (roleRes.data.data || roleRes.data || []).map(r => ({
@@ -73,17 +78,15 @@ const UserForm = () => {
             }));
             setRoles(roleOptions);
 
-            if (depotRes && depotRes.data) {
-                const depotOptions = (depotRes.data.data || depotRes.data || []).map(d => ({
-                    value: String(d.id),
-                    label: d.name
-                }));
-                setDepots(depotOptions);
-            }
+            const depotOptions = (depotRes.data.data || depotRes.data || []).map(d => ({
+                value: String(d.id),
+                label: d.name
+            }));
+            setDepots(depotOptions);
         } catch (error) {
             console.error("Dependency fetch error:", error);
         }
-    }, [isSuperAdmin]);
+    }, []);
 
     const fetchUserData = useCallback(async () => {
         if (id) {
@@ -94,10 +97,10 @@ const UserForm = () => {
                     name: userData.name || "",
                     email: userData.email || "",
                     password: "",
+                    password_confirmation: "",
                     role_id: String(userData.role_id) || "",
                     depot_id: String(userData.depot_id) || "",
-                    status: userData.status,
-                    deactivation_scheduled_at: userData.deactivation_scheduled_at || ""
+                    status: userData.status ?? 1,
                 });
             } catch {
                 SweetAlert.error("Error!", "Could not load user data.");
@@ -107,29 +110,41 @@ const UserForm = () => {
     }, [id, navigate]);
 
     useEffect(() => {
-        fetchDependencies();
-        fetchUserData();
-
-        if (!id && !isSuperAdmin && currentUserDepotId) {
-            setFormData((prev) => ({ ...prev, depot_id: String(currentUserDepotId) }));
+        if (isSuperAdmin) {
+            fetchDependencies();
+            fetchUserData();
         }
-    }, [fetchDependencies, fetchUserData, id, isSuperAdmin, currentUserDepotId]);
+    }, [isSuperAdmin, fetchDependencies, fetchUserData]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
         setFormData({ ...formData, [name]: value });
     };
 
+    const handleSelectChange = (field, selectedOption) => {
+        setFormData(prev => ({ ...prev, [field]: selectedOption ? selectedOption.value : "" }));
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (isSuperAdmin && !formData.depot_id) {
+        if (!formData.depot_id) {
             SweetAlert.error("Error!", "Please assign a depot.");
             return;
         }
 
         if (!formData.role_id) {
             SweetAlert.error("Error!", "Select a role.");
+            return;
+        }
+
+        if (!id && !formData.password) {
+            SweetAlert.error("Error!", "Password is required for new user.");
+            return;
+        }
+
+        if (formData.password && formData.password !== formData.password_confirmation) {
+            SweetAlert.error("Error!", "Password confirmation does not match.");
             return;
         }
 
@@ -142,24 +157,18 @@ const UserForm = () => {
             setLoading(true);
             try {
                 const dataToSubmit = { ...formData };
-                if (!isSuperAdmin) {
-                    dataToSubmit.depot_id = currentUserDepotId;
-                }
                 if (id && !dataToSubmit.password) {
                     delete dataToSubmit.password;
-                }
-
-                if (!dataToSubmit.deactivation_scheduled_at) {
-                    delete dataToSubmit.deactivation_scheduled_at;
+                    delete dataToSubmit.password_confirmation;
+                } else {
+                    delete dataToSubmit.password_confirmation;
                 }
 
                 if (id) {
                     await axios.put(`/api/user-update/${id}`, dataToSubmit);
-                  
                     SweetAlert.toast("User modified successfully.", "success");
                 } else {
                     await axios.post("/api/user-store", dataToSubmit);
-                  
                     SweetAlert.toast("User registered successfully.", "success");
                 }
                 navigate("/user-management");
@@ -185,39 +194,21 @@ const UserForm = () => {
                 </div>
 
                 <form onSubmit={handleSubmit} className="space-y-2">
-                    {isSuperAdmin && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                            <div className="form-group">
-                                <label className="text-label mb-1.5 flex items-center gap-1">
-                                    <Building2 size={14} /> Assigned Depot *
-                                </label>
-                                <Select
-                                    options={depots}
-                                    value={depots.find(d => d.value === String(formData.depot_id))}
-                                    onChange={(opt) => setFormData(prev => ({ ...prev, depot_id: opt ? opt.value : "" }))}
-                                    styles={customSelectStyles}
-                                    placeholder="Select Depot"
-                                    isClearable
-                                />
-                            </div>
-
-                            <div className="form-group">
-                                <label className="text-label mb-1.5 flex items-center gap-1">
-                                    <ShieldCheck size={14} /> Assign Role *
-                                </label>
-                                <Select
-                                    options={roles}
-                                    value={roles.find(r => r.value === String(formData.role_id))}
-                                    onChange={(opt) => setFormData(prev => ({ ...prev, role_id: opt ? opt.value : "" }))}
-                                    styles={customSelectStyles}
-                                    placeholder="Select Role"
-                                    isClearable
-                                />
-                            </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div className="form-group">
+                            <label className="text-label mb-1.5 flex items-center gap-1">
+                                <Building2 size={14} /> Assigned Depot *
+                            </label>
+                            <Select
+                                options={depots}
+                                value={depots.find(d => d.value === String(formData.depot_id))}
+                                onChange={(opt) => handleSelectChange('depot_id', opt)}
+                                styles={customSelectStyles}
+                                placeholder="Select Depot"
+                                isClearable
+                            />
                         </div>
-                    )}
 
-                    {!isSuperAdmin && (
                         <div className="form-group">
                             <label className="text-label mb-1.5 flex items-center gap-1">
                                 <ShieldCheck size={14} /> Assign Role *
@@ -225,13 +216,13 @@ const UserForm = () => {
                             <Select
                                 options={roles}
                                 value={roles.find(r => r.value === String(formData.role_id))}
-                                onChange={(opt) => setFormData(prev => ({ ...prev, role_id: opt ? opt.value : "" }))}
+                                onChange={(opt) => handleSelectChange('role_id', opt)}
                                 styles={customSelectStyles}
                                 placeholder="Select Role"
                                 isClearable
                             />
                         </div>
-                    )}
+                    </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                         <Input
@@ -263,6 +254,16 @@ const UserForm = () => {
                             required={!id}
                         />
 
+                        <Input
+                            label="Confirm Password"
+                            name="password_confirmation"
+                            type="password"
+                            value={formData.password_confirmation}
+                            onChange={handleChange}
+                            placeholder="••••••••"
+                            required={!id || !!formData.password}
+                        />
+
                         <div className="form-group">
                             <label className="text-label flex items-center gap-1 mb-1">
                                 <Power size={14} /> Status
@@ -276,22 +277,6 @@ const UserForm = () => {
                                 <option value={1}>Active</option>
                                 <option value={0}>Inactive</option>
                             </select>
-                        </div>
-
-                        <div className="form-group">
-                            <label className="text-label flex items-center gap-1 mb-1">
-                                <Clock size={14} /> Deactivation Schedule
-                            </label>
-                            <input
-                                type="datetime-local"
-                                name="deactivation_scheduled_at"
-                                value={formData.deactivation_scheduled_at}
-                                onChange={handleChange}
-                                className="form-control"
-                            />
-                            <small className="text-xs text-gray-500">
-                                Set date & time when this user will be deactivated automatically.
-                            </small>
                         </div>
                     </div>
 

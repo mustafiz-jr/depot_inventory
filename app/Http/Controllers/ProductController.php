@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\Depot;
@@ -10,42 +9,70 @@ use App\Models\PurchaseItem;
 use App\Models\PurchaseReturnItem;
 use App\Models\SalesItem;
 use App\Models\SalesReturnItem;
+use App\Traits\DepotAccessTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
+    use DepotAccessTrait;
+    // ==================== LIST ====================
     public function index()
     {
         $user = auth()->user();
         $query = Product::with(['depot', 'supplier']);
 
-        $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
-
-        if (!$isSuperAdmin) {
+        if ($user->role_id != 1) {
             $query->where('depot_id', $user->depot_id);
         }
 
         return response()->json($query->latest()->get());
     }
 
+    // ==================== SUPPLIERS ====================
     public function getSuppliers(Request $request)
     {
-        $query = Supplier::query();
+        $user = auth()->user();
+        $depotId = $request->depot_id;
 
-        if ($request->has('depot_id') && $request->depot_id != '') {
-            $query->where('depot_id', $request->depot_id);
+        if ($depotId) {
+            $this->validateDepotAccess($depotId);
+        } else {
+            $depotId = $user->depot_id;
+            if (!$depotId) {
+                return response()->json([]);
+            }
         }
 
-        return response()->json($query->get());
+        $suppliers = Supplier::where('depot_id', $depotId)->get();
+        return response()->json($suppliers);
     }
 
+    // ==================== DEPOTS (for filter) ====================
+    public function getDepotsForFilter()
+    {
+        $user = auth()->user();
+        if ($user->role_id == 1) {
+            $depots = Depot::all();
+        } else {
+            $depots = Depot::where('id', $user->depot_id)->get();
+        }
+        return response()->json($depots);
+    }
+
+    // ==================== STORE ====================
     public function store(Request $request)
     {
         $user = auth()->user();
 
-        $request->validate([
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        $validated = $request->validate([
             'depot_id'              => 'nullable|exists:depots,id',
             'supplier_id'           => 'required|exists:suppliers,id',
             'name'                  => 'required|string|max:255',
@@ -60,44 +87,41 @@ class ProductController extends Controller
             'small_unit_name'       => 'required|string|max:50',
         ]);
 
-        $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
-        $targetDepotId = $isSuperAdmin ? $request->depot_id : $user->depot_id;
-
+        $targetDepotId = $user->role_id == 1 ? $request->depot_id : $user->depot_id;
         if (!$targetDepotId) {
-            return response()->json(['message' => 'Depot ID is required!'], 422);
+            return response()->json(['message' => 'Depot is required.'], 422);
         }
+        $this->validateDepotAccess($targetDepotId);
 
         $supplier = Supplier::findOrFail($request->supplier_id);
+        $productCode = $this->generateProductCode($supplier, $targetDepotId);
 
-        $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
-        $supplierIdPadded = str_pad($supplier->id, 2, '0', STR_PAD_LEFT);
-        $depotIdPadded = str_pad($targetDepotId, 2, '0', STR_PAD_LEFT);
-        $prefix = $supplierCode . '_' . $supplierIdPadded . '_' . $depotIdPadded . '_';
+        $exists = Product::where('name', $request->name)
+            ->where('supplier_id', $request->supplier_id)
+            ->where('depot_id', $targetDepotId)
+            ->exists();
 
-        $product = DB::transaction(function () use ($prefix, $request, $targetDepotId) {
-            $lastProduct = Product::where('code', 'LIKE', $prefix . '%')
-                ->orderBy('id', 'desc')
-                ->lockForUpdate()
-                ->first();
+        if ($exists) {
+            return response()->json([
+                'message' => 'A product with this name already exists for this supplier and depot.'
+            ], 422);
+        }
 
-            $lastSerial = $lastProduct ? (int) substr($lastProduct->code, -5) : 0;
-            $serial = $lastSerial + 1;
-            $productCode = $prefix . str_pad($serial, 5, '0', STR_PAD_LEFT);
-
+        $product = DB::transaction(function () use ($validated, $targetDepotId, $productCode) {
             return Product::create([
                 'depot_id'              => $targetDepotId,
-                'supplier_id'           => $request->supplier_id,
-                'name'                  => $request->name,
+                'supplier_id'           => $validated['supplier_id'],
+                'name'                  => $validated['name'],
                 'code'                  => $productCode,
-                'pcs_per_carton'        => $request->pcs_per_carton,
-                'stock_in_pcs'          => $request->stock_in_pcs,
-                'low_stock_level'       => $request->low_stock_level,
-                'buy_price_big_unit'    => $request->buy_price_big_unit,
-                'sale_price_big_unit'   => $request->sale_price_big_unit,
-                'buy_price_small_unit'  => $request->buy_price_small_unit,
-                'sale_price_small_unit' => $request->sale_price_small_unit,
-                'big_unit_name'         => $request->big_unit_name,
-                'small_unit_name'       => $request->small_unit_name,
+                'pcs_per_carton'        => $validated['pcs_per_carton'],
+                'stock_in_pcs'          => $validated['stock_in_pcs'],
+                'low_stock_level'       => $validated['low_stock_level'],
+                'buy_price_big_unit'    => $validated['buy_price_big_unit'],
+                'sale_price_big_unit'   => $validated['sale_price_big_unit'],
+                'buy_price_small_unit'  => $validated['buy_price_small_unit'],
+                'sale_price_small_unit' => $validated['sale_price_small_unit'],
+                'big_unit_name'         => $validated['big_unit_name'],
+                'small_unit_name'       => $validated['small_unit_name'],
             ]);
         });
 
@@ -108,12 +132,19 @@ class ProductController extends Controller
         ], 201);
     }
 
+    // ==================== UPDATE ====================
     public function update(Request $request, $id)
     {
         $user = auth()->user();
-        $product = Product::findOrFail($id);
 
-        $request->validate([
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
+        $product = Product::findOrFail($id);
+        $this->validateDepotAccess($product->depot_id);
+
+        $validated = $request->validate([
             'supplier_id'           => 'required|exists:suppliers,id',
             'name'                  => 'required|string|max:255',
             'pcs_per_carton'        => 'required|numeric|min:0.01',
@@ -127,31 +158,27 @@ class ProductController extends Controller
             'small_unit_name'       => 'required|string|max:50',
         ]);
 
-        $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
-        $targetDepotId = $isSuperAdmin ? ($request->depot_id ?? $product->depot_id) : $user->depot_id;
+        $exists = Product::where('name', $request->name)
+            ->where('supplier_id', $request->supplier_id)
+            ->where('depot_id', $product->depot_id)
+            ->where('id', '!=', $id)
+            ->exists();
 
+        if ($exists) {
+            return response()->json([
+                'message' => 'Another product with this name already exists for this supplier and depot.'
+            ], 422);
+        }
+
+        $targetDepotId = $product->depot_id;
         $productCode = $product->code;
 
-        if ($product->supplier_id != $request->supplier_id || $product->depot_id != $targetDepotId) {
+        if ($product->supplier_id != $request->supplier_id) {
             $supplier = Supplier::findOrFail($request->supplier_id);
-            $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 3));
-            $supplierIdPadded = str_pad($request->supplier_id, 2, '0', STR_PAD_LEFT);
-            $depotIdPadded = str_pad($targetDepotId, 2, '0', STR_PAD_LEFT);
-            $prefix = $supplierCode . '_' . $supplierIdPadded . '_' . $depotIdPadded . '_';
-
-            $lastProduct = Product::where('code', 'LIKE', $prefix . '%')
-                ->where('id', '!=', $id)
-                ->lockForUpdate()
-                ->orderBy('id', 'desc')
-                ->first();
-
-            $lastSerial = $lastProduct ? (int) substr($lastProduct->code, -5) : 0;
-            $serial = $lastSerial + 1;
-            $productCode = $prefix . str_pad($serial, 5, '0', STR_PAD_LEFT);
+            $productCode = $this->generateProductCode($supplier, $targetDepotId);
         }
 
         $product->update([
-            'depot_id'              => $targetDepotId,
             'supplier_id'           => $request->supplier_id,
             'name'                  => $request->name,
             'code'                  => $productCode,
@@ -173,33 +200,27 @@ class ProductController extends Controller
         ], 200);
     }
 
-
+    // ==================== SHOW ====================
     public function show($id)
     {
-        try {
-
-            $product = Product::with(['depot', 'supplier'])->findOrFail($id);
-
-            return response()->json($product);
-        } catch (\Exception $e) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Product not found'
-            ], 404);
-        }
+        $product = Product::with(['depot', 'supplier'])->findOrFail($id);
+        $this->validateDepotAccess($product->depot_id);
+        return response()->json($product);
     }
 
+    // ==================== DESTROY ====================
     public function destroy($id)
     {
         $user = auth()->user();
-        $product = Product::findOrFail($id);
-        $isSuperAdmin = ($user->role_id == 1 || strtolower(trim($user->role ?? '')) === 'super-admin');
-        $isAdmin = ($user->role_id == 2 || strtolower(trim($user->role ?? '')) === 'admin');
 
-        if (!$isSuperAdmin && !$isAdmin) {
+        if (!in_array($user->role_id, [1, 2])) {
             return response()->json(['message' => 'Unauthorized deletion'], 403);
         }
-        if ($isAdmin && !$isSuperAdmin && $product->depot_id !== $user->depot_id) {
+
+        $product = Product::findOrFail($id);
+        $this->validateDepotAccess($product->depot_id);
+
+        if ($user->role_id == 2 && $product->depot_id != $user->depot_id) {
             return response()->json(['message' => 'Unauthorized depot access'], 403);
         }
 
@@ -214,12 +235,40 @@ class ProductController extends Controller
         return response()->json(['message' => 'Product deleted successfully']);
     }
 
+    // ==================== PRODUCT CODE GENERATOR ====================
+    private function generateProductCode($supplier, $depotId)
+    {
+        $supplierCode = strtoupper(substr(preg_replace('/\s+/', '', $supplier->company_name), 0, 2));
+        $depotIdPadded = str_pad($depotId, 2, '0', STR_PAD_LEFT);
+        $month = date('m');
+        $year = date('y');
+
+        $prefix = $supplierCode . $depotIdPadded . $month . $year;
+
+        $lastProduct = Product::where('code', 'LIKE', $prefix . '%')
+            ->orderBy('id', 'desc')
+            ->lockForUpdate()
+            ->first();
+
+        $lastSerial = $lastProduct ? (int) substr($lastProduct->code, -6) : 0;
+        $serial = $lastSerial + 1;
+
+
+        return $prefix . str_pad($serial, 6, '0', STR_PAD_LEFT);
+    }
+
+    // ==================== REPORTS ====================
+
     public function getProductPriceReport(Request $request)
     {
+        $user = auth()->user();
         $query = Product::query();
 
         if ($request->filled('depotId')) {
+            $this->validateDepotAccess($request->depotId);
             $query->where('depot_id', $request->depotId);
+        } else {
+            $this->filterByDepot($query);
         }
 
         if ($request->filled('supplierId')) {
@@ -249,7 +298,6 @@ class ProductController extends Controller
         ]);
     }
 
-
     public function getProductMovementReport(Request $request)
     {
         $user = auth()->user();
@@ -263,6 +311,8 @@ class ProductController extends Controller
             return response()->json(['error' => 'Depot and Product are required.'], 400);
         }
 
+        $this->validateDepotAccess($depotId);
+
         $product = Product::with('depot', 'supplier')
             ->where('id', $productId)
             ->where('depot_id', $depotId)
@@ -275,13 +325,10 @@ class ProductController extends Controller
 
         $pcsPerCarton = $product->pcs_per_carton ?: 1;
 
-        // ---------- Opening Stock (strictly before start_date) ----------
         $openingStockPcs = $this->calculateStockUpToDate($productId, $depotId, $supplierId, $startDate, true);
 
-        // ---------- Collect all transactions within date range ----------
         $transactions = collect();
 
-        // 1. Purchase Items (paid quantity)
         PurchaseItem::with('purchase.supplier')
             ->where('product_id', $productId)
             ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $startDate, $endDate) {
@@ -291,7 +338,7 @@ class ProductController extends Controller
                 if ($endDate)   $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+            ->each(function ($item) use ($transactions) {
                 if ($item->quantity > 0) {
                     $transactions->push((object)[
                         'date'          => $item->purchase->date,
@@ -306,7 +353,6 @@ class ProductController extends Controller
                 }
             });
 
-        // 2. Purchase Bonus (free quantity)
         PurchaseItem::with('purchase.supplier')
             ->where('product_id', $productId)
             ->where('free_quantity', '>', 0)
@@ -317,7 +363,7 @@ class ProductController extends Controller
                 if ($endDate)   $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+            ->each(function ($item) use ($transactions) {
                 $transactions->push((object)[
                     'date'          => $item->purchase->date,
                     'type'          => 'Purchase Bonus',
@@ -330,7 +376,6 @@ class ProductController extends Controller
                 ]);
             });
 
-        // 3. Purchase Return
         PurchaseReturnItem::with('purchaseReturn.supplier')
             ->where('product_id', $productId)
             ->whereHas('purchaseReturn', function ($q) use ($depotId, $supplierId, $startDate, $endDate) {
@@ -340,7 +385,7 @@ class ProductController extends Controller
                 if ($endDate)   $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+            ->each(function ($item) use ($transactions) {
                 if ($item->quantity > 0) {
                     $transactions->push((object)[
                         'date'          => $item->purchaseReturn->date,
@@ -355,7 +400,6 @@ class ProductController extends Controller
                 }
             });
 
-        // 4. Sale (paid quantity)
         SalesItem::with('sale.customer')
             ->where('product_id', $productId)
             ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
@@ -364,7 +408,7 @@ class ProductController extends Controller
                 if ($endDate)   $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+            ->each(function ($item) use ($transactions) {
                 if ($item->quantity > 0) {
                     $transactions->push((object)[
                         'date'          => $item->sale->date,
@@ -388,7 +432,7 @@ class ProductController extends Controller
                 if ($endDate)   $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+            ->each(function ($item) use ($transactions) {
                 $transactions->push((object)[
                     'date'          => $item->sale->date,
                     'type'          => 'Sales Bonus',
@@ -409,7 +453,7 @@ class ProductController extends Controller
                 if ($endDate)   $q->whereDate('date', '<=', $endDate);
             })
             ->get()
-            ->each(function ($item) use ($transactions, $pcsPerCarton) {
+            ->each(function ($item) use ($transactions) {
                 if ($item->quantity > 0) {
                     $transactions->push((object)[
                         'date'          => $item->salesReturn->date,
@@ -484,13 +528,11 @@ class ProductController extends Controller
             ->stream("product-movement-{$product->code}.pdf");
     }
 
-
     private function calculateStockUpToDate($productId, $depotId, $supplierId, $date, $before = true)
     {
         $operator = $before ? '<' : '<=';
         $queryDate = $date;
 
-        // Purchases (paid)
         $purchaseQty = PurchaseItem::where('product_id', $productId)
             ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $operator, $queryDate) {
                 $q->where('depot_id', $depotId)
@@ -499,7 +541,6 @@ class ProductController extends Controller
             })
             ->sum('quantity');
 
-        // Purchase Bonuses (free)
         $purchaseBonus = PurchaseItem::where('product_id', $productId)
             ->where('free_quantity', '>', 0)
             ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $operator, $queryDate) {
@@ -509,7 +550,6 @@ class ProductController extends Controller
             })
             ->sum('free_quantity');
 
-        // Purchase Returns (outgoing)
         $purchaseReturns = PurchaseReturnItem::where('product_id', $productId)
             ->whereHas('purchaseReturn', function ($q) use ($depotId, $supplierId, $operator, $queryDate) {
                 $q->where('depot_id', $depotId)
@@ -518,7 +558,6 @@ class ProductController extends Controller
             })
             ->sum('quantity');
 
-        // Sales (paid, outgoing)
         $salesQty = SalesItem::where('product_id', $productId)
             ->whereHas('sale', function ($q) use ($depotId, $operator, $queryDate) {
                 $q->where('depot_id', $depotId)
@@ -526,7 +565,6 @@ class ProductController extends Controller
             })
             ->sum('quantity');
 
-        // Sales Bonuses (free outgoing)
         $salesBonus = SalesItem::where('product_id', $productId)
             ->where('free_quantity', '>', 0)
             ->whereHas('sale', function ($q) use ($depotId, $operator, $queryDate) {
@@ -535,7 +573,6 @@ class ProductController extends Controller
             })
             ->sum('free_quantity');
 
-        // Sales Returns (incoming)
         $salesReturns = SalesReturnItem::where('product_id', $productId)
             ->whereHas('salesReturn', function ($q) use ($depotId, $operator, $queryDate) {
                 $q->where('depot_id', $depotId)
@@ -561,59 +598,59 @@ class ProductController extends Controller
             return response()->json(['error' => 'Depot selection is required.'], 400);
         }
 
-        $query = Product::query()->where('depot_id', $depotId);
+        $this->validateDepotAccess($depotId);
 
-        $query->when($supplierId, function ($q) use ($supplierId) {
-            return $q->where('supplier_id', $supplierId);
-        });
+        $depot = Depot::find($depotId);
+        $user->setRelation('depot', $depot);
+
+        $query = Product::with('supplier')
+            ->where('depot_id', $depotId)
+            ->when($supplierId, function ($q) use ($supplierId) {
+                return $q->where('supplier_id', $supplierId);
+            });
 
         switch ($reportType) {
             case 'stock-summary':
                 $query->where('stock_in_pcs', '>', 0);
                 break;
-
             case 'low-stock':
                 $query->where('stock_in_pcs', '>', 0)
                     ->where('low_stock_level', '>', 0)
                     ->whereRaw('stock_in_pcs <= low_stock_level');
                 break;
-
             case 'non-moving':
                 $query->where('updated_at', '<', now()->subDays(30));
                 break;
-
             case 'out-of-stock':
                 $query->where('stock_in_pcs', '<=', 0);
                 break;
-
             case 'stock-price-list':
                 $query->where('stock_in_pcs', '>', 0);
-                break;
-
-            case 'buy-price':
-            case 'sale-price':
-            case 'master-price-list':
-            case 'profit-margin':
                 break;
         }
 
         $products = $query->get();
-        $depot = Depot::find($depotId);
-        $supplier = $supplierId ? Supplier::find($supplierId) : null;
+
+        $grouped = [];
+        foreach ($products as $product) {
+            $product->stock = (object) ['quantity' => $product->stock_in_pcs ?? 0];
+            $product->unit_price = $product->buy_price_small_unit ?? 0;
+            $product->selling_price = $product->sale_price_small_unit ?? 0;
+            $product->min_stock_level = $product->low_stock_level ?? 0;
+
+            $category = $product->supplier->company_name ?? 'Uncategorized';
+            $grouped[$category][] = $product;
+        }
 
         $data = [
-            'products'   => $products,
-            'reportType' => $reportType,
-            'supplier'   => $supplier,
-            'depot'      => $depot
+            'groupedProducts' => $grouped,
+            'reportType'      => $reportType,
         ];
 
         return Pdf::loadView('pdf.product_report', $data)
             ->setPaper('A4')
             ->stream("report-{$reportType}.pdf");
     }
-
-
 
     public function getBonusTrackingReport(Request $request)
     {
@@ -627,6 +664,8 @@ class ProductController extends Controller
             return response()->json(['error' => 'Depot and Product are required'], 400);
         }
 
+        $this->validateDepotAccess($depotId);
+
         $product = Product::with(['depot', 'supplier'])
             ->where('id', $productId)
             ->where('depot_id', $depotId)
@@ -636,7 +675,7 @@ class ProductController extends Controller
             return response()->json(['error' => 'Product not found'], 404);
         }
 
-        $purchaseBonuses = PurchaseItem::with(['purchase', 'purchase.supplier'])
+        $purchaseBonuses = PurchaseItem::with(['purchase.supplier'])
             ->where('product_id', $productId)
             ->whereHas('purchase', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
@@ -647,19 +686,20 @@ class ProductController extends Controller
             ->get()
             ->map(function ($item) use ($product) {
                 $bonusValue = $item->free_quantity * $item->unit_price;
-                return (object)[
-                    'type'            => 'Purchase Bonus',
-                    'invoice_no'      => $item->purchase->invoice_no,
-                    'supplier_customer' => $item->purchase->supplier->company_name ?? 'N/A',
-                    'date'            => $item->purchase->date,
-                    'free_pcs'        => $item->free_quantity,
-                    'unit_price'      => $item->unit_price,
-                    'total_value'     => $bonusValue,
-                    'product'         => $product->name . ' (' . $product->code . ')',
+                return [
+                    'type'          => 'Purchase',
+                    'date'          => $item->purchase->date,
+                    'product_name'  => $product->name,
+                    'product_code'  => $product->code,
+                    'unit_name'     => $product->small_unit_name ?? 'Pcs',
+                    'entity_name'   => $item->purchase->supplier->company_name ?? 'N/A',
+                    'quantity'      => $item->free_quantity,
+                    'unit_price'    => $item->unit_price,
+                    'bonus_value'   => $bonusValue,
                 ];
             });
 
-        $saleBonuses = SalesItem::with(['sale', 'sale.customer'])
+        $saleBonuses = SalesItem::with(['sale.customer'])
             ->where('product_id', $productId)
             ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
@@ -669,38 +709,39 @@ class ProductController extends Controller
             ->where('free_quantity', '>', 0)
             ->get()
             ->map(function ($item) use ($product) {
-                $bonusValue = $item->free_quantity * ($item->net_unit_price / $product->pcs_per_carton);
-                return (object)[
-                    'type'            => 'Sales Bonus',
-                    'invoice_no'      => $item->sale->invoice_no,
-                    'supplier_customer' => $item->sale->customer->organization_name ?? 'N/A',
-                    'date'            => $item->sale->date,
-                    'free_pcs'        => $item->free_quantity,
-                    'unit_price'      => $item->net_unit_price,
-                    'total_value'     =>  $bonusValue,
-                    'product'         => $product->name . ' (' . $product->code . ')',
+                $pcsPerCarton = $product->pcs_per_carton ?: 1;
+                $bonusValue = $item->free_quantity * ($item->net_unit_price / $pcsPerCarton);
+                return [
+                    'type'          => 'Sales',
+                    'date'          => $item->sale->date,
+                    'product_name'  => $product->name,
+                    'product_code'  => $product->code,
+                    'unit_name'     => $product->small_unit_name ?? 'Pcs',
+                    'entity_name'   => $item->sale->customer->organization_name ?? 'N/A',
+                    'quantity'      => $item->free_quantity,
+                    'unit_price'    => $item->net_unit_price / $pcsPerCarton,
+                    'bonus_value'   => $bonusValue,
                 ];
             });
 
-        $bonuses = $purchaseBonuses->concat($saleBonuses)->sortBy('date')->values();
-        foreach ($bonuses as $index => $item) {
-            $item->sl = $index + 1;
-        }
+
+        $reportData = $purchaseBonuses->concat($saleBonuses)
+            ->sortBy('date')
+            ->values()
+            ->toArray();
 
         $totals = [
-            'purchase_qty'   => $purchaseBonuses->sum('free_pcs'),
-            'purchase_value' => $purchaseBonuses->sum('total_value'),
-            'sales_qty'      => $saleBonuses->sum('free_pcs'),
-            'sales_value'    => $saleBonuses->sum('total_value'),
-            'grand_qty'      => $bonuses->sum('free_pcs'),
-            'grand_value'    => $bonuses->sum('total_value'),
+            'purchase_qty'   => collect($purchaseBonuses)->sum('quantity'),
+            'purchase_value' => collect($purchaseBonuses)->sum('bonus_value'),
+            'sales_qty'      => collect($saleBonuses)->sum('quantity'),
+            'sales_value'    => collect($saleBonuses)->sum('bonus_value'),
+            'grand_qty'      => array_sum(array_column($reportData, 'quantity')),
+            'grand_value'    => array_sum(array_column($reportData, 'bonus_value')),
         ];
 
         $data = [
-            'product'    => $product,
             'depot'      => $product->depot,
-            'supplier'   => $product->supplier,
-            'bonuses'    => $bonuses,
+            'reportData' => $reportData,
             'totals'     => $totals,
             'start_date' => $startDate,
             'end_date'   => $endDate,
@@ -723,6 +764,8 @@ class ProductController extends Controller
             return response()->json(['error' => 'Depot and Product are required'], 400);
         }
 
+        $this->validateDepotAccess($depotId);
+
         $product = Product::with(['depot', 'supplier'])
             ->where('id', $productId)
             ->where('depot_id', $depotId)
@@ -732,8 +775,8 @@ class ProductController extends Controller
             return response()->json(['error' => 'Product not found'], 404);
         }
 
-        // Purchase Returns
-        $purchaseReturns = PurchaseReturnItem::with('purchaseReturn')
+
+        $purchaseReturns = PurchaseReturnItem::with('purchaseReturn.supplier')
             ->where('product_id', $productId)
             ->whereHas('purchaseReturn', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
@@ -743,18 +786,20 @@ class ProductController extends Controller
             ->get()
             ->map(function ($item) use ($product) {
                 return (object)[
-                    'type'       => 'Purchase Return',
-                    'invoice_no' => $item->purchaseReturn->return_invoice_no,
-                    'date'       => $item->purchaseReturn->date,
-                    'quantity'   => $item->quantity,
-                    'unit_price' => $item->unit_price,
-                    'total_price' => $item->total_price,
-                    'product'    => $product->name . ' (' . $product->code . ')',
+                    'type'          => 'Purchase Return',
+                    'date'          => $item->purchaseReturn->date,
+                    'product_name'  => $product->name,
+                    'product_code'  => $product->code,
+                    'unit_name'     => $product->small_unit_name ?? 'Pcs',
+                    'entity_name'   => $item->purchaseReturn->supplier->company_name ?? 'N/A',
+                    'quantity'      => $item->quantity,
+                    'unit_price'    => $item->unit_price,
+                    'total_amount'  => $item->total_price,
                 ];
             });
 
-        // Sales Returns
-        $salesReturns = SalesReturnItem::with('salesReturn')
+
+        $salesReturns = SalesReturnItem::with('salesReturn.customer')
             ->where('product_id', $productId)
             ->whereHas('salesReturn', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
@@ -764,36 +809,36 @@ class ProductController extends Controller
             ->get()
             ->map(function ($item) use ($product) {
                 return (object)[
-                    'type'       => 'Sales Return',
-                    'invoice_no' => $item->salesReturn->return_invoice_no,
-                    'date'       => $item->salesReturn->date,
-                    'quantity'   => $item->quantity,
-                    'unit_price' => $item->unit_price,
-                    'total_price' => $item->total_price,
-                    'product'    => $product->name . ' (' . $product->code . ')',
+                    'type'          => 'Sales Return',
+                    'date'          => $item->salesReturn->date,
+                    'product_name'  => $product->name,
+                    'product_code'  => $product->code,
+                    'unit_name'     => $product->small_unit_name ?? 'Pcs',
+                    'entity_name'   => $item->salesReturn->customer->organization_name ?? 'N/A',
+                    'quantity'      => $item->quantity,
+                    'unit_price'    => $item->unit_price,
+                    'total_amount'  => $item->total_price,
                 ];
             });
 
-        // Merge, sort by date, add serial number
         $damages = $purchaseReturns->concat($salesReturns)->sortBy('date')->values();
+
+
         foreach ($damages as $index => $item) {
             $item->sl = $index + 1;
         }
 
-        // Calculate totals
         $totals = [
             'purchase_qty'   => $purchaseReturns->sum('quantity'),
-            'purchase_amount' => $purchaseReturns->sum('total_price'),
+            'purchase_amount' => $purchaseReturns->sum('total_amount'),
             'sales_qty'      => $salesReturns->sum('quantity'),
-            'sales_amount'   => $salesReturns->sum('total_price'),
+            'sales_amount'   => $salesReturns->sum('total_amount'),
             'grand_qty'      => $damages->sum('quantity'),
-            'grand_amount'   => $damages->sum('total_price'),
+            'grand_amount'   => $damages->sum('total_amount'),
         ];
 
         $data = [
-            'product'    => $product,
             'depot'      => $product->depot,
-            'supplier'   => $product->supplier,
             'damages'    => $damages,
             'totals'     => $totals,
             'start_date' => $startDate,
@@ -804,6 +849,7 @@ class ProductController extends Controller
             ->setPaper('A4')
             ->stream("damage-{$product->code}.pdf");
     }
+
 
     public function getPerformanceReport(Request $request)
     {
@@ -819,7 +865,6 @@ class ProductController extends Controller
         $startDate  = $request->start_date;
         $endDate    = $request->end_date;
 
-        // Helper to split pieces into cartons + pieces
         $formatQty = function ($pieces, $pcsPerCarton) {
             if ($pcsPerCarton <= 0) {
                 return ['ctn' => 0, 'pcs' => $pieces];
@@ -830,9 +875,9 @@ class ProductController extends Controller
             ];
         };
 
-        // --------------------------------------------------------------
+        // ============================================================
         // SUPPLIER-WISE REPORT
-        // --------------------------------------------------------------
+        // ============================================================
         if ($performanceType === 'supplier_wise') {
             $supplier = Supplier::with('depot')->findOrFail($request->supplier_id);
             $depot = $supplier->depot;
@@ -840,11 +885,11 @@ class ProductController extends Controller
 
             $depotId = $depot->id;
 
-            // --- পরিবর্তিত অংশ: শুধুমাত্র যে প্রোডাক্টগুলোর মুভমেন্ট আছে সেগুলো নিয়ে আসা ---
+            $this->validateDepotAccess($depotId);
+
             $products = Product::where('supplier_id', $supplier->id)
                 ->where('depot_id', $depotId)
                 ->where(function ($query) use ($startDate, $endDate, $depotId) {
-                    // Purchase exists
                     $query->whereExists(function ($sub) use ($startDate, $endDate, $depotId) {
                         $sub->select(DB::raw(1))
                             ->from('purchase_items as pi')
@@ -853,7 +898,6 @@ class ProductController extends Controller
                             ->where('pu.depot_id', $depotId)
                             ->whereBetween('pu.date', [$startDate, $endDate]);
                     })
-                        // Purchase Return exists
                         ->orWhereExists(function ($sub) use ($startDate, $endDate, $depotId) {
                             $sub->select(DB::raw(1))
                                 ->from('purchase_return_items as pri')
@@ -862,7 +906,6 @@ class ProductController extends Controller
                                 ->where('pr.depot_id', $depotId)
                                 ->whereBetween('pr.date', [$startDate, $endDate]);
                         })
-                        // Sale exists
                         ->orWhereExists(function ($sub) use ($startDate, $endDate, $depotId) {
                             $sub->select(DB::raw(1))
                                 ->from('sales_items as si')
@@ -871,7 +914,6 @@ class ProductController extends Controller
                                 ->where('s.depot_id', $depotId)
                                 ->whereBetween('s.date', [$startDate, $endDate]);
                         })
-                        // Sales Return exists
                         ->orWhereExists(function ($sub) use ($startDate, $endDate, $depotId) {
                             $sub->select(DB::raw(1))
                                 ->from('sales_return_items as sri')
@@ -892,14 +934,11 @@ class ProductController extends Controller
                     'reportData' => [],
                     'formatQty'  => $formatQty,
                 ]);
-
-                return $pdf->setPaper('A4')
-                    ->stream("supplier_performance_{$supplier->id}.pdf");
+                return $pdf->setPaper('A4')->stream("supplier_performance_{$supplier->id}.pdf");
             }
 
             $productIds = $products->pluck('id')->toArray();
 
-            // Purchase Items
             $purchaseItems = DB::table('purchase_items as pi')
                 ->join('purchases as pu', 'pu.id', '=', 'pi.purchase_id')
                 ->join('products as p', 'p.id', '=', 'pi.product_id')
@@ -916,7 +955,6 @@ class ProductController extends Controller
                     'p.pcs_per_carton'
                 )->get();
 
-            // Purchase Return Items
             $purchaseReturnItems = DB::table('purchase_return_items as pri')
                 ->join('purchase_returns as pr', 'pr.id', '=', 'pri.purchase_return_id')
                 ->join('products as p', 'p.id', '=', 'pri.product_id')
@@ -933,7 +971,6 @@ class ProductController extends Controller
                     'p.pcs_per_carton'
                 )->get();
 
-            // Sales Items
             $salesItems = DB::table('sales_items as si')
                 ->join('sales as s', 's.id', '=', 'si.sale_id')
                 ->join('customers as c', 'c.id', '=', 's.customer_id')
@@ -955,7 +992,6 @@ class ProductController extends Controller
                     'p.pcs_per_carton'
                 )->get();
 
-            // Sales Return Items
             $salesReturnItems = DB::table('sales_return_items as sri')
                 ->join('sales_returns as sr', 'sr.id', '=', 'sri.sales_return_id')
                 ->join('customers as c', 'c.id', '=', 'sr.customer_id')
@@ -978,6 +1014,7 @@ class ProductController extends Controller
                 )->get();
 
             $reportData = [];
+
             foreach ($products as $product) {
                 $pid = $product->id;
                 $prodPurchaseItems = $purchaseItems->where('product_id', $pid);
@@ -985,7 +1022,6 @@ class ProductController extends Controller
                 $prodSalesItems = $salesItems->where('product_id', $pid);
                 $prodSalesReturnItems = $salesReturnItems->where('product_id', $pid);
 
-                // Build sales_by_customer
                 $salesByCustomer = [];
                 foreach ($prodSalesItems as $sale) {
                     $cid = $sale->customer_id;
@@ -1015,7 +1051,6 @@ class ProductController extends Controller
                     $salesByCustomer[$cid]['total_amount'] += $sale->total_price;
                 }
 
-                // Build sales_returns_by_customer
                 $salesReturnsByCustomer = [];
                 foreach ($prodSalesReturnItems as $ret) {
                     $cid = $ret->customer_id;
@@ -1045,7 +1080,6 @@ class ProductController extends Controller
                     $salesReturnsByCustomer[$cid]['total_amount'] += $ret->total_price;
                 }
 
-                // Totals
                 $totalPurchaseQty = $prodPurchaseItems->sum('quantity');
                 $totalPurchaseAmount = $prodPurchaseItems->sum('total_price');
                 $totalPurchaseReturnQty = $prodPurchaseReturnItems->sum('quantity');
@@ -1125,20 +1159,23 @@ class ProductController extends Controller
                 'reportData' => $reportData,
                 'formatQty' => $formatQty,
             ])->setPaper("A4");
+
             return $pdf->stream("supplier_performance_{$supplier->id}.pdf");
         }
 
-        // --------------------------------------------------------------
+        // ============================================================
         // PRODUCT-WISE REPORT
-        // --------------------------------------------------------------
+        // ============================================================
         $product = Product::with('supplier.depot')->findOrFail($request->product_id);
         $depot = $product->supplier->depot;
         if (!$depot) abort(400, 'Product\'s supplier does not belong to any depot.');
 
         $depotId = $depot->id;
+
+        $this->validateDepotAccess($depotId);
+
         $pcsPerCarton = $product->pcs_per_carton;
 
-        // Purchase Items
         $purchaseItems = DB::table('purchase_items as pi')
             ->join('purchases as pu', 'pu.id', '=', 'pi.purchase_id')
             ->where('pi.product_id', $product->id)
@@ -1157,7 +1194,6 @@ class ProductController extends Controller
                 'formatted_qty' => $formatQty($item->quantity, $pcsPerCarton),
             ]);
 
-        // Purchase Return Items
         $purchaseReturnItems = DB::table('purchase_return_items as pri')
             ->join('purchase_returns as pr', 'pr.id', '=', 'pri.purchase_return_id')
             ->where('pri.product_id', $product->id)
@@ -1176,7 +1212,6 @@ class ProductController extends Controller
                 'formatted_qty' => $formatQty($item->quantity, $pcsPerCarton),
             ]);
 
-        // Sales Items (customer wise)
         $salesItemsRaw = DB::table('sales_items as si')
             ->join('sales as s', 's.id', '=', 'si.sale_id')
             ->join('customers as c', 'c.id', '=', 's.customer_id')
@@ -1222,7 +1257,6 @@ class ProductController extends Controller
             $salesByCustomer[$cid]['total_amount'] += $sale->total_price;
         }
 
-        // Sales Return Items (customer wise)
         $salesReturnItemsRaw = DB::table('sales_return_items as sri')
             ->join('sales_returns as sr', 'sr.id', '=', 'sri.sales_return_id')
             ->join('customers as c', 'c.id', '=', 'sr.customer_id')
@@ -1268,7 +1302,6 @@ class ProductController extends Controller
             $salesReturnsByCustomer[$cid]['total_amount'] += $ret->total_price;
         }
 
-        // Totals
         $totalPurchaseQty = $purchaseItems->sum('quantity');
         $totalPurchaseAmount = $purchaseItems->sum('total_price');
         $totalPurchaseReturnQty = $purchaseReturnItems->sum('quantity');
@@ -1326,9 +1359,11 @@ class ProductController extends Controller
             'totals' => $totals,
             'formatQty' => $formatQty,
         ]);
-        return $pdf->setPaper('A4')
-            ->stream("product_performance_{$product->id}.pdf");
+
+        return $pdf->setPaper('A4')->stream("product_performance_{$product->id}.pdf");
     }
+
+
     private function formatQtyHelper($pieces, $pcsPerCarton)
     {
         if ($pcsPerCarton <= 0) {

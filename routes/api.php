@@ -22,8 +22,7 @@ use App\Http\Controllers\UserController;
 
 
 Route::post('/login', [AuthController::class, 'login']);
-
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
@@ -36,11 +35,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('import/{listType}', [ListImportExportController::class, 'import']);
 
     //User Routes
-    Route::get('/user-list', [UserController::class, 'userList']);
-    Route::get('/user-show/{id}', [UserController::class, 'userShow']);
-    Route::post('/user-store', [UserController::class, 'userStore']);
-    Route::put('/user-update/{id}', [UserController::class, 'userUpdate']);
-    Route::delete('/user-delete/{id}', [UserController::class, 'userDestroy']);
+    Route::get('/user-list', [UserController::class, 'index']);
+    Route::get('/user-show/{id}', [UserController::class, 'show']);
+    Route::post('/user-store', [UserController::class, 'store']);
+    Route::put('/user-update/{id}', [UserController::class, 'update']);
+    Route::delete('/user-delete/{id}', [UserController::class, 'destroy']);
 
 
     // Depot Routes
@@ -65,7 +64,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/loan-ledger-show', [LoanController::class, 'ledgerShow']);
     Route::post('/loan-payment-store', [LoanController::class, 'storePayment']);
     Route::post('/loan-payment-update/{id}', [LoanController::class, 'updatePayment']);
-    Route::delete('/loan-payment-delete/{id}', [LoanController::class, 'destroyPayment']);
+    Route::delete('/loan-ledger-delete/{id}', [LoanController::class, 'destroyLedger']);
     Route::get('/loan-payment-details/{id}', [LoanController::class, 'showPaymentDetails']);
     Route::get('/loan-payment-invoice/{id}', [LoanController::class, 'paymentInvoice']);
     Route::get('/loan-current-balance/{id}', [LoanController::class, 'currentLoanBalance']);

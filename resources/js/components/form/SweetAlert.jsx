@@ -1,11 +1,10 @@
-// SweetAlert.jsx
 import Swal from 'sweetalert2';
 import withReactContent from 'sweetalert2-react-content';
 
 const MySwal = withReactContent(Swal);
 
 const colors = {
-    primary: '#567C8D',
+    primary: '#567c8d',
     primaryDark: '#2F4156',
     success: '#22C55E',
     warning: '#F59E0B',
@@ -42,7 +41,7 @@ const SweetAlert = {
             title: title || 'Success!',
             text: text || 'Operation completed successfully.',
             icon: 'success',
-            iconColor: colors.success,
+            iconColor: colors.primary,
             timer: 2500,
             showConfirmButton: false,
             background: colors.bgCard,
@@ -89,8 +88,9 @@ const SweetAlert = {
             showConfirmButton: false,
             timer: 2500,
             timerProgressBar: true,
-            background: colors.primaryDark,
-            color: '#FFFFFF',
+            iconColor: colors.primaryDark,
+            background: '#c8d9e6',
+            color: colors.primaryDark,
             didOpen: (toast) => {
                 toast.addEventListener('mouseenter', Swal.stopTimer);
                 toast.addEventListener('mouseleave', Swal.resumeTimer);
@@ -125,7 +125,39 @@ const SweetAlert = {
                 cancelButton: 'px-6 py-2 font-bold text-xs'
             }
         });
-        return password; 
+        return password;
+    },
+
+    fire: (options) => {
+        const defaultOptions = {
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#567c8d',
+            cancelButtonColor: colors.danger,
+            confirmButtonText: 'Yes, Proceed',
+            background: colors.bgCard,
+            color: colors.primaryDark,
+            iconColor: colors.warning,
+            customClass: {
+                popup: 'rounded-lg border-2 border-[var(--border)] font-[Poppins,sans-serif]',
+                title: 'font-black text-lg text-[var(--primary-dark)]',
+                confirmButton: 'px-6 py-2 font-bold text-xs',
+                cancelButton: 'px-6 py-2 font-bold text-xs'
+            }
+        };
+
+        let mergedCustomClass = { ...defaultOptions.customClass };
+        if (options.customClass) {
+            mergedCustomClass = { ...mergedCustomClass, ...options.customClass };
+        }
+
+        const mergedOptions = {
+            ...defaultOptions,
+            ...options,
+            customClass: mergedCustomClass
+        };
+
+        return MySwal.fire(mergedOptions);
     }
 };
 

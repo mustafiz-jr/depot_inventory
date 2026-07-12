@@ -197,16 +197,13 @@ const Dashboard = () => {
                         {showNotifications && (
                             <div style={{
                                 position: "absolute",
-                                right: 0,
-                                top: "calc(100% + 8px)",
-                                width: "320px",
+                                right: "-10px",
+                                top: "calc(100% + 5px)",
+                                width: "280px",
                                 maxHeight: "420px",
                                 overflowY: "auto",
-                                background: "#ffffff",
-                                border: "1px solid #567c8d",
-                                borderRadius: "8px",
+                                background: "transparent",
                                 zIndex: 1000,
-                                padding: "0.25rem"
                             }}>
                                 {notifications.length === 0 ? (
                                     <div style={{ padding: "1rem", textAlign: "center", color: "#2f4156" }}>
@@ -224,18 +221,17 @@ const Dashboard = () => {
                                                 display: "flex",
                                                 justifyContent: "space-between",
                                                 alignItems: "center",
-                                                padding: "0.25rem",
-                                                borderBottom: "1px solid #e2e8f0",
-                                                borderLeft: `4px solid ${borderColor}`,
-                                                backgroundColor: "#ffffff",
-                                                borderRadius: "4px",
+                                                padding: "0.4rem",
+                                                borderLeft: `2px solid ${borderColor}`,
+                                                backgroundColor: "#f5efeb",
+                                                borderRadius: "5px",
                                                 marginBottom: "4px"
                                             }}>
                                                 <div style={{ flex: 1 }}>
-                                                    <div style={{ fontWeight: "bold", fontSize: "14px", color: "#2f4156" }}>
+                                                    <div style={{ fontWeight: "bold", fontSize: "12px", color: "#2f4156" }}>
                                                         {notif.title}
                                                     </div>
-                                                    <div style={{ fontSize: "13px", color: "#567c8d" }}>
+                                                    <div style={{ fontSize: "11px", color: "#567c8d" }}>
                                                         {notif.message}
                                                     </div>
                                                     <div style={{ fontSize: "11px", color: "#2f4156", opacity: 0.7 }}>
@@ -288,7 +284,6 @@ const Dashboard = () => {
                     })}
                 </section>
 
-                {/* Stock Value Card */}
                 <section style={{ marginBottom: "2rem" }}>
                     <div className="widget-card" style={{ borderLeft: "4px solid var(--primary)" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
@@ -303,9 +298,8 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Chart Section */}
                 <section className="chart-card" style={{ marginBottom: "2rem" }}>
-                    <h3 className="text-heading">Last 7 Days – <span className='border-b-4 border-[var(--primary-light)]'>Income</span> vs <span className='border-b-4 border-[var(--primary-dark)]'>Expense</span></h3>
+                    <h3 className="text-heading">Last 7 Days – <span className='border-b-4 border-[var(--primary-light)] text-[var(--primary-light)]'>Income</span> vs <span className='border-b-4 border-[var(--primary-dark)] text-[var(--primary-dark)]'>Expense</span></h3>
                     <p className="text-muted" style={{ marginBottom: "1.5rem" }}>Daily totals </p>
                     <div className="chart-wrapper" style={{ width: '100%', height: 400 }}>
                         <ResponsiveContainer width="100%" height="100%">
@@ -321,8 +315,7 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Top Products, Top Customers, Aging, Payment Methods */}
-                <section className="grid gap-6 mt-6 grid-cols-1 md:grid-cols-3">
+                <section className="grid gap-6 mt-6 grid-cols-1 md:grid-cols-2">
                     <div className="widget-card">
                         <h4 className="text-subtitle flex border-l-3 border-[var(--primary)] pl-2 ">
                             <ShoppingBag size={16} style={{ marginRight: "4px" }} /> Top Products by Revenue
@@ -447,9 +440,8 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Sales vs Purchase Chart */}
                 <section className="chart-card" style={{ marginTop: "2rem" }}>
-                    <h3 className="text-heading">Sales vs Purchase (Last 30 Days)</h3>
+                    <h3 className="text-heading">Sales vs <span className="text-[var(--primary-light)]">Purchase</span> (Last 30 Days)</h3>
                     <div className="chart-wrapper" style={{ height: 300 }}>
                         <ResponsiveContainer width="100%" height="100%">
                             <LineChart data={salesVsPurchase}>
@@ -457,14 +449,13 @@ const Dashboard = () => {
                                 <XAxis dataKey="date" tick={{ fontSize: 12 }} angle={-15} textAnchor="end" height={50} />
                                 <YAxis />
                                 <Tooltip formatter={(value) => formatCurrency(value)} />
-                                <Line type="monotone" dataKey="sales" stroke="#2f4156" strokeWidth={2} name="Sales" />
-                                <Line type="monotone" dataKey="purchase" stroke="#567c8d" strokeWidth={2} name="Purchase" />
+                                <Line type="monotone" dataKey="sales" stroke="#2f4156" strokeWidth={3} name="Sales" />
+                                <Line type="monotone" dataKey="purchase" stroke="#7a9fb0" strokeWidth={3} name="Purchase" />
                             </LineChart>
                         </ResponsiveContainer>
                     </div>
                 </section>
 
-                {/* Forecast */}
                 <section className="chart-card" style={{ marginTop: "2rem" }}>
                     <h3 className="text-heading">7‑Day Sales Forecast</h3>
                     <div className="chart-wrapper" style={{ height: 250 }}>
@@ -480,7 +471,6 @@ const Dashboard = () => {
                     </div>
                 </section>
 
-                {/* Today's Tables – only Category, Reference, Amount */}
                 <section className="tables-section" style={{ display: "grid", gap: "1.5rem", marginTop: '1rem' }}>
                     <div className="">
                         <h4 className="text-subtitle" style={{ marginBottom: "1rem", borderLeft: "3px solid var(--primary)", paddingLeft: "2px" }}>
@@ -526,7 +516,6 @@ const Dashboard = () => {
                 </section>
             </main>
 
-            {/* Responsive & Theme CSS – unchanged */}
             <style>{`
                 :root {
                     --info-light: #e6f3ff;

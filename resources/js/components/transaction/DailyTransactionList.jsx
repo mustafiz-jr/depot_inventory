@@ -4,6 +4,7 @@ import axios from "axios";
 import { Plus, Search, DollarSign, Calendar, Printer } from "lucide-react";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
+import Select from "react-select";
 
 const DailyTransactionList = () => {
     const navigate = useNavigate();
@@ -15,10 +16,67 @@ const DailyTransactionList = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
 
+
+    const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
+    const isSuperAdmin = userRole === "super-admin" || localStorage.getItem("role_id") === "1";
+    const [depotOptions, setDepotOptions] = useState([]);
+    const [selectedDepot, setSelectedDepot] = useState("all");
+
+    const customSelectStyles = {
+        control: (base, state) => ({
+            ...base,
+            backgroundColor: "white",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
+            borderRadius: "6px",
+            fontSize: "0.875rem",
+            minHeight: "38px",
+            boxShadow: "none",
+            "&:hover": { borderColor: "var(--primary)" },
+        }),
+        menu: (base) => ({ ...base, zIndex: 50 }),
+        option: (base, state) => ({
+            ...base,
+            fontSize: "0.875rem",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "#f1f5f9"
+                    : "white",
+            color: state.isSelected ? "white" : "black",
+            cursor: "pointer",
+        }),
+    };
+
+    const fetchDepots = async () => {
+        if (!isSuperAdmin) return;
+        try {
+            const response = await axios.get("/api/depot-list");
+            const options = [
+                { value: "all", label: "ALL DEPOTS" },
+                ...(response.data || []).map((d) => ({
+                    value: String(d.id),
+                    label: d.name.toUpperCase(),
+                })),
+            ];
+            setDepotOptions(options);
+        } catch (error) {
+            console.error("Error fetching depots:", error);
+        }
+    };
+
     const fetchData = async () => {
         setLoading(true);
         try {
-            const response = await axios.get("/api/daily-transactions");
+            const params = {};
+            if (searchTerm) params.search = searchTerm;
+            if (startDate) params.date_from = startDate;
+            if (endDate) params.date_to = endDate;
+
+            if (isSuperAdmin && selectedDepot && selectedDepot !== "all") {
+                params.depot_id = selectedDepot;
+            }
+
+            const response = await axios.get("/api/daily-transactions", { params });
             setTransactions(response.data || []);
         } catch (error) {
             SweetAlert.error("Error", "Failed to load transactions.");
@@ -28,8 +86,14 @@ const DailyTransactionList = () => {
     };
 
     useEffect(() => {
+        fetchDepots();
         fetchData();
     }, []);
+
+
+    useEffect(() => {
+        fetchData();
+    }, [searchTerm, startDate, endDate, selectedDepot]);
 
     const handleDelete = async (id) => {
         const result = await SweetAlert.confirm(
@@ -61,28 +125,16 @@ const DailyTransactionList = () => {
             );
             return;
         }
-        const url = `/api/daily-transaction-report?start_date=${startDate}&end_date=${endDate}`;
+
+        let url = `/api/daily-transaction-report?start_date=${startDate}&end_date=${endDate}`;
+        if (isSuperAdmin && selectedDepot && selectedDepot !== "all") {
+            url += `&depot_id=${selectedDepot}`;
+        }
         window.open(url, "_blank");
     };
 
-    // Filter transactions based on search term and date range
-    const filteredData = transactions.filter(t => {
-        // Search filter
-        const matchesSearch =
-            (t.category || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (t.reference_no || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (t.note || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-            t.date.includes(searchTerm);
 
-        if (!matchesSearch) return false;
-
-        // Date filter
-        if (startDate && t.date < startDate) return false;
-        if (endDate && t.date > endDate) return false;
-
-        return true;
-    });
-
+    const filteredData = transactions;
     const paginatedData = filteredData.slice(
         (currentPage - 1) * itemsPerPage,
         currentPage * itemsPerPage
@@ -150,13 +202,11 @@ const DailyTransactionList = () => {
                     onClick={() => navigate("/daily-transaction/create")}
                     className="btn btn-primary flex items-center gap-2"
                 >
-                    <Plus size={14} /> Add New
+                    <Plus size={14} /> New Transaction
                 </button>
             </div>
 
-            {/* Filter Bar */}
             <div className="form-group mt-3 flex flex-wrap items-center gap-3">
-                {/* Search */}
                 <div className="flex items-center gap-2 w-full sm:w-64 pl-2 pr-4 py-2 border border-[var(--border)] rounded-sm text-sm bg-white">
                     <Search size={16} className="text-muted-foreground" />
                     <input
@@ -171,9 +221,26 @@ const DailyTransactionList = () => {
                     />
                 </div>
 
-                {/* Date From */}
+
+                {isSuperAdmin && (
+                    <div className="min-w-[180px]">
+                        <Select
+                            options={depotOptions}
+                            value={depotOptions.find(opt => opt.value === selectedDepot)}
+                            onChange={(opt) => {
+                                setSelectedDepot(opt ? opt.value : "all");
+                                setCurrentPage(1);
+                            }}
+                            styles={customSelectStyles}
+                            isSearchable={true}
+                            isClearable={true}
+                            placeholder="Filter by Depot"
+                        />
+                    </div>
+                )}
+
                 <div className="flex flex-col">
-                    <label htmlFor="" className="form-label">Start Date</label>
+                    <label className="form-label">Start Date</label>
                     <input
                         type="date"
                         className="border border-[var(--border)] rounded-sm px-2 py-1.5 text-sm bg-white focus:outline-none"
@@ -187,9 +254,8 @@ const DailyTransactionList = () => {
 
                 <span className="text-muted-foreground text-sm">to</span>
 
-                {/* Date To */}
                 <div className="flex flex-col">
-                    <label htmlFor="" className="form-label">End Date</label>
+                    <label className="form-label">End Date</label>
                     <input
                         type="date"
                         className="border border-[var(--border)] rounded-sm px-2 py-1.5 text-sm bg-white focus:outline-none"
@@ -201,7 +267,6 @@ const DailyTransactionList = () => {
                     />
                 </div>
 
-                {/* Action Buttons */}
                 <div className="flex items-center gap-2 mt-2 sm:mt-0">
                     {(startDate || endDate) && (
                         <button
@@ -225,8 +290,8 @@ const DailyTransactionList = () => {
             <Table
                 columns={columns}
                 data={paginatedData}
-                onEdit={(row) => navigate(`/daily-transaction/${row.id}`)}
-                onDelete={handleDelete}
+                onEdit={isSuperAdmin ? (row) => navigate(`/daily-transaction/${row.id}`) : null}
+                onDelete={isSuperAdmin ? handleDelete : null}
                 currentPage={currentPage}
                 itemsPerPage={itemsPerPage}
                 setCurrentPage={setCurrentPage}

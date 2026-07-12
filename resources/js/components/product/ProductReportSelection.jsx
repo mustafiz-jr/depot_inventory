@@ -40,25 +40,6 @@ const ProductReportSelection = () => {
     const [supplierStartDate, setSupplierStartDate] = useState("");
     const [supplierEndDate, setSupplierEndDate] = useState("");
 
-    const filteredProductOptions = useMemo(() => {
-        let filtered = [...allProducts];
-        if (selectedDepot) {
-            filtered = filtered.filter(p => p.depot_id == selectedDepot);
-        }
-        return filtered.map(p => ({
-            value: p.id,
-            label: `${p.name} (${p.code})`,
-        }));
-    }, [allProducts, selectedDepot]);
-
-    const supplierOptions = useMemo(() => {
-        return suppliers.map(s => ({
-            value: s.id,
-            label: s.company_name || s.name,
-        }));
-    }, [suppliers]);
-
-
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
@@ -84,6 +65,24 @@ const ProductReportSelection = () => {
         }),
     };
 
+    const filteredProductOptions = useMemo(() => {
+        let filtered = [...allProducts];
+        if (selectedDepot) {
+            filtered = filtered.filter(p => p.depot_id == selectedDepot);
+        }
+        return filtered.map(p => ({
+            value: p.id,
+            label: `${p.name} (${p.code})`,
+        }));
+    }, [allProducts, selectedDepot]);
+
+    const supplierOptions = useMemo(() => {
+        return suppliers.map(s => ({
+            value: s.id,
+            label: s.company_name || s.name,
+        }));
+    }, [suppliers]);
+
     const isProductDateRequired = () => {
         const dateRequiredReports = ["product-movement", "bonus-tracking", "damage-return", "performance"];
         return dateRequiredReports.includes(productReportType);
@@ -100,53 +99,48 @@ const ProductReportSelection = () => {
     };
 
     useEffect(() => {
-        const fetchData = async () => {
+        const fetchDepots = async () => {
+            if (roleId === 1) {
+                try {
+                    const res = await axios.get("/api/depot-list", getAuthConfig());
+                    setDepots(res.data.map(d => ({ value: d.id, label: d.name })));
+                } catch (error) {
+                    console.error("Depot fetch error:", error);
+                }
+            }
+        };
+        fetchDepots();
+    }, [roleId]);
+
+    useEffect(() => {
+        const fetchSuppliers = async () => {
+            if (!selectedDepot) {
+                setSuppliers([]);
+                return;
+            }
             setIsLoading(true);
             try {
-                const config = getAuthConfig();
-
-                if (roleId === 1 && depots.length === 0) {
-                    const depotRes = await axios.get("/api/depot-list", config);
-                    setDepots(
-                        depotRes.data.map((d) => ({
-                            value: d.id,
-                            label: d.name,
-                        })),
-                    );
-                }
-
-                if (selectedDepot) {
-                    const supplierRes = await axios.get(
-                        `/api/supplier-list?depot_id=${selectedDepot}`,
-                        config,
-                    );
-                    setSuppliers(supplierRes.data);
-                } else {
-                    setSuppliers([]);
-                    setSelectedSupplierOption(null);
-                    setSelectedSupplierId("");
-                }
+                const res = await axios.get(`/api/supplier-list?depot_id=${selectedDepot}`, getAuthConfig());
+                setSuppliers(res.data);
             } catch (error) {
-                console.error("Fetch Error:", error);
+                console.error("Supplier fetch error:", error);
             } finally {
                 setIsLoading(false);
             }
         };
-
-        fetchData();
-    }, [roleId, selectedDepot]);
+        fetchSuppliers();
+    }, [selectedDepot]);
 
     useEffect(() => {
-        const fetchAllProducts = async () => {
+        const fetchProducts = async () => {
             try {
-                const config = getAuthConfig();
-                const response = await axios.get("/api/product-list", config);
-                setAllProducts(response.data);
+                const res = await axios.get("/api/product-list", getAuthConfig());
+                setAllProducts(res.data);
             } catch (error) {
-                console.error("Error fetching all products:", error);
+                console.error("Product fetch error:", error);
             }
         };
-        fetchAllProducts();
+        fetchProducts();
     }, []);
 
     useEffect(() => {
@@ -163,18 +157,9 @@ const ProductReportSelection = () => {
     }, [selectedDepot]);
 
     const handleProductWiseReport = async () => {
-        if (!selectedDepot) {
-            SweetAlert.error("Please select a Depot first!");
-            return;
-        }
-        if (!selectedProductId) {
-            SweetAlert.error("Please select a product!");
-            return;
-        }
-        if (!productReportType) {
-            SweetAlert.error("Please select a report type!");
-            return;
-        }
+        if (!selectedDepot) return SweetAlert.error("Please select a Depot first!");
+        if (!selectedProductId) return SweetAlert.error("Please select a product!");
+        if (!productReportType) return SweetAlert.error("Please select a report type!");
 
         const token = localStorage.getItem("token");
         const params = new URLSearchParams({
@@ -198,26 +183,18 @@ const ProductReportSelection = () => {
             params.append("performance_type", "product_wise");
             url = `/api/reports/product-performance?${params.toString()}`;
         } else {
-            SweetAlert.error("Invalid report type");
-            return;
+            return SweetAlert.error("Invalid report type");
         }
 
         window.open(url, "_blank");
     };
 
     const handleSupplierWiseReport = async () => {
-        if (!selectedDepot) {
-            SweetAlert.error("Please select a Depot first!");
-            return;
-        }
-        if (!supplierReportType) {
-            SweetAlert.error("Please select a report type!");
-            return;
-        }
-       
+        if (!selectedDepot) return SweetAlert.error("Please select a Depot first!");
+        if (!supplierReportType) return SweetAlert.error("Please select a report type!");
+
         if (supplierReportType === "performance" && !selectedSupplierId) {
-            SweetAlert.error("Supplier is required for Performance Report!");
-            return;
+            return SweetAlert.error("Supplier is required for Performance Report!");
         }
 
         const token = localStorage.getItem("token");
@@ -226,10 +203,7 @@ const ProductReportSelection = () => {
             token: token,
         };
 
-        if (selectedSupplierId) {
-            baseParams.supplier = selectedSupplierId;
-        }
-
+        if (selectedSupplierId) baseParams.supplier = selectedSupplierId;
         if (supplierStartDate) baseParams.start_date = supplierStartDate;
         if (supplierEndDate) baseParams.end_date = supplierEndDate;
 
@@ -242,8 +216,7 @@ const ProductReportSelection = () => {
             case "non-moving":
             case "stock-price-list":
             case "out-of-stock":
-                url = `/api/reports/product-stock?type=${supplierReportType}`;
-                url += '&' + params.toString();
+                url = `/api/reports/product-stock?type=${supplierReportType}&${params.toString()}`;
                 break;
             case "performance":
                 params.append("performance_type", "supplier_wise");
@@ -251,8 +224,7 @@ const ProductReportSelection = () => {
                 url = `/api/reports/product-performance?${params.toString()}`;
                 break;
             default:
-                SweetAlert.error("Invalid report type");
-                return;
+                return SweetAlert.error("Invalid report type");
         }
 
         window.open(url, "_blank");
@@ -281,23 +253,15 @@ const ProductReportSelection = () => {
                     <ArrowLeft size={14} /> Back
                 </button>
                 <div className="flex items-center mb-3 gap-2">
-                    <TrendingUp
-                        className="text-[#567C8D]"
-                        strokeWidth={3}
-                        size={22}
-                    />
-                    <h1 className="text-title">
-                        Product Report Control Panel
-                    </h1>
+                    <TrendingUp className="text-[#567C8D]" strokeWidth={3} size={22} />
+                    <h1 className="text-title">Product Report Control Panel</h1>
                 </div>
             </div>
 
             {roleId === 1 && (
                 <div className="mb-6 max-w-md">
                     <div className="flex flex-col space-y-1.5">
-                        <label className="form-label">
-                            Select Depot
-                        </label>
+                        <label className="form-label">Select Depot</label>
                         <Select
                             options={depots}
                             value={selectedDepotOption}
@@ -308,7 +272,6 @@ const ProductReportSelection = () => {
                             isLoading={isLoading}
                             placeholder="Select a Depot..."
                             isClearable
-                            className="text-sm font-bold"
                             styles={customSelectStyles}
                         />
                     </div>
@@ -319,9 +282,7 @@ const ProductReportSelection = () => {
                 <div className="ui-card p-6 rounded border border-[var(--border)]">
                     <div className="flex items-center gap-2 mb-5 border-l-4 border-[#567C8D] pl-3">
                         <Package className="text-[#567C8D]" size={22} />
-                        <h2 className="page-title">
-                            Single Product Wise Reports
-                        </h2>
+                        <h2 className="page-title">Single Product Wise Reports</h2>
                     </div>
 
                     <div className="space-y-2">
@@ -339,17 +300,14 @@ const ProductReportSelection = () => {
                                 placeholder={selectedDepot ? "Search Product..." : "Select Depot First"}
                                 isClearable
                                 isDisabled={!selectedDepot || filteredProductOptions.length === 0}
-                                className="text-sm"
                                 styles={customSelectStyles}
                             />
                         </div>
 
                         <div className="flex flex-col">
-                            <label className="form-label">
-                                Select Report Type
-                            </label>
+                            <label className="form-label">Select Report Type</label>
                             <select
-                                className="w-full p-2 border border-[var(--border)] text-sm  rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
+                                className="w-full p-2 border border-[var(--border)] text-sm rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
                                 value={productReportType}
                                 onChange={(e) => setProductReportType(e.target.value)}
                             >
@@ -360,7 +318,6 @@ const ProductReportSelection = () => {
                             </select>
                         </div>
 
-
                         {isProductDateRequired() && (
                             <div className="grid grid-cols-2 gap-4">
                                 <Input
@@ -368,12 +325,14 @@ const ProductReportSelection = () => {
                                     type="date"
                                     value={productStartDate}
                                     onChange={(e) => setProductStartDate(e.target.value)}
+                                    required
                                 />
                                 <Input
                                     label="End Date"
                                     type="date"
                                     value={productEndDate}
                                     onChange={(e) => setProductEndDate(e.target.value)}
+                                    required
                                 />
                             </div>
                         )}
@@ -381,20 +340,17 @@ const ProductReportSelection = () => {
                         <button
                             onClick={handleProductWiseReport}
                             disabled={!selectedProductId || !productReportType || !selectedDepot}
-                            className=" btn btn-primary flex items-center w-full justify-center"
+                            className="btn btn-primary flex items-center w-full justify-center"
                         >
                             View Product Report <ArrowRight className="ml-2" size={16} />
                         </button>
                     </div>
                 </div>
 
-
                 <div className="ui-card p-6 rounded border border-[var(--border)]">
                     <div className="flex items-center gap-2 mb-5 border-l-4 border-[#7A9FB0] pl-3">
                         <UserCircle className="text-[#7A9FB0]" size={22} />
-                        <h2 className="page-title">
-                            Supplier Wise Reports
-                        </h2>
+                        <h2 className="page-title">Supplier Wise Reports</h2>
                     </div>
 
                     <div className="space-y-2">
@@ -412,17 +368,14 @@ const ProductReportSelection = () => {
                                 placeholder={selectedDepot ? "Select Supplier..." : "Select Depot First"}
                                 isClearable
                                 isDisabled={!selectedDepot || supplierOptions.length === 0}
-                                className="text-sm"
                                 styles={customSelectStyles}
                             />
                         </div>
 
-                        <div className="flex flex-col ">
-                            <label className="form-label">
-                                Select Report Type
-                            </label>
+                        <div className="flex flex-col">
+                            <label className="form-label">Select Report Type</label>
                             <select
-                                className="w-full p-2 border border-[var(--border)] text-sm  rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
+                                className="w-full p-2 border border-[var(--border)] text-sm rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
                                 value={supplierReportType}
                                 onChange={(e) => setSupplierReportType(e.target.value)}
                             >
@@ -433,7 +386,6 @@ const ProductReportSelection = () => {
                             </select>
                         </div>
 
-
                         {isSupplierDateRequired() && (
                             <div className="grid grid-cols-2 gap-4">
                                 <Input
@@ -441,19 +393,21 @@ const ProductReportSelection = () => {
                                     type="date"
                                     value={supplierStartDate}
                                     onChange={(e) => setSupplierStartDate(e.target.value)}
+                                    required
                                 />
                                 <Input
                                     label="End Date"
                                     type="date"
                                     value={supplierEndDate}
                                     onChange={(e) => setSupplierEndDate(e.target.value)}
+                                    required
                                 />
                             </div>
                         )}
 
                         <button
                             onClick={handleSupplierWiseReport}
-                            disabled={!supplierReportType || !selectedDepot} 
+                            disabled={!supplierReportType || !selectedDepot}
                             className="btn btn-primary flex items-center w-full justify-center"
                         >
                             View Supplier Report <ArrowRight className="ml-2" size={16} />

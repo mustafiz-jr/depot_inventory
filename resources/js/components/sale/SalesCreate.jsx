@@ -22,21 +22,21 @@ const SalesCreate = () => {
     const [invoiceNo, setInvoiceNo] = useState("");
 
     const [stagedItem, setStagedItem] = useState({
-        carton_qty: 0,
-        piece_qty: 0,
-        bonus_piece: 0,
-        carton_price: 0,
-        piece_price: 0,
-        discount_per_ctn: 0,
-        net_carton_price: 0,
-        total: 0,
+        carton_qty: "0",
+        piece_qty: "0",
+        bonus_piece: "0",
+        carton_price: "0",
+        piece_price: "0",
+        discount_per_ctn: "0",
+        net_carton_price: "0",
+        total: "0",
     });
 
     const [formData, setFormData] = useState({
         date: new Date().toISOString().split("T")[0],
-        discount_percent: 0,
-        discount_amount: 0,
-        paid_amount: 0,
+        discount_percent: "0",
+        discount_amount: "0",
+        paid_amount: "0",
         payment_method: "cash",
         approved_by: null,
         depot_id: depotId,
@@ -85,11 +85,7 @@ const SalesCreate = () => {
                     setUsers(userOptions);
 
                     const productOptions = data.products
-                        .filter(
-                            (p) =>
-                                p.depot_id == depotId &&
-                                parseFloat(p.stock_in_pcs) > 0,
-                        )
+                        .filter((p) => parseFloat(p.stock_in_pcs) > 0)
                         .map((p) => ({
                             value: p.id,
                             label: `${p.name}||(${p.code})||Stock: ${p.stock_in_pcs}Pcs`,
@@ -110,8 +106,14 @@ const SalesCreate = () => {
     }, [customerId, depotId]);
 
     const parseNumber = (value) => {
-        const cleaned = String(value).replace(/[^0-9.-]/g, "");
-        return cleaned === "" || isNaN(cleaned) ? 0 : parseFloat(cleaned);
+        if (value === "" || value === null || value === undefined) return 0;
+        let cleaned = String(value).trim().replace(/[^0-9.-]/g, "");
+        const parts = cleaned.split(".");
+        if (parts.length > 2) {
+            cleaned = parts[0] + "." + parts.slice(1).join("");
+        }
+        const parsed = parseFloat(cleaned);
+        return isNaN(parsed) ? 0 : parsed;
     };
 
     const handleProductSelect = (selected) => {
@@ -119,52 +121,74 @@ const SalesCreate = () => {
         if (selected) {
             const sizing = parseFloat(selected.pcs_per_carton) || 1;
             const ctnPrice = parseFloat(selected.sale_price_big_unit) || 0;
-            const pcsPrice =
-                parseFloat(selected.sale_price_small_unit) || ctnPrice / sizing;
+            const pcsPrice = parseFloat(selected.sale_price_small_unit) || (ctnPrice / sizing);
 
             setStagedItem({
-                carton_qty: 1,
-                piece_qty: sizing,
-                bonus_piece: 0,
-                carton_price: ctnPrice,
-                piece_price: pcsPrice,
-                discount_per_ctn: 0,
-                net_carton_price: ctnPrice,
-                total: ctnPrice,
+                carton_qty: "1",
+                piece_qty: String(sizing),
+                bonus_piece: "0",
+                carton_price: String(ctnPrice),
+                piece_price: String(pcsPrice),
+                discount_per_ctn: "0",
+                net_carton_price: String(ctnPrice),
+                total: String(ctnPrice),
             });
         }
     };
 
     const updateStagedItem = (field, value) => {
-        let val = parseNumber(value);
-        let updated = { ...stagedItem, [field]: val };
+        let updated = { ...stagedItem, [field]: value };
+
+        const cartonQty = parseNumber(updated.carton_qty);
+        const pieceQty = parseNumber(updated.piece_qty);
+        const cartonPrice = parseNumber(updated.carton_price);
+        const piecePrice = parseNumber(updated.piece_price);
+        const discountPerCtn = parseNumber(updated.discount_per_ctn);
+
         const sizing = parseFloat(selectedProduct?.pcs_per_carton) || 1;
         const availableStock = parseFloat(selectedProduct?.stock_in_pcs) || 0;
 
-        if (field === "carton_qty") updated.piece_qty = val * sizing;
-        else if (field === "piece_qty")
-            updated.carton_qty = sizing > 0 ? val / sizing : 0;
-
-        if (updated.piece_qty > availableStock) {
-            SweetAlert.error(
-                "Inadequate Stock",
-                `Only ${availableStock} pcs available.`,
-            );
-            return;
+        if (field === "carton_qty") {
+            const newPieceQty = cartonQty * sizing;
+            updated.piece_qty = String(newPieceQty);
+        } else if (field === "piece_qty") {
+            const newCartonQty = sizing > 0 ? pieceQty / sizing : 0;
+            updated.carton_qty = String(newCartonQty);
         }
 
-        if (field === "carton_price")
-            updated.piece_price = sizing > 0 ? val / sizing : 0;
-        else if (field === "piece_price") updated.carton_price = val * sizing;
+        if (field === "carton_price") {
+            const newPiecePrice = sizing > 0 ? cartonPrice / sizing : 0;
+            updated.piece_price = String(newPiecePrice);
+        } else if (field === "piece_price") {
+            const newCartonPrice = piecePrice * sizing;
+            updated.carton_price = String(newCartonPrice);
+        }
 
-        updated.net_carton_price =
-            updated.carton_price - updated.discount_per_ctn;
-        updated.total = updated.carton_qty * updated.net_carton_price;
+        const netCartonPrice = parseNumber(updated.carton_price) - discountPerCtn;
+        updated.net_carton_price = String(netCartonPrice);
+
+        const total = cartonQty * netCartonPrice;
+        updated.total = String(total);
+
+        if (field === "carton_qty" || field === "piece_qty") {
+            const finalPieceQty = parseNumber(updated.piece_qty);
+            if (finalPieceQty > availableStock) {
+                SweetAlert.error(
+                    "Inadequate Stock",
+                    `Only ${availableStock} pcs available.`
+                );
+            }
+        }
+
         setStagedItem(updated);
     };
 
     const addItem = () => {
-        if (!selectedProduct || stagedItem.piece_qty <= 0) return;
+        const pieceQty = parseNumber(stagedItem.piece_qty);
+        if (!selectedProduct || pieceQty <= 0) {
+            SweetAlert.warning("Validation", "Please enter a valid quantity.");
+            return;
+        }
         if (items.find((item) => item.product_id === selectedProduct.value)) {
             SweetAlert.error("Info", "Product already in cart.");
             return;
@@ -175,32 +199,41 @@ const SalesCreate = () => {
             name: selectedProduct.name,
             code: selectedProduct.code,
             sizing: parseFloat(selectedProduct.pcs_per_carton) || 1,
-            carton_qty: stagedItem.carton_qty,
-            piece_qty: stagedItem.piece_qty,
-            bonus_piece: stagedItem.bonus_piece,
-            carton_price: stagedItem.carton_price,
-            piece_price: stagedItem.piece_price,
-            discount_per_ctn: stagedItem.discount_per_ctn,
-            net_carton_price: stagedItem.net_carton_price,
-            total: stagedItem.total,
+            carton_qty: parseNumber(stagedItem.carton_qty),
+            piece_qty: pieceQty,
+            bonus_piece: parseNumber(stagedItem.bonus_piece),
+            carton_price: parseNumber(stagedItem.carton_price),
+            piece_price: parseNumber(stagedItem.piece_price),
+            discount_per_ctn: parseNumber(stagedItem.discount_per_ctn),
+            net_carton_price: parseNumber(stagedItem.net_carton_price),
+            total: parseNumber(stagedItem.total),
         };
 
         setItems([...items, newItem]);
         setSelectedProduct(null);
+        setStagedItem({
+            carton_qty: "0",
+            piece_qty: "0",
+            bonus_piece: "0",
+            carton_price: "0",
+            piece_price: "0",
+            discount_per_ctn: "0",
+            net_carton_price: "0",
+            total: "0",
+        });
     };
 
     const subtotal = items.reduce((acc, item) => acc + item.total, 0);
-    const discountAmount = parseFloat(formData.discount_amount) || 0;
+    const discountAmount = parseNumber(formData.discount_amount);
     const afterDiscount = subtotal - discountAmount;
     const prevBalance = parseFloat(customerData?.current_balance ?? 0);
     const totalOutstanding = prevBalance - afterDiscount;
 
     const handleDiscountAmountChange = (e) => {
-        const amt = parseNumber(e.target.value);
         setFormData({
             ...formData,
-            discount_amount: amt,
-            discount_percent: 0,
+            discount_amount: e.target.value,
+            discount_percent: "0",
         });
     };
 
@@ -209,14 +242,12 @@ const SalesCreate = () => {
         const calculatedAmt = (subtotal * pct) / 100;
         setFormData({
             ...formData,
-            discount_percent: pct,
-            discount_amount: calculatedAmt.toFixed(2),
+            discount_percent: e.target.value,
+            discount_amount: String(calculatedAmt),
         });
     };
 
-
     const handleBack = async () => {
-
         const result = await SweetAlert.confirm(
             "Are you sure?",
             "Any unsaved changes will be lost. Do you want to leave?"
@@ -225,19 +256,12 @@ const SalesCreate = () => {
         navigate(-1);
     };
 
-
     const handleSave = async () => {
         if (!formData.date || !formData.approved_by || items.length === 0) {
-            return SweetAlert.error(
-                "Validation",
-                "Please complete all required fields.",
-            );
+            return SweetAlert.error("Validation", "Please complete all required fields.");
         }
 
-        const result = await SweetAlert.confirm(
-            "Confirm Sale?",
-            "Generate this invoice?",
-        );
+        const result = await SweetAlert.confirm("Confirm Sale?", "Generate this invoice?");
         if (!result.isConfirmed) return;
 
         setLoading(true);
@@ -248,24 +272,38 @@ const SalesCreate = () => {
             customer_id: customerId,
             subtotal_amount: subtotal,
             total_amount: afterDiscount,
+            discount_amount: parseNumber(formData.discount_amount),
+            discount_percent: parseNumber(formData.discount_percent),
             approved_by_name: formData.approved_by?.value || "",
         };
 
         try {
             const response = await axios.post("/api/sale-store", payload);
             if (response.data.status === "success") {
-                // Replaced success alert with toast
                 SweetAlert.toast("Sales invoice created.", "success");
-                setTimeout(() => {
-                    window.open(`/api/sale-invoice-pdf/${invoiceNo}`, "_blank");
-                    navigate(-1);
-                }, 1500);
+                const newInvoiceNo = response.data.invoice_no;
+
+
+                setTimeout(async () => {
+                    try {
+                        const pdfRes = await fetch(`/api/sale-invoice-pdf/${newInvoiceNo}`);
+                        if (!pdfRes.ok) {
+                            const errText = await pdfRes.text();
+                            throw new Error(errText.substring(0, 200));
+                        }
+                        const blob = await pdfRes.blob();
+                        const url = URL.createObjectURL(blob);
+                        window.open(url, '_blank');
+                        setTimeout(() => URL.revokeObjectURL(url), 10000);
+                    } catch (pdfError) {
+                        SweetAlert.error("PDF Error", pdfError.message);
+                    } finally {
+                        navigate(-1);
+                    }
+                }, 1000);
             }
         } catch (error) {
-            SweetAlert.error(
-                "Error",
-                error.response?.data?.message || "Failed to save sale.",
-            );
+            SweetAlert.error("Error", error.response?.data?.message || "Failed to save sale.");
         } finally {
             setLoading(false);
         }
@@ -276,7 +314,7 @@ const SalesCreate = () => {
             header: "SL",
             width: "3%",
             align: "text-center",
-            render: (_, index) => <span className="">{index + 1}</span>,
+            render: (_, index) => <span>{index + 1}</span>,
         },
         { header: "Product", key: "name", align: "text-left" },
         {
@@ -326,7 +364,6 @@ const SalesCreate = () => {
     return (
         <div className="">
             <div className="p-4 flex justify-between items-center">
-                {/* Back button now calls handleBack */}
                 <button onClick={handleBack} className="back-btn">
                     <ArrowLeft size={20} /> Back
                 </button>
@@ -338,44 +375,33 @@ const SalesCreate = () => {
 
             <div className="p-3 mx-auto">
                 <div className="bg-white p-2 mb-4 border border-[var(--border)] rounded">
-                    {/* Customer Info */}
                     <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 font-bold">
                         <div className="border-l-2 border-[#567C8D] pl-3">
-                            <span className="text-label">
-                                Customer
-                            </span>
+                            <span className="text-label">Customer</span>
                             <p className="text-sm ">
                                 {customerData?.organization_name || "N/A"}
                             </p>
                         </div>
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-label">
-                                Owner
-                            </span>
+                            <span className="text-label">Owner</span>
                             <p className="text-sm ">
                                 {customerData?.owner_name || "N/A"}
                             </p>
                         </div>
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-label">
-                                Phone
-                            </span>
+                            <span className="text-label">Phone</span>
                             <p className="text-sm ">
                                 {customerData?.phone || "N/A"}
                             </p>
                         </div>
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-label">
-                                Email
-                            </span>
+                            <span className="text-label">Email</span>
                             <p className="text-sm ">
                                 {customerData?.email || "N/A"}
                             </p>
                         </div>
                         <div className="border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-label">
-                                Ledger Balance
-                            </span>
+                            <span className="text-label">Ledger Balance</span>
                             <p
                                 className={`text-sm  ${prevBalance < 0 ? "text-red-600" : "text-green-600"}`}
                             >
@@ -384,7 +410,6 @@ const SalesCreate = () => {
                         </div>
                     </div>
 
-                    {/* Staging Area */}
                     <div className="p-4 mb-3 border-t-2 border-[var(--primary)]">
                         <label htmlFor="" className="form-label !mb-2">
                             Search & Select Product
@@ -393,7 +418,13 @@ const SalesCreate = () => {
                             options={products}
                             value={selectedProduct}
                             onChange={handleProductSelect}
-                            placeholder="Search Inventory Product..."
+                            placeholder={
+                                loading
+                                    ? "Loading products..."
+                                    : products.length === 0
+                                        ? "No products available with stock"
+                                        : "Search Inventory Product..."
+                            }
                             isLoading={loading}
                             isSearchable
                             isClearable
@@ -405,74 +436,63 @@ const SalesCreate = () => {
                                 <Input
                                     label="Ctn Qty"
                                     type="text"
+                                    className="text-center"
                                     value={stagedItem.carton_qty}
                                     onChange={(e) =>
-                                        updateStagedItem(
-                                            "carton_qty",
-                                            e.target.value,
-                                        )
+                                        updateStagedItem("carton_qty", e.target.value)
                                     }
                                 />
                                 <Input
                                     label="Pcs Qty"
                                     type="text"
+                                    className="text-center"
                                     value={stagedItem.piece_qty}
                                     onChange={(e) =>
-                                        updateStagedItem(
-                                            "piece_qty",
-                                            e.target.value,
-                                        )
+                                        updateStagedItem("piece_qty", e.target.value)
                                     }
                                 />
                                 <Input
                                     label="Price/Ctn"
                                     type="text"
+                                    className="text-center"
                                     value={stagedItem.carton_price}
                                     onChange={(e) =>
-                                        updateStagedItem(
-                                            "carton_price",
-                                            e.target.value,
-                                        )
+                                        updateStagedItem("carton_price", e.target.value)
                                     }
                                 />
                                 <Input
                                     label="Price/Pcs"
                                     type="text"
+                                    className="text-center"
                                     value={stagedItem.piece_price}
                                     onChange={(e) =>
-                                        updateStagedItem(
-                                            "piece_price",
-                                            e.target.value,
-                                        )
+                                        updateStagedItem("piece_price", e.target.value)
                                     }
                                 />
                                 <Input
                                     label="Bonus"
                                     type="text"
+                                    className="text-center"
                                     value={stagedItem.bonus_piece}
                                     onChange={(e) =>
-                                        updateStagedItem(
-                                            "bonus_piece",
-                                            e.target.value,
-                                        )
+                                        updateStagedItem("bonus_piece", e.target.value)
                                     }
                                 />
                                 <Input
                                     label="Disc/Ctn"
                                     type="text"
+                                    className="text-center"
                                     value={stagedItem.discount_per_ctn}
                                     onChange={(e) =>
-                                        updateStagedItem(
-                                            "discount_per_ctn",
-                                            e.target.value,
-                                        )
+                                        updateStagedItem("discount_per_ctn", e.target.value)
                                     }
                                 />
                                 <Input
                                     label="Total"
                                     type="text"
                                     disabled
-                                    value={stagedItem.total.toFixed(2)}
+                                    value={stagedItem.total}
+                                    className="text-center"
                                 />
                                 <div className="flex flex-col">
                                     <label className="form-label">
@@ -490,12 +510,10 @@ const SalesCreate = () => {
                     </div>
                 </div>
 
-                {/* Table */}
                 <div className="mb-3">
                     <Table columns={columns} data={items} loading={loading} />
                 </div>
 
-                {/* Footer Calculations */}
                 <div className="flex flex-col md:flex-row justify-between gap-4 mt-2">
                     <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-[var(--border)]">
                         <div className="grid grid-cols-1 gap-1 border-b border-[#D1DBE5] pb-3">

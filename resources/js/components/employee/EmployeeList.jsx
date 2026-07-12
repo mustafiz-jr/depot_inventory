@@ -159,7 +159,6 @@ const EmployeeList = () => {
                 );
 
                 if (response.data.status === "success") {
-                    // Replaced success alert with toast
                     SweetAlert.toast(response.data.message, "success");
                     fetchData();
                 }

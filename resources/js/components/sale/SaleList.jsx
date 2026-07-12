@@ -56,7 +56,6 @@ const SaleList = () => {
         }),
     };
 
-    // Fetch all sales (only once on mount)
     const fetchSales = async () => {
         setLoading(true);
         try {
@@ -71,7 +70,6 @@ const SaleList = () => {
         }
     };
 
-    // Fetch depots (only for super admin)
     const fetchDepots = async () => {
         try {
             const res = await axios.get("/api/depot-list");
@@ -85,7 +83,6 @@ const SaleList = () => {
         }
     };
 
-    // Fetch customers
     const fetchCustomers = async () => {
         try {
             const res = await axios.get("/api/customer-list");
@@ -105,20 +102,16 @@ const SaleList = () => {
         fetchCustomers();
     }, []);
 
-    // Client‑side filtering (all filters applied here)
     const filteredSales = useMemo(() => {
         return sales.filter((s) => {
-            // 1. Depot filter
             if (selectedDepot !== "all" && String(s.depot_id) !== selectedDepot) {
                 return false;
             }
 
-            // 2. Customer filter
             if (selectedCustomer && String(s.customer_id) !== selectedCustomer.value) {
                 return false;
             }
 
-            // 3. Date range filter
             if (fromDate) {
                 const saleDate = s.date?.split('T')[0];
                 if (saleDate < fromDate) return false;
@@ -128,7 +121,6 @@ const SaleList = () => {
                 if (saleDate > toDate) return false;
             }
 
-            // 4. Search filter (invoice or customer name)
             const search = searchTerm.toLowerCase();
             if (search) {
                 const matchInvoice = s.invoice_no?.toLowerCase().includes(search);
@@ -145,7 +137,6 @@ const SaleList = () => {
         currentPage * itemsPerPage
     );
 
-    // Reset to page 1 whenever filters change
     useEffect(() => {
         setCurrentPage(1);
     }, [searchTerm, selectedDepot, selectedCustomer, fromDate, toDate]);
@@ -214,13 +205,17 @@ const SaleList = () => {
     return (
         <div>
             <div className="flex flex-col space-y-2">
-                <h1 className="text-title flex items-center gap-2 px-4 pt-4">
-                    <FileText size={20} className="text-primary" /> Sales List
-                </h1>
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
+                    <h1 className="text-title flex items-center gap-2">
+                        <FileText size={20} className="text-primary" />
+                        Sale List
+                    </h1>
+                    <button className="btn btn-primary" onClick={() => navigate("/sale")}>
+                        + New Sale
+                    </button>
+                </div>
 
-                {/* Filters row – responsive flex layout */}
                 <div className="flex flex-wrap items-end gap-3 px-4">
-                    {/* Search */}
                     <div className="relative flex-1 min-w-[180px]">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 z-10" size={16} />
                         <input
@@ -232,7 +227,6 @@ const SaleList = () => {
                         />
                     </div>
 
-                    {/* Depot filter (Super Admin only) */}
                     {isSuperAdmin && (
                         <div className="flex-1 min-w-[150px]">
                             <Select
@@ -251,7 +245,6 @@ const SaleList = () => {
                         </div>
                     )}
 
-                    {/* Customer filter */}
                     <div className="flex-1 min-w-[150px]">
                         <Select
                             options={customers}
@@ -265,7 +258,6 @@ const SaleList = () => {
                         />
                     </div>
 
-                    {/* Date range */}
                     <div className="flex flex-1 min-w-[220px] gap-2">
                         <div className="flex flex-col">
                             <label htmlFor="" className="form-label">Start Date</label>
@@ -290,7 +282,6 @@ const SaleList = () => {
                     </div>
                 </div>
 
-                {/* Table */}
                 <div className="px-4">
                     <Table
                         columns={columns}

@@ -13,19 +13,16 @@ const Settings = () => {
     const [showReports, setShowReports] = useState(false);
 
     const handleToggleReports = async () => {
-        // If already open, just close it (no password required)
         if (showReports) {
             setShowReports(false);
             return;
         }
 
-        // Otherwise, ask for password
         const password = await SweetAlert.passwordPrompt(
             'Access Reports',
             'Please enter your account password to view pricing & profit reports.'
         );
 
-        // If user cancelled (clicked cancel or closed popup)
         if (password === undefined) {
             return;
         }
@@ -37,7 +34,6 @@ const Settings = () => {
                 setShowReports(true);
             } else {
                 SweetAlert.toast(response.data.message || 'Password mismatched!', 'error');
-                // do NOT open the section
             }
         } catch (error) {
             SweetAlert.toast('An error occurred. Please try again.', 'error');
@@ -48,7 +44,6 @@ const Settings = () => {
         <div className="p-4 w-full">
             <DepotSettings />
 
-            {/* Toggle Button */}
             <div className="flex justify-start mt-6 mb-2">
                 <button
                     onClick={handleToggleReports}
@@ -59,7 +54,6 @@ const Settings = () => {
                 </button>
             </div>
 
-            {/* Pricing and Profit Reports Section – conditionally rendered */}
             {showReports && (
                 <div className='grid grid-cols-1 md:grid-cols-2 gap-4 mb-6'>
                     <MonthlyYearlyProfit />

@@ -9,14 +9,22 @@ use App\Models\Employee;
 use App\Models\EmployeeLedger;
 use App\Models\Loan;
 use App\Models\LoanLedger;
+use App\Models\Sale;
 use App\Models\SalesItem;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
+use App\Traits\DepotAccessTrait;
 use Illuminate\Http\Request;
 use Barryvdh\DomPDF\Facade\Pdf;
 
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+
 class LedgerController extends Controller
 {
+    use DepotAccessTrait;
+
+
     public function print(Request $request)
     {
         try {
@@ -32,9 +40,13 @@ class LedgerController extends Controller
             $entityId = $request->id;
             $startDate = $request->start_date;
             $endDate = $request->end_date;
-            $depotId = $request->depot_id;
+
+            $depotId = $request->depot_id ?? $this->getDepotIdFromEntity($type, $entityId);
+
+            $this->validateDepotAccess($depotId);
 
             $data = $this->fetchLedgerData($type, $entityId, $startDate, $endDate, $depotId);
+
             $depot = $data['depot'] ?? Depot::find($depotId);
 
             $viewData = array_merge($data, [
@@ -43,181 +55,222 @@ class LedgerController extends Controller
                 'startDate'     => $startDate,
                 'endDate'       => $endDate,
             ]);
+
             $pdf = Pdf::loadView('pdf.ledger_report', $viewData)
                 ->setPaper('A4')
-                ->stream('Ledger Report');
+                ->stream('Ledger_Report_' . date('Ymd_His') . '.pdf');
+
             return $pdf;
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['error' => 'Entity not found.'], 404);
         } catch (\Exception $e) {
+            Log::error('Ledger print error: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to generate ledger report: ' . $e->getMessage()], 500);
         }
     }
 
-    private function fetchLedgerData($type, $entityId, $startDate, $endDate)
+    /**
+     * Helper: Get depot_id from entity
+     */
+    private function getDepotIdFromEntity($type, $entityId)
     {
         switch ($type) {
             case 'customer':
-                $customer = Customer::findOrFail($entityId);
-                $depot = $customer->depot;
+                return Customer::findOrFail($entityId)->depot_id;
+            case 'supplier':
+                return Supplier::findOrFail($entityId)->depot_id;
+            case 'employee':
+                return Employee::findOrFail($entityId)->depot_id;
+            case 'loan':
+                return Loan::findOrFail($entityId)->depot_id;
+            default:
+                abort(400, 'Invalid ledger type');
+        }
+    }
+
+    /**
+     * Fetch ledger data for a specific entity
+     */
+    private function fetchLedgerData($type, $entityId, $startDate, $endDate, $depotId)
+    {
+        switch ($type) {
+            case 'customer':
+                $entity = Customer::where('id', $entityId)
+                    ->where('depot_id', $depotId)
+                    ->firstOrFail();
+
                 $openingBalance = CustomerLedger::where('customer_id', $entityId)
+                    ->where('depot_id', $depotId)
                     ->where('date', '<', $startDate)
                     ->selectRaw('SUM(credit - debit) as balance')
                     ->value('balance') ?? 0;
 
-                // Eager load payment, sale, salesReturn
                 $entries = CustomerLedger::with(['payment', 'sale', 'salesReturn'])
                     ->where('customer_id', $entityId)
+                    ->where('depot_id', $depotId)
                     ->whereBetween('date', [$startDate, $endDate])
                     ->orderBy('date', 'asc')
                     ->orderBy('id', 'asc')
                     ->get();
 
-                $entityInfo = $customer->only(['id', 'organization_name', 'owner_name', 'phone', 'email', 'address']);
+                $entityInfo = $entity->only(['id', 'organization_name', 'owner_name', 'phone', 'email', 'address']);
                 $debitLabel = 'Debit (Sale / Due)';
                 $creditLabel = 'Credit (Collection)';
+                $balanceFormula = 'credit - debit';
 
                 $particularsBuilder = function ($entry) {
                     $parts = [];
                     $type = strtolower($entry->type);
 
-                    if (in_array($type, ['payment', 'adjustment']) && $entry->payment) {
-                        if ($entry->payment->transaction_type) {
-                            $parts[] = "<strong>Type:</strong> " . ucfirst($entry->payment->transaction_type);
-                        }
-                        if ($entry->payment->payment_method) {
-                            $parts[] = "<strong>Method:</strong> " . $entry->payment->payment_method;
-                        }
-                        if ($entry->payment->note) {
-                            $parts[] = "<strong>Note:</strong> " . e($entry->payment->note);
-                        }
-                    } elseif ($type == 'sale' && $entry->sale) {
-                        $parts[] = "<strong>Type:</strong> Sale";
-                        if ($entry->sale->note) {
-                            $parts[] = "<strong>Note:</strong> " . e($entry->sale->note);
-                        }
-                    } elseif ($type == 'return' && $entry->salesReturn) {
-                        $parts[] = "<strong>Type:</strong> Sales Return";
-                        if ($entry->salesReturn->note) {
-                            $parts[] = "<strong>Note:</strong> " . e($entry->salesReturn->note);
-                        }
+
+                    if ($type == 'sale' && $entry->sale) {
+                        $parts[] = 'Sale';
+                        if ($entry->sale->note) $parts[] = $entry->sale->note;
+                    } elseif ($type == 'sales return' && $entry->salesReturn) {
+                        $parts[] = 'Sales Return';
+                        if ($entry->salesReturn->note) $parts[] = $entry->salesReturn->note;
+                    } elseif (in_array($type, ['payment', 'adjustment']) && $entry->payment) {
+                        $parts[] = ucfirst($entry->payment->transaction_type ?? '');
+                        if ($entry->payment->note) $parts[] = $entry->payment->note;
+                        if ($entry->payment->payment_method) $parts[] = $entry->payment->payment_method;
                     } else {
-                        $parts[] = "<strong>Type:</strong> " . ucfirst($type);
+                        $parts[] = ucfirst($type);
                     }
 
-                    return implode('<br>', $parts) ?: '—';
+                    return implode(' | ', array_filter($parts)) ?: '—';
                 };
                 break;
 
             case 'supplier':
-                $supplier = Supplier::findOrFail($entityId);
-                $depot = $supplier->depot;
+                $entity = Supplier::where('id', $entityId)
+                    ->where('depot_id', $depotId)
+                    ->firstOrFail();
 
                 $openingBalance = SupplierLedger::where('supplier_id', $entityId)
+                    ->where('depot_id', $depotId)
                     ->where('date', '<', $startDate)
-                    ->selectRaw('SUM(debit) - SUM(credit) as balance')
+                    ->selectRaw('SUM(debit - credit) as balance')
                     ->value('balance') ?? 0;
 
                 $entries = SupplierLedger::with(['payment', 'purchase', 'purchaseReturn'])
                     ->where('supplier_id', $entityId)
+                    ->where('depot_id', $depotId)
                     ->whereBetween('date', [$startDate, $endDate])
                     ->orderBy('date', 'asc')
                     ->orderBy('id', 'asc')
                     ->get();
 
-                $entityInfo = $supplier->only(['id', 'company_name', 'agent_name', 'phone', 'email', 'address']);
+                $entityInfo = $entity->only(['id', 'company_name', 'agent_name', 'phone', 'email', 'address']);
                 $debitLabel = 'Debit (Payment)';
                 $creditLabel = 'Credit (Purchase)';
+                $balanceFormula = 'debit - credit';
 
                 $particularsBuilder = function ($entry) {
                     $parts = [];
                     $type = strtolower($entry->type);
 
-                    if (in_array($type, ['payment', 'adjustment']) && $entry->payment) {
-                        if ($entry->payment->transaction_type) {
-                            $parts[] = "<strong>Type:</strong> " . ucfirst($entry->payment->transaction_type);
-                        }
-                        if ($entry->payment->payment_method) {
-                            $parts[] = "<strong>Method:</strong> " . $entry->payment->payment_method;
-                        }
-                        if ($entry->payment->note) {
-                            $parts[] = "<strong>Note:</strong> " . e($entry->payment->note);
-                        }
-                    } elseif ($type == 'purchase' && $entry->purchase) {
-                        $parts[] = "<strong>Type:</strong> Purchase";
-                        if ($entry->purchase->note) {
-                            $parts[] = "<strong>Note:</strong> " . e($entry->purchase->note);
-                        }
-                    } elseif ($type == 'return' && $entry->purchaseReturn) {
-                        $parts[] = "<strong>Type:</strong> Purchase Return";
-                        if ($entry->purchaseReturn->note) {
-                            $parts[] = "<strong>Note:</strong> " . e($entry->purchaseReturn->note);
-                        }
+                    if ($type == 'purchase' && $entry->purchase) {
+                        $parts[] = 'Purchase';
+                        if ($entry->purchase->note) $parts[] = $entry->purchase->note;
+                    } elseif ($type == 'purchase return' && $entry->purchaseReturn) {
+                        $parts[] = 'Purchase Return';
+                        if ($entry->purchaseReturn->note) $parts[] = $entry->purchaseReturn->note;
+                    } elseif (in_array($type, ['payment', 'adjustment']) && $entry->payment) {
+                        $parts[] = ucfirst($entry->payment->transaction_type ?? '');
+                        if ($entry->payment->note) $parts[] = $entry->payment->note;
+                        if ($entry->payment->payment_method) $parts[] = $entry->payment->payment_method;
                     } else {
-                        $parts[] = "<strong>Type:</strong> " . ucfirst($type);
+                        $parts[] = ucfirst($type);
                     }
 
-                    return implode('<br>', $parts) ?: '—';
+                    return implode(' | ', array_filter($parts)) ?: '—';
                 };
                 break;
 
-
             case 'employee':
-                $employee = Employee::findOrFail($entityId);
-                $depot = $employee->depot;
+                $entity = Employee::where('id', $entityId)
+                    ->where('depot_id', $depotId)
+                    ->firstOrFail();
+
                 $openingBalance = EmployeeLedger::where('employee_id', $entityId)
+                    ->where('depot_id', $depotId)
                     ->where('date', '<', $startDate)
                     ->selectRaw('SUM(credit - debit) as balance')
                     ->value('balance') ?? 0;
 
                 $entries = EmployeeLedger::with('salary')
                     ->where('employee_id', $entityId)
+                    ->where('depot_id', $depotId)
                     ->whereBetween('date', [$startDate, $endDate])
                     ->orderBy('date', 'asc')
                     ->orderBy('id', 'asc')
                     ->get();
 
-                $entityInfo = $employee->only(['id', 'name', 'designation', 'phone', 'email', 'address', 'joining_date', 'salary']);
+                $entityInfo = $entity->only(['id', 'name', 'designation', 'phone', 'email', 'address', 'joining_date', 'salary']);
                 $debitLabel = 'Debit (Salary Paid)';
                 $creditLabel = 'Credit (Salary Generated)';
+                $balanceFormula = 'credit - debit';
+
                 $particularsBuilder = function ($entry) {
                     $parts = [];
                     if ($entry->salary) {
-                        if ($entry->salary->payment_type) $parts[] = "<strong>Type:</strong> " . ucfirst($entry->salary->payment_type);
-                        if ($entry->salary->note) $parts[] = "<strong>Note:</strong> " . e($entry->salary->note);
-                        if ($entry->salary->base_salary) $parts[] = "<strong>Base:</strong> " . number_format($entry->salary->base_salary, 2);
-                        if ($entry->salary->bonus) $parts[] = "<strong>Bonus:</strong> " . number_format($entry->salary->bonus, 2);
-                        if ($entry->salary->deduction) $parts[] = "<strong>Deduction:</strong> " . number_format($entry->salary->deduction, 2);
+                        $parts[] = 'Salary';
+                        if ($entry->salary->payment_type) $parts[] = ucfirst($entry->salary->payment_type);
+                        if ($entry->salary->note) $parts[] = $entry->salary->note;
+
+                        $details = [];
+                        if ($entry->salary->base_salary) $details[] = 'Base ' . number_format($entry->salary->base_salary, 2);
+                        if ($entry->salary->bonus) $details[] = 'Bonus ' . number_format($entry->salary->bonus, 2);
+                        if ($entry->salary->deduction) $details[] = 'Deduct ' . number_format($entry->salary->deduction, 2);
+                        if ($details) $parts[] = implode(' | ', $details);
+                    } else {
+                        $parts[] = ucfirst($entry->type ?? '');
                     }
-                    return implode('<br>', $parts) ?: '—';
+                    return implode(' | ', array_filter($parts)) ?: '—';
                 };
                 break;
 
             case 'loan':
-                $loan = Loan::findOrFail($entityId);
-                $depot = $loan->depot;
+                $entity = Loan::where('id', $entityId)
+                    ->where('depot_id', $depotId)
+                    ->firstOrFail();
+
                 $openingBalance = LoanLedger::where('loan_id', $entityId)
+                    ->where('depot_id', $depotId)
                     ->where('date', '<', $startDate)
                     ->selectRaw('SUM(debit - credit) as balance')
                     ->value('balance') ?? 0;
 
                 $entries = LoanLedger::with('payment')
                     ->where('loan_id', $entityId)
+                    ->where('depot_id', $depotId)
                     ->whereBetween('date', [$startDate, $endDate])
                     ->orderBy('date', 'asc')
                     ->orderBy('id', 'asc')
                     ->get();
 
-                $entityInfo = $loan->only(['id', 'lender_name', 'lender_type', 'lender_email', 'principal_amount', 'annual_interest_rate', 'loan_duration_value', 'loan_duration_unit', 'start_date', 'end_date', 'note']);
+                $entityInfo = $entity->only(['id', 'lender_name', 'lender_type', 'lender_email', 'principal_amount', 'annual_interest_rate', 'loan_duration_value', 'loan_duration_unit', 'start_date', 'end_date', 'note']);
                 $debitLabel = 'Debit (Interest)';
                 $creditLabel = 'Credit (Payment)';
+                $balanceFormula = 'debit - credit';
+
                 $particularsBuilder = function ($entry) {
                     $parts = [];
-                    if ($entry->payment) {
-                        if ($entry->payment->payment_method) $parts[] = "<strong>Method:</strong> " . $entry->payment->payment_method;
-                        if ($entry->payment->note) $parts[] = "<strong>Note:</strong> " . e($entry->payment->note);
-                        if ($entry->payment->principal_paid) $parts[] = "<strong>Principal:</strong> " . number_format($entry->payment->principal_paid, 2);
-                        if ($entry->payment->interest_paid) $parts[] = "<strong>Interest:</strong> " . number_format($entry->payment->interest_paid, 2);
+                    $type = strtolower($entry->type ?? '');
+
+                    if (in_array($type, ['payment', 'adjustment']) && $entry->payment) {
+                        $parts[] = 'Loan Payment';
+                        if ($entry->payment->note) $parts[] = $entry->payment->note;
+                        if ($entry->payment->payment_method) $parts[] = $entry->payment->payment_method;
+                        $details = [];
+                        if ($entry->payment->principal_paid) $details[] = 'P ' . number_format($entry->payment->principal_paid, 2);
+                        if ($entry->payment->interest_paid) $details[] = 'I ' . number_format($entry->payment->interest_paid, 2);
+                        if ($details) $parts[] = implode(' | ', $details);
+                    } else {
+                        $parts[] = ucfirst($type);
                     }
-                    return implode('<br>', $parts) ?: '—';
+
+                    return implode(' | ', array_filter($parts)) ?: '—';
                 };
                 break;
 
@@ -230,11 +283,13 @@ class LedgerController extends Controller
         foreach ($entries as $entry) {
             $debit = (float) ($entry->debit ?? 0);
             $credit = (float) ($entry->credit ?? 0);
-            if ($type === 'supplier' || $type === 'employee') {
-                $runningBalance = $runningBalance + $debit - $credit;
-            } else {
+
+            if ($balanceFormula === 'credit - debit') {
                 $runningBalance = $runningBalance + $credit - $debit;
+            } else {
+                $runningBalance = $runningBalance + $debit - $credit;
             }
+
             $rows[] = [
                 'date'          => $entry->date ?? optional($entry->created_at)->toDateString() ?? $startDate,
                 'reference_no'  => $entry->reference_no ?? '—',
@@ -244,6 +299,8 @@ class LedgerController extends Controller
                 'balance'       => $runningBalance,
             ];
         }
+
+        $depot = $entity->depot ?? null;
 
         return [
             'opening_balance' => $openingBalance,
@@ -256,22 +313,39 @@ class LedgerController extends Controller
     }
 
 
-
-
     public function dueReport(Request $request, $type)
     {
-        $depotId = $request->get('depot_id') ?? session('depot_id') ?? auth()->user()->depot_id;
-        $data = $this->prepareDueData($type, $depotId);
+        try {
+            $request->validate([
+                'depot_id' => 'nullable|integer|exists:depots,id',
+            ]);
 
-        return Pdf::loadView('pdf.due_report', $data)
-            ->setPaper('A4')
-            ->stream($type . '_due_list_' . date('Ymd_His') . '.pdf');
+            $user = auth()->user();
+
+
+            $depotId = $request->depot_id ?? $user->depot_id;
+
+            if ($user->role_id == 1 && !$request->has('depot_id')) {
+                return response()->json(['error' => 'Please select a depot.'], 400);
+            }
+
+            $this->validateDepotAccess($depotId);
+
+            $data = $this->prepareDueData($type, $depotId);
+
+            return Pdf::loadView('pdf.due_report', $data)
+                ->setPaper('A4')
+                ->stream($type . '_due_list_' . date('Ymd_His') . '.pdf');
+        } catch (\Exception $e) {
+            Log::error('Due report error: ' . $e->getMessage());
+            return response()->json(['error' => 'Failed to generate due report: ' . $e->getMessage()], 500);
+        }
     }
 
 
     private function prepareDueData($type, $depotId)
     {
-        $depot = \App\Models\Depot::find($depotId);
+        $depot = Depot::findOrFail($depotId);
         $rows = [];
         $totalDue = 0;
         $totalPayable = 0;
@@ -286,11 +360,11 @@ class LedgerController extends Controller
                         ->where('customer_id', $entity->id)->sum('credit');
                     $balance = $totalCredit - $totalDebit;
                     $rows[] = [
-                        'organization' => $entity->organization_name,
-                        'owner' => $entity->owner_name,
-                        'phone' => $entity->phone,
-                        'email' => $entity->email,
-                        'balance' => $balance,
+                        'organization' => e($entity->organization_name),
+                        'owner'        => e($entity->owner_name),
+                        'phone'        => e($entity->phone),
+                        'email'        => e($entity->email),
+                        'balance'      => $balance,
                     ];
                     if ($balance < 0) $totalDue += $balance;
                     if ($balance > 0) $totalPayable += abs($balance);
@@ -306,10 +380,10 @@ class LedgerController extends Controller
                         ->where('supplier_id', $entity->id)->sum('debit');
                     $balance = $totalDebit - $totalCredit;
                     $rows[] = [
-                        'company' => $entity->company_name,
-                        'agent' => $entity->agent_name,
-                        'phone' => $entity->phone,
-                        'email' => $entity->email,
+                        'company' => e($entity->company_name),
+                        'agent'   => e($entity->agent_name),
+                        'phone'   => e($entity->phone),
+                        'email'   => e($entity->email),
                         'balance' => $balance,
                     ];
                     if ($balance > 0) $totalDue += $balance;
@@ -326,12 +400,12 @@ class LedgerController extends Controller
                         ->where('employee_id', $entity->id)->sum('debit');
                     $balance = $totalDebit - $totalCredit;
                     $rows[] = [
-                        'name' => $entity->name,
-                        'designation' => $entity->designation,
-                        'salary' => $entity->salary,
-                        'phone' => $entity->phone,
-                        'email' => $entity->email,
-                        'balance' => $balance,
+                        'name'        => e($entity->name),
+                        'designation' => e($entity->designation),
+                        'salary'      => $entity->salary,
+                        'phone'       => e($entity->phone),
+                        'email'       => e($entity->email),
+                        'balance'     => $balance,
                     ];
                     if ($balance > 0) $totalDue += $balance;
                     if ($balance < 0) $totalPayable += abs($balance);
@@ -347,94 +421,113 @@ class LedgerController extends Controller
                         ->where('loan_id', $entity->id)->sum('debit');
                     $balance = $totalCredit - $totalDebit;
                     $rows[] = [
-                        'lender' => $entity->lender_name,
-                        'type' => $entity->lender_type,
+                        'lender'    => e($entity->lender_name),
+                        'type'      => e($entity->lender_type),
                         'principal' => $entity->principal_amount,
-                        'email' => $entity->lender_email,
-                        'balance' => $balance,
+                        'email'     => e($entity->lender_email),
+                        'balance'   => $balance,
                     ];
                     if ($balance > 0) $totalDue += $balance;
                     if ($balance < 0) $totalPayable += abs($balance);
                 }
                 break;
+
+            default:
+                abort(400, 'Invalid type');
         }
 
         usort($rows, fn($a, $b) => $b['balance'] <=> $a['balance']);
 
         return [
-            'type' => $type,
-            'depot' => $depot,
-            'rows' => $rows,
-            'totalDue' => $totalDue,
-            'totalPayable' => $totalPayable,
+            'type'          => $type,
+            'depot'         => $depot,
+            'rows'          => $rows,
+            'totalDue'      => $totalDue,
+            'totalPayable'  => $totalPayable,
         ];
     }
 
 
     public function monthlyYearlyProfitReport(Request $request)
     {
-        $request->validate([
-            'start_date' => 'required|date',
-            'end_date'   => 'required|date|after_or_equal:start_date',
-        ]);
+        try {
+            $request->validate([
+                'start_date' => 'required|date',
+                'end_date'   => 'required|date|after_or_equal:start_date',
+            ]);
 
-        $startDate = $request->start_date;
-        $endDate   = $request->end_date;
-        $periodLabel = date('d-m-Y', strtotime($startDate)) . ' to ' . date('d-m-Y', strtotime($endDate));
+            $user = auth()->user();
+            $depotId = $user->depot_id;
 
+            if ($user->role_id == 1 && !$request->has('depot_id')) {
+                return response()->json(['error' => 'Please select a depot.'], 400);
+            }
 
-        $depot = auth()->user()->depot;
-        if (!$depot) {
-            abort(403, 'No depot assigned to your user.');
+            if ($request->has('depot_id')) {
+                $depotId = $request->depot_id;
+            }
+
+            $this->validateDepotAccess($depotId);
+
+            $depot = Depot::findOrFail($depotId);
+
+            $startDate = $request->start_date;
+            $endDate   = $request->end_date;
+            $periodLabel = date('d-m-Y', strtotime($startDate)) . ' to ' . date('d-m-Y', strtotime($endDate));
+
+            $items = SalesItem::with(['sale', 'product'])
+                ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
+                    $q->where('depot_id', $depotId)
+                        ->whereBetween('date', [$startDate, $endDate]);
+                })
+                ->get();
+
+            $reportData = [];
+            $totalProfit = 0;
+
+            foreach ($items as $item) {
+                $product = $item->product;
+                if (!$product) continue;
+
+                $pcsPerCarton = $product->pcs_per_carton ?? 1;
+                if ($pcsPerCarton <= 0) $pcsPerCarton = 1;
+
+                $buyPrice = $product->buy_price_small_unit ?? 0;
+                $salePricePerUnit = $item->net_unit_price / $pcsPerCarton;
+                $qty = $item->quantity;
+
+                $profit = ($salePricePerUnit - $buyPrice) * $qty;
+                $totalProfit += $profit;
+
+                $reportData[] = (object) [
+                    'invoice_no'   => $item->sale->invoice_no,
+                    'invoice_date' => $item->sale->date,
+                    'customer'     => $item->sale->customer->organization_name ?? 'Walk-in',
+                    'product_name' => e($product->name),
+                    'product_code' => e($product->code),
+                    'unit_name'    => $product->small_unit_name ?? 'Pcs',
+                    'quantity'     => $qty,
+                    'buy_price'    => $buyPrice,
+                    'sale_price'   => $salePricePerUnit,
+                    'profit'       => $profit,
+                ];
+            }
+
+            $pdf = Pdf::loadView('pdf.monthly_yearly_profit_report', [
+                'depot'        => $depot,
+                'start_date'   => $startDate,
+                'end_date'     => $endDate,
+                'period_label' => $periodLabel,
+                'reportData'   => $reportData,
+                'totalProfit'  => $totalProfit,
+            ])
+                ->setPaper('A4')
+                ->stream('profit_report_' . date('Ymd_His') . '.pdf');
+
+            return $pdf;
+        } catch (\Exception $e) {
+            Log::error('Profit report error: ' . $e->getMessage());
+            return response()->json(['error' => 'Failed to generate profit report: ' . $e->getMessage()], 500);
         }
-
-        // Fetch sales items within date range + depot
-        $items = SalesItem::with(['sale', 'product'])
-            ->whereHas('sale', function ($q) use ($depot, $startDate, $endDate) {
-                $q->where('depot_id', $depot->id)
-                    ->whereBetween('date', [$startDate, $endDate]);
-            })
-            ->get();
-
-        $reportData = [];
-        $totalProfit = 0;
-
-        foreach ($items as $item) {
-            $buyPrice  = $item->product->buy_price_small_unit ?? 0;
-            $pcsPerCarton = $item->product->pcs_per_carton ?? 1;
-            if ($pcsPerCarton == 0) $pcsPerCarton = 1;
-            $netSalePrice = $item->net_unit_price / $pcsPerCarton;
-            $quantity = $item->quantity;
-            $profitPerUnit = $netSalePrice - $buyPrice;
-            $lineProfit = $profitPerUnit * $quantity;
-
-            $reportData[] = (object) [
-                'date'            => $item->sale->date,
-                'invoice_no'      => $item->sale->invoice_no,
-                'customer'        => $item->sale->customer->organization_name ?? 'Walk-in',
-                'product_name'    => $item->product->name,
-                'product_code'    => $item->product->code,
-                'quantity'        => $quantity,
-                'net_unit_price'  => $netSalePrice,
-                'buy_price'       => $buyPrice,
-                'profit_per_unit' => $profitPerUnit,
-                'line_profit'     => $lineProfit,
-            ];
-
-            $totalProfit += $lineProfit;
-        }
-
-
-        $pdf = Pdf::loadView('pdf.monthly_yearly_profit_report', [
-            'depot'        => $depot,
-            'start_date'   => $startDate,
-            'end_date'     => $endDate,
-            'period_label' => $periodLabel,
-            'reportData'   => $reportData,
-            'totalProfit'  => $totalProfit,
-        ])
-            ->setPaper('A4')
-            ->stream('profit_report_' . date('Ymd_His') . '.pdf');
-        return $pdf;
     }
 }

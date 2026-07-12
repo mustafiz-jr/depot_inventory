@@ -11,7 +11,7 @@ import {
     DollarSign,
     DollarSignIcon
 } from "lucide-react";
-import { BeatLoader } from "react-spinners";
+import { BeatLoader, ClipLoader } from "react-spinners";
 
 import "../css/app.css";
 import "../css/index.css";
@@ -114,7 +114,7 @@ const sidebarGroups = [
         title: "Sales & Purchase",
         icon: LucideShoppingBag,
         items: [
-            { id: 'purchase-supplier-select', name: 'Purchase Create', icon: ShoppingBag, component: <Purchase /> },
+            { id: 'purchase', name: 'Purchase Create', icon: ShoppingBag, component: <Purchase /> },
             { id: 'purchase-return', name: 'Purchase Return Create', icon: RotateCcw, component: <PurchaseReturn /> },
             { id: 'sale', name: 'Sale Create', icon: BadgeDollarSign, component: <Sale /> },
             { id: 'sales-return', name: 'Sales Return Create', icon: Undo2, component: <SalesReturn /> },
@@ -154,6 +154,7 @@ const App = () => {
     const location = useLocation();
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [loading, setLoading] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
     const navigate = useNavigate();
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
@@ -200,6 +201,12 @@ const App = () => {
         const timer = setTimeout(() => setLoading(false), 400);
         return () => clearTimeout(timer);
     }, [location.pathname]);
+
+    const handleLogoutClick = () => {
+        setIsLoggingOut(true);
+
+        handleLogout();
+    };
 
     return (
         <div className="h-screen flex flex-col overflow-hidden antialiased">
@@ -253,8 +260,16 @@ const App = () => {
                                             <SettingsIcon size={20} />
                                         </button>
                                         : ''}
-                                    <button onClick={handleLogout} className="logout-btn flex items-center justify-center">
-                                        <LogOut size={20} />
+                                    <button
+                                        onClick={handleLogoutClick}
+                                        disabled={isLoggingOut}
+                                        className="logout-btn flex items-center justify-center"
+                                    >
+                                        {isLoggingOut ? (
+                                            <ClipLoader size={18} color="#567c8d" />
+                                        ) : (
+                                            <LogOut size={20} />
+                                        )}
                                     </button>
                                 </div>
                             </div>

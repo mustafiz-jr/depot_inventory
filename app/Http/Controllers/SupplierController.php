@@ -9,11 +9,13 @@ use App\Models\DailyTransactionFlow;
 use App\Traits\ReferenceNumberGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-
+use App\Traits\DepotAccessTrait;
+use Illuminate\Support\Facades\Log;
 
 class SupplierController extends Controller
 {
     use ReferenceNumberGenerator;
+    use DepotAccessTrait;
 
     private function isSuperAdmin($user)
     {
@@ -37,6 +39,8 @@ class SupplierController extends Controller
 
     public function store(Request $request)
     {
+        $this->validateDepotAccess($request->depot_id);
+
         try {
             $user = auth()->user();
             $depotId = $request->depot_id;
@@ -69,6 +73,8 @@ class SupplierController extends Controller
 
     public function update(Request $request, $id)
     {
+        $this->validateDepotAccess($request->depot_id);
+
         try {
             $user = auth()->user();
             $supplier = Supplier::findOrFail($id);
@@ -117,26 +123,55 @@ class SupplierController extends Controller
         }
     }
 
+
     public function destroy($id)
     {
         $user = auth()->user();
         $supplier = Supplier::findOrFail($id);
 
+        $this->validateDepotAccess($supplier->depot_id);
+
         if (!$this->isSuperAdmin($user) && $supplier->depot_id != $user->depot_id) {
             return response()->json(['message' => 'You cannot delete supplier from another depot.'], 403);
         }
 
-        $supplier->delete();
-        return response()->json(['message' => 'Supplier deleted successfully'], 200);
+        try {
+            $supplier->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Supplier deleted successfully!'
+            ], 200);
+        } catch (\Illuminate\Database\QueryException $e) {
+            if ($e->getCode() == 23000 && str_contains($e->getMessage(), 'foreign key')) {
+                $message = 'Unable to delete this supplier. ' .
+                    'The supplier has existing ledger entries, payments, or purchase records. ' .
+                    'Please remove or reassign the related records before deleting this supplier.';
+
+                return response()->json([
+                    'success' => false,
+                    'message' => $message
+                ], 409); // Conflict
+            }
+
+            Log::error('Supplier deletion error: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Something went wrong. Please try again later.'
+            ], 500);
+        }
     }
 
     // ---------- Payment & Adjustment ----------
 
     public function payment(Request $request)
     {
+        $this->validateDepotAccess($request->depot_id);
+
         $validated = $request->validate([
             'supplier_id'    => 'required|exists:suppliers,id',
-            'amount'         => 'required|numeric',
+            'amount'         => 'required|numeric|min:0.01',
             'payment_date'   => 'required|date',
             'note'           => 'nullable|string',
             'payment_method' => 'required|string',
@@ -152,7 +187,7 @@ class SupplierController extends Controller
                 throw new \Exception('You cannot make payment for another depot.');
             }
 
-            $referenceNo = $this->generatePattern3(new SupplierLedger(), 'reference_no');
+            $referenceNo = $this->generateUniqueReference($depotId, new SupplierLedger(), 'reference_no', 'SL');
 
             $payment = SupplierPayment::create([
                 'depot_id'         => $depotId,
@@ -203,9 +238,11 @@ class SupplierController extends Controller
 
     public function adjustment(Request $request)
     {
+        $this->validateDepotAccess($request->depot_id);
+
         $validated = $request->validate([
             'supplier_id'  => 'required|exists:suppliers,id',
-            'amount'       => 'required|numeric',
+            'amount'       => 'required|numeric|min:0.01',
             'payment_date' => 'required|date',
             'note'         => 'nullable|string',
             'depot_id'     => 'required|exists:depots,id',
@@ -220,7 +257,7 @@ class SupplierController extends Controller
                 throw new \Exception('You cannot make adjustment for another depot.');
             }
 
-            $referenceNo = $this->generatePattern3(new SupplierLedger(), 'reference_no');
+            $referenceNo = $this->generateUniqueReference($depotId, new SupplierLedger(), 'reference_no', 'SL');
 
             $adjustment = SupplierPayment::create([
                 'depot_id'         => $depotId,
@@ -412,17 +449,43 @@ class SupplierController extends Controller
         ]);
     }
 
-    public function destroyLedger($id)
+    public function destroyLedger($id, Request $request)
     {
         $user = auth()->user();
+
         $ledger = SupplierLedger::findOrFail($id);
 
+        $supplierId = $request->query('supplier_id');
+        $depotId    = $request->query('depot_id');
+        $paymentId  = $request->query('payment_id');
+
         if (!$this->isSuperAdmin($user) && $ledger->depot_id != $user->depot_id) {
-            return response()->json(['message' => 'You cannot delete ledger from another depot.'], 403);
+            return response()->json(['message' => 'You are not authorized to delete this entry.'], 403);
+        }
+
+        if ($depotId && $ledger->depot_id != $depotId) {
+            return response()->json(['message' => 'Depot ID mismatch.'], 400);
+        }
+
+        if ($supplierId && $ledger->supplier_id != $supplierId) {
+            return response()->json(['message' => 'Supplier ID mismatch.'], 400);
+        }
+
+        if ($ledger->payment_id) {
+            if (!$paymentId || $ledger->payment_id != $paymentId) {
+                return response()->json(['message' => 'Payment ID mismatch or missing.'], 400);
+            }
+            $payment = SupplierPayment::find($ledger->payment_id);
+            if (!$payment) {
+                return response()->json(['message' => 'Associated payment not found.'], 404);
+            }
+        } else {
+            if ($paymentId) {
+                return response()->json(['message' => 'Payment ID provided but ledger has no payment.'], 400);
+            }
         }
 
         $category = ($ledger->type == 'adjustment') ? 'supplier_adjustment' : 'supplier_payment';
-
         DailyTransactionFlow::where('depot_id', $ledger->depot_id)
             ->where('category', $category)
             ->where('reference_no', $ledger->reference_no)
@@ -440,7 +503,7 @@ class SupplierController extends Controller
 
         return response()->json([
             'status'  => 'success',
-            'message' => 'Entry deleted',
+            'message' => 'Entry deleted successfully.',
         ]);
     }
 

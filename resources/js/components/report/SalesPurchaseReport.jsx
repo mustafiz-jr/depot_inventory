@@ -16,7 +16,6 @@ const SalesPurchaseReport = () => {
 
          
 
-            {/* Two‑column grid: 2 per row on md+, 1 on small */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <CustomerProductPerformance selectedDepot={selectedDepot} />
                 <SupplierCustomerPerformance selectedDepot={selectedDepot} />

@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Plus, Search, User, Mail, Building2, ShieldCheck,
-    Hash, Activity, Users,
-    Clock
+    Hash, Activity, Users
 } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
@@ -11,19 +10,17 @@ import Table from '../table/Table';
 import Select from 'react-select';
 import ListImportExport from '../ListImportExport';
 
-
 const UserList = () => {
     const navigate = useNavigate();
     const [searchTerm, setSearchTerm] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
     const [loading, setLoading] = useState(true);
+    const [users, setUsers] = useState([]);
     const itemsPerPage = 10;
 
     const userRole = localStorage.getItem('user_role')?.toLowerCase().trim();
     const isSuperAdmin = userRole === 'super-admin' || localStorage.getItem("role_id") === "1";
-    const userDepotId = localStorage.getItem('depot_id');
 
-    const [users, setUsers] = useState([]);
     const [depotOptions, setDepotOptions] = useState([]);
     const [selectedDepot, setSelectedDepot] = useState("all");
 
@@ -56,11 +53,12 @@ const UserList = () => {
         setLoading(true);
         try {
             const [userRes, depotRes] = await Promise.all([
-                axios.get('/api/user-list'),
+                axios.get('/api/user-list'), 
                 axios.get('/api/depot-list')
             ]);
 
-            setUsers(userRes.data || []);
+            const userData = userRes.data.data || userRes.data || [];
+            setUsers(userData);
 
             const formattedDepots = [
                 { value: "all", label: "ALL DEPOTS" },
@@ -71,9 +69,6 @@ const UserList = () => {
             ];
             setDepotOptions(formattedDepots);
 
-            if (!isSuperAdmin && userDepotId) {
-                setSelectedDepot(String(userDepotId));
-            }
         } catch (error) {
             console.error("Error fetching user data:", error);
         } finally {
@@ -84,6 +79,11 @@ const UserList = () => {
     useEffect(() => {
         fetchData();
     }, []);
+
+    const handleDepotChange = (selectedOption) => {
+        setSelectedDepot(selectedOption ? selectedOption.value : "all");
+        setCurrentPage(1);
+    };
 
     const columns = [
         {
@@ -159,29 +159,6 @@ const UserList = () => {
         },
         {
             header: (
-                <div>
-                    Deactivation Date & Time
-                </div>
-            ),
-            align: 'text-center',
-            render: (row) => (
-                <div className="text-xs flex gap-1 items-center text-gray-500">
-                    <Clock size={10} />
-                    {
-                        new Date(row.deactivation_scheduled_at).toLocaleString("en-BD", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                            hour: "numeric",
-                            minute: "2-digit",
-                            hour12: false,
-                        })
-                    }
-                </div>
-            )
-        },
-        {
-            header: (
                 <div className="flex items-center justify-center gap-1.5">
                     <Activity size={14} className="text-primary" />
                     <span>Status</span>
@@ -190,11 +167,8 @@ const UserList = () => {
             align: 'text-center',
             render: (row) => (
                 <span
-                    className={`
-                        ${row.status === 1
-                            ? "active-badge"
-                            : "inactive-badge"
-                        }`}>
+                    className={`${row.status === 1 ? "active-badge" : "inactive-badge"}`}
+                >
                     <Activity size={9} />
                     {row.status == 1 ? 'Active' : 'Locked'}
                 </span>
@@ -203,7 +177,6 @@ const UserList = () => {
     ];
 
     const handleEdit = (row) => navigate(`/user-update/${row.id}`);
-
     const handleDelete = async (id) => {
         const result = await SweetAlert.confirm(
             'Delete User?',
@@ -213,18 +186,21 @@ const UserList = () => {
         if (result.isConfirmed) {
             try {
                 await axios.delete(`/api/user-delete/${id}`);
-                setUsers(users.filter(u => u.id !== id));
+                setUsers(prev => prev.filter(u => u.id !== id));
                 SweetAlert.toast('User record purged.', 'success');
             } catch (error) {
-                SweetAlert.error('Error!', 'Failed to Delete account.');
+                SweetAlert.error('Error!', error.response?.data?.message || 'Failed to Delete account.');
             }
         }
     };
 
     const filteredUsers = users.filter(u => {
-        const matchesSearch = (u.name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
+        const matchesSearch =
+            (u.name?.toLowerCase() || "").includes(searchTerm.toLowerCase()) ||
             (u.email?.toLowerCase() || "").includes(searchTerm.toLowerCase());
+
         const matchesDepot = selectedDepot === "all" || String(u.depot_id) === selectedDepot;
+
         return matchesSearch && matchesDepot;
     });
 
@@ -232,8 +208,7 @@ const UserList = () => {
 
     return (
         <div className="flex flex-col h-full">
-            {/* Header Area */}
-            <div className="p-3 ">
+            <div className="p-3">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 p-2">
                     <div>
                         <h2 className="page-title flex items-center gap-2">
@@ -246,19 +221,20 @@ const UserList = () => {
                     </div>
                     <ListImportExport
                         listType="users"
-                        onImportSuccess={fetchData}
+                        onImportSuccess={fetchData} 
                     />
-                    <div className="flex justify-end items-center gap-2">
-                        <button
-                            onClick={() => navigate('/user-create')}
-                            className="btn btn-primary flex items-center gap-2 text-xs font-black shadow-sm"
-                        >
-                            <Plus size={14} strokeWidth={3} /> Register New User
-                        </button>
-                    </div>
+                    {isSuperAdmin && (
+                        <div className="flex justify-end items-center gap-2">
+                            <button
+                                onClick={() => navigate('/user-create')}
+                                className="btn btn-primary flex items-center gap-2 text-xs font-black shadow-sm"
+                            >
+                                <Plus size={14} strokeWidth={3} /> Register New User
+                            </button>
+                        </div>
+                    )}
                 </div>
 
-                {/* Filter Section */}
                 <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 px-4">
                     <div className="flex items-center gap-2 px-2 border border-[var(--border)] rounded-sm transition-all bg-white">
                         <Search className="text-muted-foreground" size={14} />
@@ -276,10 +252,7 @@ const UserList = () => {
                             <Select
                                 options={depotOptions}
                                 value={depotOptions.find(opt => opt.value === selectedDepot)}
-                                onChange={(opt) => {
-                                    setSelectedDepot(opt ? opt.value : "all");
-                                    setCurrentPage(1);
-                                }}
+                                onChange={handleDepotChange}
                                 styles={customSelectStyles}
                                 isSearchable={true}
                                 isClearable={true}
@@ -290,13 +263,12 @@ const UserList = () => {
                 </div>
             </div>
 
-            {/* Table Area */}
-            <div className="">
+            <div>
                 <Table
                     columns={columns}
                     data={paginatedData}
-                    onEdit={handleEdit}
-                    onDelete={handleDelete}
+                    onEdit={isSuperAdmin ? handleEdit : undefined}
+                    onDelete={isSuperAdmin ? handleDelete : undefined}
                     currentPage={currentPage}
                     itemsPerPage={itemsPerPage}
                     setCurrentPage={setCurrentPage}

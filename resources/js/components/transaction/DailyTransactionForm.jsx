@@ -81,7 +81,6 @@ const DailyTransactionForm = () => {
                     const res = await axios.get(`/api/daily-transaction/${id}`, config);
                     const data = res.data;
 
-                    // ✅ এখন data.date সরাসরি "2026-06-27" ফরম্যাটে আসবে
                     setFormData({
                         depot_id: data.depot_id,
                         date: data.date || new Date().toISOString().split("T")[0],
@@ -333,7 +332,6 @@ const DailyTransactionForm = () => {
                             </div>
                         )}
 
-                        {/* ✅ ডেট ইনপুট (এখন ইউজার পরিবর্তন করতে পারবে) */}
                         <div className="col-span-2 md:col-span-1 form-group">
                             <label className="text-label flex items-center gap-2 mb-1">
                                 <Calendar size={14} /> Date

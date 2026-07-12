@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DailyTransactionFlow;
+use App\Traits\DepotAccessTrait;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -10,13 +11,14 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class DailyTransactionController extends Controller
 {
+    use DepotAccessTrait;
+
     public function index(Request $request)
     {
         $query = DailyTransactionFlow::with('depot');
 
-        if ($request->has('depot_id') && $request->depot_id) {
-            $query->where('depot_id', $request->depot_id);
-        }
+        $this->filterByDepot($query);
+
         if ($request->has('type') && $request->type) {
             $query->where('type', $request->type);
         }
@@ -35,6 +37,11 @@ class DailyTransactionController extends Controller
             });
         }
 
+        if ($request->has('depot_id') && $request->depot_id) {
+            $this->validateDepotAccess($request->depot_id);
+            $query->where('depot_id', $request->depot_id);
+        }
+
         $data = $query->orderBy('date', 'desc')->orderBy('id', 'desc')->get();
         return response()->json($data);
     }
@@ -50,6 +57,8 @@ class DailyTransactionController extends Controller
             'reference_no' => 'nullable|string|max:255',
             'note'         => 'nullable|string',
         ]);
+
+        $this->validateDepotAccess($validated['depot_id']);
 
         $duplicate = DailyTransactionFlow::where('depot_id', $validated['depot_id'])
             ->where('category', $validated['category'])
@@ -74,28 +83,18 @@ class DailyTransactionController extends Controller
 
     public function show($id)
     {
-        $transaction = DailyTransactionFlow::with('depot')->find($id);
+        $transaction = DailyTransactionFlow::with('depot')->findOrFail($id);
 
-        if (!$transaction) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Transaction not found.',
-            ], 404);
-        }
+        $this->validateDepotAccess($transaction->depot_id);
 
         return response()->json($transaction);
     }
 
     public function update(Request $request, $id)
     {
-        $transaction = DailyTransactionFlow::find($id);
+        $transaction = DailyTransactionFlow::findOrFail($id);
 
-        if (!$transaction) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Transaction not found.',
-            ], 404);
-        }
+        $this->validateDepotAccess($transaction->depot_id);
 
         $validated = $request->validate([
             'depot_id'     => 'sometimes|exists:depots,id',
@@ -106,6 +105,10 @@ class DailyTransactionController extends Controller
             'reference_no' => 'nullable|string|max:255',
             'note'         => 'nullable|string',
         ]);
+
+        if (isset($validated['depot_id'])) {
+            $this->validateDepotAccess($validated['depot_id']);
+        }
 
         $newCategory = $validated['category'] ?? $transaction->category;
         $newReference = $validated['reference_no'] ?? $transaction->reference_no;
@@ -135,14 +138,9 @@ class DailyTransactionController extends Controller
 
     public function destroy($id)
     {
-        $transaction = DailyTransactionFlow::find($id);
+        $transaction = DailyTransactionFlow::findOrFail($id);
 
-        if (!$transaction) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Transaction not found.',
-            ], 404);
-        }
+        $this->validateDepotAccess($transaction->depot_id);
 
         $transaction->delete();
 
@@ -160,10 +158,15 @@ class DailyTransactionController extends Controller
         ]);
 
         $user = auth()->user();
-        $depotId = $user->depot_id ?? 0;
-        if (!$depotId) {
-            return response()->json(['error' => 'No depot assigned.'], 403);
+        $depotId = $request->depot_id ?? $user->depot_id;
+
+        if ($user->role_id == 1 && !$request->has('depot_id')) {
+            return response()->json([
+                'error' => 'Please select a depot to generate report.'
+            ], 400);
         }
+
+        $this->validateDepotAccess($depotId);
 
         $startDate = Carbon::parse($request->start_date);
         $endDate   = Carbon::parse($request->end_date);

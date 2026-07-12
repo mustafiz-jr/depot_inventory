@@ -111,7 +111,6 @@ const SupplierList = () => {
             try {
                 await axios.delete(`/api/supplier-delete/${id}`);
                 setSuppliers(prev => prev.filter(s => s.id !== id));
-                // Replaced success alert with toast
                 SweetAlert.toast('Supplier has been deleted.', 'success');
             } catch (error) {
                 SweetAlert.error('Error!', 'Failed to delete supplier.');

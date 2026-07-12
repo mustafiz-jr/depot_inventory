@@ -36,16 +36,14 @@
             '#2563EB',
             '#166534',
         ];
-        $depotId = $depot->id ?? 1;
-        $colorIndex = ($depotId - 1) % 10;
+        $depotId = auth()->user()->depot_id ?? 1;
+        $colorIndex = ($depotId - 1) % count($colors);
         $selectedColor = $colors[$colorIndex];
-        $perPage = $reportType == 'stock-price-list' || $reportType == 'profit-margin' ? 18 : 30;
-        $chunks = $products->chunk($perPage);
     @endphp
     <style>
         @page {
             size: A4;
-            margin: 0;
+            margin: 130px 40px 140px 40px;
         }
 
         body {
@@ -53,14 +51,15 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
+            font-size: 11px;
         }
 
         .watermark {
             position: fixed;
-            top: 50%;
+            top: 40%;
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
-            opacity: 0.08;
+            opacity: 0.04;
             font-size: 50px;
             color: #000;
             width: 100%;
@@ -73,72 +72,93 @@
 
         .header-fixed {
             position: fixed;
-            top: 60px;
+            top: -100px;
             left: 0;
             right: 0;
-            bottom: 0;
-            height: 180px;
-            z-index: 1000;
+            height: 90px;
+            text-align: center;
+        }
+
+        .primary-color {
+            color: {{ $selectedColor }} !important;
+        }
+
+        .company-name {
+            font-size: 24px;
+            font-weight: bold;
+            margin: 0;
+        }
+
+        .report-title {
+            font-size: 14px;
+            font-weight: bold;
+            margin-top: 3px;
+            letter-spacing: 0.5px;
         }
 
         .footer-fixed {
             position: fixed;
-            bottom: -10px;
+            bottom: -110px;
             left: 0;
-            right: 40px;
-            height: 80px;
-            z-index: 1000;
-            padding: 0 10px;
+            right: 0;
+            height: 100px;
         }
 
-        .main-wrapper {
+        .signature-container {
             width: 100%;
-            border-collapse: collapse;
+            margin-top: 45px;
         }
 
-        .print-header-space {
-            height: 190px;
-        }
-
-        .print-footer-space {
-            height: 90px;
-        }
-
-        .content-area {
-            padding: 0 40px;
-            font-size: 13px !important;
-        }
-
-        .primary-color {
-            color: {{ $selectedColor }};
-        }
-
-        .company-name {
-            font-size: 22px;
-            font-weight: bold;
+        .signature-box {
+            width: 200px;
+            float: right;
             text-align: center;
-            margin: 0;
+            border-top: 1px solid #000;
+            padding-top: 5px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .info-section {
+            width: 100%;
+            margin-bottom: 15px;
+        }
+
+        .category-header {
+            font-size: 13px;
+            font-weight: bold;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            color: {{ $selectedColor }};
+            padding-bottom: 2px;
         }
 
         table.data-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 10px;
-            font-size: 11px;
+            margin-top: 5px;
+            margin-bottom: 15px;
+            font-size: 10px;
+        }
+
+        table.data-table th,
+        table.data-table td {
+            border: 0.5px solid #6b7280;
+            padding: 5px 3px;
+            text-align: center;
         }
 
         table.data-table th {
             background-color: #f3f4f6;
-            border: 1px solid #999;
-            padding: 5px;
             font-weight: bold;
-            text-align: center;
         }
 
-        table.data-table td {
-            border: 1px solid #999;
-            padding: 4px;
-            text-align: center;
+        table.data-table thead {
+            display: table-header-group !important;
+        }
+
+        table.data-table tr {
+            page-break-inside: avoid !important;
         }
 
         .text-left {
@@ -149,19 +169,8 @@
             text-align: right !important;
         }
 
-        .signature-container {
-            width: 100%;
-            margin-top: 10px;
-        }
-
-        .signature-box {
-            width: 30%;
-            float: right;
-            text-align: center;
-            border-top: 1px solid #333;
-            padding-top: 5px;
-            font-weight: bold;
-            font-size: 11px;
+        .text-center {
+            text-align: center !important;
         }
 
         .clearfix::after {
@@ -169,269 +178,282 @@
             clear: both;
             display: table;
         }
-
-        .info-label {
-            font-size: 13px;
-            font-weight: bold;
-        }
     </style>
 </head>
 
 <body>
-    <div class="watermark">{{ $depot->name ?? 'Company Name' }}</div>
+    <div class="watermark">{{ auth()->user()->depot->name ?? 'Company Name' }}</div>
+
     <div class="header-fixed">
-        <div style="width:90%; margin:auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
-            <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
-            <p style="text-align:center; margin: 2px 0; font-weight: bold;">
-                <span>{{ ucfirst(strtolower(substr(preg_replace('/-/', ' ', $reportType), 0, 20))) }}</span>
-            </p>
-        </div>
-        <div style="width:90%; margin: 10px auto 0 auto;" class="clearfix">
-            <div style="float: left; width: 50%;"><span class="info-label">Supplier:</span>
-                {{ $supplier->company_name ?? 'All Suppliers' }}<br><span class="info-label">Contact:</span>
-                {{ $supplier->phone ?? 'N/A' }}</div>
-            <div style="float: right; width: 50%; text-align: right;"><span class="info-label">Date:</span>
-                {{ date('d-M-Y h:i A') }}<br><span class="info-label">Generated By:</span>
-                {{ auth()->user()->depot->owner_name ?? 'System' }}</div>
+        <div style="border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 5px;">
+            <h1 class="company-name primary-color">{{ auth()->user()->depot->name ?? 'Company Name' }}</h1>
+            <div class="report-title">{{ ucwords(str_replace('-', ' ', $reportType)) }}</div>
         </div>
     </div>
+
     <div class="footer-fixed">
         <div class="signature-container clearfix">
             <div class="signature-box">Authorized Signature</div>
         </div>
     </div>
-    <table class="main-wrapper">
-        <thead>
+
+    <div class="content-area">
+        <table class="info-section" style="width:100%; border:none;">
             <tr>
-                <td>
-                    <div class="print-header-space"></div>
+                <td style="border:none; text-align:left; padding:0; width: 55%; vertical-align: top; line-height: 1.6;">
+                    <strong>Depot:</strong> {{ auth()->user()->depot->name ?? 'N/A' }}<br>
+                    <strong>Address:</strong> {{ auth()->user()->depot->address ?? 'N/A' }}
+                </td>
+                <td
+                    style="border:none; text-align:right; padding:0; width: 45%; vertical-align: top; line-height: 1.6;">
+                    <strong>Report Type:</strong> {{ ucwords(str_replace('-', ' ', $reportType)) }} Report<br>
+                    <strong>Printed At:</strong> {{ now()->format('d-M-Y h:i A') }}<br>
+                    <strong>Generated By:</strong> {{ auth()->user()->name ?? 'System' }}
                 </td>
             </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>
-                    <div class="content-area">
-                        @if ($products->isEmpty())
-                            <table class="data-table">
-                                <thead>
-                                    <tr>
-                                        <th width="30">SL</th>
-                                        <th class="text-left">Product Name</th>
-                                        @if (in_array($reportType, ['stock-summary', 'low-stock', 'non-moving', 'out-of-stock']))
-                                            <th>Stock (Ctn)</th>
-                                            <th>Stock (Pcs)</th>
+        </table>
+
+        @if (empty($groupedProducts) || count($groupedProducts) == 0)
+            <div
+                style="text-align:center; margin-top:50px; border: 1px dashed #cbd5e1; padding: 20px; border-radius: 4px;">
+                <p style="margin:0; font-style: italic; color: #64748b; font-size: 13px;">No product records found
+                    matching the report criteria.</p>
+            </div>
+        @else
+            @foreach ($groupedProducts as $categoryName => $products)
+                <div class="category-header">{{ $categoryName }}</div>
+
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" style="width: 4%;">SL</th>
+                            <th rowspan="2" style="width: 25%;">Product Details</th>
+                            <th rowspan="2" style="width: 10%;">Code</th>
+
+                            @if ($reportType === 'stock-summary')
+                                <th colspan="2">Current Stock</th>
+                                <th rowspan="2" style="width: 12%;">Status</th>
+                            @elseif($reportType === 'low-stock')
+                                <th rowspan="2" style="width: 12%;">Low Stock Limit</th>
+                                <th colspan="2">Current Stock</th>
+                            @elseif($reportType === 'non-moving')
+                                <th colspan="2">Current Stock</th>
+                            @elseif($reportType === 'out-of-stock')
+                                <th colspan="2">Current Stock</th>
+                                <th rowspan="2" style="width: 12%;">Low Stock Level</th>
+                            @elseif($reportType === 'stock-price-list')
+                                <th colspan="2">Current Stock</th>
+                                <th colspan="2">Purchase Price</th>
+                                <th colspan="2">Selling Price</th>
+                            @elseif($reportType === 'buy-price')
+                                <th colspan="2">Purchase Price</th>
+                            @elseif($reportType === 'sale-price')
+                                <th colspan="2">Selling Price</th>
+                            @elseif($reportType === 'master-price-list')
+                                <th colspan="2">Purchase Price</th>
+                                <th colspan="2">Selling Price</th>
+                            @elseif($reportType === 'profit-margin')
+                                <th colspan="2">Purchase Price</th>
+                                <th colspan="2">Selling Price</th>
+                                <th rowspan="2" style="width: 10%;">Profit / Pcs</th>
+                                <th rowspan="2" style="width: 10%;">Margin %</th>
+                            @else
+                                <th rowspan="2">Remarks</th>
+                            @endif
+                        </tr>
+                        <tr>
+                            @if ($reportType === 'stock-summary' || $reportType === 'non-moving' || $reportType === 'out-of-stock')
+                                <th style="width: 12%;">In Ctn</th>
+                                <th style="width: 12%;">In Pcs</th>
+                            @elseif($reportType === 'low-stock')
+                                <th style="width: 12%;">In Ctn</th>
+                                <th style="width: 12%;">In Pcs</th>
+                            @elseif($reportType === 'stock-price-list')
+                                <th style="width: 10%;">In Ctn</th>
+                                <th style="width: 10%;">In Pcs</th>
+                                <th style="width: 10%;">Ctn</th>
+                                <th style="width: 10%;">Pcs</th>
+                                <th style="width: 10%;">Ctn</th>
+                                <th style="width: 10%;">Pcs</th>
+                            @elseif($reportType === 'buy-price' || $reportType === 'sale-price')
+                                <th style="width: 15%;">Per Ctn</th>
+                                <th style="width: 15%;">Per Pcs</th>
+                            @elseif($reportType === 'master-price-list' || $reportType === 'profit-margin')
+                                <th style="width: 10%;">Per Ctn</th>
+                                <th style="width: 10%;">Per Pcs</th>
+                                <th style="width: 10%;">Per Ctn</th>
+                                <th style="width: 10%;">Per Pcs</th>
+                            @endif
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @php
+                            $totalStockCtn = 0;
+                            $totalStockPcs = 0;
+                            $totalBuyCtn = 0;
+                            $totalBuyPcs = 0;
+                            $totalSaleCtn = 0;
+                            $totalSalePcs = 0;
+                            $totalProfitPcs = 0;
+                            $totalLowStockLimit = 0;
+                        @endphp
+
+                        @foreach ($products as $index => $product)
+                            @php
+                                $pcsPerCarton = max($product->pcs_per_carton, 1);
+
+                                // Prices
+                                $buyPcs = $product->unit_price ?? 0;
+                                $buyCtn = $buyPcs * $pcsPerCarton;
+                                $salePcs = $product->selling_price ?? 0;
+                                $saleCtn = $salePcs * $pcsPerCarton;
+
+                                // Profit & Margin
+                                $profitPcs = $salePcs - $buyPcs;
+                                $marginPct = $buyPcs > 0 ? ($profitPcs / $buyPcs) * 100 : 0;
+
+                                // Stocks
+                                $stockPcs = $product->stock->quantity ?? 0;
+                                $stockCtn = $stockPcs / $pcsPerCarton;
+                                $minStockPcs = $product->min_stock_level ?? 0;
+
+                                // Sums for Total Row
+                                $totalStockCtn += $stockCtn;
+                                $totalStockPcs += $stockPcs;
+                                $totalBuyCtn += $buyCtn;
+                                $totalBuyPcs += $buyPcs;
+                                $totalSaleCtn += $saleCtn;
+                                $totalSalePcs += $salePcs;
+                                $totalProfitPcs += $profitPcs;
+                                $totalLowStockLimit += $minStockPcs;
+                            @endphp
+                            <tr>
+                                <td class="text-center">{{ $index + 1 }}</td>
+                                <td class="text-left"><strong>{{ $product->name }}</strong></td>
+                                <td class="text-center">{{ $product->code }}</td>
+
+                                @if ($reportType === 'stock-summary')
+                                    <td class="text-right">{{ number_format($stockCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($stockPcs, 0) }}</td>
+                                    <td class="text-center">
+                                        @if ($stockPcs <= 0)
+                                            <span
+                                                style="color: #991b1b; font-weight: bold; background: #fef2f2; padding: 2px 4px;">Out
+                                                of Stock</span>
+                                        @elseif($stockPcs <= $minStockPcs)
+                                            <span
+                                                style="color: #b45309; font-weight: bold; background: #fffbeb; padding: 2px 4px;">Low
+                                                Stock</span>
+                                        @else
+                                            <span style="color: #166534;">Good Stocked</span>
                                         @endif
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td colspan="10" style="padding: 20px; color: #666;">No products found
-                                            matching the criteria.</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        @else
-                            @php $globalSerial = 1; @endphp
-                            @foreach ($chunks as $index => $items)
-                                <table class="data-table">
-                                    <thead>
-                                        <tr>
-                                            <th width="30">SL</th>
-                                            <th class="text-left">Product Name</th>
-                                            @if (in_array($reportType, ['stock-summary', 'low-stock', 'non-moving', 'out-of-stock']))
-                                                <th>Stock (Ctn)</th>
-                                                <th>Stock (Pcs)</th>
-                                            @elseif($reportType == 'stock-price-list')
-                                                <th>Stock (Ctn)</th>
-                                                <th>Stock (Pcs)</th>
-                                                <th>Price/Ctn <br> (Buy)</th>
-                                                <th>Price/Pcs<br> (Buy)</th>
-                                                <th>Price/Ctn<br> (Sale)</th>
-                                                <th>Price/Pcs<br> (Sale)</th>
-                                                <th>Total <br>(Buy-B/Sale-S)</th>
-                                            @elseif($reportType == 'buy-price')
-                                                <th>Buy <br>Price/Ctn</th>
-                                                <th><br>Pcs/Ctn</th>
-                                                <th>Buy <br>Price/Pcs</th>
-                                            @elseif($reportType == 'sale-price')
-                                                <th>Sale <br>Price/Ctn</th>
-                                                <th> <br>Pcs/Ctn</th>
-                                                <th>Sale <br>Price/Pcs</th>
-                                            @elseif($reportType == 'master-price-list')
-                                                <th>Buy/Ctn</th>
-                                                <th>Buy/Pcs</th>
-                                                <th>Pcs/Ctn</th>
-                                                <th>Sale/Ctn</th>
-                                                <th>Sale/Pcs</th>
-                                            @elseif($reportType == 'profit-margin')
-                                                <th>Buy Price (Ctn)</th>
-                                                <th>Buy Price (Pcs)</th>
-                                                <th>Sale Price (Ctn)</th>
-                                                <th>Sale Price (Pcs)</th>
-                                                <th>Profit (Ctn)</th>
-                                                <th>Profit (Pcs)</th>
-                                                <th>Margin (%)</th>
-                                            @endif
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach ($items as $product)
-                                            <tr>
-                                                <td>{{ $globalSerial++ }}</td>
-                                                <td class="text-left">{{ $product->name }} -
-                                                    {{ number_format($product->pcs_per_carton, 0) }}/Ctn</td>
-                                                @if (in_array($reportType, ['stock-summary', 'low-stock', 'non-moving', 'out-of-stock']))
-                                                    <td>{{ number_format($product->stock_in_pcs / ($product->pcs_per_carton ?: 1), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($product->stock_in_pcs, 0) }}
-                                                        {{ $product->small_unit_name }}</td>
-                                                @elseif($reportType == 'stock-price-list')
-                                                    @php
-                                                        $stockCtn =
-                                                            $product->stock_in_pcs / ($product->pcs_per_carton ?: 1);
-                                                        $rowTotalBuy = $stockCtn * $product->buy_price_big_unit;
-                                                        $rowTotalSale = $stockCtn * $product->sale_price_big_unit;
-                                                    @endphp
-                                                    <td>{{ number_format($stockCtn, 2) }}</td>
-                                                    <td>{{ number_format($product->stock_in_pcs, 0) }}</td>
-                                                    <td>{{ number_format($product->buy_price_big_unit, 2) }}</td>
-                                                    <td>{{ number_format($product->buy_price_small_unit, 2) }}</td>
-                                                    <td>{{ number_format($product->sale_price_big_unit, 2) }}</td>
-                                                    <td>{{ number_format($product->sale_price_small_unit, 2) }}</td>
-                                                    <td style="font-size: 12px;">B:
-                                                        {{ number_format($rowTotalBuy, 2) }} <br> S:
-                                                        {{ number_format($rowTotalSale, 2) }}</td>
-                                                @elseif($reportType == 'buy-price')
-                                                    <td>{{ number_format($product->buy_price_big_unit, 2) }}</td>
-                                                    <td>{{ number_format($product->pcs_per_carton, 2) }}</td>
-                                                    <td>{{ number_format($product->buy_price_small_unit, 2) }}</td>
-                                                @elseif($reportType == 'sale-price')
-                                                    <td>{{ number_format($product->sale_price_big_unit, 2) }}</td>
-                                                    <td>{{ number_format($product->pcs_per_carton, 2) }}</td>
-                                                    <td>{{ number_format($product->sale_price_small_unit, 2) }}</td>
-                                                @elseif($reportType == 'master-price-list')
-                                                    <td>{{ number_format($product->buy_price_big_unit, 2) }}</td>
-                                                    <td>{{ number_format($product->buy_price_small_unit, 2) }}</td>
-                                                    <td>{{ number_format($product->pcs_per_carton, 2) }}</td>
-                                                    <td>{{ number_format($product->sale_price_big_unit, 2) }}</td>
-                                                    <td>{{ number_format($product->sale_price_small_unit, 2) }}</td>
-                                                @elseif($reportType == 'profit-margin')
-                                                    @php
-                                                        $buyPriceCtn = $product->buy_price_big_unit;
-                                                        $buyPricePcs = $product->buy_price_small_unit;
-                                                        $salePriceCtn = $product->sale_price_big_unit;
-                                                        $salePricePcs = $product->sale_price_small_unit;
-                                                        $profitCtn = $salePriceCtn - $buyPriceCtn;
-                                                        $profitPcs = $salePricePcs - $buyPricePcs;
-                                                        $marginCtn =
-                                                            $buyPriceCtn > 0 ? ($profitCtn / $buyPriceCtn) * 100 : 0;
-                                                    @endphp
-                                                    <td>{{ number_format($buyPriceCtn, 2) }}</td>
-                                                    <td>{{ number_format($buyPricePcs, 2) }}</td>
-                                                    <td>{{ number_format($salePriceCtn, 2) }}</td>
-                                                    <td>{{ number_format($salePricePcs, 2) }}</td>
-                                                    <td>{{ number_format($profitCtn, 2) }}</td>
-                                                    <td>{{ number_format($profitPcs, 2) }}</td>
-                                                    <td>{{ number_format($marginCtn, 2) }}%</td>
-                                                @endif
-                                            </tr>
-                                        @endforeach
-                                        @if ($loop->last)
-                                            <tr style="background-color: #f3f4f6; font-weight: bold;">
-                                                <td colspan="2" class="text-right">Total:</td>
-                                                @if (in_array($reportType, ['stock-summary', 'low-stock', 'non-moving', 'out-of-stock']))
-                                                    <td>{{ number_format($products->sum(fn($p) => $p->stock_in_pcs / ($p->pcs_per_carton ?: 1)), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($products->sum('stock_in_pcs'), 0) }}</td>
-                                                @elseif($reportType == 'stock-price-list')
-                                                    @php
-                                                        $grandTotalBuy = $products->sum(
-                                                            fn($p) => ($p->stock_in_pcs / ($p->pcs_per_carton ?: 1)) *
-                                                                $p->buy_price_big_unit,
-                                                        );
-                                                        $grandTotalSale = $products->sum(
-                                                            fn($p) => ($p->stock_in_pcs / ($p->pcs_per_carton ?: 1)) *
-                                                                $p->sale_price_big_unit,
-                                                        );
-                                                    @endphp
-                                                    <td>{{ number_format($products->sum(fn($p) => $p->stock_in_pcs / ($p->pcs_per_carton ?: 1)), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($products->sum('stock_in_pcs'), 0) }}</td>
-                                                    <td>.</td>
-                                                    <td>.</td>
-                                                    <td>.</td>
-                                                    <td>.</td>
-                                                    <td style="background: #e5e7eb; font-size: 12px;">B:
-                                                        {{ number_format($grandTotalBuy, 2) }} <br> S:
-                                                        {{ number_format($grandTotalSale, 2) }}</td>
-                                                @elseif($reportType == 'buy-price')
-                                                    <td>{{ number_format($products->sum('buy_price_big_unit'), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($products->sum('pcs_per_carton'), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($products->sum('buy_price_small_unit'), 2) }}
-                                                    </td>
-                                                @elseif($reportType == 'sale-price')
-                                                    <td>{{ number_format($products->sum('sale_price_big_unit'), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($products->sum('pcs_per_carton'), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($products->sum('sale_price_small_unit'), 2) }}
-                                                    </td>
-                                                @elseif($reportType == 'master-price-list')
-                                                    <td>{{ number_format($products->sum('buy_price_big_unit'), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($products->sum('buy_price_small_unit'), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($products->sum('pcs_per_carton'), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($products->sum('sale_price_big_unit'), 2) }}
-                                                    </td>
-                                                    <td>{{ number_format($products->sum('sale_price_small_unit'), 2) }}
-                                                    </td>
-                                                @elseif($reportType == 'profit-margin')
-                                                    @php
-                                                        $totalBuyCtn = $products->sum('buy_price_big_unit');
-                                                        $totalBuyPcs = $products->sum('buy_price_small_unit');
-                                                        $totalSaleCtn = $products->sum('sale_price_big_unit');
-                                                        $totalSalePcs = $products->sum('sale_price_small_unit');
-                                                        $totalProfitCtn = $totalSaleCtn - $totalBuyCtn;
-                                                        $totalProfitPcs = $totalSalePcs - $totalBuyPcs;
-                                                        $avgMarginCtn =
-                                                            $totalBuyCtn > 0
-                                                                ? ($totalProfitCtn / $totalBuyCtn) * 100
-                                                                : 0;
-                                                    @endphp
-                                                    <td>{{ number_format($totalBuyCtn, 2) }}</td>
-                                                    <td>{{ number_format($totalBuyPcs, 2) }}</td>
-                                                    <td>{{ number_format($totalSaleCtn, 2) }}</td>
-                                                    <td>{{ number_format($totalSalePcs, 2) }}</td>
-                                                    <td>{{ number_format($totalProfitCtn, 2) }}</td>
-                                                    <td>{{ number_format($totalProfitPcs, 2) }}</td>
-                                                    <td>{{ number_format($avgMarginCtn, 2) }}%</td>
-                                                @endif
-                                            </tr>
-                                        @endif
-                                    </tbody>
-                                </table>
-                                @if (!$loop->last)
-                                    <div style="page-break-after: always;"></div>
+                                    </td>
+                                @elseif($reportType === 'low-stock')
+                                    <td class="text-right">{{ number_format($minStockPcs, 0) }}</td>
+                                    <td class="text-right">{{ number_format($stockCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($stockPcs, 0) }}</td>
+                                @elseif($reportType === 'non-moving')
+                                    <td class="text-right">{{ number_format($stockCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($stockPcs, 0) }}</td>
+                                @elseif($reportType === 'out-of-stock')
+                                    <td class="text-right">{{ number_format($stockCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($stockPcs, 0) }}</td>
+                                    <td class="text-right">{{ number_format($minStockPcs, 0) }}</td>
+                                @elseif($reportType === 'stock-price-list')
+                                    <td class="text-right">{{ number_format($stockCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($stockPcs, 0) }}</td>
+                                    <td class="text-right">{{ number_format($buyCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($buyPcs, 2) }}</td>
+                                    <td class="text-right">{{ number_format($saleCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($salePcs, 2) }}</td>
+                                @elseif($reportType === 'buy-price')
+                                    <td class="text-right">{{ number_format($buyCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($buyPcs, 2) }}</td>
+                                @elseif($reportType === 'sale-price')
+                                    <td class="text-right">{{ number_format($saleCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($salePcs, 2) }}</td>
+                                @elseif($reportType === 'master-price-list')
+                                    <td class="text-right">{{ number_format($buyCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($buyPcs, 2) }}</td>
+                                    <td class="text-right">{{ number_format($saleCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($salePcs, 2) }}</td>
+                                @elseif($reportType === 'profit-margin')
+                                    <td class="text-right">{{ number_format($buyCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($buyPcs, 2) }}</td>
+                                    <td class="text-right">{{ number_format($saleCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($salePcs, 2) }}</td>
+                                    <td class="text-right" style="font-weight: bold;">
+                                        {{ number_format($profitPcs, 2) }}</td>
+                                    <td class="text-center"
+                                        style="color: {{ $marginPct >= 0 ? '#166534' : '#991b1b' }}; font-weight: bold;">
+                                        {{ number_format($marginPct, 1) }}%
+                                    </td>
+                                @else
+                                    <td>-</td>
                                 @endif
-                            @endforeach
+                            </tr>
+                        @endforeach
+
+                        @if (count($products) > 0)
+                            <tr style="background-color: #f9fafb; font-weight: bold;">
+                                <td colspan="3" class="text-right">Summary Total:</td>
+
+                                @if ($reportType === 'stock-summary')
+                                    <td class="text-right">{{ number_format($totalStockCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalStockPcs, 0) }}</td>
+                                    <td></td>
+                                @elseif($reportType === 'low-stock')
+                                    <td class="text-right">{{ number_format($totalLowStockLimit, 0) }}</td>
+                                    <td class="text-right">{{ number_format($totalStockCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalStockPcs, 0) }}</td>
+                                @elseif($reportType === 'non-moving')
+                                    <td class="text-right">{{ number_format($totalStockCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalStockPcs, 0) }}</td>
+                                @elseif($reportType === 'out-of-stock')
+                                    <td class="text-right">{{ number_format($totalStockCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalStockPcs, 0) }}</td>
+                                    <td class="text-right">{{ number_format($totalLowStockLimit, 0) }}</td>
+                                @elseif($reportType === 'stock-price-list')
+                                    <td class="text-right">{{ number_format($totalStockCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalStockPcs, 0) }}</td>
+                                    <td class="text-right">{{ number_format($totalBuyCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalBuyPcs, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalSaleCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalSalePcs, 2) }}</td>
+                                @elseif($reportType === 'buy-price')
+                                    <td class="text-right">{{ number_format($totalBuyCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalBuyPcs, 2) }}</td>
+                                @elseif($reportType === 'sale-price')
+                                    <td class="text-right">{{ number_format($totalSaleCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalSalePcs, 2) }}</td>
+                                @elseif($reportType === 'master-price-list')
+                                    <td class="text-right">{{ number_format($totalBuyCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalBuyPcs, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalSaleCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalSalePcs, 2) }}</td>
+                                @elseif($reportType === 'profit-margin')
+                                    <td class="text-right">{{ number_format($totalBuyCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalBuyPcs, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalSaleCtn, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalSalePcs, 2) }}</td>
+                                    <td class="text-right">{{ number_format($totalProfitPcs, 2) }}</td>
+                                    <td class="text-center">
+                                        {{ number_format($totalBuyPcs > 0 ? ($totalProfitPcs / $totalBuyPcs) * 100 : 0, 1) }}%
+                                    </td>
+                                @else
+                                    <td></td>
+                                @endif
+                            </tr>
                         @endif
-                    </div>
-                </td>
-            </tr>
-        </tbody>
-        <tfoot>
-            <tr>
-                <td>
-                    <div class="print-footer-space"></div>
-                </td>
-            </tr>
-        </tfoot>
-    </table>
+                    </tbody>
+                </table>
+
+                @if (!$loop->last)
+                    <div style="page-break-after: always;"></div>
+                @endif
+            @endforeach
+        @endif
+    </div>
 </body>
 
 </html>

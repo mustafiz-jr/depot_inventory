@@ -22,9 +22,6 @@ class SalePurchaseReportController extends Controller
             ?? (auth()->user()->depot_id ?? 1);
     }
 
-    /**
-     * Report: Customer + Product performance (sales & returns)
-     */
     public function customerProductPerformanceReport(Request $request)
     {
         $request->validate([
@@ -42,25 +39,26 @@ class SalePurchaseReportController extends Controller
         $startDate = $request->start_date;
         $endDate   = $request->end_date;
 
-        // Sales items
+
         $salesItems = SalesItem::with('sale')
             ->where('product_id', $product->id)
-            ->whereHas('sale', function ($q) use ($customer, $startDate, $endDate) {
+            ->whereHas('sale', function ($q) use ($customer, $startDate, $endDate, $depotId) {
                 $q->where('customer_id', $customer->id)
+                    ->where('depot_id', $depotId)
                     ->whereBetween('date', [$startDate, $endDate]);
             })
             ->get();
 
-        // Return items
         $returnItems = SalesReturnItem::with('salesReturn')
             ->where('product_id', $product->id)
-            ->whereHas('salesReturn', function ($q) use ($customer, $startDate, $endDate) {
+            ->whereHas('salesReturn', function ($q) use ($customer, $startDate, $endDate, $depotId) {
                 $q->where('customer_id', $customer->id)
+                    ->where('depot_id', $depotId)
                     ->whereBetween('date', [$startDate, $endDate]);
             })
             ->get();
 
-        // Build rows
+
         $rows = collect();
 
         foreach ($salesItems as $item) {
@@ -76,12 +74,13 @@ class SalePurchaseReportController extends Controller
         }
 
         foreach ($returnItems as $item) {
+            $netUnitPrice = ($item->quantity > 0) ? ($item->total_price / $item->quantity) : 0;
             $rows->push((object)[
                 'type'       => 'Sales Return',
                 'date'       => $item->salesReturn->date,
                 'invoice_no' => $item->salesReturn->return_invoice_no,
                 'quantity'   => -$item->quantity,
-                'unit_price' => $item->unit_price,
+                'unit_price' => $netUnitPrice,
                 'total'      => -$item->total_price,
                 'is_return'  => true,
             ]);
@@ -132,20 +131,18 @@ class SalePurchaseReportController extends Controller
         ]);
 
         $depotId = $this->getDepotId($request);
-        $supplier = Supplier::findOrFail($request->supplier_id);
+        $supplier = Supplier::where('depot_id', $depotId)->findOrFail($request->supplier_id);
         $customer = Customer::where('depot_id', $depotId)->findOrFail($request->customer_id);
         $depot    = Depot::find($depotId);
 
         $startDate = $request->start_date;
         $endDate   = $request->end_date;
 
-        // Get all product IDs belonging to this supplier
         $productIds = Product::where('supplier_id', $supplier->id)
-            ->when($depotId, fn($q) => $q->where('depot_id', $depotId))
+            ->where('depot_id', $depotId)
             ->pluck('id');
 
         if ($productIds->isEmpty()) {
-            // No products from this supplier – return empty report
             return Pdf::loadView('pdf.supplier_customer_performance_report', [
                 'supplier' => $supplier,
                 'customer' => $customer,
@@ -163,25 +160,25 @@ class SalePurchaseReportController extends Controller
                 ->setPaper('A4')->stream("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
         }
 
-        // Sales items (with product & sale)
         $salesItems = SalesItem::with(['sale', 'product'])
             ->whereIn('product_id', $productIds)
-            ->whereHas('sale', function ($q) use ($customer, $startDate, $endDate) {
+            ->whereHas('sale', function ($q) use ($customer, $startDate, $endDate, $depotId) {
                 $q->where('customer_id', $customer->id)
+                    ->where('depot_id', $depotId)
                     ->whereBetween('date', [$startDate, $endDate]);
             })
             ->get();
 
-        // Return items (with salesReturn & product)
+
         $returnItems = SalesReturnItem::with(['salesReturn', 'product'])
             ->whereIn('product_id', $productIds)
-            ->whereHas('salesReturn', function ($q) use ($customer, $startDate, $endDate) {
+            ->whereHas('salesReturn', function ($q) use ($customer, $startDate, $endDate, $depotId) {
                 $q->where('customer_id', $customer->id)
+                    ->where('depot_id', $depotId)
                     ->whereBetween('date', [$startDate, $endDate]);
             })
             ->get();
 
-        // Build rows collection
         $rows = collect();
 
         foreach ($salesItems as $item) {
@@ -191,7 +188,7 @@ class SalePurchaseReportController extends Controller
                 'product_name'    => $item->product->name,
                 'small_unit_name' => $item->product->small_unit_name ?? 'Pcs',
                 'quantity'        => $item->quantity,
-                'unit_price'      => $item->unit_price,
+                'unit_price'      => $item->net_unit_price,
                 'total_price'     => $item->total_price,
                 'type'            => 'Sale',
                 'is_return'       => false,
@@ -199,13 +196,15 @@ class SalePurchaseReportController extends Controller
         }
 
         foreach ($returnItems as $item) {
+
+            $netUnitPrice = ($item->quantity > 0) ? ($item->total_price / $item->quantity) : 0;
             $rows->push((object)[
                 'date'            => $item->salesReturn->date,
                 'invoice_no'      => $item->salesReturn->return_invoice_no,
                 'product_name'    => $item->product->name,
                 'small_unit_name' => $item->product->small_unit_name ?? 'Pcs',
                 'quantity'        => $item->quantity,
-                'unit_price'      => $item->unit_price,
+                'unit_price'      => $netUnitPrice,
                 'total_price'     => $item->total_price,
                 'type'            => 'Return',
                 'is_return'       => true,
@@ -250,7 +249,6 @@ class SalePurchaseReportController extends Controller
         $depotId   = $request->depot_id ?? session('depot_id') ?? auth()->user()->depot_id ?? 1;
 
         $depot = Depot::find($depotId);
-
 
         $salesData = SalesItem::join('sales', 'sales_items.sale_id', '=', 'sales.id')
             ->join('products', 'sales_items.product_id', '=', 'products.id')
@@ -299,7 +297,6 @@ class SalePurchaseReportController extends Controller
         $depot = Depot::find($depotId);
         $startDate = $request->start_date;
         $endDate = $request->end_date;
-
 
         $salesProfit = SalesItem::join('sales', 'sales_items.sale_id', '=', 'sales.id')
             ->join('products', 'sales_items.product_id', '=', 'products.id')

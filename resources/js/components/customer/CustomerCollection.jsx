@@ -91,7 +91,7 @@ const CustomerCollection = () => {
                     );
                     const data = editRes.data;
 
-                 
+
                     const amountValue = data.amount !== undefined && data.amount !== null
                         ? data.amount.toString()
                         : "";
@@ -163,7 +163,7 @@ const CustomerCollection = () => {
     const handleChange = (e) => {
         const { name, value } = e.target;
         if (name === "amount") {
-        
+
             let cleaned = value.replace(/[^0-9.]/g, "");
             const firstDotIndex = cleaned.indexOf(".");
             if (firstDotIndex !== -1) {
@@ -171,7 +171,7 @@ const CustomerCollection = () => {
                 const afterDot = cleaned.slice(firstDotIndex + 1).replace(/\./g, "");
                 cleaned = beforeDot + afterDot;
             }
-          
+
             if (cleaned.includes(".")) {
                 const parts = cleaned.split(".");
                 if (parts[1] && parts[1].length > 2) {
@@ -218,7 +218,7 @@ const CustomerCollection = () => {
         setFormData((prev) => ({
             ...prev,
             transaction_type: prev.transaction_type === type ? "" : type,
-            amount: "", 
+            amount: "",
         }));
     };
 
@@ -253,7 +253,7 @@ const CustomerCollection = () => {
         const finalDepotId =
             userRole === "super-admin" ? formData.depot_id : userDepotId;
 
-      
+
         const amountValue = parseFloat(formData.amount);
 
         const payload = {
@@ -452,7 +452,7 @@ const CustomerCollection = () => {
                                             <option value="other">Other</option>
                                         </>
                                     ) : (
-                                        <option value="other">Manual Correction</option>
+                                        <option value="other">Manual Correction(Other)</option>
                                     )}
                                 </select>
                             </div>

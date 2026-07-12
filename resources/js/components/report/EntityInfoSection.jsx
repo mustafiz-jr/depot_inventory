@@ -99,12 +99,10 @@ const EntityInfoSection = ({ type, entityInfo, startDate, endDate, authUserName 
 
     return (
         <div className="flex justify-between items-end mb-6">
-            {/* LEFT SIDE - Entity Details */}
             <div className="space-y-1 max-w-[60%]">
                 {renderLeftContent()}
             </div>
 
-            {/* RIGHT SIDE - Period & Meta Info */}
             <div className="text-right text-xs space-y-1">
                 <div className="">
                 <strong>Period:</strong> {startDate || 'Start'} → {endDate || 'End'}

@@ -32,7 +32,16 @@ class AuthController extends Controller
             $allowedRoles = ['super-admin', 'admin', 'manager'];
             $userRole = $user->role->slug ?? $user->role->name ?? '';
 
-            $redirectUrl = in_array($userRole, $allowedRoles) ? '/dashboard' : '/login';
+            if (in_array($userRole, $allowedRoles)) {
+                $redirectUrl = '/dashboard';
+            } else {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                throw ValidationException::withMessages([
+                    'email' => ['You do not have permission to access this system.']
+                ]);
+            }
 
             return response()->json([
                 'status' => 'success',

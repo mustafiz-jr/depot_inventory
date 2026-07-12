@@ -272,7 +272,6 @@ const EmployeePayment = () => {
 
         try {
             await axios.post(endpoint, payload, getAuthConfig());
-            // Replaced success alert with toast
             SweetAlert.toast("Record saved successfully.", "success");
             navigate(-1);
         } catch (error) {
@@ -284,7 +283,6 @@ const EmployeePayment = () => {
 
     return (
         <div className="p-4 w-full m-auto md:w-[80%]">
-            {/* Header */}
             <div className="page-header mb-2">
                 <button onClick={() => navigate(-1)} className="back-btn">
                     <ArrowLeft size={14} /> Back
@@ -294,7 +292,6 @@ const EmployeePayment = () => {
                 </h1>
             </div>
 
-            {/* Balance Display */}
             <div className="flex flex-col lg:flex-row justify-end gap-4 mb-1">
                 <div className="text-left lg:text-right">
                     <span className="text-small ">Current Balance</span>
@@ -340,10 +337,8 @@ const EmployeePayment = () => {
                 </div>
             </div>
 
-            {/* Form Grid */}
             <form onSubmit={handleSubmit}>
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-1">
-                    {/* Depot Selection for Super Admin */}
                     {userRole === "super-admin" && (
                         <div className="lg:col-span-2 form-group">
                             <label className="text-label flex items-center gap-2 mb-1">
@@ -373,7 +368,6 @@ const EmployeePayment = () => {
                         </div>
                     )}
 
-                    {/* Employee Select */}
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <User size={14} /> Search & Select Employee
@@ -391,7 +385,6 @@ const EmployeePayment = () => {
                         />
                     </div>
 
-                    {/* Two-column fields */}
                     <Input
                         label="Salary Month"
                         name="month"
@@ -446,6 +439,7 @@ const EmployeePayment = () => {
                             value={formData.payment_type}
                             onChange={handleChange}
                             required
+                            disabled={isEditMode}
                         >
                             <option value="">Select Type</option>
                             <option value="salary pay">Salary</option>
@@ -455,7 +449,6 @@ const EmployeePayment = () => {
                         </select>
                     </div>
 
-                    {/* Net Payable */}
                     <div className="lg:col-span-2">
                         <Input
                             label="Net Payable Amount"
@@ -465,7 +458,6 @@ const EmployeePayment = () => {
                         />
                     </div>
 
-                    {/* Note */}
                     <div className="lg:col-span-2 form-group">
                         <label className="text-label flex items-center gap-2 mb-1">
                             <FileText size={14} /> Remarks / Note
@@ -481,7 +473,6 @@ const EmployeePayment = () => {
                     </div>
                 </div>
 
-                {/* Action Buttons */}
                 <div className="flex flex-col sm:flex-row col-span-2 gap-3 pt-2 mt-1">
                     <button
                         type="button"

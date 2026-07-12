@@ -22,16 +22,24 @@ const DepotSettings = () => {
         setLoading(true);
         try {
             const response = await axios.get('/api/depot/profile');
-            const data = response.data;
+            console.log('Depot Profile Response:', response); 
+
+            let depotData = response.data;
+            if (response.data && response.data.data) {
+                depotData = response.data.data;
+            }
+
             setFormData({
-                name: data.name || '',
-                username: data.username || '',
-                owner_name: data.owner_name || '',
-                phone: data.phone || '',
-                address: data.address || '',
+                name: depotData.name || '',
+                username: depotData.username || '',
+                owner_name: depotData.owner_name || '',
+                phone: depotData.phone || '',
+                address: depotData.address || '',
             });
         } catch (error) {
-            SweetAlert.error('Error', 'Failed to load depot information.');
+            console.error('Error fetching depot profile:', error); 
+            const message = error.response?.data?.message || 'Failed to load depot information.';
+            SweetAlert.error('Error', message);
         } finally {
             setLoading(false);
         }
@@ -57,7 +65,6 @@ const DepotSettings = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-
         const result = await SweetAlert.confirm(
             'Update Depot Info',
             'Are you sure you want to update your depot information?'
@@ -65,7 +72,6 @@ const DepotSettings = () => {
 
         if (!result.isConfirmed) return;
 
-        // Step 2: Ask for password
         const password = await SweetAlert.passwordPrompt(
             'Verify Password',
             'Please enter your account password to confirm the update.'
@@ -84,7 +90,6 @@ const DepotSettings = () => {
             SweetAlert.toast(msg, 'error');
             return;
         }
-
 
         setLoading(true);
         try {

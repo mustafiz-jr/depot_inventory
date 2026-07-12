@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { Lock, Mail, LogIn, ShieldCheck } from "lucide-react";
 import axios from "axios";
+import { BarLoader } from "react-spinners";
 import SweetAlert from "./components/form/SweetAlert";
 import Input from "./components/form/Input";
 import '../css/app.css';
@@ -62,7 +63,6 @@ const Login = () => {
 
                 SweetAlert.success('Access Granted', `Welcome back, ${user.name}!`);
 
-
                 window.location.replace(redirectPath);
             }
         } catch (error) {
@@ -79,8 +79,8 @@ const Login = () => {
         <div className="flex items-center justify-center min-h-screen max-h-screen p-2 md:p-4"
             style={{ background: "var(--bg-main)" }}>
 
-            <div className="w-full max-w-[450px] md:max-w-[500px] ui-card">
-                <div className="p-6 md:p-8 text-center relative overflow-hidden"
+            <div className="w-full max-w-[450px] md:max-w-[500px] ui-card rounded-md">
+                <div className="p-3 md:p-6 text-center relative overflow-hidden rounded"
                     style={{ background: "var(--primary)", color: "var(--text-light)" }}>
                     <div className="relative z-10">
                         <h2 className="text-title" style={{ color: "var(--text-light)" }}>
@@ -115,15 +115,37 @@ const Login = () => {
                             placeholder="••••••••"
                             icon={Lock}
                         />
+
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full btn btn-primary mt-4 flex items-center justify-center gap-3 active:scale-[0.98] disabled:opacity-70"
+                            className="btn btn-primary w-full"
+                            style={{
+                                background: loading ? "var(--primary-dark)" : "var(--primary)",
+                            }}
                         >
-                            <span className="text-small" style={{ color: "var(--text-light)" }}>
-                                {loading ? "Authorizing..." : "Login"}
-                            </span>
-                            <LogIn size={18} className={loading ? 'animate-pulse' : ''} />
+                            {loading ? (
+                                <div className="flex flex-col items-center justify-center w-full p-2">
+                                    <BarLoader
+                                        color="var(--accent)"
+                                        width="100%"
+                                        height={3}
+                                        speedMultiplier={1.2}
+                                        loading={loading}
+                                        cssOverride={{
+                                            borderRadius: "4px",
+                                            maxWidth: "90%",
+                                        }}
+                                    />
+                                </div>
+                            ) : (
+                                <div className="flex items-center justify-center gap-3">
+                                    <span className="text-small" style={{ color: "var(--text-light)" }}>
+                                        Login
+                                    </span>
+                                    <LogIn size={18} />
+                                </div>
+                            )}
                         </button>
                     </form>
                 </div>

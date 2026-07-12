@@ -126,7 +126,7 @@ const UniversalLedger = () => {
                 subNameKey: 'lender_type',
                 debitLabel: 'Debit (Interest)',
                 creditLabel: 'Credit (Payment)',
-                deleteApi: '/api/loan-payment-delete',
+                deleteApi: '/api/loan-ledger-delete',
                 editPath: '/dashboard/loan-payment/edit',
                 idField: 'payment_id',
                 particularsBuilder: (entry) => {
@@ -218,28 +218,38 @@ const UniversalLedger = () => {
 
 
     const handleDelete = async (row) => {
-        const targetId = row.id;
+        const ledgerId = row.id;
 
-        if (!targetId) {
-            SweetAlert.error('Cannot Delete', 'No ledger record found.');
+        if (!ledgerId) {
+            SweetAlert.error('Cannot Delete', 'No ledger entry found.');
             return;
         }
+
+        const supplierId = row.supplier_id;
+        const depotId = row.depot_id;
+        const paymentId = row.payment_id || null;
 
         const confirmed = await SweetAlert.confirm(
             'Are you sure?',
             'This transaction will be permanently deleted!',
             'Yes, Delete it'
         );
-        if (confirmed.isConfirmed) {
-            try {
-                await axios.delete(`${config.deleteApi}/${targetId}`);
-                // Replaced SweetAlert.success with toast
-                SweetAlert.toast('Deleted! Transaction deleted successfully.', 'success');
-                fetchLedgerData();
-            } catch (err) {
-                console.error(err);
-                SweetAlert.error(err);
-            }
+        if (!confirmed.isConfirmed) return;
+
+        try {
+            await axios.delete(`${config.deleteApi}/${ledgerId}`, {
+                params: {
+                    supplier_id: supplierId,
+                    depot_id: depotId,
+                    ...(paymentId && { payment_id: paymentId })
+                }
+            });
+            SweetAlert.toast('Deleted! Transaction deleted successfully.', 'success');
+            fetchLedgerData();
+        } catch (err) {
+            console.error(err);
+            const msg = err.response?.data?.message || 'Something went wrong.';
+            SweetAlert.error('Delete Failed', msg);
         }
     };
 
@@ -355,7 +365,6 @@ const UniversalLedger = () => {
 
     return (
         <div className="p-4 animate-in fade-in duration-500">
-            {/* Header Buttons */}
             <div className="flex justify-between items-center mb-4 print:hidden">
                 <button className="back-btn" onClick={() => navigate(-1)}>
                     <ArrowLeft size={18} /> Back
@@ -382,17 +391,14 @@ const UniversalLedger = () => {
                 </div>
             </div>
 
-            {/* Printable Area */}
             <div id="ledger-print-area">
-                {/* Depot Header */}
                 <div className="text-center border-b-2 border-[var(--primary)] pb-4 mb-6">
-                    <h1 className="text-title ">{depotName || 'ERP System'}</h1>
+                    <h1 className="text-title ">{depotName || 'Company Name'}</h1>
                     <p className="text-subtitle ">
                         {config.title} Statement
                     </p>
                 </div>
 
-                {/* Entity Info & Period */}
                 <EntityInfoSection
                     type={type}
                     entityInfo={entityInfo}
@@ -401,10 +407,8 @@ const UniversalLedger = () => {
                     authUserName={localStorage.getItem('user_name')}
                 />
 
-                {/* Ledger Table */}
                 <Table columns={columns} data={rows} showPagination={false} />
 
-                {/* Summary Footer */}
                 <div className="grid grid-cols-3 ">
                     <div className="p-3 flex flex-col">
                         <span className="font-bold">Total {config.debitLabel}</span>

@@ -43,7 +43,7 @@
     <style>
         @page {
             size: A4;
-            margin: 1.5cm;
+            margin: 130px 40px 140px 40px;
         }
 
         body {
@@ -51,14 +51,15 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
+            font-size: 12px;
         }
 
         .watermark {
             position: fixed;
-            top: 50%;
+            top: 40%;
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
-            opacity: 0.08;
+            opacity: 0.04;
             font-size: 50px;
             color: #000;
             width: 100%;
@@ -69,50 +70,74 @@
             pointer-events: none;
         }
 
-        .header {
+        .header-fixed {
+            position: fixed;
+            top: -100px;
+            left: 0;
+            right: 0;
+            height: 90px;
             text-align: center;
-            border-bottom: 2px solid {{ $selectedColor }};
-            padding-bottom: 8px;
-            margin-bottom: 20px;
+        }
+
+        .primary-color {
+            color: {{ $selectedColor }} !important;
         }
 
         .company-name {
-            font-size: 22px;
+            font-size: 24px;
             font-weight: bold;
-            color: {{ $selectedColor }};
             margin: 0;
         }
 
         .report-title {
-            font-size: 13px;
+            font-size: 14px;
             font-weight: bold;
-            margin-top: 5px;
+            margin-top: 3px;
+            letter-spacing: 0.5px;
         }
 
-        .info {
-            font-size: 13px;
-            display: flex;
-            justify-content: space-between;
+        .footer-fixed {
+            position: fixed;
+            bottom: -110px;
+            left: 0;
+            right: 0;
+            height: 100px;
+        }
+
+        .signature-container {
+            width: 100%;
+            margin-top: 45px;
+        }
+
+        .signature-box {
+            width: 200px;
+            float: right;
+            text-align: center;
+            border-top: 1px solid #000;
+            padding-top: 5px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .info-section {
+            width: 100%;
             margin-bottom: 15px;
-        }
-
-        .info strong {
-            font-weight: bold;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 10px;
-            margin-bottom: 20px;
-            font-size: 11px;
+            margin-top: 5px;
+            margin-bottom: 15px;
+            font-size: 10.5px;
         }
 
         th,
         td {
-            border: 1px solid #999;
-            padding: 4px;
+            border: 0.5px solid #6b7280;
+            padding: 5px 4px;
             text-align: left;
+            vertical-align: top;
         }
 
         th {
@@ -120,47 +145,62 @@
             font-weight: bold;
         }
 
-        .text-right {
-            text-align: right;
+        thead {
+            display: table-header-group !important;
         }
 
-        .text-center {
-            text-align: center;
+        tr {
+            page-break-inside: avoid !important;
         }
 
         .section-title {
-            font-size: 11px;
+            font-size: 11.5px;
             font-weight: bold;
-            background-color: #e9ecef;
-            padding: 5px 10px;
             margin-top: 15px;
             margin-bottom: 5px;
-            border-left: 4px solid {{ $selectedColor }};
+            padding: 4px 8px;
+         
+            border-left: 3px solid {{ $selectedColor }};
+            page-break-inside: avoid !important;
         }
 
-        .summary {
+        .summary-section {
+            width: 100%;
             margin-top: 20px;
-            padding-top: 10px;
-            border-top: 1px solid #ccc;
-            text-align: right;
-            font-size: 11px;
+            page-break-inside: avoid !important;
         }
 
-        .footer-fixed {
-            position: fixed;
-            bottom: 20px;
-            right: 40px;
-            z-index: 1000;
-        }
-
-        .signature-box-1 {
-            width: 150px;
-            float: right;
-            text-align: center;
-            border-top: 1px solid #333;
-            padding-top: 5px;
+        .summary-title {
+            font-size: 12px;
             font-weight: bold;
+            margin-bottom: 5px;
+            border-bottom: 1px solid {{ $selectedColor }};
+            padding-bottom: 3px;
+        }
+
+        .summary-table {
+            width: 55%;
+            float: right;
+            border-collapse: collapse;
             font-size: 11px;
+        }
+
+        .summary-table td {
+            border: 0.5px solid #6b7280;
+            padding: 6px 8px;
+            text-align: left;
+        }
+
+        .text-left {
+            text-align: left !important;
+        }
+
+        .text-right {
+            text-align: right !important;
+        }
+
+        .text-center {
+            text-align: center !important;
         }
 
         .clearfix::after {
@@ -173,94 +213,126 @@
 
 <body>
     <div class="watermark">{{ $depot->name ?? 'Company' }}</div>
-    <div class="header">
-        <div class="company-name">{{ $depot->name ?? 'WAREHOUSE' }}</div>
-        <div class="report-title">Supplier Wise Customer Performance Report</div>
+
+    <div class="header-fixed">
+        <div style="border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 5px;">
+            <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
+            <div class="report-title">Supplier Wise Customer Performance Report</div>
+        </div>
     </div>
-    <div class="info">
-        <div><strong>Supplier:</strong> {{ $supplier->company_name }}
-            ({{ $supplier->phone }})<br><strong>Customer:</strong> {{ $customer->organization_name }}
-            ({{ $customer->phone }})</div>
-        <div><strong>Period:</strong> {{ date('d-m-Y', strtotime($startDate)) }} →
-            {{ date('d-m-Y', strtotime($endDate)) }}<br><strong>Generated:</strong>
-            {{ now()->format('d-m-Y h:i A') }}<br><strong>By:</strong> {{ auth()->user()?->name ?? 'System' }}</div>
+
+    <div class="footer-fixed">
+        <div class="signature-container clearfix">
+            <div class="signature-box">Authorized Signature</div>
+        </div>
     </div>
-    @php
-        $salesRows = $rows->where('type', 'Sale');
-        $returnRows = $rows->where('type', 'Return');
-    @endphp
-    <div class="section-title">Sales Transactions</div>
-    @if (count($salesRows) > 0)
-        <table>
-            <thead>
-                <tr>
-                    <th width="5%">SL</th>
-                    <th width="10%">Date</th>
-                    <th width="15%">Invoice No.</th>
-                    <th width="25%">Product Name</th>
-                    <th width="10%" class="text-right">Qty (Pcs)</th>
-                    <th width="12%" class="text-right">Unit Price (TK)</th>
-                    <th width="13%" class="text-right">Total (TK)</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($salesRows as $i => $row)
-                    <tr>
-                        <td class="text-center">{{ $i + 1 }}</td>
-                        <td class="text-center">{{ date('d-m-Y', strtotime($row->date)) }}</td>
-                        <td>{{ $row->invoice_no }}</td>
-                        <td>{{ $row->product_name }}</td>
-                        <td class="text-right">{{ number_format(abs($row->quantity), 2) }}</td>
-                        <td class="text-right">{{ number_format($row->unit_price, 2) }}</td>
-                        <td class="text-right">{{ number_format($row->total_price, 2) }}</td>
-                    </tr>
-                @endforeach
-            </tbody>
+
+    <div class="content-area">
+        <table class="info-section" style="width:100%; border:none; margin-bottom: 15px;">
+            <tr>
+                <td style="border:none; text-align:left; padding:0; width: 55%; vertical-align: top; line-height: 1.6;">
+                    <strong>Supplier:</strong> {{ $supplier->company_name }} ({{ $supplier->phone }})<br>
+                    <strong>Customer:</strong> {{ $customer->organization_name }} ({{ $customer->phone }})
+                </td>
+                <td
+                    style="border:none; text-align:right; padding:0; width: 45%; vertical-align: top; line-height: 1.6;">
+                    <strong>Period:</strong> {{ date('d-m-Y', strtotime($startDate)) }} →
+                    {{ date('d-m-Y', strtotime($endDate)) }}<br>
+                    <strong>Generated:</strong> {{ now()->format('d-m-Y h:i A') }}<br>
+                    <strong>By:</strong> {{ auth()->user()?->name ?? 'System' }}
+                </td>
+            </tr>
         </table>
-    @else
-        <p style="margin-left: 10px;">No sales found for this period.</p>
-    @endif
-    <div class="section-title">Sales Return Transactions</div>
-    @if (count($returnRows) > 0)
-        <table>
-            <thead>
-                <tr>
-                    <th width="5%">SL</th>
-                    <th width="10%">Date</th>
-                    <th width="15%">Return Invoice No.</th>
-                    <th width="25%">Product Name</th>
-                    <th width="10%" class="text-right">Qty (Pcs)</th>
-                    <th width="12%" class="text-right">Unit Price (TK)</th>
-                    <th width="13%" class="text-right">Total (TK)</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($returnRows as $i => $row)
+
+        @php
+            $salesRows = $rows->where('type', 'Sale');
+            $returnRows = $rows->where('type', 'Return');
+        @endphp
+
+        <div class="section-title">Sales Transactions</div>
+        @if (count($salesRows) > 0)
+            <table>
+                <thead>
                     <tr>
-                        <td class="text-center">{{ $i + 1 }}</td>
-                        <td class="text-center">{{ date('d-m-Y', strtotime($row->date)) }}</td>
-                        <td>{{ $row->invoice_no }}</td>
-                        <td>{{ $row->product_name }}</td>
-                        <td class="text-right">{{ number_format(abs($row->quantity), 2) }}</td>
-                        <td class="text-right">{{ number_format($row->unit_price, 2) }}</td>
-                        <td class="text-right">{{ number_format($row->total_price, 2) }}</td>
+                        <th width="5%" class="text-center">SL</th>
+                        <th width="12%" class="text-center">Date</th>
+                        <th width="18%">Invoice No.</th>
+                        <th width="30%">Product Name</th>
+                        <th width="10%" class="text-right">Qty (Pcs)</th>
+                        <th width="12%" class="text-right">Unit Price</th>
+                        <th width="13%" class="text-right">Total (TK)</th>
                     </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @else
-        <p style="margin-left: 10px;">No returns found for this period.</p>
-    @endif
-    <div class="summary">
-        <div><strong>Total Sale Qty:</strong> {{ number_format($totalSaleQty, 2) }} Pcs | <strong>Value:</strong>
-            {{ number_format($totalSaleValue, 2) }} TK</div>
-        <div><strong>Total Return Qty:</strong> {{ number_format($totalReturnQty, 2) }} Pcs | <strong>Value:</strong>
-            {{ number_format($totalReturnValue, 2) }} TK</div>
-        <div><strong>Net Sale Qty:</strong> {{ number_format($netQty, 2) }} Pcs | <strong>Net Value:</strong>
-            {{ number_format($netValue, 2) }} TK</div>
-    </div>
-    <div class="footer-fixed clearfix">
-        <div class="signature-box-1">Authorized Signature</div>
+                </thead>
+                <tbody>
+                    @foreach ($salesRows as $i => $row)
+                        <tr>
+                            <td class="text-center">{{ $i + 1 }}</td>
+                            <td class="text-center">{{ date('d-m-Y', strtotime($row->date)) }}</td>
+                            <td>{{ $row->invoice_no }}</td>
+                            <td>{{ $row->product_name }}</td>
+                            <td class="text-right">{{ number_format(abs($row->quantity), 2) }}</td>
+                            <td class="text-right">{{ number_format($row->unit_price, 2) }}</td>
+                            <td class="text-right">{{ number_format($row->total_price, 2) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @else
+            <p style="margin-left: 5px; font-style: italic; color: #64748b;">No sales found for this period.</p>
+        @endif
+
+        <div class="section-title" style="color: #b91c1c;">Sales Return Transactions</div>
+        @if (count($returnRows) > 0)
+            <table>
+                <thead>
+                    <tr>
+                        <th width="5%" class="text-center">SL</th>
+                        <th width="12%" class="text-center">Date</th>
+                        <th width="18%">Return Invoice</th>
+                        <th width="30%">Product Name</th>
+                        <th width="10%" class="text-right">Qty (Pcs)</th>
+                        <th width="12%" class="text-right">Unit Price</th>
+                        <th width="13%" class="text-right">Total (TK)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($returnRows as $i => $row)
+                        <tr>
+                            <td class="text-center">{{ $i + 1 }}</td>
+                            <td class="text-center">{{ date('d-m-Y', strtotime($row->date)) }}</td>
+                            <td>{{ $row->invoice_no }}</td>
+                            <td>{{ $row->product_name }}</td>
+                            <td class="text-right">{{ number_format(abs($row->quantity), 2) }}</td>
+                            <td class="text-right">{{ number_format($row->unit_price, 2) }}</td>
+                            <td class="text-right">{{ number_format($row->total_price, 2) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @else
+            <p style="margin-left: 5px; font-style: italic; color: #64748b;">No returns found for this period.</p>
+        @endif
+
+        <div class="summary-section clearfix">
+            <table class="summary-table">
+                <tr>
+                    <td style="width: 55%;">Total Sales Volume</td>
+                    <td class="text-right" style="width: 45%;">{{ number_format($totalSaleQty, 2) }} Pcs |
+                        {{ number_format($totalSaleValue, 2) }} TK</td>
+                </tr>
+                <tr>
+                    <td>Total Return Volume</td>
+                    <td class="text-right">- {{ number_format($totalReturnQty, 2) }} Pcs |
+                        {{ number_format($totalReturnValue, 2) }} TK</td>
+                </tr>
+                <tr style="font-weight: bold; background-color: #e5e7eb;">
+                    <td>Net Performance Standing</td>
+                    <td class="text-right">
+                        {{ number_format($netQty, 2) }} Pcs | {{ number_format($netValue, 2) }} TK
+                    </td>
+                </tr>
+            </table>
+        </div>
     </div>
 </body>
 

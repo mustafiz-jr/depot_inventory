@@ -182,10 +182,10 @@ const CustomerList = () => {
             try {
                 await axios.delete(`/api/customer-delete/${id}`);
                 setCustomers(customers.filter(c => c.id !== id));
-                // Replaced success alert with toast
                 SweetAlert.toast('Record removed successfully.', 'success');
             } catch (error) {
-                SweetAlert.error('Error!', 'Deletion failed.');
+                const msg = error.response?.data?.message || 'Deletion failed!';
+                SweetAlert.error('Error!', msg);
             }
         }
     };

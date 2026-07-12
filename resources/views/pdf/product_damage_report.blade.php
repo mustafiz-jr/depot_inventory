@@ -4,11 +4,17 @@
 <head>
     <meta charset="UTF-8">
     <title>Damage / Return Tracking Report</title>
-    @php $selectedColor = '#b91c1c'; @endphp
+    @php
+        $colors = ['#ED2839'];
+        $depotId = $depot->id ?? 1;
+        $colorIndex = ($depotId - 1) % count($colors);
+
+        $selectedColor = $colors[$colorIndex];
+    @endphp
     <style>
         @page {
             size: A4;
-            margin: 0;
+            margin: 130px 40px 140px 40px;
         }
 
         body {
@@ -16,14 +22,15 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
+            font-size: 12px;
         }
 
         .watermark {
             position: fixed;
-            top: 50%;
+            top: 40%;
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
-            opacity: 0.08;
+            opacity: 0.04;
             font-size: 50px;
             color: #000;
             width: 100%;
@@ -31,75 +38,87 @@
             z-index: -1000;
             font-weight: bold;
             text-transform: uppercase;
-            pointer-events: none;
         }
 
         .header-fixed {
             position: fixed;
-            top: 40px;
+            top: -100px;
             left: 0;
             right: 0;
-            height: 160px;
-            z-index: 1000;
+            height: 90px;
+            text-align: center;
+        }
+
+        .primary-color {
+            color: {{ $selectedColor }} !important;
+        }
+
+        .company-name {
+            font-size: 24px;
+            font-weight: bold;
+            margin: 0;
+        }
+
+        .report-title {
+            font-size: 14px;
+            font-weight: bold;
+            margin-top: 3px;
+            letter-spacing: 0.5px;
         }
 
         .footer-fixed {
             position: fixed;
-            bottom: 30px;
+            bottom: -110px;
             left: 0;
             right: 0;
-            height: 70px;
-            z-index: 1000;
-            padding: 0 30px;
+            height: 100px;
         }
 
-        .main-wrapper {
+        .signature-container {
             width: 100%;
-            border-collapse: collapse;
+            margin-top: 45px;
         }
 
-        .print-header-space {
-            height: 220px;
-        }
-
-        .print-footer-space {
-            height: 80px;
-        }
-
-        .content-area {
-            padding: 0 30px;
-            font-size: 13px !important;
-        }
-
-        .primary-color {
-            color: {{ $selectedColor }};
-        }
-
-        .company-name {
-            font-size: 22px;
-            font-weight: bold;
+        .signature-box {
+            width: 200px;
+            float: right;
             text-align: center;
-            margin: 0;
+            border-top: 1px solid #000;
+            padding-top: 5px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .info-section {
+            width: 100%;
+            margin-bottom: 20px;
         }
 
         table.data-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 10px;
-            font-size: 11px;
+            margin-top: 5px;
+            font-size: 10.5px;
+        }
+
+        table.data-table th,
+        table.data-table td {
+            border: 0.5px solid #6b7280;
+            padding: 6px 4px;
+            text-align: center;
         }
 
         table.data-table th {
             background-color: #f3f4f6;
-            border: 1px solid #999;
-            padding: 6px;
             font-weight: bold;
         }
 
-        table.data-table td {
-            border: 1px solid #999;
-            padding: 5px;
-            text-align: center;
+        table.data-table thead {
+            display: table-header-group !important;
+        }
+
+        table.data-table tr {
+            page-break-inside: avoid !important;
         }
 
         .text-left {
@@ -110,14 +129,34 @@
             text-align: right !important;
         }
 
-        .signature-box {
-            width: 30%;
-            float: right;
-            text-align: center;
-            border-top: 1px solid #333;
-            padding-top: 5px;
+        .text-center {
+            text-align: center !important;
+        }
+
+        .summary-section {
+            width: 100%;
+            margin-top: 25px;
+            page-break-inside: avoid !important;
+        }
+
+        .summary-title {
+            font-size: 12px;
             font-weight: bold;
+            margin-bottom: 5px;
+            border-bottom: 1px solid {{ $selectedColor }};
+            padding-bottom: 3px;
+        }
+
+        .summary-table {
+            width: 50%;
+            float: right;
+            border-collapse: collapse;
             font-size: 11px;
+        }
+
+        .summary-table td {
+            border: 0.5px solid #6b7280;
+            padding: 6px 8px;
         }
 
         .clearfix::after {
@@ -125,137 +164,120 @@
             clear: both;
             display: table;
         }
-
-        .info-label {
-            font-size: 13px;
-            font-weight: bold;
-        }
-
-        .summary-box {
-            margin-top: 15px;
-            background: #f9fafb;
-            border: 1px solid #ddd;
-            padding: 8px;
-            font-size: 10px;
-        }
-
-        .summary-line {
-            margin-bottom: 4px;
-        }
-
-        .page-break {
-            page-break-before: always;
-        }
     </style>
 </head>
 
 <body>
-    <div class="watermark">{{ $depot->name ?? 'Company Name' }}</div>
+    <div class="watermark">{{ $depot->name ?? 'Company' }}</div>
+
     <div class="header-fixed">
-        <div style="width:90%; margin:0 auto; border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 10px;">
+        <div style="border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 5px;">
             <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
-            <p style="text-align:center; margin: 2px 0; font-weight: bold;">Damage / Return Tracking Report</p>
-        </div>
-        <div style="width:90%; margin: 10px auto 0 auto;" class="clearfix">
-            <div style="float: left; width: 50%;">
-                <span class="info-label">Product:</span> {{ $product->name }} ({{ $product->code }})<br>
-                <span class="info-label">Supplier:</span> {{ $supplier->company_name ?? 'N/A' }}<br>
-                <span class="info-label">Contact:</span> {{ $supplier->phone ?? 'N/A' }}
-            </div>
-            <div style="float: right; width: 50%; text-align: right;">
-                <span class="info-label">Date Range:</span>
-                {{ $start_date ? date('d-m-Y', strtotime($start_date)) : 'All' }} to
-                {{ $end_date ? date('d-m-Y', strtotime($end_date)) : 'All' }}<br>
-                <span class="info-label">Generated On:</span> {{ now()->format('d-m-Y h:i A') }}<br>
-                <span class="info-label">Generated By:</span> {{ auth()->user()->depot->owner_name ?? 'System' }}
-            </div>
+            <div class="report-title">Damage / Return Tracking Report</div>
         </div>
     </div>
+
     <div class="footer-fixed">
         <div class="signature-container clearfix">
             <div class="signature-box">Authorized Signature</div>
         </div>
     </div>
-    <table class="main-wrapper">
-        <thead>
+
+    <div class="content-area">
+        <table class="info-section" style="width:100%; border:none;">
             <tr>
-                <td>
-                    <div class="print-header-space"></div>
+                <td style="border:none; text-align:left; padding:0; width: 55%; vertical-align: top; line-height: 1.6;">
+                    <strong>Depot:</strong> {{ $depot->name ?? 'N/A' }}<br>
+                    <strong>Address:</strong> {{ $depot->address ?? 'N/A' }}
+                </td>
+                <td
+                    style="border:none; text-align:right; padding:0; width: 45%; vertical-align: top; line-height: 1.6;">
+                    <strong>Report Period:</strong> {{ $start_date }} to {{ $end_date }}<br>
+                    <strong>Printed At:</strong> {{ now()->format('d-M-Y h:i A') }}<br>
+                    <strong>Generated By:</strong> {{ auth()->user()?->name ?? 'System' }}
                 </td>
             </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>
-                    <div class="content-area">
-                        @if ($damages->isEmpty())
-                            <p style="text-align:center; margin-top:50px;">No damage/return records found for the
-                                selected period.</p>
-                        @else
-                            <table class="data-table">
-                                <thead>
-                                    <tr>
-                                        <th width="30">SL</th>
-                                        <th>Date</th>
-                                        <th>Type</th>
-                                        <th>Invoice No.</th>
-                                        <th>Qty (Ctn)</th>
-                                        <th>Qty (Pcs)</th>
-                                        <th>Unit Price</th>
-                                        <th>Total Amount</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach ($damages as $item)
-                                        <tr>
-                                            <td>{{ $item->sl }}</td>
-                                            <td>{{ date('d-m-Y', strtotime($item->date)) }}</td>
-                                            <td>{{ $item->type }}</td>
-                                            <td>{{ $item->invoice_no }}</td>
-                                            <td>{{ number_format($item->quantity / ($product->pcs_per_carton ?: 1), 2) }}
-                                            </td>
-                                            <td>{{ number_format($item->quantity, 2) }}</td>
-                                            <td>{{ number_format($item->unit_price, 2) }}</td>
-                                            <td>{{ number_format($item->total_price, 2) }}</td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                                <tfoot>
-                                    <tr style="background-color: #f3f4f6; font-weight: bold;">
-                                        <td colspan="4" class="text-right">Grand Total</td>
-                                        <td>{{ number_format($totals['grand_qty'] / ($product->pcs_per_carton ?: 1), 2) }}
-                                        </td>
-                                        <td>{{ number_format($totals['grand_qty'], 2) }}</td>
-                                        <td></td>
-                                        <td>{{ number_format($totals['grand_amount'], 2) }}</td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                            <div class="summary-box">
-                                <div class="summary-line"><strong>Purchase Returns:</strong> Total Quantity:
-                                    {{ number_format($totals['purchase_qty'], 2) }} Pcs | Total Amount:
-                                    {{ number_format($totals['purchase_amount'], 2) }}</div>
-                                <div class="summary-line"><strong>Sales Returns:</strong> Total Quantity:
-                                    {{ number_format($totals['sales_qty'], 2) }} Pcs | Total Amount:
-                                    {{ number_format($totals['sales_amount'], 2) }}</div>
-                                <div class="summary-line"
-                                    style="margin-top:5px; border-top:1px dashed #aaa; padding-top:4px;"><strong>Overall
-                                        Total Return Value:</strong> {{ number_format($totals['grand_amount'], 2) }}
-                                </div>
-                            </div>
-                        @endif
-                    </div>
-                </td>
-            </tr>
-        </tbody>
-        <tfoot>
-            <tr>
-                <td>
-                    <div class="print-footer-space"></div>
-                </td>
-            </tr>
-        </tfoot>
-    </table>
+        </table>
+
+        @if (isset($damages) && count($damages) > 0)
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="width: 4%;">SL</th>
+                        <th style="width: 10%;">Date</th>
+                        <th style="width: 24%;">Product Details</th>
+                        <th style="width: 14%;">Type</th>
+                        <th style="width: 18%;">Party / Entity Name</th>
+                        <th style="width: 10%;" class="text-right">Return Qty</th>
+                        <th style="width: 10%;" class="text-right">Unit Price</th>
+                        <th style="width: 12%;" class="text-right">Total Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($damages as $index => $row)
+                        <tr>
+                            <td class="text-center">{{ $index + 1 }}</td>
+                            <td class="text-center">{{ \Carbon\Carbon::parse($row->date)->format('d-m-Y') }}</td>
+                            <td class="text-left">
+                                <strong>{{ $row->product_name }}</strong><br>
+                                <span style="color: #4b5563;">Code: {{ $row->product_code }}</span>
+                            </td>
+                            <td class="text-center">
+                                <span style="">
+                                    {{ $row->type }}
+                                </span>
+                            </td>
+                            <td class="text-left">{{ $row->entity_name }}</td>
+                            <td class="text-right">{{ number_format($row->quantity, 2) }}
+                                {{ $row->unit_name ?? 'Pcs' }}</td>
+                            <td class="text-right">{{ number_format($row->unit_price, 2) }}</td>
+                            <td class="text-right">{{ number_format($row->total_amount, 2) }}</td>
+                        </tr>
+                    @endforeach
+
+                    <tr style="font-weight: bold;">
+                        <td colspan="5" class="text-right">Grand Total Return Value:</td>
+                        <td colspan="3" class="text-right">
+                            {{ number_format($totals['grand_amount'], 2) }} TK
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="summary-section clearfix">
+                <table class="summary-table">
+                    <tr>
+                        <td class="text-left" style="width: 60%;">Purchase Returns
+                        </td>
+                        <td class="text-right" style="width: 40%;">
+                            Qty: {{ number_format($totals['purchase_qty'], 2) }} | Vol:
+                            {{ number_format($totals['purchase_amount'], 2) }}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="text-left">Sales Returns / Damages</td>
+                        <td class="text-right">
+                            Qty: {{ number_format($totals['sales_qty'], 2) }} | Vol:
+                            {{ number_format($totals['sales_amount'], 2) }}
+                        </td>
+                    </tr>
+                    <tr style="font-weight: bold;">
+                        <td class="text-left">Net Overall Return/Damage Value</td>
+                        <td class="text-right">
+                            {{ number_format($totals['grand_amount'], 2) }} TK
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        @else
+            <div
+                style="text-align:center; margin-top:50px; border: 1px dashed #cbd5e1; padding: 20px; border-radius: 4px;">
+                <p style="margin:0; font-style: italic; color: #64748b; font-size: 13px;">
+                    No damage or product return tracking logs found for the selected period.
+                </p>
+            </div>
+        @endif
+    </div>
 </body>
 
 </html>

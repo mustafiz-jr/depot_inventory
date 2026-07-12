@@ -108,7 +108,6 @@ const LoanList = () => {
             try {
                 await axios.delete(`/api/loan-delete/${id}`);
                 setLoans(loans.filter((loan) => loan.id !== id));
-                // Replaced success alert with toast
                 SweetAlert.toast("The loan record has been deleted.", "success");
             } catch (error) {
                 SweetAlert.error(
@@ -137,7 +136,6 @@ const LoanList = () => {
 
                 setLoading(false);
 
-                // Replaced success alert with toast
                 SweetAlert.toast(
                     `Interest of ${Number(response.data.interest_amount).toLocaleString()} has been added.`,
                     "success"
@@ -173,7 +171,6 @@ const LoanList = () => {
                 );
 
                 await fetchLoans();
-                // Replaced success alert with toast
                 SweetAlert.toast(
                     `Total Interest of ${Number(response.data.total_interest_added).toLocaleString()} has been added.`,
                     "success"

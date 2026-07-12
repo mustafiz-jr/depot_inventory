@@ -8,54 +8,21 @@ use Carbon\Carbon;
 
 trait ReferenceNumberGenerator
 {
-    /**
-     *
-     */
-    protected function generatePattern1(int $depotId, int $entityId, Model $model, string $column = 'reference_no'): string
+    protected function generateUniqueReference(int $depotId, Model $model, string $column, string $typeChar): string
     {
-        $paddedDepot = str_pad($depotId, 2, '0', STR_PAD_LEFT);
-        $paddedEntity = str_pad($entityId, 2, '0', STR_PAD_LEFT);
-
-        $maxSerial = $model->where($column, 'like', $paddedDepot . $paddedEntity . '%')
-            ->lockForUpdate()
-            ->selectRaw('MAX(CAST(SUBSTRING(' . $column . ', 5, 8) AS UNSIGNED)) as max_serial')
-            ->value('max_serial') ?? 0;
-
-        $newSerial = str_pad($maxSerial + 1, 8, '0', STR_PAD_LEFT);
-
-        return $paddedDepot . $paddedEntity . $newSerial;
-    }
-
-    /**
-     *
-     */
-    protected function generatePattern3(Model $model, string $column = 'invoice_no'): string
-    {
+        $depotPart = str_pad($depotId, 2, '0', STR_PAD_LEFT);
         $datePart = Carbon::now()->format('ym');
+        $prefix = $depotPart . strtoupper($typeChar) . $datePart;
 
-        $maxSerial = $model->where($column, 'like', $datePart . '%')
-            ->lockForUpdate()
-            ->selectRaw('MAX(CAST(SUBSTRING(' . $column . ', 5, 8) AS UNSIGNED)) as max_serial')
-            ->value('max_serial') ?? 0;
+        return DB::transaction(function () use ($model, $column, $prefix) {
+            $lastRecord = $model->where($column, 'like', $prefix . '%')
+                ->lockForUpdate()
+                ->orderBy($column, 'desc')
+                ->first();
+            $lastSerial = $lastRecord ? (int)substr($lastRecord->$column, -6) : 0;
+            $newSerial = str_pad($lastSerial + 1, 6, '0', STR_PAD_LEFT);
 
-        $newSerial = str_pad($maxSerial + 1, 8, '0', STR_PAD_LEFT);
-        return $datePart . $newSerial;
-    }
-
-    /**
-     *
-     */
-    protected function generatePattern5(Model $model, string $column = 'return_invoice_no'): string
-    {
-        $datePart = Carbon::now()->format('ym');
-
-        $maxSerial = $model->where($column, 'like', '%' . $datePart)
-            ->lockForUpdate()
-            ->selectRaw('MAX(CAST(SUBSTRING(' . $column . ', 1, 8) AS UNSIGNED)) as max_serial')
-            ->value('max_serial') ?? 0;
-
-        $newSerial = str_pad($maxSerial + 1, 8, '0', STR_PAD_LEFT);
-
-        return $newSerial . $datePart;
+            return $prefix . $newSerial;
+        });
     }
 }

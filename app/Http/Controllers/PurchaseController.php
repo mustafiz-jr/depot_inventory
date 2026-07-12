@@ -10,6 +10,7 @@ use App\Models\Supplier;
 use App\Models\SupplierLedger;
 use App\Models\User;
 use App\Traits\ReferenceNumberGenerator;
+use App\Traits\DepotAccessTrait;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,22 +19,20 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class PurchaseController extends Controller
 {
-    use ReferenceNumberGenerator;
+    use ReferenceNumberGenerator, DepotAccessTrait;
 
-    // PurchaseController.php
-
+    // ==================== LIST PURCHASES ====================
     public function index(Request $request)
     {
         $user = auth()->user();
-        $depotId = $user->depot_id;
-
         $query = Purchase::with(['supplier', 'depot']);
 
         if ($user->role_id != 1) {
-            $query->where('depot_id', $depotId);
+            $query->where('depot_id', $user->depot_id);
         }
 
         if ($request->has('depot_id') && $request->depot_id != 'all') {
+            $this->validateDepotAccess($request->depot_id);
             $query->where('depot_id', $request->depot_id);
         }
 
@@ -41,18 +40,18 @@ class PurchaseController extends Controller
         return response()->json($purchases);
     }
 
+    // ==================== LIST PURCHASE RETURNS ====================
     public function returnIndex(Request $request)
     {
         $user = auth()->user();
-        $depotId = $user->depot_id;
-
         $query = PurchaseReturn::with(['supplier', 'depot']);
 
         if ($user->role_id != 1) {
-            $query->where('depot_id', $depotId);
+            $query->where('depot_id', $user->depot_id);
         }
 
         if ($request->has('depot_id') && $request->depot_id != 'all') {
+            $this->validateDepotAccess($request->depot_id);
             $query->where('depot_id', $request->depot_id);
         }
 
@@ -60,14 +59,12 @@ class PurchaseController extends Controller
         return response()->json($returns);
     }
 
-
-    // purchase functions 
-
+    // ==================== PURCHASE CREATE FORM DATA ====================
     public function purchaseCreate(Request $request)
     {
         try {
-            $currentUser = auth()->user();
-            $depotId = $currentUser->depot_id;
+            $user = auth()->user();
+            $depotId = $user->depot_id;
 
             if (!$depotId) {
                 return response()->json(['status' => 'error', 'message' => 'You are not assigned any depot!'], 403);
@@ -80,10 +77,16 @@ class PurchaseController extends Controller
                 ->orderBy('name', 'asc')
                 ->get();
 
-            $invoiceNo = $this->generatePattern3(new Purchase(), 'invoice_no');
+
+            $invoiceNo = $this->generateUniqueReference(
+                (int)$depotId,
+                new Purchase(),
+                'invoice_no',
+                'PI'  
+            );
 
             $data = [
-                'current_user'      => ['id' => $currentUser->id, 'name' => $currentUser->name],
+                'current_user'      => ['id' => $user->id, 'name' => $user->name],
                 'users'             => $users,
                 'invoice_no'        => $invoiceNo,
                 'selected_supplier' => null,
@@ -96,18 +99,14 @@ class PurchaseController extends Controller
                     ->first();
 
                 if ($supplier) {
-                    $totals = SupplierLedger::where('supplier_id', $selectedSupplierId)
-                        ->where('depot_id', $depotId)
-                        ->selectRaw('SUM(debit) - SUM(credit) as balance')
-                        ->first();
-
-                    $supplier->current_balance = $totals->balance ?? 0.00;
+                    $balance = $this->getSupplierBalance($supplier->id, $depotId);
+                    $supplier->current_balance = $balance;
 
                     $data['selected_supplier'] = $supplier;
 
                     $data['products'] = Product::where('depot_id', $depotId)
                         ->where('supplier_id', $selectedSupplierId)
-                        ->select('id', 'name', 'code', 'pcs_per_carton', 'buy_price_big_unit')
+                        ->select('id', 'name', 'code', 'pcs_per_carton', 'buy_price_big_unit', 'buy_price_small_unit')
                         ->get();
                 }
             }
@@ -118,19 +117,38 @@ class PurchaseController extends Controller
         }
     }
 
+    // ==================== STORE PURCHASE ====================
     public function store(Request $request)
     {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
+        }
+        $this->validateDepotAccess($request->depot_id);
+
         $request->validate([
             'supplier_id'   => 'required|exists:suppliers,id',
             'depot_id'      => 'required|exists:depots,id',
             'items'         => 'required|array|min:0',
             'total_amount'  => 'required|numeric',
             'date'          => 'required|date',
+
         ]);
 
         DB::beginTransaction();
         try {
-            $invoiceNo = $this->generatePattern3(new Purchase(), 'invoice_no');
+            SupplierLedger::where('depot_id', $request->depot_id)
+                ->where('supplier_id', $request->supplier_id)
+                ->lockForUpdate()
+                ->get();
+
+            
+            $invoiceNo = $this->generateUniqueReference(
+                (int)$request->depot_id,
+                new Purchase(),
+                'invoice_no',
+                'PI'
+            );
 
             $purchase = Purchase::create([
                 'depot_id'         => $request->depot_id,
@@ -159,8 +177,9 @@ class PurchaseController extends Controller
                     'total_price'     => (float)$item['total_price'],
                 ]);
 
-                Product::where('id', $item['product_id'])
-                    ->increment('stock_in_pcs', ((float)$item['quantity'] + (float)($item['free_quantity'] ?? 0)));
+                $product = Product::lockForUpdate()->find($item['product_id']);
+                $product->stock_in_pcs += ((float)$item['quantity'] + (float)($item['free_quantity'] ?? 0));
+                $product->save();
             }
 
             SupplierLedger::create([
@@ -190,11 +209,20 @@ class PurchaseController extends Controller
         }
     }
 
+    // ==================== INVOICE DATA (for view) ====================
     public function invoiceData($id)
     {
         $purchase = Purchase::with(['supplier', 'depot', 'items.product'])
             ->where('invoice_no', $id)
             ->firstOrFail();
+
+        $prevBalance = $this->getSupplierBalance(
+            $purchase->supplier_id,
+            $purchase->depot_id,
+            $purchase->invoice_no
+        );
+
+        $purchase->prev_balance = $prevBalance;
 
         return response()->json([
             'invoice_no' => $purchase->invoice_no,
@@ -205,11 +233,12 @@ class PurchaseController extends Controller
             'supplier' => $purchase->supplier,
             'depot' => $purchase->depot,
             'items' => $purchase->items,
-            'prevBalance' => $purchase->prevBalance,
+            'prevBalance' => $prevBalance,
             'approved_by' => $purchase->approved_by
         ]);
     }
 
+    // ==================== PDF DOWNLOAD (Purchase Invoice) ====================
     public function downloadPdf($invoice_no)
     {
         try {
@@ -217,12 +246,11 @@ class PurchaseController extends Controller
                 ->where('invoice_no', $invoice_no)
                 ->firstOrFail();
 
-            $prevBalance = SupplierLedger::where('supplier_id', $purchase->supplier_id)
-                ->where('depot_id', $purchase->depot_id)
-                ->where('reference_no', '<', $invoice_no)
-                ->selectRaw('SUM(debit) - SUM(credit) as balance')
-                ->first()
-                ->balance ?? 0;
+            $prevBalance = $this->getSupplierBalance(
+                $purchase->supplier_id,
+                $purchase->depot_id,
+                $invoice_no
+            );
 
             $purchase->prev_balance = $prevBalance;
             $purchase->current_total_balance = $prevBalance + $purchase->total_amount;
@@ -236,13 +264,14 @@ class PurchaseController extends Controller
         }
     }
 
-
-    // Purchase Return Functions
-
+    // ==================== PURCHASE RETURN FORM DATA ====================
     public function purchaseReturnCreate(Request $request)
     {
+        $user = auth()->user();
+        $depotId = $user->depot_id;
+
         $supplierId = $request->supplier_id;
-        $depotId = $request->depot_id ?? auth()->user()->depot_id;
+        $this->validateDepotAccess($depotId);
 
         $supplier = Supplier::where('id', $supplierId)
             ->where('depot_id', $depotId)
@@ -266,14 +295,16 @@ class PurchaseController extends Controller
                 'pcs_per_carton'
             ]);
 
-        $returnInvoiceNo = $this->generatePattern5(new PurchaseReturn(), 'return_invoice_no');
 
-        $totals = SupplierLedger::where('supplier_id', $supplierId)
-            ->where('depot_id', $depotId)
-            ->selectRaw('SUM(debit) - SUM(credit) as balance')
-            ->first();
+        $returnInvoiceNo = $this->generateUniqueReference(
+            (int)$depotId,
+            new PurchaseReturn(),
+            'return_invoice_no',
+            'RI'
+        );
 
-        $supplier->current_balance = $totals->balance ?? 0.00;
+        $balance = $this->getSupplierBalance($supplierId, $depotId);
+        $supplier->current_balance = $balance;
 
         return response()->json([
             'status' => 'success',
@@ -286,13 +317,31 @@ class PurchaseController extends Controller
         ]);
     }
 
+    // ==================== STORE PURCHASE RETURN ====================
     public function returnStore(Request $request)
     {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
+        }
+
+        $depotId = $user->depot_id;
+        $this->validateDepotAccess($depotId);
+
         DB::beginTransaction();
         try {
-            $depotId = auth()->user()->depot_id;
+            SupplierLedger::where('depot_id', $depotId)
+                ->where('supplier_id', $request->supplier_id)
+                ->lockForUpdate()
+                ->get();
 
-            $returnInvoiceNo = $this->generatePattern5(new PurchaseReturn(), 'return_invoice_no');
+
+            $returnInvoiceNo = $this->generateUniqueReference(
+                (int)$depotId,
+                new PurchaseReturn(),
+                'return_invoice_no',
+                'RI'
+            );
 
             $purchaseReturn = PurchaseReturn::create([
                 'depot_id' => $depotId,
@@ -316,7 +365,8 @@ class PurchaseController extends Controller
                 if ($product->stock_in_pcs < $item['quantity']) {
                     throw new Exception("Insufficient stock for product: " . $product->name);
                 }
-                $product->decrement('stock_in_pcs', $item['quantity']);
+                $product->stock_in_pcs -= $item['quantity'];
+                $product->save();
             }
 
             SupplierLedger::create([
@@ -337,15 +387,24 @@ class PurchaseController extends Controller
             ]);
         } catch (Exception $e) {
             DB::rollBack();
+            Log::error("Return Store Error: " . $e->getMessage());
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
 
+    // ==================== RETURN INVOICE DATA ====================
     public function returnInvoiceData($id)
     {
         $return = PurchaseReturn::with(['supplier.ledgers', 'depot', 'items.product'])
             ->where('return_invoice_no', $id)
             ->firstOrFail();
+
+        $prevBalance = $this->getSupplierBalance(
+            $return->supplier_id,
+            $return->depot_id,
+            $id
+        );
+        $return->prev_balance = $prevBalance;
 
         return response()->json([
             'status' => 'success',
@@ -353,31 +412,22 @@ class PurchaseController extends Controller
         ]);
     }
 
-
+    // ==================== RETURN PDF DOWNLOAD ====================
     public function returnDownloadPdf($invoice_no)
     {
         try {
-
             $purchaseReturn = PurchaseReturn::with(['supplier', 'depot', 'items.product'])
                 ->where('return_invoice_no', $invoice_no)
                 ->firstOrFail();
 
-            $currentLedger = SupplierLedger::where('reference_no', $invoice_no)
-                ->where('type', 'return')
-                ->first();
+            $prevBalance = $this->getSupplierBalance(
+                $purchaseReturn->supplier_id,
+                $purchaseReturn->depot_id,
+                $invoice_no
+            );
 
-            $query = SupplierLedger::where('supplier_id', $purchaseReturn->supplier_id)
-                ->where('depot_id', $purchaseReturn->depot_id);
-
-            if ($currentLedger) {
-                $query->where('id', '<', $currentLedger->id);
-            }
-
-            $prevTotals = $query->selectRaw('SUM(debit) - SUM(credit) as balance')->first();
-
-            $previousBalance = (float) ($prevTotals->balance ?? 0);
+            $previousBalance = $prevBalance;
             $returnAmount = (float) $purchaseReturn->total_amount;
-
             $netOutstanding = $previousBalance + $returnAmount;
 
             return Pdf::loadView('pdf.purchase_return_invoice', compact('purchaseReturn', 'previousBalance', 'netOutstanding'))
@@ -387,5 +437,19 @@ class PurchaseController extends Controller
             Log::error("Return PDF Error: " . $e->getMessage());
             return response()->json(['error' => 'PDF generation failed.'], 500);
         }
+    }
+
+    // ==================== HELPER: Supplier Balance ====================
+    private function getSupplierBalance($supplierId, $depotId, $beforeReference = null)
+    {
+        $query = SupplierLedger::where('supplier_id', $supplierId)
+            ->where('depot_id', $depotId);
+
+        if ($beforeReference) {
+            $query->where('reference_no', '<', $beforeReference);
+        }
+
+        $result = $query->selectRaw('SUM(debit) - SUM(credit) as balance')->first();
+        return (float) ($result->balance ?? 0);
     }
 }

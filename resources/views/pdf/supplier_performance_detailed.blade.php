@@ -43,7 +43,7 @@
     <style>
         @page {
             size: A4;
-            margin: 0;
+            margin: 140px 40px 140px 40px;
         }
 
         body {
@@ -51,14 +51,15 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
+            font-size: 12px;
         }
 
         .watermark {
             position: fixed;
-            top: 50%;
+            top: 40%;
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
-            opacity: 0.08;
+            opacity: 0.04;
             font-size: 50px;
             color: #000;
             width: 100%;
@@ -69,48 +70,12 @@
             pointer-events: none;
         }
 
-        /* হেডার – ফিক্সড, সব পৃষ্ঠায় */
         .header-fixed {
             position: fixed;
-            top: 0;
+            top: -110px;
             left: 0;
             right: 0;
-            height: 190px;
-            z-index: 1000;
-            background: white;
-            padding-top: 20px;
-            box-sizing: border-box;
-        }
-
-        /* ফুটার – ফিক্সড, সব পৃষ্ঠায় */
-        .footer-fixed {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            height: 80px;
-            z-index: 1000;
-            background: white;
-            padding: 0 40px 20px 40px;
-            box-sizing: border-box;
-        }
-
-        /* কন্টেন্ট – হেডার ও ফুটারের জন্য প্যাডিং (সব পৃষ্ঠায়) */
-        .content-area {
-            padding: 170px 40px 100px 40px;
-            /* হেডার 140px + 30px গ্যাপ, ফুটার 80px + 20px গ্যাপ */
-            font-size: 13px !important;
-        }
-
-        .corner-design {
-            position: absolute;
-            top: 10px;
-            left: -20px;
-            width: 45px;
-            height: 180px;
-            background-color: {{ $selectedColor }} !important;
-            border-radius: 10px;
-            z-index: -1;
+            height: 100px;
         }
 
         .primary-color {
@@ -118,29 +83,133 @@
         }
 
         .company-name {
-            font-size: 22px;
+            font-size: 24px;
             font-weight: bold;
             text-align: center;
             margin: 0;
         }
 
-        table.data-table {
+        .report-title {
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            margin-top: 3px;
+            letter-spacing: 0.5px;
+        }
+
+        .footer-fixed {
+            position: fixed;
+            bottom: -110px;
+            left: 0;
+            right: 0;
+            height: 100px;
+        }
+
+        .signature-container {
             width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
+            margin-top: 45px;
+        }
+
+        .signature-box {
+            width: 200px;
+            float: right;
+            text-align: center;
+            border-top: 1px solid #000;
+            padding-top: 5px;
+            font-weight: bold;
             font-size: 11px;
         }
 
-        table.data-table th,
-        table.data-table td {
-            border: 1px solid #999;
-            padding: 3px;
-            text-align: center;
+        .info-section {
+            width: 100%;
+            margin-bottom: 20px;
         }
 
-        table.data-table th {
+        .info-label {
+            font-weight: bold;
+        }
+
+        table.detail-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 15px;
+            font-size: 10.5px;
+        }
+
+        table.detail-table th,
+        table.detail-table td {
+            border: 0.5px solid #6b7280;
+            padding: 5px 4px;
+            text-align: center;
+            vertical-align: top;
+        }
+
+        table.detail-table th {
             background-color: #f3f4f6;
             font-weight: bold;
+        }
+
+        table.detail-table thead {
+            display: table-header-group !important;
+        }
+
+        table.detail-table tr {
+            page-break-inside: avoid !important;
+        }
+
+        table.detail-table caption {
+            text-align: left;
+            font-weight: bold;
+            margin-top: 8px;
+            margin-bottom: 4px;
+            font-size: 11px;
+            color: #374151;
+            page-break-inside: avoid !important;
+        }
+
+        .product-block {
+            margin-bottom: 35px;
+        }
+
+        .product-title {
+
+            padding: 6px 8px;
+            font-weight: bold;
+            font-size: 12.5px;
+            border-left: 4px solid {{ $selectedColor }};
+            margin-bottom: 8px;
+            page-break-inside: avoid !important;
+        }
+
+        .badge {
+            background: {{ $selectedColor }};
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            display: inline-block;
+        }
+
+        .summary-box {
+            margin-top: 15px;
+            background: #f9fafb;
+            border: 0.5px solid #6b7280;
+            padding: 10px;
+            font-size: 11px;
+            page-break-inside: avoid !important;
+        }
+
+        .summary-line {
+            margin-bottom: 5px;
+        }
+
+        .footer-note {
+            margin-top: 25px;
+            text-align: center;
+            font-size: 11px;
+            color: #4b5563;
+            font-style: italic;
+            page-break-inside: avoid !important;
         }
 
         .text-left {
@@ -156,130 +225,16 @@
             clear: both;
             display: table;
         }
-
-        .info-label {
-            font-size: 13px;
-            font-weight: bold;
-        }
-
-        .summary-box {
-            margin-top: 15px;
-            background: #f9fafb;
-            border: 1px solid #ddd;
-            padding: 8px;
-            font-size: 10px;
-        }
-
-        .summary-line {
-            margin-bottom: 4px;
-        }
-
-        .fw-bold {
-            font-weight: bold;
-        }
-
-        .signature-box {
-            width: 30%;
-            float: left;
-            text-align: center;
-            border-top: 1px solid #000;
-            padding-top: 5px;
-            font-weight: bold;
-            font-size: 11px;
-            margin: 0 1.6%;
-        }
-
-        .product-block {
-            page-break-inside: avoid;
-            margin-bottom: 30px;
-        }
-
-        .product-title {
-            background: #f3f4f6;
-            padding: 8px;
-            font-weight: bold;
-            font-size: 13px;
-            border-left: 4px solid {{ $selectedColor }};
-            margin-bottom: 8px;
-        }
-
-        .badge {
-            background: {{ $selectedColor }};
-            color: white;
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-size: 10px;
-            display: inline-block;
-        }
-
-        .profit {
-            color: green;
-            font-weight: bold;
-        }
-
-        .loss {
-            color: red;
-            font-weight: bold;
-        }
-
-        .footer-note {
-            margin-top: 30px;
-            text-align: center;
-            font-size: 11px;
-            color: #666;
-        }
-
-        table.detail-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 15px;
-            font-size: 11px;
-        }
-
-        table.detail-table th,
-        table.detail-table td {
-            border: 1px solid #999;
-            padding: 4px;
-            text-align: center;
-            vertical-align: top;
-        }
-
-        table.detail-table th {
-            background-color: #f3f4f6;
-            font-weight: bold;
-        }
-
-        table.detail-table caption {
-            text-align: left;
-            font-weight: bold;
-            margin-top: 8px;
-        }
     </style>
 </head>
 
 <body>
     <div class="watermark">{{ $depot->name ?? 'Company' }}</div>
 
-   
     <div class="header-fixed">
-        <div class="corner-design"></div>
-        <div class="primary-color" style="border-bottom:3px solid; width:90%; margin:0 auto;">
+        <div style="border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 5px;">
             <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
-            <p style="text-align:center; color:#000; margin: 2px 0;">Supplier Performance (Detailed)</p>
-        </div>
-        <div style="width:90%; margin: 10px auto 0 auto;" class="clearfix">
-            <div style="float: left; width: 50%;">
-                <span class="info-label">Supplier:</span> {{ $supplier->company_name }}<br>
-                <span class="info-label">Agent:</span> {{ $supplier->agent_name }}<br>
-                <span class="info-label">Address:</span> {{ $supplier->address }}
-            </div>
-            <div style="float: right; width: 50%; text-align: right;">
-                <span class="info-label">Period:</span>
-                {{ $startDate ? date('d-m-Y', strtotime($startDate)) : 'All' }} to
-                {{ $endDate ? date('d-m-Y', strtotime($endDate)) : 'All' }}<br>
-                <span class="info-label">Generated:</span> {{ now()->format('d-m-Y h:i A') }}<br>
-                <span class="info-label">Phone:</span> {{ $supplier->phone }}
-            </div>
+            <div class="report-title">Supplier Performance (Detailed)</div>
         </div>
     </div>
 
@@ -289,30 +244,50 @@
         </div>
     </div>
 
-  
     <div class="content-area">
+        <table class="info-section" style="width:100%; border:none;">
+            <tr>
+                <td style="border:none; text-align:left; padding:0; width: 50%; vertical-align: top; line-height: 1.6;">
+                    <span class="info-label">Supplier:</span> {{ $supplier->company_name }}<br>
+                    <span class="info-label">Agent:</span> {{ $supplier->agent_name }}<br>
+                    <span class="info-label">Address:</span> {{ $supplier->address }}
+                </td>
+                <td
+                    style="border:none; text-align:right; padding:0; width: 50%; vertical-align: top; line-height: 1.6;">
+                    <span class="info-label">Period:</span>
+                    {{ $startDate ? date('d-m-Y', strtotime($startDate)) : 'All' }} to
+                    {{ $endDate ? date('d-m-Y', strtotime($endDate)) : 'All' }}<br>
+                    <span class="info-label">Generated:</span> {{ now()->format('d-m-Y h:i A') }}<br>
+                    <span class="info-label">Phone:</span> {{ $supplier->phone }}
+                </td>
+            </tr>
+        </table>
+
         @if (empty($reportData))
-            <p style="text-align:center; margin-top:50px;">No data found for this supplier.</p>
+            <div style="text-align:center; margin-top:50px; border: 1px dashed #cbd5e1; padding: 20px;">
+                <p style="margin:0; font-style: italic; color: #64748b;">No data found for this supplier.</p>
+            </div>
         @else
             @foreach ($reportData as $index => $pd)
                 <div class="product-block">
-                    <div class="product-title">
-                        {{ $index + 1 }}. {{ $pd['product']->name }} ({{ $pd['product']->code }})
+                    <div class="product-title clearfix">
+                        <span style="float:left;">{{ $index + 1 }}. {{ $pd['product']->name }}
+                            ({{ $pd['product']->code }})
+                        </span>
                         <span class="badge" style="float:right;">Profit:
                             {{ number_format($pd['totals']['profit'], 2) }} TK</span>
                     </div>
 
-                    <!-- Purchase Transactions -->
                     <table class="detail-table">
                         <caption>Purchase Transactions</caption>
                         <thead>
                             <tr>
-                                <th>Date</th>
-                                <th>Invoice No</th>
-                                <th>CTN</th>
-                                <th>Pcs</th>
-                                <th>Price/Pcs</th>
-                                <th>Total</th>
+                                <th width="15%">Date</th>
+                                <th width="20%">Invoice No</th>
+                                <th width="15%">CTN</th>
+                                <th width="15%">Pcs</th>
+                                <th width="15%" class="text-right">Price/Pcs</th>
+                                <th width="20%" class="text-right">Total</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -320,32 +295,32 @@
                                 @php $qty = $formatQty($pi->quantity, $pd['product']->pcs_per_carton); @endphp
                                 <tr>
                                     <td>{{ date('d-m-Y', strtotime($pi->purchase->date)) }}</td>
-                                    <td>{{ $pi->purchase->invoice_no }}</td>
+                                    <td><code>{{ $pi->purchase->invoice_no }}</code></td>
                                     <td>{{ number_format($pi->quantity / $pd['product']->pcs_per_carton, 2) }}</td>
                                     <td>{{ number_format($pi->quantity, 2) }}</td>
-                                    <td>{{ number_format($pi->net_unit_price / $pd['product']->pcs_per_carton, 2) }}
+                                    <td class="text-right">
+                                        {{ number_format($pi->net_unit_price / $pd['product']->pcs_per_carton, 2) }}
                                     </td>
-                                    <td>{{ number_format($pi->total_price, 2) }}</td>
+                                    <td class="text-right">{{ number_format($pi->total_price, 2) }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6">No purchases</td>
+                                    <td colspan="6" style="font-style:italic; color:#666;">No purchases</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
 
-                    <!-- Purchase Returns -->
                     <table class="detail-table">
                         <caption>Purchase Returns</caption>
                         <thead>
                             <tr>
-                                <th>Date</th>
-                                <th>Return Invoice</th>
-                                <th>CTN</th>
-                                <th>Pcs</th>
-                                <th>Price/Pcs</th>
-                                <th>Total</th>
+                                <th width="15%">Date</th>
+                                <th width="20%">Return Invoice</th>
+                                <th width="15%">CTN</th>
+                                <th width="15%">Pcs</th>
+                                <th width="15%" class="text-right">Price/Pcs</th>
+                                <th width="20%" class="text-right">Total</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -353,114 +328,115 @@
                                 @php $qty = $formatQty($pri->quantity, $pd['product']->pcs_per_carton); @endphp
                                 <tr>
                                     <td>{{ date('d-m-Y', strtotime($pri->purchaseReturn->date)) }}</td>
-                                    <td>{{ $pri->purchaseReturn->invoice_no }}</td>
+                                    <td><code>{{ $pri->purchaseReturn->invoice_no }}</code></td>
                                     <td>{{ number_format($pri->quantity / $pd['product']->pcs_per_carton, 2) }}</td>
                                     <td>{{ number_format($pri->quantity, 2) }}</td>
-                                    <td>{{ number_format($pri->unit_price, 2) }}</td>
-                                    <td>{{ number_format($pri->total_price, 2) }}</td>
+                                    <td class="text-right">{{ number_format($pri->unit_price, 2) }}</td>
+                                    <td class="text-right">{{ number_format($pri->total_price, 2) }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6">No purchase returns</td>
+                                    <td colspan="6" style="font-style:italic; color:#666;">No purchase returns</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
 
-                    <!-- Sales to Customers -->
                     <table class="detail-table">
                         <caption>Sales to Customers</caption>
                         <thead>
                             <tr>
-                                <th>Customer</th>
-                                <th>Date</th>
-                                <th>Invoice</th>
-                                <th>CTN</th>
-                                <th>Pcs</th>
-                                <th>Unit Price</th>
-                                <th>Total</th>
+                                <th width="25%">Customer</th>
+                                <th width="12%">Date</th>
+                                <th width="15%">Invoice</th>
+                                <th width="11%">CTN</th>
+                                <th width="11%">Pcs</th>
+                                <th width="12%" class="text-right">Unit Price</th>
+                                <th width="14%" class="text-right">Total</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($pd['sales_by_customer'] as $custData)
                                 @foreach ($custData['invoices'] as $inv)
                                     <tr>
-                                        <td>{{ $custData['customer']->organization_name ?? $custData['customer']->owner_name }}
+                                        <td class="text-left">
+                                            {{ $custData['customer']->organization_name ?? $custData['customer']->owner_name }}
                                         </td>
                                         <td>{{ date('d-m-Y', strtotime($inv->date)) }}</td>
-                                        <td>{{ $inv->invoice_no }}</td>
+                                        <td><code>{{ $inv->invoice_no }}</code></td>
                                         <td>{{ number_format($inv->quantity / $pd['product']->pcs_per_carton, 2) }}
                                         </td>
                                         <td>{{ number_format($inv->quantity, 2) }}</td>
-                                        <td>{{ number_format($inv->unit_price / $pd['product']->pcs_per_carton, 2) }}
+                                        <td class="text-right">
+                                            {{ number_format($inv->unit_price / $pd['product']->pcs_per_carton, 2) }}
                                         </td>
-                                        <td>{{ number_format($inv->total_price, 2) }}</td>
+                                        <td class="text-right">{{ number_format($inv->total_price, 2) }}</td>
                                     </tr>
                                 @endforeach
-                                <tr style="background:#f3f4f6;">
-                                    <td colspan="4"><strong>Subtotal
-                                            ({{ $custData['customer']->organization_name }})
-                                        </strong></td>
-                                    <td><strong>{{ number_format($custData['total_qty'], 2) }}</strong></td>
+                                <tr style="background:#f9fafb; font-weight:bold;">
+                                    <td colspan="4" class="text-right">Subtotal
+                                        ({{ $custData['customer']->organization_name }})
+                                        :</td>
+                                    <td>{{ number_format($custData['total_qty'], 2) }}</td>
                                     <td></td>
-                                    <td><strong>{{ number_format($custData['total_amount'], 2) }}</strong></td>
+                                    <td class="text-right">{{ number_format($custData['total_amount'], 2) }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7">No sales</td>
+                                    <td colspan="7" style="font-style:italic; color:#666;">No sales</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
 
-                    <!-- Sales Returns -->
                     <table class="detail-table">
                         <caption>Sales Returns from Customers</caption>
                         <thead>
                             <tr>
-                                <th>Customer</th>
-                                <th>Date</th>
-                                <th>Return Invoice</th>
-                                <th>CTN</th>
-                                <th>Pcs</th>
-                                <th>Price/Pcs</th>
-                                <th>Total</th>
+                                <th width="25%">Customer</th>
+                                <th width="12%">Date</th>
+                                <th width="15%">Return Invoice</th>
+                                <th width="11%">CTN</th>
+                                <th width="11%">Pcs</th>
+                                <th width="12%" class="text-right">Price/Pcs</th>
+                                <th width="14%" class="text-right">Total</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($pd['sales_returns_by_customer'] as $retData)
                                 @foreach ($retData['returns'] as $ret)
                                     <tr>
-                                        <td>{{ $retData['customer']->organization_name ?? $retData['customer']->owner_name }}
+                                        <td class="text-left">
+                                            {{ $retData['customer']->organization_name ?? $retData['customer']->owner_name }}
                                         </td>
                                         <td>{{ date('d-m-Y', strtotime($ret->date)) }}</td>
-                                        <td>{{ $ret->return_invoice_no }}</td>
+                                        <td><code>{{ $ret->return_invoice_no }}</code></td>
                                         <td>{{ number_format($ret->quantity / $pd['product']->pcs_per_carton, 2) }}
                                         </td>
                                         <td>{{ number_format($ret->quantity, 2) }}</td>
-                                        <td>{{ number_format($ret->unit_price, 2) }}</td>
-                                        <td>{{ number_format($ret->total_price, 2) }}</td>
+                                        <td class="text-right">{{ number_format($ret->unit_price, 2) }}</td>
+                                        <td class="text-right">{{ number_format($ret->total_price, 2) }}</td>
                                     </tr>
                                 @endforeach
-                                <tr style="background:#f3f4f6;">
-                                    <td colspan="4"><strong>Subtotal
-                                            ({{ $retData['customer']->organization_name }})
-                                        </strong></td>
-                                    <td><strong>{{ number_format($retData['total_qty'], 2) }}</strong></td>
+                                <tr style="background:#f9fafb; font-weight:bold;">
+                                    <td colspan="4" class="text-right">Subtotal
+                                        ({{ $retData['customer']->organization_name }})
+                                        :</td>
+                                    <td>{{ number_format($retData['total_qty'], 2) }}</td>
                                     <td></td>
-                                    <td><strong>{{ number_format($retData['total_amount'], 2) }}</strong></td>
+                                    <td class="text-right">{{ number_format($retData['total_amount'], 2) }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7">No sales returns</td>
+                                    <td colspan="7" style="font-style:italic; color:#666;">No sales returns</td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
 
-                    <!-- Summary -->
                     <div class="summary-box">
-                        <div style="background:#f3f4f6; padding:5px 8px; margin:-8px -8px 8px -8px; font-weight:bold;">
+                        <div
+                            style="background:#f3f4f6; padding:5px 8px; margin:-10px -10px 8px -10px; font-weight:bold; border-bottom: 0.5px solid #6b7280;">
                             Summary for {{ $pd['product']->name }}
                         </div>
                         <div class="summary-line"><strong>Total Purchase:</strong>
@@ -469,7 +445,7 @@
                         <div class="summary-line"><strong>Total Purchase Return:</strong>
                             {{ number_format($pd['totals']['totalPurchaseReturnQty'], 2) }} Pcs | Value:
                             {{ number_format($pd['totals']['totalPurchaseReturnAmount'], 2) }} TK</div>
-                        <div class="summary-line" style="border-bottom:1px dashed #aaa; padding-bottom:4px;">
+                        <div class="summary-line" style="border-bottom:1px dashed #6b7280; padding-bottom:4px;">
                             <strong>Net Purchase (after returns):</strong>
                             {{ number_format($pd['totals']['netPurchasedQty'], 2) }} Pcs | Value:
                             {{ number_format($pd['totals']['netPurchasedAmount'], 2) }} TK
@@ -480,7 +456,7 @@
                         <div class="summary-line"><strong>Total Sale Return:</strong>
                             {{ number_format($pd['totals']['totalSaleReturnQty'], 2) }} Pcs | Value:
                             {{ number_format($pd['totals']['totalSaleReturnAmount'], 2) }} TK</div>
-                        <div class="summary-line" style="border-bottom:1px dashed #aaa; padding-bottom:4px;">
+                        <div class="summary-line" style="border-bottom:1px dashed #6b7280; padding-bottom:4px;">
                             <strong>Net Sale (after returns):</strong>
                             {{ number_format($pd['totals']['netSoldQty'], 2) }} Pcs | Value (Revenue):
                             {{ number_format($pd['totals']['netRevenue'], 2) }} TK
@@ -489,19 +465,20 @@
                             {{ number_format($pd['totals']['avgCost'], 2) }} TK</div>
                         <div class="summary-line"><strong>COGS (Cost of Goods Sold):</strong>
                             {{ number_format($pd['totals']['cogs'], 2) }} TK</div>
-                        <div class="summary-line" style="border-bottom:1px dashed #aaa; padding-bottom:4px;">
+                        <div class="summary-line" style="border-bottom:1px dashed #6b7280; padding-bottom:4px;">
                             <strong>Gross Profit / Loss:</strong>
-                            {{ number_format($pd['totals']['profit'], 2) }} TK
+                            <span class=""
+                                style="font-weight:bold;">{{ number_format($pd['totals']['profit'], 2) }} TK</span>
                         </div>
                         <div class="summary-line"><strong>Pending Return to Supplier:</strong>
                             {{ number_format($pd['totals']['pendingReturnQty'], 2) }} Pcs | Value:
                             {{ number_format($pd['totals']['pendingReturnValue'], 2) }} TK</div>
-                        <div class="summary-line" style="color:#555; margin-top:5px;">
+                        <div class="summary-line" style="color:#555; margin-top:5px; font-size:9.5px;">
                             *Pending Return = Sale Return not yet returned to supplier. Positive value means you owe
                             stock to supplier.
                         </div>
                     </div>
-                </div> <!-- .product-block -->
+                </div>
             @endforeach
             <div class="footer-note">Score = (Purchase + Sale) – (Purchase Returns + Sales Returns). Higher is better.
             </div>
