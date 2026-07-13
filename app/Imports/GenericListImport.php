@@ -4,13 +4,12 @@ namespace App\Imports;
 
 use Maatwebsite\Excel\Concerns\ToModel;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
-use Illuminate\Support\Facades\Auth;
 
 class GenericListImport implements ToModel, WithHeadingRow
 {
-    protected $modelClass;
+    protected string $modelClass;
     protected $user;
-    protected $listType;
+    protected string $listType;
 
     public function __construct(string $modelClass, $user, string $listType)
     {
@@ -21,16 +20,44 @@ class GenericListImport implements ToModel, WithHeadingRow
 
     public function model(array $row)
     {
-        unset($row['id'], $row['password'], $row['remember_token'], $row['email_verified_at']);
-        if ($this->listType !== 'roles') {
-            unset($row['depot_id']);
-            if ($this->user->depot_id) {
-                $row['depot_id'] = $this->user->depot_id;
-            } else {
-                throw new \Exception("Authenticated user does not have a valid depot ID.");
+
+        foreach ($row as $key => $value) {
+            if (is_numeric($key) || empty(trim((string)$key))) {
+                unset($row[$key]);
             }
         }
 
-        return new $this->modelClass($row);
+        // Remove system fields
+        unset(
+            $row['id'],
+            $row['password'],
+            $row['remember_token'],
+            $row['email_verified_at'],
+            $row['created_at'],
+            $row['updated_at']
+        );
+
+        // Set depot_id automatically
+        if ($this->listType !== 'roles') {
+
+            unset($row['depot_id']);
+
+            if (!$this->user->depot_id) {
+                throw new \Exception('Authenticated user does not have a valid depot ID.');
+            }
+
+            $row['depot_id'] = $this->user->depot_id;
+        }
+
+        // Remove keys with null header
+        $cleanRow = [];
+
+        foreach ($row as $key => $value) {
+            if (!empty($key)) {
+                $cleanRow[$key] = $value;
+            }
+        }
+
+        return new $this->modelClass($cleanRow);
     }
 }
