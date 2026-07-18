@@ -88,7 +88,7 @@ const SalesCreate = () => {
                         .filter((p) => parseFloat(p.stock_in_pcs) > 0)
                         .map((p) => ({
                             value: p.id,
-                            label: `${p.name}||(${p.code})||Stock: ${p.stock_in_pcs}Pcs`,
+                            label: `${p.name} | ${p.stock_in_pcs}Pcs`,
                             ...p,
                         }));
                     setProducts(productOptions);

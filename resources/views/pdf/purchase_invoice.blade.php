@@ -5,45 +5,42 @@
     <meta charset="UTF-8">
     <title>Purchase Invoice - {{ $purchase->invoice_no }}</title>
     @php
-        $colors = [
-            '#019185',
-            '#92400E',
-            '#9D174D',
-            '#C2410C',
-            '#6D28D9',
-            '#1D4ED8',
-            '#166534',
-            '#52525B',
-            '#5B21B6',
-            '#4D7C0F',
-            '#991B1B',
-            '#155E75',
-            '#4338CA',
-            '#A16207',
-            '#0F766E',
-            '#7E22CE',
-            '#4F46E5',
-            '#4B5563',
-            '#15803D',
-            '#B45309',
-            '#0369A1',
-            '#6B21A8',
-            '#B91C1C',
-            '#581C87',
-            '#0891B2',
-            '#65A30D',
-            '#92400E',
-            '#2563EB',
-            '#166534',
-        ];
-        $depotId = auth()->user()->depot_id ?? 1;
-        $colorIndex = ($depotId - 1) % count($colors);
-        $selectedColor = $colors[$colorIndex];
+    $colors = [
+    '#019185',
+    '#92400E',
+    '#9D174D',
+    '#C2410C',
+    '#6D28D9',
+    '#1D4ED8',
+    '#166534',
+    '#52525B',
+    '#5B21B6',
+    '#4D7C0F',
+    '#991B1B',
+    '#155E75',
+    '#4338CA',
+    '#A16207',
+    '#0F766E',
+    '#7E22CE',
+    '#4F46E5',
+    '#4B5563',
+    '#15803D',
+    '#B45309',
+    '#0369A1',
+    '#6B21A8',
+    '#B91C1C',
+    '#581C87',
+    '#0891B2',
+    '#65A30D',
+    '#92400E',
+    '#2563EB',
+    '#166534'
+    ];
+    $depotId = auth()->user()->depot_id ?? 1;
+    $colorIndex = ($depotId - 1) % count($colors);
+    $selectedColor = $colors[$colorIndex];
 
-        $invoiceLedger = $purchase->supplier->ledgers->where('reference_no', $purchase->invoice_no)->first();
-        $previousBalance = $invoiceLedger
-            ? (float) $invoiceLedger->balance + (float) $invoiceLedger->credit - (float) $invoiceLedger->debit
-            : (float) ($purchase->prevBalance ?? 0);
+
     @endphp
     <style>
         @page {
@@ -90,7 +87,7 @@
             width: 20px;
             height: 100px;
             border-radius: 0 5px 5px 0;
-            background-color: {{ $selectedColor }} !important;
+            background-color: {{$selectedColor}} !important;
         }
 
         .bottom-corner-design {
@@ -100,11 +97,12 @@
             width: 20px;
             height: 100px;
             border-radius: 5px 0 0 5px;
-            background-color: {{ $selectedColor }} !important;
+
+            background-color: {{$selectedColor}} !important;
         }
 
         .primary-color {
-            color: {{ $selectedColor }} !important;
+            color: {{$selectedColor}}!important;
         }
 
         .company-name {
@@ -223,10 +221,8 @@
         <table style="width:100%; border:none; margin-bottom: 10px;">
             <tr>
                 <td style="border:none; text-align:left; padding:0; width: 50%;">
-                    <p style="margin:2px 0; font-size: 12px; font-weight: bold;">Invoice No: <strong
-                            class="primary-color">{{ $purchase->invoice_no }}</strong></p>
-                    <p style="margin:2px 0;"><strong>Date:</strong>
-                        {{ \Carbon\Carbon::parse($purchase->date)->format('d-m-Y') }}</p>
+                    <p style="margin:2px 0; font-size: 12px; font-weight: bold;">Invoice No: <strong class="primary-color">{{ $purchase->invoice_no }}</strong></p>
+                    <p style="margin:2px 0;"><strong>Date:</strong> {{ \Carbon\Carbon::parse($purchase->date)->format('d-m-Y') }}</p>
                 </td>
                 <td style="border:none; text-align:right; padding:0; width: 50%;">
                     <h3 class="primary-color" style="margin:0; letter-spacing: 1px;">PURCHASE INVOICE</h3>
@@ -263,28 +259,24 @@
             </tr>
         </thead>
         <tbody>
-            @php
-                $tQty = 0;
-                $tCtn = 0;
-                $tBonus = 0;
-            @endphp
+            @php $tQty = 0; $tCtn = 0; $tBonus = 0; @endphp
             @foreach ($purchase->items as $index => $item)
-                @php
-                    $pcsPerCarton = $item->product->pcs_per_carton ?: 1;
-                    $tQty += $item->quantity;
-                    $tCtn += $item->quantity / $pcsPerCarton;
-                    $tBonus += $item->free_quantity;
-                @endphp
-                <tr>
-                    <td>{{ $index + 1 }}</td>
-                    <td class="text-left">{{ $item->product->name }}</td>
-                    <td>{{ number_format($item->quantity / $pcsPerCarton, 2) }}</td>
-                    <td>{{ number_format($item->quantity, 0) }}</td>
-                    <td>{{ number_format($item->free_quantity, 0) }}</td>
-                    <td>{{ number_format($item->net_unit_price / $pcsPerCarton, 2) }}</td>
-                    <td>{{ number_format($item->net_unit_price, 2) }}</td>
-                    <td class="text-right">{{ number_format($item->total_price, 2) }}</td>
-                </tr>
+            @php
+            $pcsPerCarton = $item->product->pcs_per_carton ?: 1;
+            $tQty += $item->quantity;
+            $tCtn += $item->quantity / $pcsPerCarton;
+            $tBonus += $item->free_quantity;
+            @endphp
+            <tr>
+                <td>{{ $index + 1 }}</td>
+                <td class="text-left">{{ $item->product->name }}</td>
+                <td>{{ number_format($item->quantity / $pcsPerCarton, 2) }}</td>
+                <td>{{ number_format($item->quantity, 0) }}</td>
+                <td>{{ number_format($item->free_quantity, 0) }}</td>
+                <td>{{ number_format($item->net_unit_price / $pcsPerCarton, 2) }}</td>
+                <td>{{ number_format($item->net_unit_price, 2) }}</td>
+                <td class="text-right">{{ number_format($item->total_price, 2) }}</td>
+            </tr>
             @endforeach
 
             <tr style="font-weight:bold;">
@@ -311,18 +303,18 @@
             <p style="margin: 5px 0;" class="primary-color">
                 <strong>In Words:</strong>
                 @php
-                    $amountInWords = '';
-                    if (class_exists('NumberFormatter')) {
-                        $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
-                        $amountInWords = $formatter->format($purchase->total_amount);
-                    } else {
-                        $amountInWords = number_format($purchase->total_amount, 2);
-                    }
+                $amountInWords = '';
+                if (class_exists('NumberFormatter')) {
+                $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
+                $amountInWords = $formatter->format($purchase->total_amount);
+                } else {
+                $amountInWords = number_format($purchase->total_amount, 2);
+                }
                 @endphp
                 {{ ucwords($amountInWords) }} Taka Only.
             </p>
             @if ($purchase->note)
-                <p style="margin: 8px 0 0 0;"><strong>Note:</strong> {{ $purchase->note }}</p>
+            <p style="margin: 8px 0 0 0;"><strong>Note:</strong> {{ $purchase->note }}</p>
             @endif
         </div>
 
@@ -338,8 +330,7 @@
                 </tr>
                 <tr style="font-weight: bold;">
                     <td>Outstanding Balance:</td>
-                    <td class="text-right">{{ number_format($purchase->prev_balance - $purchase->total_amount, 2) }}
-                    </td>
+                    <td class="text-right">{{ number_format($purchase->prev_balance - $purchase->total_amount, 2) }}</td>
                 </tr>
             </table>
         </div>

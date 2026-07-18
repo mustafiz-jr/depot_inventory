@@ -218,7 +218,7 @@ const PurchaseCreate = () => {
     const balanceColor = prevBalance < 0 ? "text-red-600" : "text-green-600";
     const discountAmount = parseFloat(formData.discount_amount) || 0;
     const afterDiscount = subtotal - discountAmount;
-    const outstanding = prevBalance + afterDiscount; 
+    const outstanding = prevBalance - afterDiscount; 
 
     const handleSave = async () => {
         if (!formData.date)
