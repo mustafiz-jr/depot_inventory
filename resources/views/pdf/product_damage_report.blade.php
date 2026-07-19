@@ -188,7 +188,8 @@
             <tr>
                 <td style="border:none; text-align:left; padding:0; width: 55%; vertical-align: top; line-height: 1.6;">
                     <strong>Depot:</strong> {{ $depot->name ?? 'N/A' }}<br>
-                    <strong>Address:</strong> {{ $depot->address ?? 'N/A' }}
+                    <strong>Address:</strong> {{ $depot->address ?? 'N/A' }}<br>
+                    <strong>Phone:</strong> {{ $depot->phone ?? 'N/A' }}
                 </td>
                 <td
                     style="border:none; text-align:right; padding:0; width: 45%; vertical-align: top; line-height: 1.6;">
