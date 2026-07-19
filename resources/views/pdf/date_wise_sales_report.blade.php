@@ -59,8 +59,8 @@
             top: 40%;
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
-            opacity: 0.04;
-            font-size: 55px;
+            opacity: 0.1;
+            font-size: 50px;
             color: #000;
             width: 100%;
             text-align: center;
