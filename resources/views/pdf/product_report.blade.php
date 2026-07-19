@@ -203,6 +203,7 @@
                 <td style="border:none; text-align:left; padding:0; width: 55%; vertical-align: top; line-height: 1.6;">
                     <strong>Depot:</strong> {{ auth()->user()->depot->name ?? 'N/A' }}<br>
                     <strong>Address:</strong> {{ auth()->user()->depot->address ?? 'N/A' }}
+                    <strong>Phone:</strong> {{ auth()->user()->depot->phone ?? 'N/A' }}
                 </td>
                 <td
                     style="border:none; text-align:right; padding:0; width: 45%; vertical-align: top; line-height: 1.6;">
