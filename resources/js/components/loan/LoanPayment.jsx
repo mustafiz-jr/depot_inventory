@@ -249,7 +249,7 @@ const LoanPayment = () => {
                 SweetAlert.toast(data.message, "success");
                 setTimeout(() => {
                     window.location.reload();
-                }, 1000);
+                }, 2000);
             }
         } catch (error) {
             SweetAlert.error(
