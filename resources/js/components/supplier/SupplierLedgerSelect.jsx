@@ -56,7 +56,7 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
             if (Array.isArray(res.data)) {
                 const formattedOptions = res.data.map(sup => ({
                     value: sup.id,
-                    label: `${sup.company_name} || ${sup.phone} || ${sup.agent_name}`,
+                    label: `${sup.company_name} | (${sup.agent_name})`,
                 }));
                 setSuppliers(formattedOptions);
             } else {

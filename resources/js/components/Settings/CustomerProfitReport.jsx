@@ -45,7 +45,7 @@ const CustomerProfitReport = ({ selectedDepot }) => {
         const depotParam = selectedDepot ? `?depot_id=${selectedDepot}` : "";
         try {
             const res = await axios.get(`/api/ledgerCustomer${depotParam}`);
-            setCustomers(res.data.map(c => ({ value: c.id, label: `${c.organization_name} (${c.phone})` })));
+            setCustomers(res.data.map(c => ({ value: c.id, label: `${c.organization_name} (${c.owner_name}) | ${c.address}` })));
         } catch (error) {
             console.error("Failed to fetch customers", error);
         }

@@ -88,7 +88,7 @@ const SaleList = () => {
             const res = await axios.get("/api/customer-list");
             const options = (res.data || []).map((c) => ({
                 value: String(c.id),
-                label: c.organization_name,
+                label: `${c.organization_name} (${c.owner_name}) | ${c.address}`,
             }));
             setCustomers(options);
         } catch (error) {

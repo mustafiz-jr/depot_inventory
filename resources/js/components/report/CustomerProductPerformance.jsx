@@ -46,7 +46,7 @@ const CustomerProductPerformance = ({ selectedDepot }) => {
     const fetchCustomers = async () => {
         const depotParam = selectedDepot ? `?depot_id=${selectedDepot}` : "";
         const res = await axios.get(`/api/ledgerCustomer${depotParam}`);
-        setCustomers(res.data.map(c => ({ value: c.id, label: `${c.organization_name} (${c.phone})` })));
+        setCustomers(res.data.map(c => ({ value: c.id, label: `${c.organization_name} (${c.owner_name}) | ${c.address}` })));
     };
 
     const fetchProducts = async () => {

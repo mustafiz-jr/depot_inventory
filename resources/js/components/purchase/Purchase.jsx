@@ -44,7 +44,7 @@ const Purchase = ({ onNext }) => {
 
                 const formattedOptions = data.map(s => ({
                     value: s.id,
-                    label: `${s.company_name} (${s.agent_name})`,
+                    label: `${s.company_name} | (${s.agent_name})`,
                     email: s.email,
                     phone: s.phone,
                     address: s.address,

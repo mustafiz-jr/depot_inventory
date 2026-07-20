@@ -46,7 +46,7 @@ const Sale = ({ onNext }) => {
 
                 const formattedOptions = data.map(c => ({
                     value: c.id,
-                    label: `${c.organization_name} (${c.owner_name})`,
+                    label: `${c.organization_name} (${c.owner_name}) | ${c.address}`,
                     email: c.email,
                     phone: c.phone,
                     address: c.address,

@@ -50,7 +50,7 @@ export default function PurchaseReturn() {
 
                 const options = filteredSuppliers.map(sup => ({
                     value: sup.id,
-                    label: sup.company_name,
+                    label: `${sup.company_name} | (${sup.agent_name})`,
                     ...sup
                 }));
 

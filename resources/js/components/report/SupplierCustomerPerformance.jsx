@@ -45,13 +45,13 @@ const SupplierCustomerPerformance = ({ selectedDepot }) => {
     const fetchSuppliers = async () => {
         const depotParam = selectedDepot ? `?depot_id=${selectedDepot}` : "";
         const res = await axios.get(`/api/supplier-list${depotParam}`);
-        setSuppliers(res.data.map(s => ({ value: s.id, label: `${s.company_name} (${s.agent_name || s.phone})` })));
+        setSuppliers(res.data.map(s => ({ value: s.id, label: `${s.company_name} | (${s.agent_name})` })));
     };
 
     const fetchCustomers = async () => {
         const depotParam = selectedDepot ? `?depot_id=${selectedDepot}` : "";
         const res = await axios.get(`/api/ledgerCustomer${depotParam}`);
-        setCustomers(res.data.map(c => ({ value: c.id, label: `${c.organization_name} (${c.phone})` })));
+        setCustomers(res.data.map(c => ({ value: c.id, label: `${c.organization_name} (${c.owner_name}) | ${c.address}` })));
     };
 
     const generateReport = () => {
