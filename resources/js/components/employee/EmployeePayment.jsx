@@ -275,7 +275,7 @@ const EmployeePayment = () => {
             SweetAlert.toast("Record saved successfully.", "success");
             setTimeout(() => {
                 window.location.reload();
-            }, 2000);
+            }, 1000);
         } catch (error) {
             SweetAlert.error("Failed", error.response?.data?.message || "Submit failed.");
         } finally {
