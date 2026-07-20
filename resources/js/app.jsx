@@ -103,11 +103,11 @@ const sidebarGroups = [
         title: "Accounting",
         icon: CreditCard,
         items: [
-            { id: 'daily-transaction/create', name: 'Daily Cash Flow', icon: DollarSign, component: <DailyTransactionForm /> },
             { id: 'customer-accounts', name: 'Customer Accounts', icon: Wallet, component: <CustomerCollection /> },
             { id: 'supplier-accounts', name: 'Supplier Accounts', icon: CreditCard, component: <SupplierPayment /> },
-            { id: 'loan-payment', name: 'Loan payment', icon: Wallet, component: <LoanPayment /> },
             { id: 'employee-payment', name: 'Employee Payment', icon: CreditCard, component: <EmployeePayment /> },
+            { id: 'daily-transaction/create', name: 'Daily Cash Flow', icon: DollarSign, component: <DailyTransactionForm /> },
+            { id: 'loan-payment', name: 'Loan payment', icon: Wallet, component: <LoanPayment /> },
         ]
     },
     ...(userRole !== 'super-admin' ? [{

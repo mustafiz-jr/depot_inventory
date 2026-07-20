@@ -142,7 +142,7 @@ const CustomerCollection = () => {
         .filter((c) => !selectedDepot || c.depot_id === parseInt(selectedDepot))
         .map((c) => ({
             value: c.id,
-            label: `${c.organization_name} (${c.owner_name})`,
+            label: `${c.organization_name} (${c.owner_name}) | ${c.address}`,
             depot_id: c.depot_id,
         }));
 
