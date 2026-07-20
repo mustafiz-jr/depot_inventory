@@ -273,7 +273,9 @@ const EmployeePayment = () => {
         try {
             await axios.post(endpoint, payload, getAuthConfig());
             SweetAlert.toast("Record saved successfully.", "success");
-            navigate(-1);
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
         } catch (error) {
             SweetAlert.error("Failed", error.response?.data?.message || "Submit failed.");
         } finally {

@@ -273,9 +273,11 @@ const CustomerCollection = () => {
         try {
             const response = await axios.post(endpoint, payload, getAuthConfig());
             if (response.status === 201 || response.data.status === "success") {
-                // Replaced success alert with toast
-                SweetAlert.toast(response.data.message, 'success');
-                navigate(-1);
+                SweetAlert.toast(response.data.message, "success");
+
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1000);
             }
         } catch (error) {
             SweetAlert.error(
