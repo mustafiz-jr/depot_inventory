@@ -116,7 +116,7 @@
             border-top: 1px solid #000;
             padding-top: 5px;
             font-weight: bold;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .info-section {
@@ -129,7 +129,7 @@
             border-collapse: collapse;
             margin-top: 10px;
             margin-bottom: 15px;
-            font-size: 10.5px;
+            font-size: 12px;
         }
 
         th,
@@ -159,7 +159,7 @@
         }
 
         .customer-title {
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: bold;
             margin-top: 10px;
             padding: 4px;
@@ -185,7 +185,7 @@
             width: 55%;
             float: right;
             border-collapse: collapse;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .summary-table td {
@@ -258,7 +258,7 @@
 
         <table style="margin-top: 5px;">
             <caption
-                style="text-align:left; font-weight:bold; font-size:11px; margin-bottom:3px; color: {{ $selectedColor }};">
+                style="text-align:left; font-weight:bold; font-size:12px; margin-bottom:3px; color: {{ $selectedColor }};">
                 Purchase Transactions</caption>
             <thead>
                 <tr>
@@ -291,7 +291,7 @@
         </table>
 
         <table>
-            <caption style="text-align:left; font-weight:bold; font-size:11px; margin-bottom:3px; color: #991B1B;">
+            <caption style="text-align:left; font-weight:bold; font-size:12px; margin-bottom:3px; color: #991B1B;">
                 Purchase Returns</caption>
             <thead>
                 <tr>

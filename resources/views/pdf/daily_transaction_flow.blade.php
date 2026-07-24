@@ -116,7 +116,7 @@
             border-top: 1px solid #000;
             padding-top: 5px;
             font-weight: bold;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .info-section {
@@ -128,7 +128,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         table.data-table th,
@@ -173,7 +173,7 @@
             width: 50%;
             float: right;
             border-collapse: collapse;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .summary-table td {
@@ -269,7 +269,7 @@
                         <td class="text-left">Net Surplus / Balance</td>
                         <td class="text-right">
                             {{ number_format($netBalance, 2) }} TK
-                            <span style="font-size: 9px;display:block; ">
+                            <span style="font-size: 10px;display:block; ">
                                 ({{ $netBalance >= 0 ? 'Income' : 'Expense' }} Surplus)
                             </span>
                         </td>
@@ -279,7 +279,7 @@
         @else
             <div
                 style="text-align:center; margin-top:50px; border: 1px dashed #cbd5e1; padding: 20px; border-radius: 4px;">
-                <p style="margin:0; font-style: italic; color: #64748b; font-size: 13px;">
+                <p style="margin:0; font-style: italic; color: #64748b; font-size: 12px;">
                     No transaction records found for the specified criteria.
                 </p>
             </div>

@@ -116,7 +116,7 @@
             border-top: 1px solid #000;
             padding-top: 5px;
             font-weight: bold;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .info-section {
@@ -129,7 +129,7 @@
             border-collapse: collapse;
             margin-top: 5px;
             margin-bottom: 15px;
-            font-size: 10.5px;
+            font-size: 12px;
         }
 
         th,
@@ -154,7 +154,7 @@
         }
 
         .section-title {
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: bold;
             margin-top: 15px;
             margin-bottom: 5px;
@@ -182,7 +182,7 @@
             width: 55%;
             float: right;
             border-collapse: collapse;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .summary-table td {

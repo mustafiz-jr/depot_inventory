@@ -115,7 +115,7 @@
         }
 
         .company-name {
-            font-size: 25px;
+            font-size: 24px;
             font-weight: bold;
             margin: 0;
         }

@@ -117,7 +117,7 @@
             border-top: 1px solid #000;
             padding-top: 5px;
             font-weight: bold;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .info-section {
@@ -133,7 +133,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         table.data-table th,
@@ -186,7 +186,7 @@
             width: 45%;
             float: right;
             border-collapse: collapse;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .summary-table td {

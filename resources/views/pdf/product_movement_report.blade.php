@@ -116,7 +116,7 @@
             border-top: 1px solid #000;
             padding-top: 5px;
             font-weight: bold;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .info-section {
@@ -132,7 +132,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
-            font-size: 10.5px;
+            font-size: 12px;
         }
 
         table.data-table th,
@@ -185,7 +185,7 @@
             width: 65%;
             float: right;
             border-collapse: collapse;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .summary-table td {
@@ -240,7 +240,7 @@
         @if ($transactions->isEmpty())
             <div
                 style="text-align:center; margin-top:50px; border: 1px dashed #cbd5e1; padding: 20px; border-radius: 4px;">
-                <p style="margin:0; font-style: italic; color: #64748b; font-size: 13px;">No movements found for
+                <p style="margin:0; font-style: italic; color: #64748b; font-size: 12px;">No movements found for
                     selected criteria.</p>
             </div>
         @else
@@ -300,7 +300,7 @@
                 </tbody>
             </table>
 
-            <div style="font-size: 9px; margin-top: 5px; color: #555; font-style: italic;">* 1 Carton =
+            <div style="font-size: 10px; margin-top: 5px; color: #555; font-style: italic;">* 1 Carton =
                 {{ number_format($pcs_per_carton, 2) }} Pieces</div>
 
             <div class="summary-section clearfix">

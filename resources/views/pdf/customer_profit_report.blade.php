@@ -135,7 +135,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         table.data-table th,
@@ -176,7 +176,7 @@
             width: 50%;
             float: right;
             border-collapse: collapse;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .summary-table td {

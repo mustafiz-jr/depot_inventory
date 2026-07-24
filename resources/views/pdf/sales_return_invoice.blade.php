@@ -76,7 +76,7 @@
         }
 
         .company-name {
-            font-size: 25px;
+            font-size: 24px;
             font-weight: bold;
             margin: 0;
         }
@@ -115,7 +115,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         table.data-table th,

@@ -115,7 +115,7 @@
             border-top: 1px solid #000;
             padding-top: 5px;
             font-weight: bold;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .info-section {
@@ -127,7 +127,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         table.data-table th,
@@ -276,7 +276,7 @@
         @else
             <div
                 style="text-align:center; margin-top:50px; border: 1px dashed #cbd5e1; padding: 20px; border-radius: 4px;">
-                <p style="margin:0; font-style: italic; color: #64748b; font-size: 13px;">
+                <p style="margin:0; font-style: italic; color: #64748b; font-size: 12px;">
                     No sales records found for the selected period.
                 </p>
             </div>
