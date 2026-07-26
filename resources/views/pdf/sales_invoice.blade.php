@@ -61,7 +61,7 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
-            font-size: 12px;
+            font-size: 13px;
 
         }
 
@@ -71,7 +71,7 @@
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
             opacity: 0.1;
-            font-size: 50px;
+            font-size: 45px;
             color: #000;
             width: 100%;
             text-align: center;
@@ -115,7 +115,7 @@
         }
 
         .company-name {
-            font-size: 25px;
+            font-size: 30px;
             font-weight: bold;
             margin: 0;
         }
@@ -151,6 +151,7 @@
             width: 100%;
             margin-bottom: 15px;
             padding-bottom: 10px;
+            font-size: 15px !important;
         }
 
 
@@ -165,6 +166,7 @@
             border: 0.5px solid gray;
             padding: 5px 4px;
             text-align: center;
+            font-size: 13px;
         }
 
         table.data-table th {
@@ -217,7 +219,7 @@
         <div class="top-corner-design"></div>
         <div style="border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 5px;">
             <h1 class="company-name primary-color">{{ $sale->depot->name ?? 'Company Name' }}</h1>
-            <p style="margin: 3px 0 0 0; font-size: 14px;">{{ $sale->depot->address }}</p>
+            <p style="margin: 3px 0 0 0; font-size: 18px;">{{ $sale->depot->address }}</p>
         </div>
     </div>
 
@@ -234,7 +236,7 @@
         <table style="width:100%; border:none; margin-bottom: 10px;">
             <tr>
                 <td style="border:none; text-align:left; padding:0; width: 50%;">
-                    <p style="margin:2px 0; font-size: 12px; font-weight: bold;">Invoice No: <strong
+                    <p style="margin:2px 0; font-size: 15px; font-weight: bold;">Invoice No: <strong
                             class="primary-color">{{ $sale->invoice_no }}</strong></p>
                     <p style="margin:2px 0;"> <strong>Date:</strong>
                         {{ \Carbon\Carbon::parse($sale->date)->format('d-m-Y') }}</p>

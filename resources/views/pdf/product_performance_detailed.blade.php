@@ -51,7 +51,7 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
-            font-size: 12px;
+            font-size: 13px;
         }
 
         .watermark {
@@ -60,7 +60,7 @@
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
             opacity: 0.1;
-            font-size: 50px;
+            font-size: 45px;
             color: #000;
             width: 100%;
             text-align: center;
@@ -84,13 +84,13 @@
         }
 
         .company-name {
-            font-size: 24px;
+            font-size: 30px;
             font-weight: bold;
             margin: 0;
         }
 
         .report-title {
-            font-size: 14px;
+            font-size: 18px;
             font-weight: bold;
             margin-top: 3px;
             letter-spacing: 0.5px;
@@ -116,7 +116,7 @@
             border-top: 1px solid #000;
             padding-top: 5px;
             font-weight: bold;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .info-section {
@@ -129,7 +129,7 @@
             border-collapse: collapse;
             margin-top: 10px;
             margin-bottom: 15px;
-            font-size: 10.5px;
+            font-size: 13px;
         }
 
         th,
@@ -159,7 +159,7 @@
         }
 
         .customer-title {
-            font-size: 11.5px;
+            font-size: 15px;
             font-weight: bold;
             margin-top: 10px;
             padding: 4px;
@@ -185,7 +185,7 @@
             width: 55%;
             float: right;
             border-collapse: collapse;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .summary-table td {
@@ -258,7 +258,7 @@
 
         <table style="margin-top: 5px;">
             <caption
-                style="text-align:left; font-weight:bold; font-size:11px; margin-bottom:3px; color: {{ $selectedColor }};">
+                style="text-align:left; font-weight:bold; font-size:13px; margin-bottom:3px; color: {{ $selectedColor }};">
                 Purchase Transactions</caption>
             <thead>
                 <tr>
@@ -291,7 +291,7 @@
         </table>
 
         <table>
-            <caption style="text-align:left; font-weight:bold; font-size:11px; margin-bottom:3px; color: #991B1B;">
+            <caption style="text-align:left; font-weight:bold; font-size:13px; margin-bottom:3px; color: #991B1B;">
                 Purchase Returns</caption>
             <thead>
                 <tr>

@@ -51,7 +51,7 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
-            font-size: 12px;
+            font-size: 13px;
         }
 
         .watermark {
@@ -60,7 +60,7 @@
             left: 50%;
             transform: translate(-50%, -50%) rotate(-45deg);
            opacity: 0.1;
-            font-size: 50px;
+            font-size: 45px;
             color: #000;
             width: 100%;
             text-align: center;
@@ -83,13 +83,13 @@
         }
 
         .company-name {
-            font-size: 24px;
+            font-size: 30px;
             font-weight: bold;
             margin: 0;
         }
 
         .report-title {
-            font-size: 14px;
+            font-size: 18px;
             font-weight: bold;
             margin-top: 3px;
             letter-spacing: 0.5px;
@@ -115,7 +115,7 @@
             border-top: 1px solid #000;
             padding-top: 5px;
             font-weight: bold;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .info-section {
@@ -127,7 +127,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
-            font-size: 11px;
+            font-size: 13px;
         }
 
         table.data-table th,
@@ -180,7 +180,7 @@
             width: 45%;
             float: right;
             border-collapse: collapse;
-            font-size: 11px;
+            font-size: 12px;
         }
 
         .summary-table td {
@@ -260,7 +260,7 @@
                             <td class="text-left">{{ $row->customer }}</td>
                             <td class="text-left">
                                 <strong>{{ $row->product_name }}</strong><br>
-                                <span style="font-size: 9px; color: #4b5563;">Code: {{ $row->product_code }}</span>
+                                <span style="font-size: 10px; color: #4b5563;">Code: {{ $row->product_code }}</span>
                             </td>
                             <td class="text-right">{{ number_format($row->quantity, 2) }} {{ $row->unit_name }}</td>
                             <td class="text-right">{{ number_format($row->buy_price, 2) }}</td>
