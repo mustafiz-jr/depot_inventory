@@ -129,7 +129,11 @@
             border-collapse: collapse;
             margin-top: 10px;
             margin-bottom: 15px;
+<<<<<<< HEAD
             font-size: 13px;
+=======
+            font-size: 12px;
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
         }
 
         th,
@@ -159,7 +163,11 @@
         }
 
         .customer-title {
+<<<<<<< HEAD
             font-size: 15px;
+=======
+            font-size: 12px;
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
             font-weight: bold;
             margin-top: 10px;
             padding: 4px;
@@ -258,7 +266,11 @@
 
         <table style="margin-top: 5px;">
             <caption
+<<<<<<< HEAD
                 style="text-align:left; font-weight:bold; font-size:13px; margin-bottom:3px; color: {{ $selectedColor }};">
+=======
+                style="text-align:left; font-weight:bold; font-size:12px; margin-bottom:3px; color: {{ $selectedColor }};">
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
                 Purchase Transactions</caption>
             <thead>
                 <tr>
@@ -291,7 +303,11 @@
         </table>
 
         <table>
+<<<<<<< HEAD
             <caption style="text-align:left; font-weight:bold; font-size:13px; margin-bottom:3px; color: #991B1B;">
+=======
+            <caption style="text-align:left; font-weight:bold; font-size:12px; margin-bottom:3px; color: #991B1B;">
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
                 Purchase Returns</caption>
             <thead>
                 <tr>

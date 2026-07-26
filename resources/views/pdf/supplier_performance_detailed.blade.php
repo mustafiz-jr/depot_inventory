@@ -133,7 +133,11 @@
             width: 100%;
             border-collapse: collapse;
             margin-bottom: 15px;
+<<<<<<< HEAD
             font-size: 13px;
+=======
+            font-size: 12px;
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
         }
 
         table.detail-table th,
@@ -162,7 +166,11 @@
             font-weight: bold;
             margin-top: 8px;
             margin-bottom: 4px;
+<<<<<<< HEAD
             font-size: 13px;
+=======
+            font-size: 12px;
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
             color: #374151;
             page-break-inside: avoid !important;
         }
@@ -175,7 +183,11 @@
 
             padding: 6px 8px;
             font-weight: bold;
+<<<<<<< HEAD
             font-size: 13px;
+=======
+            font-size: 12px;
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
             border-left: 4px solid {{ $selectedColor }};
             margin-bottom: 8px;
             page-break-inside: avoid !important;
@@ -473,7 +485,11 @@
                         <div class="summary-line"><strong>Pending Return to Supplier:</strong>
                             {{ number_format($pd['totals']['pendingReturnQty'], 2) }} Pcs | Value:
                             {{ number_format($pd['totals']['pendingReturnValue'], 2) }} TK</div>
+<<<<<<< HEAD
                         <div class="summary-line" style="color:#555; margin-top:5px; font-size:10px;">
+=======
+                        <div class="summary-line" style="color:#555; margin-top:5px; font-size:12px;">
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
                             *Pending Return = Sale Return not yet returned to supplier. Positive value means you owe
                             stock to supplier.
                         </div>

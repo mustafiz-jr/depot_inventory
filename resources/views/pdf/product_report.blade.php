@@ -51,7 +51,11 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
+<<<<<<< HEAD
             font-size: 13px;
+=======
+            font-size: 12px;
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
         }
 
         .watermark {
@@ -125,7 +129,7 @@
         }
 
         .category-header {
-            font-size: 13px;
+            font-size: 12px;
             font-weight: bold;
             margin-top: 15px;
             margin-bottom: 5px;
@@ -138,7 +142,11 @@
             border-collapse: collapse;
             margin-top: 5px;
             margin-bottom: 15px;
+<<<<<<< HEAD
             font-size: 13px;
+=======
+            font-size: 12px;
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
         }
 
         table.data-table th,
@@ -217,7 +225,7 @@
         @if (empty($groupedProducts) || count($groupedProducts) == 0)
             <div
                 style="text-align:center; margin-top:50px; border: 1px dashed #cbd5e1; padding: 20px; border-radius: 4px;">
-                <p style="margin:0; font-style: italic; color: #64748b; font-size: 13px;">No product records found
+                <p style="margin:0; font-style: italic; color: #64748b; font-size: 12px;">No product records found
                     matching the report criteria.</p>
             </div>
         @else

@@ -132,7 +132,11 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
+<<<<<<< HEAD
             font-size: 13px;
+=======
+            font-size: 12px;
+>>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
         }
 
         table.data-table th,
@@ -240,7 +244,7 @@
         @if ($transactions->isEmpty())
             <div
                 style="text-align:center; margin-top:50px; border: 1px dashed #cbd5e1; padding: 20px; border-radius: 4px;">
-                <p style="margin:0; font-style: italic; color: #64748b; font-size: 13px;">No movements found for
+                <p style="margin:0; font-style: italic; color: #64748b; font-size: 12px;">No movements found for
                     selected criteria.</p>
             </div>
         @else
