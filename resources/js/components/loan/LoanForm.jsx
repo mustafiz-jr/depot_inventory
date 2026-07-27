@@ -363,7 +363,7 @@ const LoanForm = () => {
                             inputMode="numeric"
                             value={formData.loan_duration_value}
                             onChange={handleChange}
-                            min="0.01"
+                          
                         />
 
                         <div className="form-group">
