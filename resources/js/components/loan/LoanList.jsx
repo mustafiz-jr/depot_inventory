@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
-    Search, Building2, Filter, Plus, User, Mail, DollarSign,
+    Search, Building2, Filter, Plus, User, Phone, DollarSign,
     Calendar, CreditCard, TrendingUp, CheckCircle, XCircle,
     Percent, Clock, Hash, Briefcase, Activity, RefreshCw
 } from "lucide-react";
@@ -243,7 +243,7 @@ const LoanList = () => {
                         </span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-1">
-                        <Mail size={12} className="text-muted-foreground" />
+                        <Phone size={12} className="text-muted-foreground" />
                         <span className="text-xs">{row.lender_phone || "N/A"}</span>
                     </div>
                 </div>
