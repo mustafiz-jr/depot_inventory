@@ -249,7 +249,7 @@ class LedgerController extends Controller
                     ->orderBy('id', 'asc')
                     ->get();
 
-                $entityInfo = $entity->only(['id', 'lender_name', 'lender_type', 'lender_email', 'principal_amount', 'annual_interest_rate', 'loan_duration_value', 'loan_duration_unit', 'start_date', 'end_date', 'note']);
+                $entityInfo = $entity->only(['id', 'lender_name', 'lender_type', 'lender_phone', 'principal_amount', 'annual_interest_rate', 'loan_duration_value', 'loan_duration_unit', 'start_date', 'end_date', 'note']);
                 $debitLabel = 'Debit (Interest)';
                 $creditLabel = 'Credit (Payment)';
                 $balanceFormula = 'debit - credit';
@@ -424,7 +424,7 @@ class LedgerController extends Controller
                         'lender'    => e($entity->lender_name),
                         'type'      => e($entity->lender_type),
                         'principal' => $entity->principal_amount,
-                        'email'     => e($entity->lender_email),
+                        'email'     => e($entity->lender_phone),
                         'balance'   => $balance,
                     ];
                     if ($balance > 0) $totalDue += $balance;

@@ -32,7 +32,7 @@ class LoanSeeder extends Seeder
                 Loan::create([
                     'depot_id'           => $depot->id,
                     'lender_name'        => "Bank {$depot->id}_" . ($i == 1 ? 'A' : 'B'),
-                    'lender_email'       => "bank{$i}@example.com",
+                    'lender_phone'       => "bank{$i}@example.com",
                     'principal_amount'   => $principal,
                     'annual_interest_rate' => $annualRate,
                     'lender_type'        => 'bank',
@@ -57,7 +57,7 @@ class LoanSeeder extends Seeder
                 Loan::create([
                     'depot_id'           => $depot->id,
                     'lender_name'        => "Private Investor {$depot->id}_" . ($i == 1 ? 'X' : 'Y'),
-                    'lender_email'       => "investor{$i}@example.com",
+                    'lender_phone'       => "investor{$i}@example.com",
                     'principal_amount'   => $principal,
                     'annual_interest_rate' => $annualRate,
                     'lender_type'        => 'private_investor',

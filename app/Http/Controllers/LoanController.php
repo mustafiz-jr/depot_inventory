@@ -584,7 +584,7 @@ class LoanController extends Controller
                 'opening_balance' => (float) $openingBalance,
                 'ledger_data'     => $ledgerData,
                 'meta'            => [
-                    'loan' => $loan->only(['id', 'lender_name', 'lender_email', 'annual_interest_rate', 'loan_duration_value', 'loan_duration_unit', 'note', 'lender_type', 'principal_amount', 'start_date', 'end_date']),
+                    'loan' => $loan->only(['id', 'lender_name', 'lender_phone', 'annual_interest_rate', 'loan_duration_value', 'loan_duration_unit', 'note', 'lender_type', 'principal_amount', 'start_date', 'end_date']),
                     'period' => $request->start_date . ' to ' . $request->end_date,
                 ],
             ]);

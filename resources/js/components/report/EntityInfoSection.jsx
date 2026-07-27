@@ -73,7 +73,7 @@ const EntityInfoSection = ({ type, entityInfo, startDate, endDate, authUserName 
                             {entityInfo?.lender_type && ` (${entityInfo.lender_type.replace('_', ' ')})`}
                         </div>
                         <div className=" text-gray-600">
-                            <strong>Email/Principal:</strong> {entityInfo?.lender_email || 'N/A'}
+                            <strong>Email/Principal:</strong> {entityInfo?.lender_phone || 'N/A'}
                             {entityInfo?.principal_amount && `  ||  ${formatCurrency(entityInfo.principal_amount)}`}
                         </div>
                         <div className=" text-gray-600">

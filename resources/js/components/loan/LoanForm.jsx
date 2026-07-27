@@ -25,7 +25,7 @@ const LoanForm = () => {
 
     const [formData, setFormData] = useState({
         lender_name: "",
-        lender_email: "",
+        lender_phone: "",
         principal_amount: "",
         annual_interest_rate: "",
         lender_type: "bank",
@@ -303,9 +303,9 @@ const LoanForm = () => {
                         />
                         <Input
                             label="Lender Email"
-                            name="lender_email"
-                            type="email"
-                            value={formData.lender_email}
+                            name="lender_phone"
+                            type="string"
+                            value={formData.lender_phone}
                             onChange={handleChange}
                         />
 

@@ -58,7 +58,7 @@ const LoanLedgerSelect = ({ selectedDepot }) => {
 
                 const options = data.map(loan => ({
                     value: loan.id,
-                    label: `${loan.lender_name} || ${loan.lender_email} || ${loan.lender_type?.toUpperCase().replace(/_/g, ' ')}`,
+                    label: `${loan.lender_name} || ${loan.lender_phone} || ${loan.lender_type?.toUpperCase().replace(/_/g, ' ')}`,
                     ...loan
                 }));
                 setLoans(options);

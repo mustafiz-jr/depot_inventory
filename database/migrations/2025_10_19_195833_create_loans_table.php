@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('depot_id')->constrained('depots')->cascadeOnDelete();
             $table->string('lender_name');
-            $table->string('lender_email')->nullable();
+            $table->string('lender_phone')->nullable();
             $table->decimal('principal_amount', 15, 2);
             $table->decimal('annual_interest_rate', 5, 3);
             $table->enum('lender_type', ['bank', 'private_investor']);

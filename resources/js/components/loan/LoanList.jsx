@@ -244,7 +244,7 @@ const LoanList = () => {
                     </div>
                     <div className="flex items-center gap-1.5 mt-1">
                         <Mail size={12} className="text-muted-foreground" />
-                        <span className="text-xs">{row.lender_email || "N/A"}</span>
+                        <span className="text-xs">{row.lender_phone || "N/A"}</span>
                     </div>
                 </div>
             ),
