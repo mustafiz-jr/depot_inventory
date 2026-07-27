@@ -189,10 +189,7 @@ const LoanForm = () => {
         }
 
         const duration = parseFloat(formData.loan_duration_value);
-        if (formData.loan_duration_unit && (isNaN(duration) || duration <= 0)) {
-            SweetAlert.error("Invalid Duration", "Duration must be greater than zero.");
-            return false;
-        }
+       
 
         if (formData.end_date && formData.start_date) {
             const start = new Date(formData.start_date);
@@ -363,7 +360,7 @@ const LoanForm = () => {
                             inputMode="numeric"
                             value={formData.loan_duration_value}
                             onChange={handleChange}
-                          
+
                         />
 
                         <div className="form-group">
