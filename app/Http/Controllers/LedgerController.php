@@ -258,7 +258,7 @@ class LedgerController extends Controller
                     $parts = [];
                     $type = strtolower($entry->type ?? '');
 
-                    if (in_array($type, ['payment', 'adjustment']) && $entry->payment) {
+                    if ($entry->payment) {
                         $parts[] = 'Loan Payment';
                         if ($entry->payment->note) $parts[] = $entry->payment->note;
                         if ($entry->payment->payment_method) $parts[] = $entry->payment->payment_method;
