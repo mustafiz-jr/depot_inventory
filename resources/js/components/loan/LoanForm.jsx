@@ -363,7 +363,6 @@ const LoanForm = () => {
                             inputMode="numeric"
                             value={formData.loan_duration_value}
                             onChange={handleChange}
-                            required
                             min="0.01"
                         />
 
@@ -424,7 +423,7 @@ const LoanForm = () => {
                             type="date"
                             value={formData.end_date}
                             onChange={handleChange}
-                            min={formData.start_date} 
+                            min={formData.start_date}
                         />
 
                         <div className="form-group">
