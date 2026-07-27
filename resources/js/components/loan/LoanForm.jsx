@@ -302,7 +302,7 @@ const LoanForm = () => {
                             required
                         />
                         <Input
-                            label="Lender Email"
+                            label="Lender Phone"
                             name="lender_phone"
                             type="string"
                             value={formData.lender_phone}
