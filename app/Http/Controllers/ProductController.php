@@ -629,17 +629,29 @@ class ProductController extends Controller
                 break;
         }
 
-        $products = $query->get();
+        $products = $query->orderBy('name', 'asc')->get();
 
         $grouped = [];
-        foreach ($products as $product) {
-            $product->stock = (object) ['quantity' => $product->stock_in_pcs ?? 0];
-            $product->unit_price = $product->buy_price_small_unit ?? 0;
-            $product->selling_price = $product->sale_price_small_unit ?? 0;
-            $product->min_stock_level = $product->low_stock_level ?? 0;
 
-            $category = $product->supplier->company_name ?? 'Uncategorized';
-            $grouped[$category][] = $product;
+        if ($supplierId) {
+            foreach ($products as $product) {
+                $product->stock = (object) ['quantity' => $product->stock_in_pcs ?? 0];
+                $product->unit_price = $product->buy_price_small_unit ?? 0;
+                $product->selling_price = $product->sale_price_small_unit ?? 0;
+                $product->min_stock_level = $product->low_stock_level ?? 0;
+
+                $category = $product->supplier->company_name ?? 'Uncategorized';
+                $grouped[$category][] = $product;
+            }
+        } else {
+            foreach ($products as $product) {
+                $product->stock = (object) ['quantity' => $product->stock_in_pcs ?? 0];
+                $product->unit_price = $product->buy_price_small_unit ?? 0;
+                $product->selling_price = $product->sale_price_small_unit ?? 0;
+                $product->min_stock_level = $product->low_stock_level ?? 0;
+
+                $grouped['All Products (A-Z)'][] = $product;
+            }
         }
 
         $data = [
