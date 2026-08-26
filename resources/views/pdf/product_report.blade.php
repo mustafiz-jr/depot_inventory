@@ -230,7 +230,7 @@
                 <tr>
                     <th rowspan="2" style="width: 4%;">SL</th>
 
-                    {{-- প্রোডাক্ট নেম কলামের width রিপোর্ট টাইপ অনুযায়ী ডাইনামিক সেট করা হয়েছে --}}
+                 
                     @if ($reportType === 'stock-price-list')
                     <th rowspan="2" style="width: 24%;">Product Details</th>
                     @elseif ($reportType === 'profit-margin')
@@ -404,8 +404,8 @@
                     <td class="text-right">{{ number_format($totalStockCtn, 2) }}</td>
                     <td class="text-right">{{ number_format($totalStockPcs, 0) }}</td>
                     @elseif($reportType === 'stock-price-list')
-                    <td class="text-right">{{ number_format($totalStockPcs, 0) }}</td>
                     <td class="text-right">{{ number_format($totalStockCtn, 2) }}</td>
+                    <td class="text-right">{{ number_format($totalStockPcs, 0) }}</td>
                     <td></td>
                     <td></td>
                     <td class="text-right">{{ number_format($totalBuyPrice, 2) }}</td>
