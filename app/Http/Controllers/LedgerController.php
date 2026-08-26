@@ -424,7 +424,7 @@ class LedgerController extends Controller
                         'lender'    => e($entity->lender_name),
                         'type'      => e($entity->lender_type),
                         'principal' => $entity->principal_amount,
-                        'email'     => e($entity->lender_phone),
+                        'lender_phone'     => e($entity->lender_phone),
                         'balance'   => $balance,
                     ];
                     if ($balance > 0) $totalDue += $balance;

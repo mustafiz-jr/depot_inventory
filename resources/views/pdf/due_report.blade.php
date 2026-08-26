@@ -235,20 +235,21 @@
                 <tr>
                     <th style="width: 5%;">#</th>
                     @if ($type == 'customer')
-                        <th style="width: 25%;">Organization</th>
-                        <th style="width: 15%;">Owner</th>
-                        <th style="width: 15%;">Phone</th>
+                        <th style="width: 30%;">Organization</th>
+                        <th style="width: 30%;">Owner</th>
+                        <th style="width: 20%;">Phone</th>
                     @elseif($type == 'supplier')
-                        <th style="width: 25%;">Company</th>
-                        <th style="width: 15%;">Agent</th>
-                        <th style="width: 15%;">Phone</th>
+                        <th style="width: 30%;">Company</th>
+                        <th style="width: 30%;">Agent</th>
+                        <th style="width: 20%;">Phone</th>
                     @elseif($type == 'employee')
-                        <th style="width: 25%;">Name</th>
-                        <th style="width: 20%;">Designation</th>
-                        <th style="width: 15%;">Phone</th>
+                        <th style="width: 30%;">Name</th>
+                        <th style="width: 30%;">Designation</th>
+                        <th style="width: 20%;">Phone</th>
                     @elseif($type == 'loan')
-                        <th style="width: 25%;">Lender</th>
+                        <th style="width: 20%;">Lender</th>
                         <th style="width: 20%;">Type</th>
+                        <th style="width: 20%;">Phone</th>
                         <th style="width: 20%;">Principal</th>
                     @endif
                     <th style="width: 15%;" class="text-right">Balance</th>
@@ -276,6 +277,7 @@
                         @elseif($type == 'loan')
                             <td class="text-left">{{ $row['lender'] ?? '' }}</td>
                             <td class="text-center">{{ ucfirst(str_replace('_', ' ', $row['type'] ?? '')) }}</td>
+                            <td class="text-center">{{ $row['lender_phone'] ?? '' }}</td>
                             <td class="text-right">{{ number_format($row['principal'] ?? 0, 2) }}</td>
                           
                         @endif
@@ -290,11 +292,11 @@
 
                 @if (count($rows) > 0)
                     <tr style=" font-weight: bold;">
-                        <td colspan="{{ $type == 'loan' ? 5 : 5 }}" class="text-right">Total Due:</td>
+                        <td colspan="{{ $type == 'loan' ? 5 : 4 }}" class="text-right">Total Due:</td>
                         <td class="text-right">{{ number_format($totalDue, 2) }}</td>
                     </tr>
                     <tr style=" font-weight: bold;">
-                        <td colspan="{{ $type == 'loan' ? 5 : 5 }}" class="text-right">Total Payable:</td>
+                        <td colspan="{{ $type == 'loan' ? 5 : 4 }}" class="text-right">Total Payable:</td>
                         <td class="text-right">{{ number_format($totalPayable, 2) }}</td>
                     </tr>
                 @endif
