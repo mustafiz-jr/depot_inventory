@@ -51,11 +51,7 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
-<<<<<<< HEAD
             font-size: 13px;
-=======
-            font-size: 12px;
->>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
         }
 
         .watermark {
@@ -132,11 +128,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
-<<<<<<< HEAD
             font-size: 13px;
-=======
-            font-size: 12px;
->>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
         }
 
         table.data-table th,
@@ -246,22 +238,18 @@
                         <th style="width: 25%;">Organization</th>
                         <th style="width: 15%;">Owner</th>
                         <th style="width: 15%;">Phone</th>
-                        <th style="width: 25%;">Email</th>
                     @elseif($type == 'supplier')
                         <th style="width: 25%;">Company</th>
                         <th style="width: 15%;">Agent</th>
                         <th style="width: 15%;">Phone</th>
-                        <th style="width: 25%;">Email</th>
                     @elseif($type == 'employee')
                         <th style="width: 25%;">Name</th>
                         <th style="width: 20%;">Designation</th>
                         <th style="width: 15%;">Phone</th>
-                        <th style="width: 20%;">Email</th>
                     @elseif($type == 'loan')
                         <th style="width: 25%;">Lender</th>
                         <th style="width: 20%;">Type</th>
                         <th style="width: 20%;">Principal</th>
-                        <th style="width: 15%;">Email</th>
                     @endif
                     <th style="width: 15%;" class="text-right">Balance</th>
                 </tr>
@@ -274,22 +262,22 @@
                             <td class="text-left">{{ $row['organization'] ?? '' }}</td>
                             <td class="text-left">{{ $row['owner'] ?? '' }}</td>
                             <td>{{ $row['phone'] ?? '' }}</td>
-                            <td class="text-left">{{ $row['email'] ?? '' }}</td>
+                          
                         @elseif($type == 'supplier')
                             <td class="text-left">{{ $row['company'] ?? '' }}</td>
                             <td class="text-left">{{ $row['agent'] ?? '' }}</td>
                             <td>{{ $row['phone'] ?? '' }}</td>
-                            <td class="text-left">{{ $row['email'] ?? '' }}</td>
+                           
                         @elseif($type == 'employee')
                             <td class="text-left">{{ $row['name'] ?? '' }}</td>
                             <td class="text-left">{{ $row['designation'] ?? '' }}</td>
                             <td>{{ $row['phone'] ?? '' }}</td>
-                            <td class="text-left">{{ $row['email'] ?? '' }}</td>
+                          
                         @elseif($type == 'loan')
                             <td class="text-left">{{ $row['lender'] ?? '' }}</td>
                             <td class="text-center">{{ ucfirst(str_replace('_', ' ', $row['type'] ?? '')) }}</td>
                             <td class="text-right">{{ number_format($row['principal'] ?? 0, 2) }}</td>
-                            <td class="text-left">{{ $row['email'] ?? '' }}</td>
+                          
                         @endif
                         <td class="text-right">{{ number_format($row['balance'], 2) }}</td>
                     </tr>
