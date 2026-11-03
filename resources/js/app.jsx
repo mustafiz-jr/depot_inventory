@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import ReactDOM from "react-dom/client";
 import axios from "axios";
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate, useNavigate } from "react-router-dom";
@@ -59,46 +59,79 @@ import SalesReturnList from "./components/sale/SalesReturnList";
 import DailyTransactionForm from "./components/transaction/DailyTransactionForm";
 import DailyTransactionList from "./components/transaction/DailyTransactionList";
 
+/* ------------------------------------------------------------------ *
+ *  AUTH HELPERS  (module-level, stable references)
+ * ------------------------------------------------------------------ */
+
+const CLIENT_AUTH_KEYS = [
+    'user_name',
+    'user_role',
+    'user_email',
+    'depot_name',
+    'depot_username',
+];
+
+const clearClientAuth = () => {
+    try {
+        CLIENT_AUTH_KEYS.forEach((key) => localStorage.removeItem(key));
+    } catch (_) { /* ignore */ }
+    try {
+        sessionStorage.clear();
+    } catch (_) { /* ignore */ }
+};
+
+
+const authChannel = typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('app-auth')
+    : null;
+
+
+let logoutInProgress = false;
+
+const broadcastLogout = () => {
+    try { authChannel?.postMessage({ type: 'logout' }); } catch (_) { /* ignore */ }
+    try { localStorage.setItem('app:logout', String(Date.now())); } catch (_) { /* ignore */ }
+};
 
 const handleLogout = async () => {
+    if (logoutInProgress) return;
+    logoutInProgress = true;
+
+   
+    broadcastLogout();
+
     try {
-        const response = await axios.post('/api/logout');
-        localStorage.clear();
-        if (response.data.status === 'success') {
-            window.location.href = "/login";
-        }
-    } catch (error) {
-        console.error("Logout failed", error);
-        localStorage.clear();
-        window.location.href = "/login";
+        await axios.post('/api/logout', null, { timeout: 5000 });
+    } catch (_) {
+   
+    } finally {
+        clearClientAuth();
+      
+        window.location.replace('/login');
     }
 };
+
 
 axios.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response && (error.response.status === 401 || error.response.status === 403)) {
-            localStorage.clear();
-            window.location.href = "/login";
+        const status = error.response?.status;
+        const code = error.response?.data?.code;
+        const onLogin = window.location.pathname.startsWith('/login');
+        const isSessionInvalid = status === 401 || code === 'SESSION_INVALID';
+
+        if (isSessionInvalid && !onLogin && !logoutInProgress) {
+            logoutInProgress = true;
+            broadcastLogout();
+            clearClientAuth();
+            window.location.replace('/login');
         }
         return Promise.reject(error);
     }
 );
-const userName = localStorage.getItem("user_name") || "User Name";
-const userRole = localStorage.getItem("user_role") || "Role";
-const userEmail = localStorage.getItem('user_email') || "companyemail@example.com";
-const depotName = localStorage.getItem('depot_name') || "Company Name";
-const depotUsername = localStorage.getItem('depot_username') || null;
 
-const basename = (userRole === 'super-admin' || !depotUsername)
-    ? '/'
-    : `/${depotUsername}`;
 
-if (basename !== '/' && window.location.pathname === '/') {
-    window.location.replace(basename + '/dashboard');
-}
-
-const sidebarGroups = [
+const buildSidebarGroups = (userRole) => [
     {
         title: "Accounting",
         icon: CreditCard,
@@ -108,7 +141,7 @@ const sidebarGroups = [
             { id: 'employee-payment', name: 'Employee Payment', icon: CreditCard, component: <EmployeePayment /> },
             { id: 'daily-transaction/create', name: 'Daily Cash Flow', icon: DollarSign, component: <DailyTransactionForm /> },
             { id: 'loan-payment', name: 'Loan payment', icon: Wallet, component: <LoanPayment /> },
-        ]
+        ],
     },
     ...(userRole !== 'super-admin' ? [{
         title: "Sales & Purchase",
@@ -122,7 +155,7 @@ const sidebarGroups = [
             { id: 'purchase-return-list', name: 'Purchase Return List', icon: RotateCcw, component: <PurchaseReturnList /> },
             { id: 'sale-list', name: 'Sale List', icon: BadgeDollarSign, component: <SaleList /> },
             { id: 'sales-return-list', name: 'Sales Return List', icon: Undo2, component: <SalesReturnList /> },
-        ]
+        ],
     }] : []),
     {
         title: "Setup",
@@ -137,7 +170,7 @@ const sidebarGroups = [
             { id: 'product-inventory', name: 'Product List', icon: ShoppingBag, component: <ProductList /> },
             { id: 'loan-list', name: 'Loan Tracking', icon: UserMinus, component: <LoanList /> },
             { id: 'daily-transactions', name: 'Daily Cash Flow List', icon: DollarSignIcon, component: <DailyTransactionList /> },
-        ]
+        ],
     },
     {
         title: "Analytics",
@@ -146,66 +179,114 @@ const sidebarGroups = [
             { id: 'product-report', name: 'Product Report', icon: FileText, component: <ProductReportSelection /> },
             { id: 'sales-purchase-analysis', name: 'Sales & Purchase', icon: FileText, component: <SalesPurchaseReport /> },
             { id: 'ledger-report', name: 'Ledger Reports', icon: FileText, component: <LedgerSelect /> },
-        ]
-    }
+        ],
+    },
 ];
+
+const userRoleAtBoot = localStorage.getItem('user_role') || 'Role';
+const depotUsernameAtBoot = localStorage.getItem('depot_username') || null;
+
+const basename = (userRoleAtBoot === 'super-admin' || !depotUsernameAtBoot)
+    ? '/'
+    : `/${depotUsernameAtBoot}`;
+
+if (basename !== '/' && window.location.pathname === '/') {
+    window.location.replace(basename + '/dashboard');
+}
 
 const App = () => {
     const location = useLocation();
+    const navigate = useNavigate();
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [loading, setLoading] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
-    const navigate = useNavigate();
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
+   
+    const userRole = localStorage.getItem('user_role') || 'Role';
+    const depotName = localStorage.getItem('depot_name') || 'Company Name';
+
+  
+    const sidebarGroups = useMemo(() => buildSidebarGroups(userRole), [userRole]);
+
+   
     useEffect(() => {
         const handleResize = () => {
             const mobile = window.innerWidth < 768;
             setIsMobile(mobile);
-            if (mobile) {
-                setIsSidebarOpen(false);
-            }
+            if (mobile) setIsSidebarOpen(false);
         };
         window.addEventListener('resize', handleResize);
         handleResize();
         return () => window.removeEventListener('resize', handleResize);
     }, []);
 
-    const goSettings = () => navigate('/settings');
+   
+    useEffect(() => {
+        const onMessage = (e) => {
+            if (e?.data?.type === 'logout') {
+                logoutInProgress = true;
+                clearClientAuth();
+                window.location.replace('/login');
+            }
+        };
+        const onStorage = (e) => {
+            if (e.key === 'app:logout') {
+                logoutInProgress = true;
+                clearClientAuth();
+                window.location.replace('/login');
+            }
+        };
+        authChannel?.addEventListener('message', onMessage);
+        window.addEventListener('storage', onStorage);
+        return () => {
+            authChannel?.removeEventListener('message', onMessage);
+            window.removeEventListener('storage', onStorage);
+        };
+    }, []);
 
+  
     useIdleTimer({
         onIdle: handleLogout,
-        timeout: 1000 * 60 * 120,
+        timeout: 1000 * 60 * 1,
         throttle: 500,
-        crossTab: true
+        crossTab: true,
+        name: 'app-idle',
     });
 
+  
     useEffect(() => {
         const checkUserStatus = async () => {
             try {
-                const response = await axios.get('/api/checkStatus');
-                if (response.data.active === false) {
+                const { data } = await axios.get('/api/checkStatus');
+                if (data?.active === false) {
                     handleLogout();
                 }
-            } catch (error) {
-                localStorage.clear();
-                window.location.href = "/login";
+            } catch (err) {
+               
             }
         };
         const statusInterval = setInterval(checkUserStatus, 60000);
         return () => clearInterval(statusInterval);
     }, []);
 
+   
     useEffect(() => {
         setLoading(true);
         const timer = setTimeout(() => setLoading(false), 400);
         return () => clearTimeout(timer);
     }, [location.pathname]);
 
-    const handleLogoutClick = () => {
-        setIsLoggingOut(true);
+    const goSettings = () => navigate('/settings');
 
-        handleLogout();
+    const handleLogoutClick = async () => {
+        if (isLoggingOut || logoutInProgress) return;
+        setIsLoggingOut(true);
+        try {
+            await handleLogout();
+        } finally {
+            setIsLoggingOut(false);
+        }
     };
 
     return (
@@ -255,11 +336,11 @@ const App = () => {
                                     <div className="hidden sm:block text-right">
                                         <p className="text-xs font-bold leading-none capitalize text-(--text-primary)">{userRole}</p>
                                     </div>
-                                    {userRole === 'admin' ?
+                                    {userRole === 'admin' && (
                                         <button onClick={goSettings} className="btn hover:text-[var(--text-primary)] flex items-center justify-center">
                                             <SettingsIcon size={20} />
                                         </button>
-                                        : ''}
+                                    )}
                                     <button
                                         onClick={handleLogoutClick}
                                         disabled={isLoggingOut}
@@ -333,7 +414,7 @@ const App = () => {
                     <footer className="h-10 px-6 shrink-0 bg-[var(--border)] flex items-center justify-between">
                         <div className="flex gap-4 text-xs text-slate-400 tracking-widest"></div>
                         <p className="text-[11px] text-slate-500 font-medium">
-                            Developed &copy; Torvex
+                            Developed by &copy;Mustafizur Rahman
                         </p>
                     </footer>
                 </div>
@@ -341,6 +422,7 @@ const App = () => {
         </div>
     );
 };
+
 const rootElement = document.getElementById("app");
 if (rootElement) {
     ReactDOM.createRoot(rootElement).render(

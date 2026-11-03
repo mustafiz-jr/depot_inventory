@@ -9,54 +9,77 @@ use Illuminate\Support\Facades\Auth;
 
 class CheckDashboardAccess
 {
+ 
+    private const IDLE_TIMEOUT_MINUTES = 30;
+
     public function handle(Request $request, Closure $next): Response
     {
-
-        $publicRoutes = ['login', 'logout', 'register', 'password/reset', 'password/email', 'password/confirm'];
+    
+        $publicRoutes = [
+            'login', 'logout', 'register',
+            'password/reset', 'password/email', 'password/confirm',
+        ];
         if ($request->is($publicRoutes) || $request->is('/')) {
             return $next($request);
         }
 
-
+      
         if (!Auth::check()) {
-            if ($request->expectsJson()) {
-                return response()->json(['message' => 'Unauthenticated.'], 401);
-            }
-            return redirect('/login');
+            return $this->sessionInvalid($request, 'Unauthenticated.');
         }
 
+        /** @var \App\Models\User $user */
         $user = Auth::user();
 
-
-        if ($user->status != 1) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            if ($request->expectsJson()) {
-                return response()->json(['message' => 'Account deactivated.'], 403);
-            }
-            return redirect('/login')->with('error', 'Your account has been deactivated.');
+      
+        if ((int) $user->status !== 1) {
+            return $this->sessionInvalid($request, 'Your account has been deactivated.');
         }
 
+      
+        if ($user->depot && (int) $user->depot->status !== 1) {
+            return $this->sessionInvalid($request, 'Your depot has been deactivated.');
+        }
 
         $allowedRoles = ['super-admin', 'admin', 'manager'];
-        $userRole = $user->role->slug ?? $user->role->name ?? '';
-
+        $userRole = $user->role?->slug ?? $user->role?->name ?? '';
 
         if (!in_array($userRole, $allowedRoles)) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+            return $this->sessionInvalid($request, 'Access Denied! Unauthorized role.');
+        }
 
-            if ($request->expectsJson()) {
-                return response()->json([
-                    'message' => 'Access Denied! You do not have permission to access this system.'
-                ], 403);
-            }
-            return redirect('/login')->with('error', 'Access Denied! Unauthorized role.');
+    
+        $isHeartbeat = $request->is('api/checkStatus');
+
+        $now = now()->timestamp;
+        $lastActivity = (int) $request->session()->get('last_activity_at_ts', 0);
+
+        if ($lastActivity > 0 && ($now - $lastActivity) >= (self::IDLE_TIMEOUT_MINUTES * 60)) {
+            return $this->sessionInvalid($request, 'Session timed out. Please login again.');
+        }
+
+        if (!$isHeartbeat) {
+            $request->session()->put('last_activity_at_ts', $now);
         }
 
         return $next($request);
+    }
+
+    private function sessionInvalid(Request $request, string $message): Response
+    {
+        if (Auth::check()) {
+            Auth::logout();
+        }
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'code'    => 'SESSION_INVALID',
+            ], 401);
+        }
+
+        return redirect('/login')->with('error', $message);
     }
 }
