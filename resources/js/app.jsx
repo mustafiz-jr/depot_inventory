@@ -248,7 +248,7 @@ const App = () => {
   
     useIdleTimer({
         onIdle: handleLogout,
-        timeout: 1000 * 60 * 1,
+        timeout: 1000 * 60 * 30,
         throttle: 500,
         crossTab: true,
         name: 'app-idle',
