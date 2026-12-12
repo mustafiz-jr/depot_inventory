@@ -79,13 +79,7 @@
         }
 
         .primary-color {
-            color: {
-                    {
-                    $selectedColor
-                }
-            }
-
-            !important;
+            color: {{$selectedColor}}!important;
         }
 
         .company-name {
@@ -180,13 +174,7 @@
             font-weight: bold;
             margin-bottom: 5px;
 
-            border-bottom: 1px solid {
-                    {
-                    $selectedColor
-                }
-            }
-
-            ;
+            border-bottom: 1px solid {{$selectedColor}};
             padding-bottom: 3px;
         }
 
