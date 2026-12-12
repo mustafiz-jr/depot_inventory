@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Customer;
 use App\Models\Depot;
 use App\Models\Product;
+use App\Models\Sale;
 use App\Models\SalesItem;
 use App\Models\SalesReturnItem;
 use App\Models\Supplier;
@@ -280,6 +281,45 @@ class SalePurchaseReportController extends Controller
             ->setPaper('A4')->stream("date_wise_sales_{$startDate}_to_{$endDate}.pdf");
 
         return $pdf;
+    }
+
+    public function dateInvoiceWiseSalesReport(Request $request)
+    {
+        $request->validate([
+            'start_date' => 'required|date',
+            'end_date'   => 'required|date|after_or_equal:start_date',
+            'depot_id'   => 'nullable|exists:depots,id',
+        ]);
+
+        $startDate = $request->start_date;
+        $endDate   = $request->end_date;
+        $depotId   = $this->getDepotId($request);
+
+        $user = auth()->user();
+        if ($user && $user->role_id != 1 && $user->depot_id != $depotId) {
+            abort(403, 'Access denied to this depot.');
+        }
+
+        $depot = Depot::find($depotId);
+
+        $invoices = Sale::with(['customer:id,organization_name,owner_name,address'])
+            ->whereBetween('date', [$startDate, $endDate])
+            ->when($depotId, fn($q) => $q->where('depot_id', $depotId))
+            ->orderBy('date', 'asc')
+            ->orderBy('id', 'asc')
+            ->get(['id', 'customer_id', 'invoice_no', 'date', 'total_amount']);
+
+        $totalAmount = $invoices->sum('total_amount');
+
+        return Pdf::loadView('pdf.date_invoice_wise_sales_report', [
+            'depot'       => $depot,
+            'startDate'   => $startDate,
+            'endDate'     => $endDate,
+            'invoices'    => $invoices,
+            'totalAmount' => $totalAmount,
+        ])
+            ->setPaper('A4')
+            ->stream("date_invoice_wise_sales_{$startDate}_to_{$endDate}.pdf");
     }
 
 

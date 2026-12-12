@@ -1,701 +1,390 @@
 # Depot Inventory Management System
 
-A comprehensive **Multi-Depot Inventory, Sales, Purchase, Financial, Accounting, and Business Management System** built with Laravel and React.
+A full-stack **Multi-Depot Inventory, Sales, Purchase, Payroll, Loan, Financial Accounting, and Analytics System** built with **Laravel 12** (REST API + Blade/DomPDF) and **React 19** (Vite SPA).
 
-The system is designed to manage multiple independent depots from a centralized platform. Each depot maintains its own customers, suppliers, products, stock, employees, transactions, ledgers, sales, purchases, expenses, income, loans, and financial records.
+Designed for multi-branch/multi-depot distribution businesses, it enables a centralized **Super Admin** to govern multiple independent depots while enforcing **strict depot-based data isolation** (`depot_id`) for depot-level **Admins** and **Managers**.
 
-The system provides **depot-based data isolation**, ensuring that users can only access the data they are authorized to view.
-
----
-
-## About the Project
-
-**Depot Inventory** is a business management system developed for organizations operating multiple depots.
-
-A **Super Admin** can manage multiple depots from a centralized system, while users assigned to a specific depot can only access data belonging to their own depot.
-
-The system combines:
-
-* Inventory Management
-* Product Management
-* Stock Management
-* Customer Management
-* Supplier Management
-* Sales Management
-* Purchase Management
-* Financial Management
-* Employee & Salary Management
-* Loan Management
-* Payment Management
-* Ledger Management
-* Reporting
-* Depot-based Data Isolation
-
-The primary goal is to maintain accurate business, inventory, and financial records while keeping every depot's data logically separated.
+> **Note for Developers & AI Assistants:** This `README.md` documents the **actual verified codebase** (database schema, models, API routes, frontend routes, business logic, ledger accounting conventions, background schedules, PDF templates, and known technical debt) so the entire architecture can be understood and safely upgraded from this single file.
 
 ---
 
-# Core Features
+## Table of Contents
 
-## Multi-Depot Management
-
-The system supports multiple depots within a single application.
-
-Each depot maintains independent business data, including:
-
-* Products
-* Stock
-* Customers
-* Suppliers
-* Employees
-* Sales
-* Purchases
-* Payments
-* Income
-* Expenses
-* Loans
-* Ledgers
-* Reports
-
-All major business records are associated with a `depot_id`.
-
-This provides **depot-based data isolation** so that users belonging to one depot cannot access another depot's business data.
+1. [Core Architecture & Tech Stack](#core-architecture--tech-stack)
+2. [Multi-Depot Isolation & Role Access Control](#multi-depot-isolation--role-access-control)
+3. [Authentication, Security & Session Lifecycle](#authentication-security--session-lifecycle)
+4. [Implemented Business Modules & Workflows](#implemented-business-modules--workflows)
+5. [Database Schema & Entity Relationships](#database-schema--entity-relationships)
+6. [Ledger Accounting & Reference Code Conventions](#ledger-accounting--reference-code-conventions)
+7. [Automated Background Jobs & Artisan Commands](#automated-background-jobs--artisan-commands)
+8. [Reporting & PDF Generation (19 Blade Templates)](#reporting--pdf-generation-19-blade-templates)
+9. [API Endpoint Map (`routes/api.php` & `routes/web.php`)](#api-endpoint-map)
+10. [Frontend SPA Structure & Routes (`resources/js/`)](#frontend-spa-structure--routes)
+11. [Installation, Development & Deployment](#installation-development--deployment)
+12. [Known Gaps, Unused Scaffolding & Upgrade Notes](#known-gaps-unused-scaffolding--upgrade-notes)
 
 ---
 
-# Role & Access Management
-
-The system currently supports three primary roles:
-
-### Super Admin
-
-The Super Admin has centralized access to the system.
-
-Super Admin can:
-
-* Manage multiple depots
-* View data across depots
-* Create users
-* Delete users
-* Manage system-level operations
-* Access depot-wise business data
-* Access centralized reports
-
-### Admin
-
-Admin users operate within their assigned depot.
-
-An Admin can:
-
-* View their own depot's data
-* Manage depot operations
-* Manage customers
-* Manage suppliers
-* Manage products
-* Manage stock
-* Manage sales
-* Manage purchases
-* Manage payments
-* Manage employees
-* Manage financial transactions
-* Access depot-specific reports
-
-Admin data access is controlled through the user's `depot_id`.
-
-### Manager
-
-Manager users operate within their assigned depot according to their permitted system operations.
-
-Manager access is also restricted using `depot_id`.
-
----
-
-# Product Management
-
-The system provides complete product management with depot-specific inventory information.
-
-Features include:
-
-* Product creation
-* Product information management
-* Product pricing
-* Supplier association
-* Depot-wise product stock
-* Stock tracking
-* Product transaction history
-* Product reports
-* Stock reports
-
-Products and their stock information are managed according to the relevant depot.
-
----
-
-# Inventory & Stock Management
-
-The inventory system tracks stock movement throughout the business.
-
-Stock is automatically updated when business transactions occur.
-
-### Sales
-
-When a product is sold:
+## Core Architecture & Tech Stack
 
 ```text
-Sale
-  ↓
-Stock Decrease
-  ↓
-Customer Balance Update
-  ↓
-Ledger Entry
+┌───────────────────────────────────────────────────────────────────────┐
+│                      React 19 + Vite 7 SPA (JSX)                      │
+│  Entry: resources/views/login.blade.php -> resources/js/Login.jsx     │
+│         resources/views/home.blade.php  -> resources/js/app.jsx       │
+│  Libs:  React Router 7, Tailwind CSS 4, Recharts 3, Axios, SweetAlert2│
+│         React Pro Sidebar, React Select, React Idle Timer, Lucide     │
+└──────────────────────────────┬────────────────────────────────────────┘
+                               │ Stateful Cookie/CSRF (Sanctum) + JSON/PDF/XLSX
+                               ▼
+┌───────────────────────────────────────────────────────────────────────┐
+│                       Laravel 12 Backend (PHP ^8.2)                   │
+│  Middleware: auth:sanctum + check.dashboard (CheckDashboardAccess)    │
+│  Traits:     DepotAccessTrait, ReferenceNumberGenerator               │
+│  PDF Engine: barryvdh/laravel-dompdf (18 Blade views in views/pdf/)   │
+│  Excel I/O:  maatwebsite/excel (GenericListImport / GenericListExport)│
+│  Scheduler:  bootstrap/app.php & routes/console.php                   │
+└──────────────────────────────┬────────────────────────────────────────┘
+                               │ Eloquent ORM + DB::transaction + lockForUpdate()
+                               ▼
+┌───────────────────────────────────────────────────────────────────────┐
+│                         MySQL Database (28 Tables)                    │
+└───────────────────────────────────────────────────────────────────────┘
 ```
 
-### Purchase
-
-When products are purchased:
-
-```text
-Purchase
-  ↓
-Stock Increase
-  ↓
-Supplier Balance Update
-  ↓
-Ledger Entry
-```
-
-The system therefore keeps inventory and financial records synchronized with business transactions.
+### Verified Package Versions
+- **Backend (`composer.json`):** `php: ^8.2`, `laravel/framework: ^12.0`, `laravel/sanctum: ^4.0`, `barryvdh/laravel-dompdf: ^3.1`, `maatwebsite/excel: ^3.1`
+- **Dev Backend:** `phpunit/phpunit: ^11.5.3`, `laravel/pint: ^1.24`, `laravel/pail: ^1.2.2`, `laravel/sail: ^1.41`
+- **Frontend (`package.json`):** `react: ^19.2.0`, `react-dom: ^19.2.0`, `react-router-dom: ^7.11.0`, `vite: ^7.1.12`, `@tailwindcss/vite: ^4.3.1`, `axios: ^1.13.2`, `recharts: ^3.6.0`, `lucide-react: ^0.548.0`, `@heroicons/react: ^2.2.0`, `react-icons: ^5.5.0`, `react-pro-sidebar: ^1.1.0`, `react-select: ^5.10.2`, `react-idle-timer: ^5.7.2`, `react-spinners: ^0.17.0`, `react-loader-spinner: ^8.0.0`, `sweetalert2: ^11.26.21`, `number-to-words: ^1.2.4`, `puppeteer: ^25.2.1`
 
 ---
 
-# Customer Management
+## Multi-Depot Isolation & Role Access Control
 
-The customer management module provides complete customer financial and transaction tracking.
+Every operational table carries a `depot_id` foreign key referencing `depots.id`.
 
-Features include:
-
-* Customer profiles
-* Customer balance
-* Customer ledger
-* Customer payments
-* Balance adjustments
-* Sales history
-* Payment history
-* Sales return history
-* Customer due tracking
-* Customer reports
-
-The system automatically updates customer balances and ledger records based on relevant transactions.
-
----
-
-# Supplier Management
-
-Supplier management provides similar financial and transaction tracking for suppliers.
-
-Features include:
-
-* Supplier profiles
-* Supplier balance
-* Supplier ledger
-* Supplier payments
-* Balance adjustments
-* Purchase history
-* Payment history
-* Purchase return history
-* Supplier due tracking
-* Supplier reports
-
-Supplier balances and ledger records are automatically updated when purchase and payment transactions occur.
+### Roles (`roles` table, system IDs `1`, `2`, `3` protected from deletion)
+1. **Super Admin (`role_id = 1`, slug/name `super-admin`)**
+   - Global cross-depot visibility with depot filter dropdowns across lists and reports.
+   - Manages **Depots** (create depot + auto-create its Admin user, edit, toggle active/inactive status, schedule future deactivation).
+   - Manages **Users** (create/update/delete, assign role & depot) and **Roles** (CRUD via `RoleController`).
+   - Can edit/delete ledger entries and daily transactions.
+   - Note: In the React sidebar (`app.jsx`), the `Sales & Purchase` transaction creation menu is hidden for `super-admin` (designed for depot operators), while setup, accounting, lists, and analytics remain visible.
+2. **Admin (`role_id = 2`, `admin`)**
+   - Strictly scoped to `auth()->user()->depot_id` via `DepotAccessTrait` (`validateDepotAccess()`, `filterByDepot()`).
+   - Full operational access within their depot: Products, Customers, Suppliers, Employees, Loans, Purchases, Sales, Returns, Payments/Collections, Daily Cash Flow, Excel Import/Export, Depot Profile Settings, and Password-Locked Profit/Pricing Reports.
+   - URL basename is scoped to `/{depot_username}/dashboard`.
+3. **Manager (`role_id = 3`, `manager`)**
+   - Allowed dashboard login via `CheckDashboardAccess`.
+   - Scoped to `auth()->user()->depot_id`.
+   - Restricted from mutating protected resources where controllers explicitly check `in_array($user->role_id, [1, 2])` (e.g., Product store/update/delete, Purchase store/return, Loan CRUD/payments/interest, Excel Import/Export).
 
 ---
 
-# Sales Management
+## Authentication, Security & Session Lifecycle
 
-The Sales Management module handles the complete sales workflow.
-
-Features include:
-
-* Product selection
-* Customer selection
-* Quantity management
-* Product pricing
-* Discount
-* Sales notes
-* Invoice generation
-* PDF invoice
-* Payment handling
-* Customer balance update
-* Stock update
-* Automatic ledger entry
-* Sales return
-
-### Sales Transaction Flow
-
-```text
-Customer
-   ↓
-Product Selection
-   ↓
-Sales Invoice
-   ↓
-Discount / Payment
-   ↓
-Stock Update
-   ↓
-Customer Balance Update
-   ↓
-Ledger Entry
-```
-
-The system automatically updates related inventory and financial records after a sale.
+1. **Stateful Sanctum SPA Auth (`AuthController` + `config/sanctum.php`):**
+   - `Login.jsx` fetches `/sanctum/csrf-cookie` then posts credentials to `POST /api/login`.
+   - Login checks `status = 1` on both the `users` record and the user's `depot`, plus allowed role (`super-admin`, `admin`, `manager`).
+   - Redirects Super Admin to `/dashboard` and depot users to `/{depot->username}/dashboard`.
+2. **Middleware Guard (`App\Http\Middleware\CheckDashboardAccess`, alias `check.dashboard`):**
+   - Applied to both `web.php` authenticated routes and all protected `api.php` routes.
+   - Enforces active user status (`status == 1`), active depot status (`depot->status == 1`), and allowed roles (`super-admin`, `admin`, `manager`).
+   - Enforces server-side **30-minute idle timeout** (`IDLE_TIMEOUT_MINUTES = 30`) via session key `last_activity_at_ts` (ignoring `/api/checkStatus` heartbeat pings from resetting the idle timer).
+   - Returns HTTP `401` with `code: 'SESSION_INVALID'` on failure; Axios interceptor in `app.jsx` catches `401` / `SESSION_INVALID` and triggers a cross-tab redirect to `/login`.
+3. **Client-Side Idle Timer & Cross-Tab Logout Sync (`app.jsx`):**
+   - `useIdleTimer` auto-logs out after 30 minutes of inactivity (`crossTab: true`).
+   - `GET /api/checkStatus` polls every 60 seconds to kick out deactivated users/depots immediately.
+   - `BroadcastChannel('app-auth')` + `localStorage` event (`app:logout`) synchronize logout across all open browser tabs.
+4. **Password Re-Verification (`POST /api/checkPass`):**
+   - Required before:
+     - Unlocking Profit & Pricing reports inside `Settings.jsx`
+     - Updating Depot Profile (`DepotSettings.jsx`)
+     - Editing Products (`ProductForm.jsx`, non-Super Admin) and Roles (`RoleForm.jsx`)
+     - Executing Excel Import/Export (`ListImportExport.jsx`)
 
 ---
 
-# Sales Return
+## Implemented Business Modules & Workflows
 
-The system supports invoice-based sales returns.
+### 1. Depot Management (`GeneralController`, `DepotList`, `DepotForm`)
+- Create a depot (`POST /api/depot-store`) which atomically creates the `Depot` and a default `Admin` (`role_id = 2`) `User` inside `DB::transaction`.
+- Auto-generates `username` slug from depot name.
+- Deletion is disabled (`depotDestroy` returns `403`); instead supports **Toggle Status** (also toggles the depot's first user) and **Scheduled Deactivation** (`deactivation_scheduled_at`).
+- Depot Admins can view and update their own profile via `Settings -> Depot Settings` (`/api/depot/profile`, `/api/depot/profile/update`).
 
-A sales return is linked to the original sales invoice so that the system can identify the products originally sold to the customer.
+### 2. Product & Dual-Unit Inventory Management (`ProductController`, `ProductForm`, `ProductList`)
+- Each product belongs to a `depot_id` and `supplier_id`, with unique `(name, supplier_id, depot_id)` validation.
+- **Dual-Unit System:** Stores base stock in small units (`stock_in_pcs`) along with conversion ratio (`pcs_per_carton`), custom labels (`big_unit_name` e.g. `Carton`/`Ctn`, `small_unit_name` e.g. `Pcs`), and both big/small unit buy & sale prices (`buy_price_big_unit`, `sale_price_big_unit`, `buy_price_small_unit`, `sale_price_small_unit`). Frontend auto-converts quantities and prices in real time.
+- **Low Stock Level:** `low_stock_level` triggers low-stock alerts and appears in Low Stock reports.
+- **Auto Product Code:** `generateProductCode()` generates codes in format `<2-char Supplier><2-digit Depot><MM><YY><6-digit Serial>` with `lockForUpdate()`.
+- Deletion is blocked if `stock_in_pcs > 0`.
 
-The return process can update:
+### 3. Purchase & Purchase Return (`PurchaseController`)
+- **Purchase (`PI` prefix):**
+  - Selects supplier -> loads supplier's depot products & live supplier balance (`Purchase.jsx` -> `PurchaseCreate.jsx`).
+  - Supports carton/piece input, per-carton discount, invoice-level discount (`%` or flat), and **`free_quantity` (bonus pieces)**.
+  - Atomically creates `Purchase`, `PurchaseItem`s, increments `products.stock_in_pcs` by `quantity + free_quantity`, and creates a `SupplierLedger` credit entry (`type = 'purchase'`).
+  - Note: `paid_amount` on `purchases` is recorded as `0` and `due_amount = total_amount`; supplier payments are posted separately via Supplier Accounts.
+- **Purchase Return (`RI` prefix):**
+  - Supplier- and stock-based (selects supplier, chooses in-stock products from that supplier).
+  - Validates available stock, decrements `stock_in_pcs`, creates `PurchaseReturn` + `PurchaseReturnItem`s, and debits `SupplierLedger` (`type = 'return'`).
 
-* Returned quantity
-* Product stock
-* Customer balance
-* Customer ledger
-* Sales return history
+### 4. Sales & Invoice-Based Sales Return (`SalesController`)
+- **Sale (`SI` prefix):**
+  - Selects customer -> loads in-stock depot products & live customer balance (`Sale.jsx` -> `SalesCreate.jsx`).
+  - Supports carton/piece conversion, per-carton discount, invoice discount (`%` or flat), `paid_amount`, and **`free_quantity` / `bonus_piece`**.
+  - Atomically creates `Sale`, bulk-inserts `SalesItem`s, batch-decrements `products.stock_in_pcs` by `quantity + free_quantity` using a single SQL `CASE` update, and records `CustomerLedger` (`debit = total_amount`, `credit = paid_amount`).
+- **Sales Return (`RI` prefix):**
+  - **Invoice-based:** Searches original `invoice_no`, calculates already-returned quantities per `sales_item_id`, and restricts returns to `available_qty = sold_qty - already_returned`.
+  - Atomically creates `SalesReturn` + `SalesReturnItem`s (linked to `sale_item_id`), increments `products.stock_in_pcs`, and credits `CustomerLedger` (`type = 'Sales Return'`).
 
-This provides a controlled and traceable return workflow.
+### 5. Customer & Supplier Accounts (`CustomerController`, `SupplierController`)
+- Full CRUD with foreign-key protection (returns HTTP `409` with clear message if linked to transactions).
+- **Payments / Collections (`CL` / `SL` prefix):**
+  - Supports methods: `cash`, `bank`, `cheque`, `card`, `discount`, `gift`, `other`.
+  - Records `CustomerPayment` / `SupplierPayment`, posts to `CustomerLedger` / `SupplierLedger`, and auto-syncs into `DailyTransactionFlow`.
+- **Balance Adjustments:** Allows manual balance adjustments (Customer adjustment increases customer debit & logs expense flow; Supplier adjustment increases supplier credit & logs income flow).
+- Supports editing and deleting ledger payment/adjustment rows (keeps `DailyTransactionFlow` in sync).
 
----
+### 6. Employee & Payroll Management (`EmployeeController`)
+- Manages depot employees (`name`, `designation`, `joining_date`, `salary`, `status`: `active`/`inactive`).
+- **Salary Generation:** Generate monthly salary for a single active employee or bulk-generate for all active employees (`salary generated`, status `pending`) — prevents duplicate generation for the same `Y-m` month. Credits `EmployeeLedger` (`ES` prefix) without creating a cash flow entry.
+- **Salary & Advance Payments:** Supports `payment_type`: `salary pay`, `advance`, `bonus`, `ta da` with `base_salary`, `bonus`, `deduction`, and `net_salary`. Debits `EmployeeLedger` (`ES` prefix), optionally credits bonus (`EB` prefix), and logs an `expense` in `DailyTransactionFlow` (`category = 'employee_payment'`).
 
-# Purchase Management
+### 7. Loan Management (`LoanController`, `Loan`)
+- Tracks loans from `bank` or `private_investor`.
+- Supports two interest models (`Loan::calculateInterest`):
+  - **Flat Rate:** `principal * (rate / 100) * years`
+  - **Reducing Balance (EMI):** Standard monthly compounding EMI formula across `years * 12` months.
+- Duration units: `days`, `months`, `years`.
+- On creation: Debits `LoanLedger` (`LP` prefix) with `principal + calculated_interest`, and records an `income` entry in `DailyTransactionFlow` (`category = 'loan_creation'`, amount = `principal`).
+- **Private Investor Monthly Interest:** Endpoints to generate 1 month (`1/12` year) of interest for a single active `private_investor` loan (`I` prefix) or in bulk across a depot (`LI` prefix).
+- **Loan Payments:** Splits payment into `principal_paid` and `interest_paid`, validates against remaining balance, credits `LoanLedger` (`LP`), logs `expense` in `DailyTransactionFlow` (`category = 'loan_payment'`), and calls `Loan::updateStatusAutomatically()` (marks `completed` when paid >= payable, or `inactive` if past `end_date`).
 
-The Purchase Management module handles inventory procurement and supplier transactions.
+### 8. Daily Cash Flow (`DailyTransactionController`)
+- Tracks manual `income` and `expense` entries (`daily_transaction_flows`) alongside auto-synced operational flows.
+- Enforces uniqueness per `(depot_id, category, reference_no)`.
+- Filterable by `type`, `date_from`, `date_to`, `search`, and `depot_id`, with printable PDF summary (`daily_transaction_flow.blade.php`).
 
-Features include:
+### 9. Dashboard Analytics & Notifications (`DashboardController`, `NotificationController`)
+- Live KPI cards (Today/Month/Year Income & Expense, Total Stock Value), 7-day Income vs Expense BarChart, 30-day Sales vs Purchase LineChart, 7-day Sales Forecast LineChart, Payment Methods PieChart, Top 5 Products & Top 5 Customers, Customer/Supplier Aging buckets (`0-30`, `31-60`, `61-90`, `90+`), Inventory Turnover & DIO, Today's Income/Expense tables, and interactive dismissible Notification bell.
+- Dashboard income/expense totals are computed dynamically from `customer_ledgers`, `supplier_ledgers`, `employee_ledgers`, `loan_ledgers`, `sales_returns`, and `purchase_returns`; today's entry tables read from `daily_transaction_flows`.
 
-* Supplier selection
-* Product selection
-* Purchase invoice
-* Product pricing
-* Discount
-* Purchase transaction
-* Automatic stock increase
-* Supplier balance update
-* Automatic ledger entry
-* Purchase return
-
-### Purchase Transaction Flow
-
-```text
-Supplier
-   ↓
-Product Selection
-   ↓
-Purchase Invoice
-   ↓
-Discount / Payment
-   ↓
-Stock Increase
-   ↓
-Supplier Balance Update
-   ↓
-Ledger Entry
-```
-
----
-
-# Financial Management
-
-The system provides day-to-day financial transaction management.
-
-Financial operations include:
-
-* Daily income
-* Daily expenses
-* Payments
-* Collections
-* Customer transactions
-* Supplier transactions
-* Employee salary payments
-* Loan payments
-* Financial adjustments
-* Daily transaction tracking
-
-The financial system is integrated with the ledger and other business modules.
+### 10. Bulk Excel Import / Export (`ListImportExportController`)
+- Exports clean Excel backups (excluding `id`, `depot_id`, `password`, `remember_token`, `email_verified_at`).
+- Imports `.xlsx`/`.xls` files (up to 5 MB) via `GenericListImport`, stripping system columns and enforcing the authenticated/selected `depot_id`.
+- Available in UI on: Customers, Depots, Employees, Loans, Products, Suppliers, and Users lists (Backend also supports `roles`).
 
 ---
 
-# Employee Management
+## Database Schema & Entity Relationships
 
-The Employee Management module handles employee information and salary-related financial activities.
+28 migrations produce the following core tables:
 
-Features include:
-
-* Employee list
-* Employee profile
-* Designation
-* Basic salary
-* Salary payment
-* Payment type
-* Bonus payment
-* Employee due
-* Employee ledger
-* Salary notifications
-
-Employee-related financial transactions are recorded in the appropriate ledger.
-
----
-
-# Loan Management
-
-The system supports depot loans provided to private investors or banks.
-
-Loan management includes:
-
-* Loan creation
-* Investor / bank information
-* Loan amount
-* Installment management
-* Loan payments
-* Remaining balance
-* Loan ledger
-* Loan reports
-* Due tracking
-
-### Loan Flow
-
-```text
-Loan Creation
-      ↓
-Installment
-      ↓
-Payment
-      ↓
-Remaining Balance
-      ↓
-Loan Ledger
-```
+| Table | Key Columns | Relationships / Notes |
+| :--- | :--- | :--- |
+| `roles` | `id`, `name` (unique), `description`, `is_active` | Has many `users`. IDs `1,2,3` are protected system roles. |
+| `depots` | `id`, `name`, `username` (unique), `owner_name`, `phone`, `address`, `status`, `deactivation_scheduled_at` | Root isolation tenant (`depot_id` FK across all operational tables). |
+| `users` | `id`, `depot_id` (nullable FK), `role_id` (FK), `name`, `email` (unique), `password`, `status`, `deactivation_scheduled_at`, `two_factor_*` | Belongs to `Depot` and `Role`. Has many `notifications`. |
+| `suppliers` | `id`, `depot_id` (FK), `company_name`, `agent_name`, `email`, `phone`, `address` | Has many `products`, `purchases`, `purchaseReturns`, `supplierPayments`, `supplierLedgers`. |
+| `customers` | `id`, `depot_id` (FK), `organization_name`, `owner_name`, `phone`, `email`, `address` | Has many `sales`, `salesReturns`, `customerPayments`, `customerLedgers`. |
+| `products` | `id`, `depot_id` (FK), `supplier_id` (FK), `name`, `code` (unique), `pcs_per_carton`, `stock_in_pcs`, `low_stock_level`, `buy_price_big_unit`, `sale_price_big_unit`, `buy_price_small_unit`, `sale_price_small_unit`, `big_unit_name`, `small_unit_name` | Dual-unit stock & pricing; `stock_in_pcs` stored in small units. |
+| `purchases` | `id`, `depot_id`, `supplier_id`, `invoice_no` (unique), `date`, `subtotal_amount`, `discount_percent`, `discount_amount`, `total_amount`, `paid_amount`, `due_amount`, `note`, `approved_by` | Has many `PurchaseItem` (`items`). |
+| `purchase_items` | `id`, `purchase_id` (FK), `product_id` (FK), `quantity`, `free_quantity`, `unit_price`, `discount_amount`, `net_unit_price`, `total_price` | Belongs to `Purchase` & `Product`. |
+| `purchase_returns` | `id`, `depot_id`, `supplier_id`, `return_invoice_no` (unique), `date`, `total_amount`, `returned_by`, `note` | Has many `PurchaseReturnItem` (`items`). |
+| `purchase_return_items` | `id`, `purchase_return_id` (FK), `product_id` (FK), `quantity`, `unit_price`, `total_price` | Belongs to `PurchaseReturn` & `Product`. |
+| `sales` | `id`, `depot_id`, `customer_id`, `invoice_no` (unique), `date`, `subtotal_amount`, `discount_percent`, `discount_amount`, `total_amount`, `paid_amount`, `due_amount`, `note` | Has many `SalesItem` (`items`). |
+| `sales_items` | `id`, `sale_id` (FK), `product_id` (FK), `quantity`, `free_quantity`, `unit_price`, `discount_percent`, `discount_amount`, `net_unit_price`, `total_price` | Referenced by `sales_return_items.sale_item_id`. |
+| `sales_returns` | `id`, `depot_id`, `customer_id`, `return_invoice_no` (unique), `date`, `total_amount`, `note`, `approved_by` | Has many `SalesReturnItem` (`items`). |
+| `sales_return_items` | `id`, `sales_return_id` (FK), `sale_item_id` (FK), `product_id` (FK), `quantity`, `unit_price`, `total_price` | Links back to original `SalesItem` to enforce returnable cap. |
+| `customer_payments` | `id`, `depot_id`, `customer_id`, `transaction_type` (`payment`, `adjustment`, `sale`, `sales return`), `payment_date`, `payment_method`, `amount`, `approved_by`, `note` | Linked by `customer_ledgers.payment_id`. |
+| `customer_ledgers` | `id`, `depot_id`, `customer_id`, `type`, `reference_no` (unique), `payment_id` (FK nullable), `date`, `debit`, `credit` | Joins `Sale`/`SalesReturn` via `reference_no` or `CustomerPayment` via `payment_id`. |
+| `supplier_payments` | `id`, `depot_id`, `supplier_id`, `transaction_type`, `payment_date`, `payment_method`, `amount`, `approved_by`, `approved_at`, `note` | Linked by `supplier_ledgers.payment_id`. |
+| `supplier_ledgers` | `id`, `depot_id`, `supplier_id`, `type` (`purchase`, `payment`, `return`, `adjustment`), `reference_no` (unique), `payment_id` (FK nullable), `date`, `debit`, `credit` | Joins `Purchase`/`PurchaseReturn` via `reference_no` or `SupplierPayment` via `payment_id`. |
+| `employees` | `id`, `depot_id`, `name`, `designation`, `phone`, `email`, `address`, `joining_date`, `salary`, `status` (`active`, `inactive`) | Has many `EmployeePayment` & `EmployeeLedger`. |
+| `employee_payments` | `id`, `employee_id`, `depot_id`, `month`, `base_salary`, `bonus`, `deduction`, `net_salary`, `payment_date`, `payment_type` (`salary pay`, `advance`, `bonus`, `ta da`, `salary generated`), `status` (`pending`, `paid`), `note` | Linked by `employee_ledgers.salary_id`. |
+| `employee_ledgers` | `id`, `employee_id`, `depot_id`, `reference_no` (unique), `salary_id` (FK), `description`, `debit`, `credit`, `date` | Tracks generated salary credits vs paid salary debits. |
+| `loans` | `id`, `depot_id`, `lender_name`, `lender_phone`, `principal_amount`, `annual_interest_rate`, `lender_type` (`bank`, `private_investor`), `interest_type` (`flat`, `reducing`), `loan_duration_value`, `loan_duration_unit` (`days`, `months`, `years`), `start_date`, `end_date`, `status` (`active`, `inactive`, `completed`), `note` | Has many `LoanPayment` & `LoanLedger`. |
+| `loan_payments` | `id`, `loan_id`, `depot_id`, `amount`, `principal_paid`, `interest_paid`, `paid_at`, `payment_method`, `note` | Also used for `interest_increase` entries (`payment_method = 'interest_increase'`). |
+| `loan_ledgers` | `id`, `loan_id`, `depot_id`, `payment_id` (FK nullable), `reference_no` (unique), `date`, `debit`, `credit` | Initial loan liability & added interest = `debit`; payments = `credit`. |
+| `daily_transaction_flows` | `id`, `depot_id`, `date`, `type` (`income`, `expense`), `amount`, `category`, `reference_no`, `note` | Unique index on `(depot_id, category, reference_no)`; index on `(depot_id, date, type)`. |
+| `notifications` | `id`, `user_id`, `depot_id`, `title`, `message`, `type`, `trigger_type`, `reference_type`, `reference_id`, `is_read` | Indexed on `(reference_type, reference_id)`. |
+| `mail_logs` | `id`, `depot_id`, `to_email`, `subject`, `body`, `status`, `trigger_type`, `sent_at` | Table & model exist (`MailLog`), currently unused in code. |
+| `cache`, `jobs`, `sessions`, `personal_access_tokens` | Standard Laravel infrastructure tables | Database cache/queue/session + Sanctum tokens. |
 
 ---
 
-# Ledger Management
+## Ledger Accounting & Reference Code Conventions
 
-The system maintains transaction ledgers for different business entities.
+### Reference Number Format (`App\Traits\ReferenceNumberGenerator`)
+Format: `<2-digit depot_id><TYPE_CHAR><YY><MM><6-digit zero-padded serial>` (row-locked with `lockForUpdate()`).
 
-Ledger functionality includes:
+| Prefix Code | Entity / Document |
+| :--- | :--- |
+| `PI` | Purchase Invoice (`purchases.invoice_no`) |
+| `SI` | Sales Invoice (`sales.invoice_no`) |
+| `RI` / `R` | Purchase Return (`purchase_returns.return_invoice_no`) & Sales Return (`sales_returns.return_invoice_no`) |
+| `CL` | Customer Ledger (`customer_ledgers.reference_no`) |
+| `SL` | Supplier Ledger (`supplier_ledgers.reference_no`) |
+| `ES` | Employee Salary / Payment (`employee_ledgers.reference_no`) |
+| `EB` | Employee Bonus (`employee_ledgers.reference_no`) |
+| `LP` | Loan Principal / Payment (`loan_ledgers.reference_no`) |
+| `I` / `LI` | Private Investor Monthly Interest — Single (`I`) / Bulk (`LI`) |
 
-* Customer ledger
-* Supplier ledger
-* Employee ledger
-* Loan ledger
-* Daily transaction ledger
+### Debit / Credit Rules by Ledger (Important for Upgrades!)
+* **Customer Ledger (`customer_ledgers`):**
+  * `debit` = Sale `total_amount`, Customer Adjustment (increases receivable)
+  * `credit` = Sale `paid_amount`, Customer Collection (`payment`), Sales Return
+  * Running Balance (`CustomerController`, `LedgerController`): `credit - debit` (negative = customer owes depot; `DashboardController` checks `debit - credit > 0` for due alerts).
+* **Supplier Ledger (`supplier_ledgers`):**
+  * `credit` = Purchase `total_amount`, Supplier Adjustment (increases payable)
+  * `debit` = Supplier Payment (`payment`), Purchase Return
+  * Running Balance (`SupplierController`, `LedgerController`): `debit - credit` (negative = depot owes supplier; `DashboardController` checks `credit - debit > 0` for payable alerts).
+* **Employee Ledger (`employee_ledgers`):**
+  * `credit` = Salary Generated (monthly accrual), Bonus
+  * `debit` = Salary Paid (`paySalary`)
+  * Balance in `EmployeeController::getCurrentBalance`: `credit - debit` (positive = salary owed to employee). *Note: `LedgerController::fetchLedgerData` & `dueReport` calculate running balance as `credit - debit` in statement vs `debit - credit` in dueReport — keep this in mind if touching `LedgerController`.*
+* **Loan Ledger (`loan_ledgers`):**
+  * `debit` = Initial Loan Payable (`principal + interest`), Generated Monthly Interest
+  * `credit` = Loan Repayment (`principal_paid + interest_paid`)
+  * Balance (`LoanController`, `DashboardController`): `debit - credit` (positive = remaining loan payable). *Note: `LedgerController::fetchLedgerData` prints `debit - credit` while `dueReport` uses `credit - debit`.*
 
-Automatic ledger entries are generated for relevant business transactions.
+### Auto-Synced `DailyTransactionFlow` Categories
+When financial actions occur, `DailyTransactionFlow::updateOrCreate` automatically syncs:
+- `customer_collection` (`income`)
+- `customer_adjustment` (`expense`)
+- `supplier_payment` (`expense`)
+- `supplier_adjustment` (`income`)
+- `employee_payment` (`expense`)
+- `loan_creation` (`income`, amount = principal)
+- `loan_payment` (`expense`)
 
-For example:
-
-```text
-Sale
-  → Customer Ledger
-
-Purchase
-  → Supplier Ledger
-
-Salary Payment
-  → Employee Ledger
-
-Loan Payment
-  → Loan Ledger
-```
-
-This provides a clear transaction history for each business entity.
-
----
-
-# Payment Management
-
-The system supports payment tracking across different business operations.
-
-Payment records can be associated with:
-
-* Customers
-* Suppliers
-* Employees
-* Loans
-* Sales
-* Purchases
-* Other financial transactions
-
-Payment information is connected with the appropriate balance and ledger records.
+Deleting or updating those ledger/payment records updates or deletes the corresponding `daily_transaction_flows` row by `(depot_id, category, reference_no)`.
 
 ---
 
-# Reporting System
+## Automated Background Jobs & Artisan Commands
 
-The system provides business and financial reports for monitoring depot operations.
-
-### Sales Reports
-
-* Sales Report
-* Sales History
-* Sales Return History
-
-### Purchase Reports
-
-* Purchase Report
-* Purchase History
-* Purchase Return History
-
-### Customer Reports
-
-* Customer Ledger
-* Customer Due Report
-* Customer Transaction History
-
-### Supplier Reports
-
-* Supplier Ledger
-* Supplier Due Report
-* Supplier Transaction History
-
-### Financial Reports
-
-* Income Report
-* Expense Report
-* Income & Expense Report
-* Daily Transaction Report
-
-### Loan Reports
-
-* Loan Report
-* Loan Balance Report
-* Loan Due Report
-* Loan Ledger
-
-### Product & Inventory Reports
-
-* Product Reports
-* Stock Reports
-* Depot-wise Stock Reports
-* Stock Transaction History
-
-### Employee Reports
-
-* Employee Due Report
-* Salary Payment Records
-* Employee Ledger
+| Command / Closure | Schedule | Location | Behavior |
+| :--- | :--- | :--- | :--- |
+| Scheduled User Deactivation | `everyMinute()` | [bootstrap/app.php](bootstrap/app.php) & [routes/console.php](routes/console.php) | Sets `status = 0` for active users where `deactivation_scheduled_at <= now()`. |
+| Scheduled Depot Deactivation | `everyMinute()` | [bootstrap/app.php](bootstrap/app.php) | Sets `status = 0` for active depots where `deactivation_scheduled_at <= now()`. |
+| `employees:generate-salaries {--depot_id=all}` | `monthlyOn(15, '09:00')` | [GenerateEmployeeSalaries.php](app/Console/Commands/GenerateEmployeeSalaries.php) & [routes/console.php](routes/console.php) | Calls `EmployeeController::generateAllSalary` to create pending monthly salaries for active employees. |
+| `notifications:generate` | Manual / External Cron (also invoked live inside `DashboardController`) | [GenerateNotifications.php](app/Console/Commands/GenerateNotifications.php) | Evaluates all 6 notification triggers across all depots and upserts unread `notifications`. |
 
 ---
 
-# Automatic Business Operations
+## Reporting & PDF Generation (19 Blade Templates)
 
-One of the key characteristics of the system is the synchronization between business transactions and related records.
+All PDFs are rendered server-side using **`barryvdh/laravel-dompdf`** on A4 paper via templates in `resources/views/pdf/`:
 
-### Sale
-
-```text
-Sale
- ├── Decrease Stock
- ├── Update Customer Balance
- └── Create Ledger Entry
-```
-
-### Purchase
-
-```text
-Purchase
- ├── Increase Stock
- ├── Update Supplier Balance
- └── Create Ledger Entry
-```
-
-### Sales Return
-
-```text
-Sales Return
- ├── Restore Stock
- ├── Update Customer Balance
- └── Update Customer Ledger
-```
-
-### Employee Salary
-
-```text
-Salary Payment
- ├── Update Employee Balance
- ├── Create Employee Ledger Entry
- └── Record Payment
-```
-
-### Loan Payment
-
-```text
-Loan Payment
- ├── Reduce Loan Balance
- ├── Record Payment
- └── Create Loan Ledger Entry
-```
+| Template (`resources/views/pdf/...`) | Controller Method | Report / Document |
+| :--- | :--- | :--- |
+| `sales_invoice.blade.php` | `SalesController@downloadPdf` | Sales Invoice PDF |
+| `sales_return_invoice.blade.php` | `SalesController@returnDownloadPdf` | Sales Return Invoice PDF |
+| `purchase_invoice.blade.php` | `PurchaseController@downloadPdf` | Purchase Invoice PDF |
+| `purchase_return_invoice.blade.php` | `PurchaseController@returnDownloadPdf` | Purchase Return Invoice PDF |
+| `product_report.blade.php` | `ProductController@productStockReport` | Stock & Pricing reports (`stock-summary`, `low-stock`, `non-moving`, `out-of-stock`, `stock-price-list`, `buy-price`, `sale-price`, `master-price-list`, `profit-margin`) |
+| `product_movement_report.blade.php` | `ProductController@getProductMovementReport` | Chronological product stock ledger (opening, in/out, bonus, return, closing) |
+| `product_bonus_report.blade.php` | `ProductController@getBonusTrackingReport` | Purchase & sales free/bonus quantity & value report |
+| `product_damage_report.blade.php` | `ProductController@getDamageTrackingReport` | Product damage/return summary (Purchase Return + Sales Return) |
+| `product_performance_detailed.blade.php` | `ProductController@getPerformanceReport` (`product_wise`) | Single-product COGS, avg cost, net profit & pending return report |
+| `supplier_performance_detailed.blade.php` | `ProductController@getPerformanceReport` (`supplier_wise`) | Supplier-wide product-by-product profitability & customer breakdown |
+| `customer_product_performance.blade.php` | `SalePurchaseReportController@customerProductPerformanceReport` | Customer + Product sales & return summary |
+| `supplier_customer_performance_report.blade.php` | `SalePurchaseReportController@supplierCustomerPerformanceReport` | Supplier + Customer cross-performance report |
+| `date_wise_sales_report.blade.php` | `SalePurchaseReportController@dateWiseSalesReport` | Product-wise sales aggregation for a date range |
+| `date_invoice_wise_sales_report.blade.php` | `SalePurchaseReportController@dateInvoiceWiseSalesReport` | Invoice-wise sales list & total summation for a date range |
+| `customer_profit_report.blade.php` | `SalePurchaseReportController@customerProfitReport` | Invoice-wise profit analysis for a customer (Settings -> Password locked) |
+| `monthly_yearly_profit_report.blade.php` | `LedgerController@monthlyYearlyProfitReport` | Date-range item profit report (Settings -> Password locked) |
+| `ledger_report.blade.php` | `LedgerController@print` | Printable Universal Ledger (`customer`, `supplier`, `employee`, `loan`) |
+| `due_report.blade.php` | `LedgerController@dueReport` | Entity-wise Due/Payable summary (`customer`, `supplier`, `employee`, `loan`) |
+| `daily_transaction_flow.blade.php` | `DailyTransactionController@report` | Daily cash flow income/expense summary |
 
 ---
 
-# Depot-Based Data Isolation
+## API Endpoint Map
 
-Data isolation is one of the core architectural concepts of the application.
+### Web Routes (`routes/web.php`)
+- `GET /login` (`guest` middleware) -> renders `login.blade.php`
+- `GET /` & `GET /{any}` (`auth`, `check.dashboard` middleware, excluding `login|api|sanctum`) -> renders `home.blade.php` (React Router SPA)
 
-Business records are associated with a depot through `depot_id`.
+### Public API (`routes/api.php`)
+- `POST /api/login` -> `AuthController@login`
 
-Conceptually:
-
-```text
-                    Super Admin
-                        │
-          ┌─────────────┼─────────────┐
-          │             │             │
-       Depot A       Depot B       Depot C
-          │             │             │
-       Data A        Data B        Data C
-```
-
-For depot-specific users:
-
-```text
-User
- │
- └── depot_id
-       │
-       └── Access only matching depot data
-```
-
-This prevents users from one depot from accessing another depot's operational data.
+### Protected API (`auth:sanctum` + `check.dashboard`)
+- **Auth & User Session:** `GET /api/user`, `GET /api/checkStatus`, `POST /api/checkPass`, `POST /api/logout`
+- **Dashboard & Notifications:** `GET /api/dashboard`, `POST /api/notifications/mark-read`
+- **Excel Backup/Restore:** `GET /api/export/{listType}`, `POST /api/import/{listType}`
+- **Depots:** `GET /api/depot-list`, `GET /api/depot-show/{id}`, `POST /api/depot-store`, `PUT /api/depot-update/{id}`, `PUT /api/depot-toggle-status/{id}`, `PUT /api/depot-schedule-deactivation/{id}`, `GET /api/depot/profile`, `PUT /api/depot/profile/update`
+- **Users & Roles:** CRUD `/api/user-*`, CRUD `/api/role-*`
+- **Customers:** CRUD `/api/customer-*`, `POST /api/customer-ledger-collection`, `POST /api/customer-ledger-adjustment`, `GET /api/customer-ledger`, `GET /api/customer-ledger-show`, `GET /api/ledgerCustomer`, `GET /api/customer-balance`, `GET /api/customer-collection-details/{id}`, `POST /api/customer-collection-update/{id}`, `POST /api/customer-adjustment-update/{id}`, `DELETE /api/customer-ledger-delete/{id}`
+- **Suppliers:** CRUD `/api/supplier-*`, `POST /api/supplier-ledger-payment`, `POST /api/supplier-ledger-adjustment`, `GET /api/supplier-ledger-show`, `GET /api/ledgerSupplier`, `GET /api/supplier-balance`, `GET /api/supplier-payment-details/{id}`, `POST /api/supplier-payment-update/{id}`, `POST /api/supplier-adjustment-update/{id}`, `DELETE /api/supplier-ledger-delete/{id}`
+- **Products & Product Reports:** CRUD `/api/product-*` (`POST /api/product-update/{id}`), `GET /api/reports/product-price`, `GET /api/reports/product-movement`, `GET /api/reports/product-stock`, `GET /api/reports/bonus-tracking`, `GET /api/reports/damage-tracking`, `GET /api/reports/product-performance`
+- **Employees & Payroll:** CRUD `/api/employee-*`, `POST /api/single-employee-salary-generate`, `POST /api/all-employee-salary-generate`, `GET /api/employee-list-ledger`, `GET /api/employee-ledger-show`, `POST /api/employee-salary-pay`, `POST /api/employee-salary-update/{id}`, `DELETE /api/employee-ledger-delete/{id}`, `GET /api/employee-salary-details/{id}`, `GET /api/employee-current-balance/{id}`
+- **Loans:** `GET /api/loan-list`, `POST /api/loan-store`, `GET /api/loan-show/{id}`, `PUT /api/loan-update/{id}`, `DELETE /api/loan-delete/{id}`, `POST /api/private-loan-interest/{id}`, `POST /api/all-private-loan-interest`, `GET /api/loan-ledger-show`, `POST /api/loan-payment-store`, `POST /api/loan-payment-update/{id}`, `DELETE /api/loan-ledger-delete/{id}`, `GET /api/loan-payment-details/{id}`, `GET /api/loan-current-balance/{id}`
+- **Purchases & Purchase Returns:** `GET /api/purchase-list`, `GET /api/purchase-create`, `POST /api/purchase-store`, `GET /api/purchase-invoice-data/{id}`, `GET /api/purchase-invoice-pdf/{invoice_no}`, `GET /api/purchase-return-list`, `GET /api/purchase-return-create`, `POST /api/purchase-return-store`, `GET /api/purchase-return-invoice-data/{id}`, `GET /api/purchase-return-invoice-pdf/{invoice_no}`
+- **Sales & Sales Returns:** `GET /api/sale-list`, `GET /api/sale-create`, `POST /api/sale-store`, `GET /api/sale-invoice-data/{id}`, `GET /api/sale-invoice-pdf/{invoice_no}`, `GET /api/sales-return-list`, `GET /api/sales-return-create`, `POST /api/sales-return-store`, `GET /api/sales-return-invoice-data/{id}`, `GET /api/sales-return-invoice-pdf/{invoice_no}`
+- **Ledgers, Profit & Sales Reports:** `GET /api/monthly-yearly-profit-report`, `GET /api/due-report/{type}`, `GET /api/ledger-print`, `GET /api/customer-product-performance-report`, `GET /api/supplier-customer-performance-report`, `GET /api/date-wise-product-sales-report`, `GET /api/date-invoice-wise-sales-report`, `GET /api/customer-profit-report`
+- **Daily Transactions:** `GET /api/daily-transactions`, `POST /api/daily-transaction-income`, `POST /api/daily-transaction-expense`, `GET /api/daily-transaction/{id}`, `PUT /api/daily-transaction/{id}`, `DELETE /api/daily-transaction/{id}`, `GET /api/daily-transaction-report`
 
 ---
 
-# Technology Stack
+## Frontend SPA Structure & Routes
 
-## Backend
+Main router is in [resources/js/app.jsx](resources/js/app.jsx) (with dynamic `basename = '/{depot_username}'` for depot users, `/` for Super Admin):
 
-* Laravel 12
-* PHP
-* MySQL
-
-## Frontend
-
-* React
-* JSX
-* Tailwind CSS
-* Vite
-* Axios
-* Lucide React
-
-## Additional Tools & Libraries
-
-* Laravel Excel
-* Puppeteer
-
-## Development Environment
-
-* Laravel
-* Laragon
-* Git
-* GitHub
-
-## Deployment
-
-The application can be deployed using:
-
-* cPanel Shared Hosting
-* VPS
-* GitHub-based deployment
+- **Dashboard:** `/dashboard` -> `Dashboard.jsx`
+- **Accounting:**
+  - `/customer-accounts`, `/dashboard/customer-payment/edit/:id` -> `CustomerCollection.jsx`
+  - `/supplier-accounts`, `/dashboard/supplier-payment/edit/:id` -> `SupplierPayment.jsx`
+  - `/employee-payment`, `/dashboard/employee-salary/edit/:id` -> `EmployeePayment.jsx`
+  - `/loan-payment`, `/dashboard/loan-payment/edit/:id` -> `LoanPayment.jsx`
+  - `/daily-transaction/create`, `/daily-transaction/:id` -> `DailyTransactionForm.jsx`
+- **Sales & Purchase (Hidden for `super-admin` in sidebar):**
+  - `/purchase` -> `Purchase.jsx`, `/purchase-create` -> `PurchaseCreate.jsx`, `/purchase-list` -> `PurchaseList.jsx`
+  - `/purchase-return` -> `PurchaseReturn.jsx`, `/purchase-return-create` -> `PurchaseReturnCreate.jsx`, `/purchase-return-list` -> `PurchaseReturnList.jsx`
+  - `/sale` -> `Sale.jsx`, `/sale-create` -> `SalesCreate.jsx`, `/sale-list` -> `SaleList.jsx`
+  - `/sales-return` -> `SalesReturn.jsx`, `/sales-return-create` -> `SalesReturnCreate.jsx`, `/sales-return-list` -> `SalesReturnList.jsx`
+- **Setup & Registries:**
+  - `/user-management`, `/user-create`, `/user-update/:id` *(Super Admin only in sidebar)*
+  - `/role-permissions`, `/role-create`, `/role-update/:id` *(Super Admin only in sidebar)*
+  - `/depot-management`, `/depot-create`, `/depot-update/:id` *(Super Admin only in sidebar)*
+  - `/customer-list`, `/customer-create`, `/customer-update/:id`
+  - `/supplier-list`, `/supplier-create`, `/supplier-edit/:id`
+  - `/employee-portal`, `/employee-create`, `/employee-update/:id`
+  - `/product-inventory`, `/products/create`, `/products/edit/:id`
+  - `/loan-list`, `/loan-create`, `/loan-update/:id`
+  - `/daily-transactions` -> `DailyTransactionList.jsx`
+- **Analytics & Reports:**
+  - `/product-report` -> `ProductReportSelection.jsx`
+  - `/sales-purchase-analysis` -> `SalesPurchaseReport.jsx` (`CustomerProductPerformance`, `SupplierCustomerPerformance`, `DateWiseSalesReport`)
+  - `/ledger-report` -> `LedgerSelect.jsx` (`CustomerLedgerSelect`, `SupplierLedgerSelect`, `EmployeeLedgerSelect`, `LoanLedgerSelect`, `DueReportButtons`)
+  - `/ledger` -> `UniversalLedger.jsx`
+- **Settings (Header gear icon shown for `admin`):**
+  - `/settings` -> `Settings.jsx` (`DepotSettings`, plus password-unlocked `MonthlyYearlyProfit`, `PricingReport`, `CustomerProfitReport`)
 
 ---
 
-# Architecture Overview
+## Installation, Development & Deployment
 
-The application follows a modern full-stack architecture:
+### Requirements
+- PHP `^8.2`, Composer, Node.js & NPM, MySQL, Git
 
-```text
-React + JSX
-     │
-     │ HTTP / API
-     ▼
-Laravel Backend
-     │
-     ├── Authentication & Authorization
-     ├── Depot Data Isolation
-     ├── Business Logic
-     ├── Inventory Management
-     ├── Sales Management
-     ├── Purchase Management
-     ├── Financial Management
-     ├── Ledger Management
-     └── Reporting
-     │
-     ▼
-   MySQL
-```
-
----
-
-# Installation
-
-## Requirements
-
-Before installing the project, make sure the following are available:
-
-* PHP
-* Composer
-* Node.js
-* NPM
-* MySQL
-* Git
-
----
-
-## Clone the Repository
-
+### Setup
 ```bash
 git clone <repository-url>
-
 cd depot_inventory
-```
-
----
-
-## Install PHP Dependencies
-
-```bash
 composer install
-```
-
----
-
-## Install Frontend Dependencies
-
-```bash
 npm install
-```
-
----
-
-## Environment Configuration
-
-Copy the environment file:
-
-```bash
 cp .env.example .env
+php artisan key:generate
 ```
 
-Configure the database and application settings inside `.env`.
-
-Example:
-
+Configure `.env` (update `APP_URL`, `DB_*`, and Sanctum stateful domains if needed):
 ```env
-APP_NAME="Depot Inventory"
-APP_ENV=local
-APP_DEBUG=true
+APP_NAME=Laravel
+APP_URL=http://depot_inventory.test
 
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
@@ -703,135 +392,73 @@ DB_PORT=3306
 DB_DATABASE=depot_inventory
 DB_USERNAME=root
 DB_PASSWORD=
+
+SESSION_DRIVER=database
+CACHE_STORE=database
+QUEUE_CONNECTION=database
 ```
 
----
-
-## Generate Application Key
-
-```bash
-php artisan key:generate
-```
-
----
-
-## Run Migrations
-
+Run migrations & seeders:
 ```bash
 php artisan migrate
+php artisan db:seed
 ```
+*(Note: Check [DatabaseSeeder.php](database/seeders/DatabaseSeeder.php); `SuperAdminSeeder` is currently commented out and can be enabled or run directly if needed.)*
 
-If the project requires initial/sample data, seed the database as appropriate.
-
----
-
-## Build Frontend
-
-For development:
-
+### Running Locally
 ```bash
+# Option 1: Laravel + Queue + Pail + Vite concurrently (defined in composer.json)
+composer run dev
+
+# Option 2: Separate terminals
+php artisan serve
 npm run dev
 ```
 
-For production:
-
+For scheduled tasks (auto-deactivation & monthly salary generation), run the Laravel scheduler cron:
 ```bash
+* * * * * cd /path-to-project && php artisan schedule:run >> /dev/null 2>&1
+```
+
+### Production Build & cPanel/VPS Deployment
+```bash
+composer install --no-dev --optimize-autoloader
+npm install
 npm run build
+php artisan migrate --force
+php artisan storage:link
 ```
+Point the web server document root to `/public` and update `axios.defaults.baseURL` in `resources/js/Login.jsx` if deploying under a new domain.
 
 ---
 
-## Run Laravel
+## Known Gaps, Unused Scaffolding & Upgrade Notes
 
-```bash
-php artisan serve
-```
+When upgrading or refactoring this codebase, keep these verified details in mind:
 
----
-
-# Production Deployment
-
-The application can be deployed to shared hosting or a VPS.
-
-A typical production deployment process includes:
-
-```text
-GitHub Repository
-       │
-       ▼
-Production Server
-       │
-       ├── Composer Install
-       ├── NPM Install
-       ├── Vite Production Build
-       ├── Environment Configuration
-       ├── Database Configuration
-       ├── Storage Link
-       └── Laravel Application
-```
-
-For cPanel deployment, the Laravel application should be configured so that the web server serves the Laravel `public` directory rather than exposing the application's internal files.
+1. **Hardcoded `baseURL` in `Login.jsx`:**
+   - [resources/js/Login.jsx](resources/js/Login.jsx#L13) sets `axios.defaults.baseURL = "http://depot_inventory.test";`. Replace with `window.location.origin` or env variable before deploying to another domain/port.
+2. **Vite Entrypoints (`vite.config.js`):**
+   - [vite.config.js](vite.config.js#L9) only lists `input: ['resources/js/app.jsx']`, while `login.blade.php` loads `@vite(['resources/css/app.css', 'resources/js/Login.jsx'])`. Ensure `resources/js/Login.jsx` and `resources/css/app.css` are added to `vite.config.js` `input` before running production `npm run build`.
+3. **Orphaned API Routes (`routes/api.php`):**
+   - `GET /api/loan-payment-invoice/{id}` -> `LoanController@paymentInvoice` (method does not exist in `LoanController`).
+   - `GET /api/purchase-invoice-view/{id}` -> `PurchaseController@invoice` (method does not exist in `PurchaseController`).
+4. **Unused PDF Microservice / Config:**
+   - `resources/js/pdf-service/` (`server.js` is empty, `pdfService.js` posts to unimplemented `/api/purchase-invoice/{id}/pdf`) and `config/pdf.php` (Browsershot paths) are leftover scaffolding. Active PDF rendering uses `barryvdh/laravel-dompdf`.
+5. **Unused Database Scaffolding:**
+   - `users` table includes Fortify-style `two_factor_*` columns (`2025_10_17_113214_add_two_factor_columns_to_users_table.php`) — 2FA logic is not implemented yet.
+   - `mail_logs` table + `App\Models\MailLog` exist (`2025_10_19_194019_create_mail_logs_table.php`) — email dispatch/logging is not implemented yet.
+6. **Depot Access Consistency in `SalePurchaseReportController`:**
+   - Unlike other controllers that enforce `DepotAccessTrait::validateDepotAccess()`, `SalePurchaseReportController` reads `$request->get('depot_id') ?? session('depot_id') ?? auth()->user()->depot_id`. Adding `DepotAccessTrait` validation here is recommended for strict cross-depot security.
+7. **Ledger Formula Consistency:**
+   - `LedgerController::dueReport()` and `LedgerController::fetchLedgerData()` have minor sign-convention differences for `employee` and `loan` compared to `EmployeeController` / `LoanController` / `DashboardController` (documented above under [Ledger Accounting Conventions](#ledger-accounting--reference-code-conventions)).
+8. **Role Permissions Granularity:**
+   - `RoleController` provides Role CRUD, but authorization is currently hardcoded against `role_id` (`1`, `2`, `3`) and role slugs (`super-admin`, `admin`, `manager`) rather than a dynamic permission matrix.
+9. **Automated Tests:**
+   - `tests/Feature/ExampleTest.php` and `tests/Unit/ExampleTest.php` currently contain only Laravel's default boilerplate tests (`ExampleTest`). Adding Feature tests for sales/purchase/ledger transactions is recommended before major upgrades.
 
 ---
 
-# Key Business Characteristics
+## License
 
-The system focuses on maintaining consistency between inventory, sales, purchases, and financial records.
-
-### Core principles
-
-* **Depot-based data isolation**
-* **Depot-wise reporting**
-* **Automatic stock updates**
-* **Automatic ledger entries**
-* **Automatic customer/supplier balance updates**
-* **Invoice-based sales returns**
-* **Employee salary management**
-* **Loan balance tracking**
-* **Integrated payment management**
-* **Centralized Super Admin management**
-* **Depot-specific operational access**
-
----
-
-# Project Goals
-
-The main objectives of the system are to:
-
-1. Manage multiple depots from a centralized application.
-2. Keep depot data logically isolated.
-3. Manage products and depot-wise inventory.
-4. Manage customers and suppliers.
-5. Automate sales and purchase workflows.
-6. Keep stock synchronized with transactions.
-7. Maintain customer and supplier balances.
-8. Maintain entity-based ledgers.
-9. Manage employee salaries and payments.
-10. Manage depot loans and installments.
-11. Track daily income and expenses.
-12. Provide comprehensive business reports.
-
----
-
-# Future Improvements
-
-Potential future improvements may include:
-
-* Advanced role and permission management
-* Dashboard analytics
-* Advanced financial accounting
-* Automated scheduled reports
-* Advanced inventory forecasting
-* Audit logs
-* API documentation
-* Automated testing
-* CI/CD pipeline
-* Advanced notification system
-* Multi-company support
-* Enhanced financial statements
-
----
-
-# License
-
-This project is developed for business and operational management purposes.
+Developed by Mustafizur Rahman for business and operational depot management purposes.

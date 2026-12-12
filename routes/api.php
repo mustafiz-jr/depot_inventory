@@ -174,7 +174,8 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/ledger-print', [LedgerController::class, 'print']);
     Route::get('/customer-product-performance-report', [SalePurchaseReportController::class, 'customerProductPerformanceReport']);
     Route::get('/supplier-customer-performance-report', [SalePurchaseReportController::class, 'supplierCustomerPerformanceReport']);
-    Route::get('/date-wise-sales-report', [SalePurchaseReportController::class, 'dateWiseSalesReport']);
+    Route::get('/date-wise-product-sales-report', [SalePurchaseReportController::class, 'dateWiseSalesReport']);
+    Route::get('/date-invoice-wise-sales-report', [SalePurchaseReportController::class, 'dateInvoiceWiseSalesReport']);
     Route::get('/customer-profit-report', [SalePurchaseReportController::class, 'customerProfitReport']);
 
     // daily transactions flow
