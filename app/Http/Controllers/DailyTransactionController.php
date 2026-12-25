@@ -4,14 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\DailyTransactionFlow;
 use App\Traits\DepotAccessTrait;
+use App\Traits\ReferenceNumberGenerator;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Validation\Rule;
 
 class DailyTransactionController extends Controller
 {
-    use DepotAccessTrait;
+    use DepotAccessTrait, ReferenceNumberGenerator;
 
     public function index(Request $request)
     {
@@ -19,16 +21,66 @@ class DailyTransactionController extends Controller
 
         $this->filterByDepot($query);
 
-        if ($request->has('type') && $request->type) {
+        if ($request->filled('depot_id')) {
+            $this->validateDepotAccess($request->depot_id);
+            $query->where('depot_id', $request->depot_id);
+        }
+
+        if ($request->filled('date')) {
+            $query->whereDate('date', $request->date);
+        } else {
+            if ($request->filled('date_from')) {
+                $query->whereDate('date', '>=', $request->date_from);
+            }
+            if ($request->filled('date_to')) {
+                $query->whereDate('date', '<=', $request->date_to);
+            }
+        }
+
+        // Compute reconciliation summary before applying type / payment_method / search filters
+        // so day-level Cash-in-Hand and Bank Balance remain accurate when browsing filtered views.
+        $summaryRows = (clone $query)
+            ->select(
+                'type',
+                'payment_method',
+                DB::raw('SUM(amount) as total')
+            )
+            ->groupBy('type', 'payment_method')
+            ->get();
+
+        $cashInflow = 0.0;
+        $cashOutflow = 0.0;
+        $bankInflow = 0.0;
+        $bankOutflow = 0.0;
+
+        foreach ($summaryRows as $row) {
+            $amount = (float) $row->total;
+            $method = $row->payment_method ?? 'cash';
+
+            if ($method === 'cash') {
+                if ($row->type === 'income') {
+                    $cashInflow += $amount;
+                } else {
+                    $cashOutflow += $amount;
+                }
+            } else {
+                if ($row->type === 'income') {
+                    $bankInflow += $amount;
+                } else {
+                    $bankOutflow += $amount;
+                }
+            }
+        }
+
+        if ($request->filled('type') && in_array($request->type, ['income', 'expense'], true)) {
             $query->where('type', $request->type);
         }
-        if ($request->has('date_from') && $request->date_from) {
-            $query->whereDate('date', '>=', $request->date_from);
+
+        if ($request->filled('payment_method') && in_array($request->payment_method, DailyTransactionFlow::PAYMENT_METHODS, true)) {
+            $query->where('payment_method', $request->payment_method);
         }
-        if ($request->has('date_to') && $request->date_to) {
-            $query->whereDate('date', '<=', $request->date_to);
-        }
-        if ($request->has('search') && $request->search) {
+
+        if ($request->filled('search')) {
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('category', 'LIKE', "%{$search}%")
@@ -37,47 +89,77 @@ class DailyTransactionController extends Controller
             });
         }
 
-        if ($request->has('depot_id') && $request->depot_id) {
-            $this->validateDepotAccess($request->depot_id);
-            $query->where('depot_id', $request->depot_id);
-        }
-
         $data = $query->orderBy('date', 'desc')->orderBy('id', 'desc')->get();
-        return response()->json($data);
+
+        return response()->json([
+            'data' => $data,
+            'summary' => [
+                'cash_inflow'  => round($cashInflow, 2),
+                'cash_outflow' => round($cashOutflow, 2),
+                'cash_in_hand' => round($cashInflow - $cashOutflow, 2),
+                'bank_inflow'  => round($bankInflow, 2),
+                'bank_outflow' => round($bankOutflow, 2),
+                'bank_balance' => round($bankInflow - $bankOutflow, 2),
+            ],
+            'meta' => [
+                'categories' => [
+                    'income'  => DailyTransactionFlow::INCOME_CATEGORIES,
+                    'expense' => DailyTransactionFlow::EXPENSE_CATEGORIES,
+                ],
+                'payment_methods' => DailyTransactionFlow::PAYMENT_METHODS,
+            ],
+        ]);
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'depot_id'     => 'required|exists:depots,id',
-            'date'         => 'required|date',
-            'type'         => 'required|in:income,expense',
-            'amount'       => 'required|numeric|min:0.01',
-            'category'     => 'required|string|max:255',
-            'reference_no' => 'nullable|string|max:255',
-            'note'         => 'nullable|string',
+            'depot_id'       => 'required|exists:depots,id',
+            'date'           => 'required|date',
+            'type'           => 'required|in:income,expense',
+            'payment_method' => ['nullable', Rule::in(DailyTransactionFlow::PAYMENT_METHODS)],
+            'amount'         => 'required|numeric|min:0.01',
+            'category'       => 'required|string|max:255',
+            'reference_no'   => 'nullable|string|max:255',
+            'note'           => 'nullable|string',
         ]);
 
         $this->validateDepotAccess($validated['depot_id']);
 
-        $duplicate = DailyTransactionFlow::where('depot_id', $validated['depot_id'])
-            ->where('category', $validated['category'])
-            ->where('reference_no', $validated['reference_no'] ?? null)
-            ->exists();
+        $validated['payment_method'] = $validated['payment_method'] ?? 'cash';
+        $referenceInput = isset($validated['reference_no']) ? trim($validated['reference_no']) : '';
 
-        if ($duplicate) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Duplicate entry found! Same category and reference already exists for this depot.',
-            ], 422);
+        if ($referenceInput === '') {
+            $validated['reference_no'] = $this->generateUniqueReference(
+                (int) $validated['depot_id'],
+                new DailyTransactionFlow(),
+                'reference_no',
+                'DT'
+            );
+        } else {
+            $validated['reference_no'] = $referenceInput;
+
+            $duplicate = DailyTransactionFlow::where('depot_id', $validated['depot_id'])
+                ->where('category', $validated['category'])
+                ->where('reference_no', $validated['reference_no'])
+                ->exists();
+
+            if ($duplicate) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Duplicate entry found! Same category and reference already exists for this depot.',
+                ], 422);
+            }
         }
 
+        // Intentionally isolated: never touches customer_ledgers, supplier_ledgers, or employee_ledgers.
         $transaction = DailyTransactionFlow::create($validated);
 
         return response()->json([
-            'status'  => 'success',
-            'message' => 'Transaction added successfully.',
-            'data'    => $transaction,
+            'status'       => 'success',
+            'message'      => 'Transaction added successfully.',
+            'reference_no' => $transaction->reference_no,
+            'data'         => $transaction,
         ], 201);
     }
 
@@ -92,38 +174,57 @@ class DailyTransactionController extends Controller
 
     public function update(Request $request, $id)
     {
+        if ((int) auth()->user()->role_id !== 1) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Only Super Admin can update daily transactions.',
+            ], 403);
+        }
+
         $transaction = DailyTransactionFlow::findOrFail($id);
 
         $this->validateDepotAccess($transaction->depot_id);
 
         $validated = $request->validate([
-            'depot_id'     => 'sometimes|exists:depots,id',
-            'date'         => 'sometimes|date',
-            'type'         => 'sometimes|in:income,expense',
-            'amount'       => 'sometimes|numeric|min:0.01',
-            'category'     => 'sometimes|string|max:255',
-            'reference_no' => 'nullable|string|max:255',
-            'note'         => 'nullable|string',
+            'depot_id'       => 'sometimes|exists:depots,id',
+            'date'           => 'sometimes|date',
+            'type'           => 'sometimes|in:income,expense',
+            'payment_method' => ['sometimes', Rule::in(DailyTransactionFlow::PAYMENT_METHODS)],
+            'amount'         => 'sometimes|numeric|min:0.01',
+            'category'       => 'sometimes|string|max:255',
+            'reference_no'   => 'nullable|string|max:255',
+            'note'           => 'nullable|string',
         ]);
 
         if (isset($validated['depot_id'])) {
             $this->validateDepotAccess($validated['depot_id']);
         }
 
+        $newDepotId = $validated['depot_id'] ?? $transaction->depot_id;
         $newCategory = $validated['category'] ?? $transaction->category;
+
+        if (array_key_exists('reference_no', $validated)) {
+            $refTrimmed = trim((string) ($validated['reference_no'] ?? ''));
+            $validated['reference_no'] = $refTrimmed === ''
+                ? $this->generateUniqueReference((int) $newDepotId, new DailyTransactionFlow(), 'reference_no', 'DT')
+                : $refTrimmed;
+        }
+
         $newReference = $validated['reference_no'] ?? $transaction->reference_no;
 
-        $duplicate = DailyTransactionFlow::where('depot_id', $transaction->depot_id)
-            ->where('category', $newCategory)
-            ->where('reference_no', $newReference)
-            ->where('id', '!=', $id)
-            ->exists();
+        if ($newReference !== null && $newReference !== '') {
+            $duplicate = DailyTransactionFlow::where('depot_id', $newDepotId)
+                ->where('category', $newCategory)
+                ->where('reference_no', $newReference)
+                ->where('id', '!=', $id)
+                ->exists();
 
-        if ($duplicate) {
-            return response()->json([
-                'status'  => 'error',
-                'message' => 'Another entry exists with same category and reference number.',
-            ], 422);
+            if ($duplicate) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Another entry exists with same category and reference number.',
+                ], 422);
+            }
         }
 
         $transaction->update($validated);
@@ -138,6 +239,13 @@ class DailyTransactionController extends Controller
 
     public function destroy($id)
     {
+        if ((int) auth()->user()->role_id !== 1) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Only Super Admin can delete daily transactions.',
+            ], 403);
+        }
+
         $transaction = DailyTransactionFlow::findOrFail($id);
 
         $this->validateDepotAccess($transaction->depot_id);
@@ -152,63 +260,126 @@ class DailyTransactionController extends Controller
 
     public function report(Request $request)
     {
+        $reportDateInput = $request->input('date') ?? $request->input('start_date');
+
+        if (!$reportDateInput) {
+            return response()->json([
+                'error' => 'Please select a date to generate report.',
+            ], 422);
+        }
+
+        $request->merge(['date' => $reportDateInput]);
         $request->validate([
-            'start_date' => 'required|date',
-            'end_date'   => 'required|date|after_or_equal:start_date',
+            'date' => 'required|date',
         ]);
 
         $user = auth()->user();
         $depotId = $request->depot_id ?? $user->depot_id;
 
-        if ($user->role_id == 1 && !$request->has('depot_id')) {
+        if ((int) $user->role_id === 1 && !$request->filled('depot_id')) {
             return response()->json([
-                'error' => 'Please select a depot to generate report.'
+                'error' => 'Please select a depot to generate report.',
             ], 400);
         }
 
         $this->validateDepotAccess($depotId);
 
-        $startDate = Carbon::parse($request->start_date);
-        $endDate   = Carbon::parse($request->end_date);
+        $reportDate = Carbon::parse($request->date)->toDateString();
+        $formattedDate = Carbon::parse($reportDate)->format('d-m-Y');
 
         $transactions = DB::table('daily_transaction_flows')
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->orderBy('date', 'asc')
+            ->whereDate('date', $reportDate)
+            ->orderBy('id', 'asc')
             ->get();
 
-        $totalIncome  = $transactions->where('type', 'income')->sum('amount');
-        $totalExpense = $transactions->where('type', 'expense')->sum('amount');
-        $netBalance   = $totalIncome - $totalExpense;
+        $bankRows = [];
+        $cashRows = [];
+        $bankSl = 1;
+        $cashSl = 1;
+        $bankInflow = 0.0;
+        $bankOutflow = 0.0;
+        $cashInflow = 0.0;
+        $cashOutflow = 0.0;
+        $allRows = [];
+        $allSl = 1;
 
-        $rows = [];
-        $sl = 1;
         foreach ($transactions as $tx) {
-            $rows[] = [
-                'sl'        => $sl++,
-                'date'      => Carbon::parse($tx->date)->format('d-m-Y'),
-                'category'  => $tx->category,
-                'reference' => $tx->reference_no ?? '—',
-                'type'      => ucfirst($tx->type),
-                'income'    => ($tx->type === 'income') ? $tx->amount : 0,
-                'expense'   => ($tx->type === 'expense') ? $tx->amount : 0,
+            $method = $tx->payment_method ?? 'cash';
+            $methodLabel = match ($method) {
+                'bank' => 'Online Bank',
+                'online' => 'Mobile Bank',
+                default => 'Hand Cash',
+            };
+            $amount = (float) $tx->amount;
+            $income = $tx->type === 'income' ? $amount : 0.0;
+            $expense = $tx->type === 'expense' ? $amount : 0.0;
+
+            $allRows[] = [
+                'sl'             => $allSl++,
+                'date'           => $formattedDate,
+                'category'       => $tx->category,
+                'reference'      => $tx->reference_no ?? '—',
+                'payment_method' => $methodLabel,
+                'type'           => ucfirst($tx->type),
+                'income'         => $income,
+                'expense'        => $expense,
+                'note'           => $tx->note ?? '',
             ];
+
+            if ($method === 'cash') {
+                $cashInflow += $income;
+                $cashOutflow += $expense;
+                $cashRows[] = [
+                    'sl'             => $cashSl++,
+                    'reference'      => $tx->reference_no ?? '—',
+                    'category'       => $tx->category,
+                    'payment_method' => $methodLabel,
+                    'income'         => $income,
+                    'expense'        => $expense,
+                    'note'           => $tx->note ?? '',
+                ];
+            } else {
+                $bankInflow += $income;
+                $bankOutflow += $expense;
+                $bankRows[] = [
+                    'sl'             => $bankSl++,
+                    'reference'      => $tx->reference_no ?? '—',
+                    'category'       => $tx->category,
+                    'payment_method' => $methodLabel,
+                    'income'         => $income,
+                    'expense'        => $expense,
+                    'note'           => $tx->note ?? '',
+                ];
+            }
         }
+
+        $totalIncome = $cashInflow + $bankInflow;
+        $totalExpense = $cashOutflow + $bankOutflow;
 
         $depot = DB::table('depots')->find($depotId);
         $data = [
             'depot'         => $depot,
-            'startDate'     => $startDate->format('d-m-Y'),
-            'endDate'       => $endDate->format('d-m-Y'),
-            'rows'          => $rows,
-            'totalIncome'   => $totalIncome,
-            'totalExpense'  => $totalExpense,
-            'netBalance'    => $netBalance,
+            'reportDate'    => $formattedDate,
+            'startDate'     => $formattedDate,
+            'endDate'       => $formattedDate,
+            'bankRows'      => $bankRows,
+            'cashRows'      => $cashRows,
+            'bankInflow'    => round($bankInflow, 2),
+            'bankOutflow'   => round($bankOutflow, 2),
+            'bankBalance'   => round($bankInflow - $bankOutflow, 2),
+            'cashInflow'    => round($cashInflow, 2),
+            'cashOutflow'   => round($cashOutflow, 2),
+            'cashInHand'    => round($cashInflow - $cashOutflow, 2),
+            'rows'          => $allRows,
+            'totalIncome'   => round($totalIncome, 2),
+            'totalExpense'  => round($totalExpense, 2),
+            'netBalance'    => round($totalIncome - $totalExpense, 2),
             'generatedBy'   => $user->name ?? 'System',
         ];
 
         return Pdf::loadView('pdf.daily_transaction_flow', $data)
-            ->setPaper('A4')
-            ->stream('daily_transaction_summary.pdf');
+            ->setPaper('A4', 'landscape')
+            ->stream('daily_transaction_summary_' . $reportDate . '.pdf');
     }
 }

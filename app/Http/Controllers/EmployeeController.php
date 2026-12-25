@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Employee;
+use App\Models\EmployeeAttendance;
 use App\Models\EmployeeLedger;
 use App\Models\EmployeePayment;
-use App\Models\DailyTransactionFlow;
 use App\Traits\ReferenceNumberGenerator;
 use App\Traits\DepotAccessTrait;
 use Illuminate\Http\Request;
@@ -247,20 +247,6 @@ class EmployeeController extends Controller
                 ]);
             }
 
-            DailyTransactionFlow::updateOrCreate(
-                [
-                    'depot_id'     => $request->depot_id,
-                    'category'     => 'employee_payment',
-                    'reference_no' => $salaryRef,
-                ],
-                [
-                    'date'    => $request->payment_date,
-                    'type'    => 'expense',
-                    'amount'  => $request->net_salary,
-                    'note'    => "Salary payment ({$request->payment_type}) for " . $request->month,
-                ]
-            );
-
             return response()->json([
                 'status' => 'success',
                 'message' => 'Salary payment processed successfully',
@@ -288,19 +274,6 @@ class EmployeeController extends Controller
         ]);
 
         return DB::transaction(function () use ($validated, $salary) {
-            $oldLedger = EmployeeLedger::where('salary_id', $salary->id)
-                ->where('debit', '>', 0)
-                ->first();
-
-            $oldRef = $oldLedger ? $oldLedger->reference_no : null;
-
-            if ($oldRef) {
-                DailyTransactionFlow::where('depot_id', $salary->depot_id)
-                    ->where('category', 'employee_payment')
-                    ->where('reference_no', $oldRef)
-                    ->delete();
-            }
-
             $salary->update([
                 'month'        => $validated['month'],
                 'base_salary'  => $validated['base_salary'],
@@ -353,22 +326,6 @@ class EmployeeController extends Controller
                     'credit'       => $validated['bonus'],
                     'date'         => $validated['payment_date'],
                 ]);
-            }
-
-            if ($validated['payment_type'] !== 'salary generated') {
-                DailyTransactionFlow::updateOrCreate(
-                    [
-                        'depot_id'     => $salary->depot_id,
-                        'category'     => 'employee_payment',
-                        'reference_no' => $newRef,
-                    ],
-                    [
-                        'date'    => $validated['payment_date'],
-                        'type'    => 'expense',
-                        'amount'  => $validated['net_salary'],
-                        'note'    => "Salary payment ({$validated['payment_type']}) for " . $validated['month'],
-                    ]
-                );
             }
 
             return response()->json([
@@ -432,15 +389,12 @@ class EmployeeController extends Controller
             $ledgerEntry = EmployeeLedger::findOrFail($id);
             $this->validateDepotAccess($ledgerEntry->depot_id);
 
-            // Delete DailyTransactionFlow
-            DailyTransactionFlow::where('depot_id', $ledgerEntry->depot_id)
-                ->where('category', 'employee_payment')
-                ->where('reference_no', $ledgerEntry->reference_no)
-                ->delete();
-
             if ($ledgerEntry->salary_id) {
                 EmployeePayment::where('id', $ledgerEntry->salary_id)->delete();
             }
+
+            EmployeeAttendance::where('ledger_id', $ledgerEntry->id)
+                ->update(['ledger_id' => null]);
 
             $ledgerEntry->delete();
 
@@ -451,10 +405,54 @@ class EmployeeController extends Controller
         });
     }
 
-    // ==================== SALARY GENERATION (NO Cash Flow) ====================
+    // ==================== SALARY GENERATION (Attendance-based, NO Cash Flow) ====================
+    private function calculateMonthlyAttendanceAdjustment(Employee $employee, string $month): array
+    {
+        $dailyRate = round((float) $employee->salary / 30, 2);
+        $yearMonth = explode('-', $month);
+        $attendances = EmployeeAttendance::where('employee_id', $employee->id)
+            ->whereYear('attendance_date', (int) $yearMonth[0])
+            ->whereMonth('attendance_date', (int) $yearMonth[1])
+            ->get();
+
+        $bonus = 0.0;
+        $deduction = 0.0;
+
+        foreach ($attendances as $att) {
+            $isFriday = \Carbon\Carbon::parse($att->attendance_date)->isFriday();
+            if ($isFriday) {
+                if ($att->status === 'full_day') {
+                    $bonus += $dailyRate;
+                } elseif ($att->status === 'half_day') {
+                    $bonus += round($dailyRate / 2, 2);
+                }
+            } else {
+                if ($att->status === 'absent') {
+                    $deduction += $dailyRate;
+                } elseif ($att->status === 'half_day') {
+                    $deduction += round($dailyRate / 2, 2);
+                }
+            }
+        }
+
+        $bonus = round($bonus, 2);
+        $deduction = round($deduction, 2);
+        $netSalary = max(0, round((float) $employee->salary + $bonus - $deduction, 2));
+
+        return [
+            'base_salary' => (float) $employee->salary,
+            'bonus'       => $bonus,
+            'deduction'   => $deduction,
+            'net_salary'  => $netSalary,
+        ];
+    }
+
     public function generateSingleSalary(Request $request)
     {
-        $request->validate(['employee_id' => 'required|exists:employees,id']);
+        $request->validate([
+            'employee_id' => 'required|exists:employees,id',
+            'month'       => 'nullable|date_format:Y-m',
+        ]);
 
         $employee = Employee::findOrFail($request->employee_id);
         $this->validateDepotAccess($employee->depot_id);
@@ -463,7 +461,7 @@ class EmployeeController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Employee is not active!'], 403);
         }
 
-        $currentMonth = now()->format('Y-m');
+        $currentMonth = $request->input('month') ?: now()->format('Y-m');
 
         $alreadyGenerated = EmployeePayment::where('employee_id', $employee->id)
             ->where('month', $currentMonth)
@@ -474,21 +472,22 @@ class EmployeeController extends Controller
             return response()->json(['status' => 'error', 'message' => "Salary already generated for $currentMonth"], 422);
         }
 
-        return DB::transaction(function () use ($employee, $currentMonth) {
+        $calc = $this->calculateMonthlyAttendanceAdjustment($employee, $currentMonth);
+
+        return DB::transaction(function () use ($employee, $currentMonth, $calc) {
             $payment = EmployeePayment::create([
                 'employee_id'  => $employee->id,
                 'depot_id'     => $employee->depot_id,
                 'month'        => $currentMonth,
-                'base_salary'  => $employee->salary,
-                'bonus'        => 0,
-                'deduction'    => 0,
-                'net_salary'   => $employee->salary,
+                'base_salary'  => $calc['base_salary'],
+                'bonus'        => $calc['bonus'],
+                'deduction'    => $calc['deduction'],
+                'net_salary'   => $calc['net_salary'],
                 'payment_type' => 'salary generated',
                 'status'       => 'pending',
                 'payment_date' => now(),
-                'note'         => "Salary Generated for $currentMonth",
+                'note'         => "Salary Generated for $currentMonth (Base: {$calc['base_salary']}, Bonus: {$calc['bonus']}, Deduction: {$calc['deduction']})",
             ]);
-
 
             $ref = $this->generateUniqueReference(
                 $employee->depot_id,
@@ -502,19 +501,17 @@ class EmployeeController extends Controller
                 'depot_id'     => $employee->depot_id,
                 'salary_id'    => $payment->id,
                 'reference_no' => $ref,
-                'description'  => "Salary generated for $currentMonth",
+                'description'  => "Salary generated for $currentMonth (Base: {$calc['base_salary']}, Friday Bonus: {$calc['bonus']}, Deduction: {$calc['deduction']})",
                 'debit'        => 0,
-                'credit'       => $employee->salary,
+                'credit'       => $calc['net_salary'],
                 'date'         => now(),
             ]);
 
-
-
-            DB::commit();
             return response()->json([
-                'status' => 'success',
-                'message' => "Salary generated {$employee->salary} for $currentMonth",
+                'status'       => 'success',
+                'message'      => "Salary generated {$calc['net_salary']} for $currentMonth",
                 'reference_no' => $ref,
+                'summary'      => $calc,
             ]);
         });
     }
@@ -529,6 +526,10 @@ class EmployeeController extends Controller
 
     public function generateAllSalary(Request $request)
     {
+        $request->validate([
+            'month' => 'nullable|date_format:Y-m',
+        ]);
+
         $user = auth()->user();
         $depotId = $request->input('depot_id');
 
@@ -549,7 +550,7 @@ class EmployeeController extends Controller
             return response()->json(['status' => 'error', 'message' => 'No active employees found!'], 404);
         }
 
-        $currentMonth = now()->format('Y-m');
+        $currentMonth = $request->input('month') ?: now()->format('Y-m');
         $generatedCount = 0;
         $referenceNos = [];
 
@@ -562,18 +563,20 @@ class EmployeeController extends Controller
 
                 if ($alreadyGenerated) continue;
 
+                $calc = $this->calculateMonthlyAttendanceAdjustment($employee, $currentMonth);
+
                 $payment = EmployeePayment::create([
                     'employee_id'  => $employee->id,
                     'depot_id'     => $employee->depot_id,
                     'month'        => $currentMonth,
-                    'base_salary'  => $employee->salary,
-                    'bonus'        => 0,
-                    'deduction'    => 0,
-                    'net_salary'   => $employee->salary,
+                    'base_salary'  => $calc['base_salary'],
+                    'bonus'        => $calc['bonus'],
+                    'deduction'    => $calc['deduction'],
+                    'net_salary'   => $calc['net_salary'],
                     'payment_type' => 'salary generated',
                     'status'       => 'pending',
                     'payment_date' => now(),
-                    'note'         => "Bulk Salary Generated for $currentMonth",
+                    'note'         => "Bulk Salary Generated for $currentMonth (Base: {$calc['base_salary']}, Bonus: {$calc['bonus']}, Deduction: {$calc['deduction']})",
                 ]);
 
                 $ref = $this->generateUniqueReference(
@@ -588,9 +591,9 @@ class EmployeeController extends Controller
                     'depot_id'     => $employee->depot_id,
                     'salary_id'    => $payment->id,
                     'reference_no' => $ref,
-                    'description'  => "Bulk salary generated for $currentMonth",
+                    'description'  => "Bulk salary generated for $currentMonth (Base: {$calc['base_salary']}, Friday Bonus: {$calc['bonus']}, Deduction: {$calc['deduction']})",
                     'debit'        => 0,
-                    'credit'       => $employee->salary,
+                    'credit'       => $calc['net_salary'],
                     'date'         => now(),
                 ]);
 
@@ -598,10 +601,9 @@ class EmployeeController extends Controller
                 $generatedCount++;
             }
 
-            DB::commit();
             return response()->json([
-                'status' => 'success',
-                'message' => "$generatedCount employees' salary generated successfully for $currentMonth.",
+                'status'        => 'success',
+                'message'       => "$generatedCount employees' salary generated successfully for $currentMonth.",
                 'reference_nos' => $referenceNos,
             ]);
         });

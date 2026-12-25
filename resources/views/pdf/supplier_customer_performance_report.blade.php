@@ -129,11 +129,7 @@
             border-collapse: collapse;
             margin-top: 5px;
             margin-bottom: 15px;
-<<<<<<< HEAD
-            font-size: 13px;
-=======
             font-size: 12px;
->>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
         }
 
         th,
@@ -158,11 +154,7 @@
         }
 
         .section-title {
-<<<<<<< HEAD
-            font-size: 13px;
-=======
             font-size: 12px;
->>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
             font-weight: bold;
             margin-top: 15px;
             margin-bottom: 5px;

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
-import { Bell } from "lucide-react";
+import { Clock } from "lucide-react";
+import { useLanguage } from "./context/LanguageContext";
 
 const NotificationButton = () => {
+    const { t } = useLanguage();
     const [time, setTime] = useState("");
 
     useEffect(() => {
@@ -11,27 +13,26 @@ const NotificationButton = () => {
                 hour: "2-digit",
                 minute: "2-digit",
                 second: "2-digit",
-                hour12: true
+                hour12: true,
             });
-
             setTime(bdTime);
         };
 
-        updateTime(); 
+        updateTime();
         const interval = setInterval(updateTime, 1000);
-
         return () => clearInterval(interval);
     }, []);
 
     return (
-        <button className="p-2 flex items-center gap-2">
-
-
-            <span className="text-sm font-medium">
+        <div
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] select-none"
+            title={t("bst_tooltip", "Bangladesh Standard Time (GMT+6)")}
+        >
+            <Clock size={14} className="text-[var(--primary)] shrink-0" strokeWidth={2} />
+            <span className="text-xs font-semibold tabular-nums whitespace-nowrap">
                 {time}
             </span>
-
-        </button>
+        </div>
     );
 };
 

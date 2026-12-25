@@ -48,18 +48,19 @@ class CheckDashboardAccess
             return $this->sessionInvalid($request, 'Access Denied! Unauthorized role.');
         }
 
-    
-        $isHeartbeat = $request->is('api/checkStatus');
+        // Enforce 30-minute server-side idle timeout
+        if ($request->hasSession()) {
+            $now = now()->timestamp;
+            $lastActivity = (int) $request->session()->get('last_activity_at_ts', 0);
 
-        $now = now()->timestamp;
-        $lastActivity = (int) $request->session()->get('last_activity_at_ts', 0);
+            if ($lastActivity > 0 && ($now - $lastActivity) > (self::IDLE_TIMEOUT_MINUTES * 60)) {
+                return $this->sessionInvalid($request, 'Session expired due to 30 minutes of inactivity.');
+            }
 
-        if ($lastActivity > 0 && ($now - $lastActivity) >= (self::IDLE_TIMEOUT_MINUTES * 60)) {
-            return $this->sessionInvalid($request, 'Session timed out. Please login again.');
-        }
-
-        if (!$isHeartbeat) {
-            $request->session()->put('last_activity_at_ts', $now);
+            // Do not reset idle timer on background status polling
+            if (!$request->is('api/checkStatus')) {
+                $request->session()->put('last_activity_at_ts', $now);
+            }
         }
 
         return $next($request);

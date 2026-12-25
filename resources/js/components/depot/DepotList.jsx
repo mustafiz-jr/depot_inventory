@@ -8,14 +8,17 @@ import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import Table from '../table/Table';
 import ListImportExport from '../ListImportExport';
+import { useLanguage } from '../../context/LanguageContext';
 
 const DepotList = () => {
     const navigate = useNavigate();
+    const { t, lang } = useLanguage();
+    const isBn = lang === 'bn';
     const [searchTerm, setSearchTerm] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
     const [depots, setDepots] = useState([]);
     const [loading, setLoading] = useState(true);
-    const itemsPerPage = 10;
+    const [itemsPerPage, setItemsPerPage] = useState(10);
 
     const fetchData = async () => {
         setLoading(true);
@@ -99,9 +102,10 @@ const DepotList = () => {
         (d.phone?.toLowerCase() || "").includes(searchTerm.toLowerCase())
     );
 
+    const effectiveItemsPerPage = itemsPerPage === "all" ? Math.max(filteredDepots.length, 1) : itemsPerPage;
     const paginatedData = filteredDepots.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
+        (currentPage - 1) * effectiveItemsPerPage,
+        currentPage * effectiveItemsPerPage
     );
 
     const columns = [
@@ -109,14 +113,14 @@ const DepotList = () => {
             header: (
                 <div className="flex items-center gap-1.5">
                     <Hash size={14} className="text-primary" />
-                    <span>SL</span>
+                    <span>{isBn ? 'ক্রমিক' : 'SL'}</span>
                 </div>
             ),
             width: '5%',
             align: 'text-center',
             render: (_, index) => (
                 <span className="text-muted-foreground">
-                    {(currentPage - 1) * itemsPerPage + index + 1}
+                    {index + 1}
                 </span>
             )
         },
@@ -124,13 +128,13 @@ const DepotList = () => {
             header: (
                 <div className="flex items-center gap-1.5">
                     <Building2 size={14} className="text-primary" />
-                    <span>Depot Details</span>
+                    <span>{isBn ? 'ডিপোর বিবরণ' : 'Depot Details'}</span>
                 </div>
             ),
             width: "25%",
             render: (row) => (
                 <div className="flex items-center gap-2">
-                    <div className="bg-primary/10 p-1.5 rounded-md text-primary">
+                    <div className="bg-primary/10 p-1.5 rounded text-primary">
                         <Home size={16} />
                     </div>
                     <div>
@@ -138,7 +142,7 @@ const DepotList = () => {
                             {row.name}
                         </div>
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                            <Hash size={10} /> ID: {row.username}
+                            <Hash size={10} /> {isBn ? 'আইডি' : 'ID'}: {row.username}
                         </div>
                     </div>
                 </div>
@@ -148,7 +152,7 @@ const DepotList = () => {
             header: (
                 <div className="flex items-center gap-1.5">
                     <Users size={14} className="text-primary" />
-                    <span>Management</span>
+                    <span>{isBn ? 'পরিচালনা' : 'Management'}</span>
                 </div>
             ),
             width: "20%",
@@ -169,14 +173,14 @@ const DepotList = () => {
             header: (
                 <div className="flex items-center gap-1.5">
                     <Activity size={14} className="text-primary" />
-                    <span>Status</span>
+                    <span>{isBn ? 'অবস্থা' : 'Status'}</span>
                 </div>
             ),
             width: "12%",
             render: (row) => (
                 <div className={`${row.status === 1 ? 'active-badge' : 'inactive-badge'}`}>
                     <span className={`w-2 h-2 rounded-full ${row.status === 1 ? 'bg-green-500' : 'bg-red-500'}`}></span>
-                    {row.status === 1 ? 'Active' : 'Inactive'}
+                    {row.status === 1 ? (isBn ? 'চালু' : 'Active') : (isBn ? 'বন্ধ' : 'Inactive')}
                 </div>
             )
         },
@@ -184,7 +188,7 @@ const DepotList = () => {
             header: (
                 <div className="flex items-center gap-1.5">
                     <Clock size={14} className="text-primary" />
-                    <span>Schedule</span>
+                    <span>{isBn ? 'শিডিউল' : 'Schedule'}</span>
                 </div>
             ),
             width: "18%",
@@ -195,7 +199,7 @@ const DepotList = () => {
                             {new Date(row.deactivation_scheduled_at).toLocaleString()}
                         </span>
                     ) : (
-                        <span className="text-gray-400">Not scheduled</span>
+                        <span className="text-gray-400">{isBn ? 'নির্ধারিত নয়' : 'Not scheduled'}</span>
                     )}
                 </div>
             )
@@ -203,7 +207,7 @@ const DepotList = () => {
         {
             header: (
                 <div className="flex items-center gap-1.5">
-                    <span>Actions</span>
+                    <span>{isBn ? 'অ্যাকশন' : 'Actions'}</span>
                 </div>
             ),
             width: "20%",
@@ -213,15 +217,15 @@ const DepotList = () => {
                     <button
                         onClick={() => handleEdit(row)}
                         className="btn btn-edit p-1.5"
-                        title="Edit Depot"
+                        title={isBn ? 'ডিপো সম্পাদনা' : 'Edit Depot'}
                     >
                         <Edit size={16} />
                     </button>
 
                     <button
                         onClick={() => handleScheduleDeactivation(row.id, row.deactivation_scheduled_at)}
-                        className="btn btn-primary p-1.5"
-                        title="Schedule Deactivation"
+                        className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none p-1.5"
+                        title={isBn ? 'বন্ধের সময় নির্ধারণ' : 'Schedule Deactivation'}
                     >
                         <Clock size={16} />
                     </button>
@@ -229,7 +233,7 @@ const DepotList = () => {
                     <button
                         onClick={() => handleToggleStatus(row.id, row.status)}
                         className={`btn p-1.5 ${row.status === 1 ? 'btn-delete' : 'btn-confirm'}`}
-                        title={row.status === 1 ? 'Deactivate Depot' : 'Activate Depot'}
+                        title={row.status === 1 ? (isBn ? 'ডিপো বন্ধ করুন' : 'Deactivate Depot') : (isBn ? 'ডিপো চালু করুন' : 'Activate Depot')}
                     >
                         <Power size={16} />
                     </button>
@@ -239,38 +243,58 @@ const DepotList = () => {
     ];
 
     return (
-        <div className="">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
-                <div>
-                    <h2 className="page-title flex items-center gap-2">
-                        <Building2 size={18} className="text-primary" />
-                        Depot Management
-                    </h2>
-                    <p className="text-xs mt-1 text-[var(--primary)]">
-                        Registered Depots: <span className="font-bold">{filteredDepots.length}</span>
-                    </p>
+        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+            {/* PAGE HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: "var(--accent-soft)",
+                            borderColor: "var(--border)",
+                            color: "var(--primary)",
+                        }}
+                    >
+                        <Building2 size={16} />
+                    </div>
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                                {t('depot_management', 'Depot Management')}
+                            </h1>
+                            <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
+                                {filteredDepots.length}
+                            </span>
+                        </div>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t('depot_management_sub', 'Manage client depots, statuses, and scheduled deactivations.')}
+                        </p>
+                    </div>
                 </div>
-                <ListImportExport
-                    listType="depots"
-                    onImportSuccess={fetchData}
-                />
-                <button
-                    onClick={() => navigate('/depot-create')}
-                    className="btn flex justify-center items-center gap-2 btn-primary"
-                >
-                    <Plus size={14} /> Register Depot
-                </button>
+
+                <div className="flex flex-wrap items-center gap-2">
+                    <ListImportExport
+                        listType="depots"
+                        onImportSuccess={fetchData}
+                    />
+                    <button
+                        type="button"
+                        onClick={() => navigate('/depot-create')}
+                        className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none"
+                    >
+                        <Plus size={14} /> {t('add_depot', 'Add Depot')}
+                    </button>
+                </div>
             </div>
 
-            {/* Search */}
-            <div className="form-group px-4">
-                <div className="flex items-center gap-2 w-full pl-2 pr-4 py-2 border border-[var(--border)] rounded-sm text-sm bg-white outline-none">
-                    <Search size={16} className="text-muted-foreground" />
+            {/* FILTER TOOLBAR */}
+            <div className="py-2 border-y border-[var(--border-subtle)]">
+                <div className="flex items-center gap-2 px-2.5 h-[36px] border border-[var(--border)] rounded bg-[var(--bg-subtle)] focus-within:bg-[var(--bg-card)] focus-within:border-[var(--primary)] transition">
+                    <Search size={15} className="text-[var(--text-muted)] shrink-0" />
                     <input
                         type="text"
-                        placeholder="Search depot, owner, phone..."
-                        className="w-full focus:outline-0"
+                        placeholder={t('search_depots', 'Search depot, owner, phone...')}
+                        className="w-full outline-none text-sm bg-transparent text-[var(--text-primary)]"
                         value={searchTerm}
                         onChange={(e) => {
                             setSearchTerm(e.target.value);
@@ -284,7 +308,9 @@ const DepotList = () => {
                 columns={columns}
                 data={paginatedData}
                 currentPage={currentPage}
-                itemsPerPage={itemsPerPage}
+                itemsPerPage={effectiveItemsPerPage}
+                itemsPerPageValue={itemsPerPage}
+                onItemsPerPageChange={setItemsPerPage}
                 setCurrentPage={setCurrentPage}
                 totalItems={filteredDepots.length}
                 loading={loading}

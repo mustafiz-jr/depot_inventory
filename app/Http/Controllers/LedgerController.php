@@ -195,7 +195,7 @@ class LedgerController extends Controller
                 $openingBalance = EmployeeLedger::where('employee_id', $entityId)
                     ->where('depot_id', $depotId)
                     ->where('date', '<', $startDate)
-                    ->selectRaw('SUM(credit - debit) as balance')
+                    ->selectRaw('SUM(debit - credit) as balance')
                     ->value('balance') ?? 0;
 
                 $entries = EmployeeLedger::with('salary')
@@ -209,7 +209,7 @@ class LedgerController extends Controller
                 $entityInfo = $entity->only(['id', 'name', 'designation', 'phone', 'email', 'address', 'joining_date', 'salary']);
                 $debitLabel = 'Debit (Salary Paid)';
                 $creditLabel = 'Credit (Salary Generated)';
-                $balanceFormula = 'credit - debit';
+                $balanceFormula = 'debit - credit';
 
                 $particularsBuilder = function ($entry) {
                     $parts = [];
@@ -238,7 +238,7 @@ class LedgerController extends Controller
                 $openingBalance = LoanLedger::where('loan_id', $entityId)
                     ->where('depot_id', $depotId)
                     ->where('date', '<', $startDate)
-                    ->selectRaw('SUM(debit - credit) as balance')
+                    ->selectRaw('SUM(credit - debit) as balance')
                     ->value('balance') ?? 0;
 
                 $entries = LoanLedger::with('payment')
@@ -252,7 +252,7 @@ class LedgerController extends Controller
                 $entityInfo = $entity->only(['id', 'lender_name', 'lender_type', 'lender_phone', 'principal_amount', 'annual_interest_rate', 'loan_duration_value', 'loan_duration_unit', 'start_date', 'end_date', 'note']);
                 $debitLabel = 'Debit (Interest)';
                 $creditLabel = 'Credit (Payment)';
-                $balanceFormula = 'debit - credit';
+                $balanceFormula = 'credit - debit';
 
                 $particularsBuilder = function ($entry) {
                     $parts = [];

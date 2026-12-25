@@ -11,9 +11,12 @@ import {
 import Select from "react-select";
 import Input from "../form/Input";
 import SweetAlert from "../form/SweetAlert";
+import { useLanguage } from "../../context/LanguageContext";
 
 const ProductReportSelection = () => {
     const navigate = useNavigate();
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
 
     const roleId = parseInt(localStorage.getItem("role_id"));
     const authDepotId = localStorage.getItem("depot_id");
@@ -43,24 +46,39 @@ const ProductReportSelection = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
+            backgroundColor: "var(--bg-card)",
             borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
-            fontSize: "0.875rem",
-            minHeight: "38px",
+            borderRadius: "4px",
+            fontSize: "0.8125rem",
+            minHeight: "36px",
+            height: "36px",
             boxShadow: "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        valueContainer: (base) => ({ ...base, height: "34px", padding: "0 8px" }),
+        indicatorsContainer: (base) => ({ ...base, height: "34px" }),
+        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
+        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 9999,
+            backgroundColor: "var(--bg-card)",
+            border: "1px solid var(--border)",
+        }),
+        menuPortal: (base) => ({
+            ...base,
+            zIndex: 9999,
+        }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.875rem",
+            fontSize: "0.8125rem",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
+                    ? "var(--bg-hover)"
+                    : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -231,64 +249,90 @@ const ProductReportSelection = () => {
     };
 
     const productReportOptions = [
-        { value: "product-movement", label: "Product Movement Report (Sale/Purchase/Return)" },
-        { value: "bonus-tracking", label: "Bonus Tracking Report (Sale/Purchase)" },
-        { value: "damage-return", label: "Damage/Return Tracking Report" },
-        { value: "performance", label: "Product Performance Report" },
+        { value: "product-movement", label: isBn ? "প্রোডাক্ট মুভমেন্ট রিপোর্ট (সেল/ক্রয়/রিটার্ন)" : "Product Movement Report (Sale/Purchase/Return)" },
+        { value: "bonus-tracking", label: isBn ? "বোনাস ট্র্যাকিং রিপোর্ট (সেল/ক্রয়)" : "Bonus Tracking Report (Sale/Purchase)" },
+        { value: "damage-return", label: isBn ? "ড্যামেজ/রিটার্ন ট্র্যাকিং রিপোর্ট" : "Damage/Return Tracking Report" },
+        { value: "performance", label: isBn ? "প্রোডাক্ট পারফরম্যান্স রিপোর্ট" : "Product Performance Report" },
     ];
 
     const supplierReportOptions = [
-        { value: "stock-summary", label: "Current Stock Summary" },
-        { value: "low-stock", label: "Low Stock" },
-        { value: "non-moving", label: "Non Moving Items" },
-        { value: "stock-price-list", label: "Stock With Price" },
-        { value: "out-of-stock", label: "Out Of Stock" },
-        { value: "performance", label: "Supplier Performance Report" },
+        { value: "stock-summary", label: isBn ? "বর্তমান স্টক সারসংক্ষেপ" : "Current Stock Summary" },
+        { value: "low-stock", label: isBn ? "কম স্টক (Low Stock)" : "Low Stock" },
+        { value: "non-moving", label: isBn ? "অব্যবহৃত / নন-মুভিং আইটেম" : "Non Moving Items" },
+        { value: "stock-price-list", label: isBn ? "মূল্যসহ স্টক তালিকা" : "Stock With Price" },
+        { value: "out-of-stock", label: isBn ? "স্টক শেষ (Out Of Stock)" : "Out Of Stock" },
+        { value: "performance", label: isBn ? "সাপ্লায়ার পারফরম্যান্স রিপোর্ট" : "Supplier Performance Report" },
     ];
 
     return (
-        <div className="p-4">
-            <div className="page-header mb-2">
-                <button onClick={() => navigate(-1)} className="back-btn">
-                    <ArrowLeft size={14} /> Back
-                </button>
-                <div className="flex items-center mb-3 gap-2">
-                    <TrendingUp className="text-[#567C8D]" strokeWidth={3} size={22} />
-                    <h1 className="text-title">Product Report Control Panel</h1>
+        <div className="w-full p-2.5 sm:p-3 space-y-3">
+            {/* HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: "var(--accent-soft)",
+                            borderColor: "var(--border)",
+                            color: "var(--primary)",
+                        }}
+                    >
+                        <TrendingUp size={16} />
+                    </div>
+                    <div>
+                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {t("product_report_panel", "Product Report Control Panel")}
+                        </h1>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t("product_report_panel_sub", "Generate single product-wise or supplier-wise stock, movement, and performance reports.")}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    {roleId === 1 && (
+                        <div className="w-full sm:w-56">
+                            <Select
+                                options={depots}
+                                value={selectedDepotOption}
+                                onChange={(option) => {
+                                    setSelectedDepotOption(option);
+                                    setSelectedDepot(option ? option.value : "");
+                                }}
+                                isLoading={isLoading}
+                                placeholder={isBn ? "ডিপো অনুযায়ী ফিল্টার..." : "Filter by depot..."}
+                                isClearable
+                                classNamePrefix="react-select"
+                                styles={customSelectStyles}
+                                menuPortalTarget={document.body}
+                                menuPosition="fixed"
+                            />
+                        </div>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => navigate(-1)}
+                        className="h-9 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+                    >
+                        <ArrowLeft size={14} /> {t("back", isBn ? "ফিরে যান" : "Back")}
+                    </button>
                 </div>
             </div>
 
-            {roleId === 1 && (
-                <div className="mb-6 max-w-md">
-                    <div className="flex flex-col space-y-1.5">
-                        <label className="form-label">Select Depot</label>
-                        <Select
-                            options={depots}
-                            value={selectedDepotOption}
-                            onChange={(option) => {
-                                setSelectedDepotOption(option);
-                                setSelectedDepot(option ? option.value : "");
-                            }}
-                            isLoading={isLoading}
-                            placeholder="Select a Depot..."
-                            isClearable
-                            styles={customSelectStyles}
-                        />
-                    </div>
-                </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="ui-card p-6 rounded border border-[var(--border)]">
-                    <div className="flex items-center gap-2 mb-5 border-l-4 border-[#567C8D] pl-3">
-                        <Package className="text-[#567C8D]" size={22} />
-                        <h2 className="page-title">Single Product Wise Reports</h2>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+                {/* SINGLE PRODUCT WISE REPORTS */}
+                <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
+                    <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center gap-1.5">
+                        <Package size={13} className="text-[var(--primary)]" />
+                        <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                            {t("single_product_reports", "Single Product Wise Reports")}
+                        </span>
                     </div>
 
-                    <div className="space-y-2">
-                        <div className="flex flex-col">
-                            <label className="form-label flex items-center gap-2">
-                                <Package size={14} /> Select Product
+                    <div className="p-3 sm:p-3.5 space-y-3">
+                        <div>
+                            <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                                {isBn ? "প্রোডাক্ট নির্ধারণ করুন" : "Select Product"}
                             </label>
                             <Select
                                 options={filteredProductOptions}
@@ -297,21 +341,30 @@ const ProductReportSelection = () => {
                                     setSelectedProductOption(option);
                                     setSelectedProductId(option ? option.value : "");
                                 }}
-                                placeholder={selectedDepot ? "Search Product..." : "Select Depot First"}
+                                placeholder={
+                                    selectedDepot
+                                        ? (isBn ? "প্রোডাক্ট সার্চ করুন..." : "Search product...")
+                                        : (isBn ? "প্রথমে ডিপো নির্ধারণ করুন..." : "Select depot first...")
+                                }
                                 isClearable
                                 isDisabled={!selectedDepot || filteredProductOptions.length === 0}
+                                classNamePrefix="react-select"
                                 styles={customSelectStyles}
+                                menuPortalTarget={document.body}
+                                menuPosition="fixed"
                             />
                         </div>
 
-                        <div className="flex flex-col">
-                            <label className="form-label">Select Report Type</label>
+                        <div>
+                            <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                                {isBn ? "রিপোর্টের ধরন নির্ধারণ করুন" : "Select Report Type"}
+                            </label>
                             <select
-                                className="w-full p-2 border border-[var(--border)] text-sm rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
+                                className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
                                 value={productReportType}
                                 onChange={(e) => setProductReportType(e.target.value)}
                             >
-                                <option value="">--- Choose Report ---</option>
+                                <option value="">{isBn ? "--- রিপোর্ট নির্ধারণ করুন ---" : "--- Choose Report ---"}</option>
                                 {productReportOptions.map(opt => (
                                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                                 ))}
@@ -319,44 +372,60 @@ const ProductReportSelection = () => {
                         </div>
 
                         {isProductDateRequired() && (
-                            <div className="grid grid-cols-2 gap-4">
-                                <Input
-                                    label="Start Date"
-                                    type="date"
-                                    value={productStartDate}
-                                    onChange={(e) => setProductStartDate(e.target.value)}
-                                    required
-                                />
-                                <Input
-                                    label="End Date"
-                                    type="date"
-                                    value={productEndDate}
-                                    onChange={(e) => setProductEndDate(e.target.value)}
-                                    required
-                                />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        {t("start_date", "Start Date")}
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={productStartDate}
+                                        onChange={(e) => setProductStartDate(e.target.value)}
+                                        required
+                                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        {t("end_date", "End Date")}
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={productEndDate}
+                                        onChange={(e) => setProductEndDate(e.target.value)}
+                                        required
+                                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                                    />
+                                </div>
                             </div>
                         )}
+                    </div>
 
+                    <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex justify-end">
                         <button
+                            type="button"
                             onClick={handleProductWiseReport}
                             disabled={!selectedProductId || !productReportType || !selectedDepot}
-                            className="btn btn-primary flex items-center w-full justify-center"
+                            className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 shadow-none cursor-pointer"
                         >
-                            View Product Report <ArrowRight className="ml-2" size={16} />
+                            {t("view_product_report", "View Product Report")} <ArrowRight size={14} />
                         </button>
                     </div>
                 </div>
 
-                <div className="ui-card p-6 rounded border border-[var(--border)]">
-                    <div className="flex items-center gap-2 mb-5 border-l-4 border-[#7A9FB0] pl-3">
-                        <UserCircle className="text-[#7A9FB0]" size={22} />
-                        <h2 className="page-title">Supplier Wise Reports</h2>
+                {/* SUPPLIER WISE REPORTS */}
+                <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
+                    <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center gap-1.5">
+                        <UserCircle size={13} className="text-[var(--primary)]" />
+                        <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                            {t("supplier_wise_reports", "Supplier Wise Reports")}
+                        </span>
                     </div>
 
-                    <div className="space-y-2">
-                        <div className="flex flex-col">
-                            <label className="form-label flex items-center gap-2">
-                                <UserCircle size={14} /> Select Supplier
+                    <div className="p-3 sm:p-3.5 space-y-3">
+                        <div>
+                            <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                                {isBn ? "সাপ্লায়ার নির্ধারণ করুন" : "Select Supplier"}
                             </label>
                             <Select
                                 options={supplierOptions}
@@ -365,21 +434,30 @@ const ProductReportSelection = () => {
                                     setSelectedSupplierOption(option);
                                     setSelectedSupplierId(option ? option.value : "");
                                 }}
-                                placeholder={selectedDepot ? "Select Supplier..." : "Select Depot First"}
+                                placeholder={
+                                    selectedDepot
+                                        ? (isBn ? "সাপ্লায়ার নির্ধারণ করুন..." : "Select supplier...")
+                                        : (isBn ? "প্রথমে ডিপো নির্ধারণ করুন..." : "Select depot first...")
+                                }
                                 isClearable
                                 isDisabled={!selectedDepot || supplierOptions.length === 0}
+                                classNamePrefix="react-select"
                                 styles={customSelectStyles}
+                                menuPortalTarget={document.body}
+                                menuPosition="fixed"
                             />
                         </div>
 
-                        <div className="flex flex-col">
-                            <label className="form-label">Select Report Type</label>
+                        <div>
+                            <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                                {isBn ? "রিপোর্টের ধরন নির্ধারণ করুন" : "Select Report Type"}
+                            </label>
                             <select
-                                className="w-full p-2 border border-[var(--border)] text-sm rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
+                                className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
                                 value={supplierReportType}
                                 onChange={(e) => setSupplierReportType(e.target.value)}
                             >
-                                <option value="">--- Choose Report ---</option>
+                                <option value="">{isBn ? "--- রিপোর্ট নির্ধারণ করুন ---" : "--- Choose Report ---"}</option>
                                 {supplierReportOptions.map(opt => (
                                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                                 ))}
@@ -387,37 +465,52 @@ const ProductReportSelection = () => {
                         </div>
 
                         {isSupplierDateRequired() && (
-                            <div className="grid grid-cols-2 gap-4">
-                                <Input
-                                    label="Start Date"
-                                    type="date"
-                                    value={supplierStartDate}
-                                    onChange={(e) => setSupplierStartDate(e.target.value)}
-                                    required
-                                />
-                                <Input
-                                    label="End Date"
-                                    type="date"
-                                    value={supplierEndDate}
-                                    onChange={(e) => setSupplierEndDate(e.target.value)}
-                                    required
-                                />
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        {t("start_date", "Start Date")}
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={supplierStartDate}
+                                        onChange={(e) => setSupplierStartDate(e.target.value)}
+                                        required
+                                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        {t("end_date", "End Date")}
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={supplierEndDate}
+                                        onChange={(e) => setSupplierEndDate(e.target.value)}
+                                        required
+                                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                                    />
+                                </div>
                             </div>
                         )}
+                    </div>
 
+                    <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex justify-end">
                         <button
+                            type="button"
                             onClick={handleSupplierWiseReport}
                             disabled={!supplierReportType || !selectedDepot}
-                            className="btn btn-primary flex items-center w-full justify-center"
+                            className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 shadow-none cursor-pointer"
                         >
-                            View Supplier Report <ArrowRight className="ml-2" size={16} />
+                            {t("view_supplier_report", "View Supplier Report")} <ArrowRight size={14} />
                         </button>
                     </div>
                 </div>
             </div>
 
-            <div className="text-xs text-center text-gray-400 mt-6">
-                Note: Date range is only required for Movement, Bonus, Damage and Performance reports. For stock and price reports, date range is not applicable.
+            <div className="text-xs text-center text-[var(--text-muted)] pt-1">
+                {isBn
+                    ? "বিঃদ্রঃ: শুধুমাত্র মুভমেন্ট, বোনাস, ড্যামেজ এবং পারফরম্যান্স রিপোর্টের জন্য তারিখের সীমা প্রয়োজন।"
+                    : "Note: Date range is only required for Movement, Bonus, Damage, and Performance reports."}
             </div>
         </div>
     );

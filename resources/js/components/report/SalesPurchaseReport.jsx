@@ -1,22 +1,41 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { BarChart3 } from "lucide-react";
 import CustomerProductPerformance from "./CustomerProductPerformance";
 import SupplierCustomerPerformance from "./SupplierCustomerPerformance";
 import DateWiseSalesReport from "./DateWiseSalesReport";
+import { useLanguage } from "../../context/LanguageContext";
 
 const SalesPurchaseReport = () => {
-    const navigate = useNavigate();
-    const [selectedDepot, setSelectedDepot] = useState("");
+    const [selectedDepot] = useState("");
+    const { t } = useLanguage();
 
     return (
-        <div className="p-4">
-            <div className="mb-6 p-2 border-b border-[var(--border)]">
-                <h1 className="text-title">Sales & Purchase Reports</h1>
+        <div className="w-full p-2.5 sm:p-3 space-y-3">
+            {/* HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: "var(--accent-soft)",
+                            borderColor: "var(--border)",
+                            color: "var(--primary)",
+                        }}
+                    >
+                        <BarChart3 size={16} />
+                    </div>
+                    <div>
+                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {t("sales_purchase_reports", "Sales & Purchase Reports")}
+                        </h1>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t("sales_purchase_reports_sub", "Generate customer, supplier, product performance, and date-wise sales reports.")}
+                        </p>
+                    </div>
+                </div>
             </div>
 
-         
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
                 <CustomerProductPerformance selectedDepot={selectedDepot} />
                 <SupplierCustomerPerformance selectedDepot={selectedDepot} />
                 <DateWiseSalesReport selectedDepot={selectedDepot} />

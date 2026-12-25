@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\CustomerLedger;
 use App\Models\CustomerPayment;
-use App\Models\DailyTransactionFlow;
 use App\Traits\DepotAccessTrait;
 use App\Traits\ReferenceNumberGenerator;
 use Illuminate\Http\Request;
@@ -191,21 +190,6 @@ class CustomerController extends Controller
                 'credit'       => $request->amount,
             ]);
 
-            $orgName = $payment->customer->organization_name ?? 'Unknown Customer';
-            DailyTransactionFlow::updateOrCreate(
-                [
-                    'depot_id'     => $depotId,
-                    'category'     => 'customer_collection',
-                    'reference_no' => $referenceNo,
-                ],
-                [
-                    'date'    => $request->payment_date,
-                    'type'    => 'income',
-                    'amount'  => $request->amount,
-                    'note'    => 'Customer collection from ' . $orgName,
-                ]
-            );
-
             return response()->json([
                 'status'       => 'success',
                 'message'      => 'Transaction posted successfully!',
@@ -276,21 +260,6 @@ class CustomerController extends Controller
                 'credit'       => 0.00,
             ]);
 
-            $orgName = $payment->customer->organization_name ?? 'Unknown Customer';
-            DailyTransactionFlow::updateOrCreate(
-                [
-                    'depot_id'     => $depotId,
-                    'category'     => 'customer_adjustment',
-                    'reference_no' => $referenceNo,
-                ],
-                [
-                    'date'    => $request->payment_date,
-                    'type'    => 'expense',
-                    'amount'  => $request->amount,
-                    'note'    => 'Customer adjustment for ' . $orgName,
-                ]
-            );
-
             return response()->json([
                 'status'       => 'success',
                 'message'      => 'Customer due increased successfully',
@@ -338,16 +307,6 @@ class CustomerController extends Controller
                 'debit'  => 0.00,
             ]);
 
-            $orgName = $payment->customer->organization_name ?? 'Unknown Customer';
-            DailyTransactionFlow::where('depot_id', $payment->depot_id)
-                ->where('category', 'customer_collection')
-                ->where('reference_no', $referenceNo)
-                ->update([
-                    'date'   => $validated['payment_date'],
-                    'amount' => $validated['amount'],
-                    'note'   => 'Customer collection from ' . $orgName,
-                ]);
-
             return response()->json([
                 'status'  => 'success',
                 'message' => 'Collection updated successfully!'
@@ -391,16 +350,6 @@ class CustomerController extends Controller
                 'debit'  => $validated['amount'],
                 'credit' => 0.00,
             ]);
-
-            $orgName = $payment->customer->organization_name ?? 'Unknown Customer';
-            DailyTransactionFlow::where('depot_id', $payment->depot_id)
-                ->where('category', 'customer_adjustment')
-                ->where('reference_no', $referenceNo)
-                ->update([
-                    'date'   => $validated['payment_date'],
-                    'amount' => $validated['amount'],
-                    'note'   => 'Customer adjustment for ' . $orgName,
-                ]);
 
             return response()->json([
                 'status'  => 'success',
@@ -551,19 +500,6 @@ class CustomerController extends Controller
 
         $this->validateDepotAccess($ledger->depot_id);
 
-        $type = strtolower($ledger->type);
-        $category = match ($type) {
-            'adjustment' => 'customer_adjustment',
-            'sale'       => 'customer_sale',
-            'sales return' => 'customer_sales_return',
-            default      => 'customer_collection',
-        };
-
-        DailyTransactionFlow::where('depot_id', $ledger->depot_id)
-            ->where('category', $category)
-            ->where('reference_no', $ledger->reference_no)
-            ->delete();
-
         if ($ledger->payment_id) {
             CustomerPayment::find($ledger->payment_id)?->delete();
         }
@@ -572,7 +508,7 @@ class CustomerController extends Controller
 
         return response()->json([
             'status'  => 'success',
-            'message' => 'Entry and related transaction flow deleted successfully.'
+            'message' => 'Entry deleted successfully.'
         ]);
     }
 

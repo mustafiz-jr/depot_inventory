@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class EmployeeLedger extends Model
 {
@@ -23,5 +24,10 @@ class EmployeeLedger extends Model
     public function salary(): BelongsTo
     {
         return $this->belongsTo(EmployeePayment::class, 'salary_id');
+    }
+
+    public function attendance(): HasOne
+    {
+        return $this->hasOne(EmployeeAttendance::class, 'ledger_id');
     }
 }

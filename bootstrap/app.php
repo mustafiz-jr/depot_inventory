@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'check.dashboard' => \App\Http\Middleware\CheckDashboardAccess::class,
+            'permission' => \App\Http\Middleware\CheckPermission::class,
         ]);
     })
     ->withSchedule(function (Schedule $schedule) {

@@ -6,7 +6,6 @@ use App\Models\Depot;
 use App\Models\Loan;
 use App\Models\LoanLedger;
 use App\Models\LoanPayment;
-use App\Models\DailyTransactionFlow;
 use App\Traits\ReferenceNumberGenerator;
 use App\Traits\DepotAccessTrait;
 use Illuminate\Http\Request;
@@ -103,21 +102,6 @@ class LoanController extends Controller
                 'credit'       => 0,
             ]);
 
-            $noteText = 'Loan from ' . ($request->lender_name ?? 'Unknown Lender');
-            DailyTransactionFlow::updateOrCreate(
-                [
-                    'depot_id'     => $request->depot_id,
-                    'category'     => 'loan_creation',
-                    'reference_no' => $referenceNo,
-                ],
-                [
-                    'date'    => $request->start_date,
-                    'type'    => 'income',
-                    'amount'  => $principal,
-                    'note'    => $noteText,
-                ]
-            );
-
             DB::commit();
 
             return response()->json([
@@ -187,17 +171,6 @@ class LoanController extends Controller
                 ]);
             }
 
-            if ($oldRef && abs($principal - $oldDebit) > 0.01) {
-                DailyTransactionFlow::where('depot_id', $request->depot_id)
-                    ->where('category', 'loan_creation')
-                    ->where('reference_no', $oldRef)
-                    ->update([
-                        'date'    => $request->start_date,
-                        'amount'  => $principal,
-                        'note'    => 'Loan from ' . ($request->lender_name ?? 'Unknown Lender'),
-                    ]);
-            }
-
             $difference = $newTotal - $oldDebit;
             if (abs($difference) > 0.01) {
                 $adjustmentRef = $this->generateUniqueReference(
@@ -240,25 +213,6 @@ class LoanController extends Controller
 
         try {
             DB::beginTransaction();
-
-            $ledgers = LoanLedger::where('loan_id', $id)->get();
-            foreach ($ledgers as $ledger) {
-                DailyTransactionFlow::where('depot_id', $ledger->depot_id)
-                    ->whereIn('category', ['loan_creation', 'loan_payment'])
-                    ->where('reference_no', $ledger->reference_no)
-                    ->delete();
-            }
-
-            $payments = LoanPayment::where('loan_id', $id)->get();
-            foreach ($payments as $payment) {
-                $paymentLedger = LoanLedger::where('payment_id', $payment->id)->first();
-                if ($paymentLedger) {
-                    DailyTransactionFlow::where('depot_id', $paymentLedger->depot_id)
-                        ->where('category', 'loan_payment')
-                        ->where('reference_no', $paymentLedger->reference_no)
-                        ->delete();
-                }
-            }
 
             LoanLedger::where('loan_id', $id)->delete();
             LoanPayment::where('loan_id', $id)->delete();
@@ -344,21 +298,6 @@ class LoanController extends Controller
                     'debit'        => 0,
                     'credit'       => $totalAmount,
                 ]);
-
-                $noteText = 'Loan payment to ' . ($loan->lender_name ?? 'Unknown Lender');
-                DailyTransactionFlow::updateOrCreate(
-                    [
-                        'depot_id'     => $depotId,
-                        'category'     => 'loan_payment',
-                        'reference_no' => $referenceNo,
-                    ],
-                    [
-                        'date'    => $request->paid_at,
-                        'type'    => 'expense',
-                        'amount'  => $totalAmount,
-                        'note'    => $noteText,
-                    ]
-                );
 
                 $loan->updateStatusAutomatically();
 
@@ -452,17 +391,6 @@ class LoanController extends Controller
                     $oldRef = $referenceNo;
                 }
 
-                if ($oldRef) {
-                    DailyTransactionFlow::where('depot_id', $payment->depot_id)
-                        ->where('category', 'loan_payment')
-                        ->where('reference_no', $oldRef)
-                        ->update([
-                            'date'    => $request->paid_at,
-                            'amount'  => $totalAmount,
-                            'note'    => 'Loan payment to ' . ($loan->lender_name ?? 'Unknown Lender'),
-                        ]);
-                }
-
                 $loan->updateStatusAutomatically();
 
                 return response()->json([
@@ -506,11 +434,6 @@ class LoanController extends Controller
         }
 
         return DB::transaction(function () use ($ledger) {
-            DailyTransactionFlow::where('depot_id', $ledger->depot_id)
-                ->where('category', 'loan_payment')
-                ->where('reference_no', $ledger->reference_no)
-                ->delete();
-
             if ($ledger->payment_id) {
                 $payment = LoanPayment::find($ledger->payment_id);
                 if ($payment) {

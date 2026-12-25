@@ -1,20 +1,48 @@
 import React, { useEffect } from "react";
 import { Sidebar as ProSidebar, Menu, MenuItem, SubMenu } from "react-pro-sidebar";
 import { Link, useLocation } from "react-router-dom";
-import { LayoutDashboard, ChevronLeft, ChevronRight, X, User2 } from "lucide-react";
+import { LayoutDashboard, X, Package2, Settings as SettingsIcon, LogOut } from "lucide-react";
+import { ClipLoader } from "react-spinners";
+import { useLanguage } from "./context/LanguageContext";
+
+const CHILD_ROUTE_MAP = {
+    sale: ["sale-create", "sale-list", "sale-edit/"],
+    purchase: ["purchase-create", "purchase-list", "purchase-edit/"],
+    "sales-return": ["sales-return-create", "sales-return-list", "sales-return-edit/"],
+    "purchase-return": ["purchase-return-create", "purchase-return-list", "purchase-return-edit/"],
+    "customer-list": ["customer-create", "customer-update/"],
+    "supplier-list": ["supplier-create", "supplier-edit/"],
+    "employee-portal": ["employee-create", "employee-update/", "employee-attendance"],
+    "product-inventory": ["products/create", "products/edit/"],
+    "loan-list": ["loan-create", "loan-update/"],
+    "user-management": ["user-create", "user-update/"],
+    "depot-management": ["depot-create", "depot-update/"],
+    "role-permissions": ["role-create", "role-update/"],
+};
+
+const isItemActive = (itemId, pathId) => {
+    if (pathId === itemId) return true;
+    const children = CHILD_ROUTE_MAP[itemId] || [];
+    return children.some((prefix) => pathId === prefix || pathId.startsWith(prefix));
+};
 
 const Sidebar = ({
     isSidebarOpen,
     setIsSidebarOpen,
     sidebarGroups,
-    ownerName = localStorage.getItem("owner_name") || "Company Owner Name",
-    userEmail = localStorage.getItem("user_email") || "Company Owner Email",
+    ownerName = localStorage.getItem("owner_name") || "Torvexpos",
+    userEmail = localStorage.getItem("user_email") || "",
     isMobile = false,
     onClose = () => { },
+    showSettings = false,
+    onSettingsClick = () => { },
+    onLogoutClick = () => { },
+    isLoggingOut = false,
+    userRole = localStorage.getItem("user_role") || "",
 }) => {
     const location = useLocation();
+    const { t } = useLanguage();
     const currentPathId = location.pathname.slice(1) || "dashboard";
-
 
     useEffect(() => {
         if (isMobile && isSidebarOpen) {
@@ -22,12 +50,13 @@ const Sidebar = ({
         } else {
             document.body.style.overflow = "";
         }
-        return () => (document.body.style.overflow = "");
+        return () => {
+            document.body.style.overflow = "";
+        };
     }, [isMobile, isSidebarOpen]);
 
     return (
         <>
-
             {isMobile && isSidebarOpen && (
                 <div
                     className="mobile-overlay"
@@ -35,9 +64,8 @@ const Sidebar = ({
                     style={{
                         position: "fixed",
                         inset: 0,
-                        backgroundColor: "rgba(0,0,0,0.5)",
+                        backgroundColor: "rgba(10, 20, 25, 0.55)",
                         zIndex: 1040,
-                        transition: "all 0.3s",
                     }}
                 />
             )}
@@ -45,82 +73,93 @@ const Sidebar = ({
             <div className={`sidebar-root ${isMobile ? "mobile-sidebar" : "desktop-sidebar"}`}>
                 <ProSidebar
                     collapsed={!isSidebarOpen}
-                    transitionDuration={400}
-                    collapsedWidth="80px"
-                    width="260px"
+                    transitionDuration={260}
+                    collapsedWidth="68px"
+                    width="240px"
                     className="custom-sidebar"
                     rootStyles={{
-                        border: 'none',
+                        border: "none",
                         ...(isMobile && {
                             position: "fixed",
                             left: isSidebarOpen ? 0 : "-100%",
                             top: 0,
                             height: "100vh",
-                            width: "70%",
-                            maxWidth: "280px",
+                            width: "260px",
+                            maxWidth: "82vw",
                             zIndex: 1050,
-                            transition: "left 0.3s ease-in-out",
-                            boxShadow: "2px 0 10px rgba(0,0,0,0.2)",
+                            transition: "left 0.25s ease-in-out",
+                            boxShadow: "4px 0 20px rgba(0,0,0,0.22)",
                         }),
                     }}
                 >
-
                     {isMobile && isSidebarOpen && (
                         <button
+                            type="button"
                             onClick={() => setIsSidebarOpen(false)}
+                            aria-label="Close menu"
                             style={{
                                 position: "absolute",
-                                top: "12px",
+                                top: "14px",
                                 right: "12px",
                                 background: "transparent",
                                 border: "none",
                                 cursor: "pointer",
                                 zIndex: 1060,
-                                color: "#2f4156",
+                                color: "var(--text-secondary)",
                             }}
                         >
-                            <X size={22} />
+                            <X size={20} />
                         </button>
                     )}
 
                     <div className="sidebar-inner">
-                        <div className="sidebar-header border-b border-[var(--accent)]">
-                            {isSidebarOpen && (
-                                <div className="">
-                                    <div className="brand-name"><User2 className="brand-logo" />{ownerName}</div>
-                                    <span className="text-sm">{userEmail}</span>
+                        <div className="sidebar-header">
+                            {isSidebarOpen ? (
+                                <div className="min-w-0">
+                                    <div className="brand-name">
+                                        <span className="brand-logo">
+                                            <Package2 size={16} strokeWidth={2} />
+                                        </span>
+                                        <span className="truncate">Torvexpos</span>
+                                    </div>
+                                    <div className="brand-sub truncate">
+                                        {userEmail || ownerName}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="brand-logo-collapsed" title="Torvexpos">
+                                    <Package2 size={18} strokeWidth={2} />
                                 </div>
                             )}
-
-                            {!isSidebarOpen && !isMobile && (
-                                <div className="brand-logo-collapsed"><User2 size={20} /></div>
-                            )}
-
-
                         </div>
 
                         <Menu className="sidebar-menu">
                             <MenuItem
-                                icon={<LayoutDashboard size={18} />}
+                                icon={<LayoutDashboard size={18} strokeWidth={1.75} />}
                                 active={currentPathId === "dashboard"}
                                 component={<Link to="/dashboard" />}
                                 onClick={() => isMobile && setIsSidebarOpen(false)}
                             >
-                                Dashboard
+                                {t("dashboard", "Dashboard")}
                             </MenuItem>
 
                             {sidebarGroups.map((group) => (
                                 <SubMenu
                                     key={group.title}
                                     label={group.title}
-                                    icon={<group.icon size={18} />}
-                                    defaultOpen={group.items.some((item) => item.id === currentPathId)}
+                                    icon={<group.icon size={18} strokeWidth={1.75} />}
+                                    defaultOpen={group.items.some((item) => isItemActive(item.id, currentPathId))}
+                                    onClick={() => {
+                                        if (!isSidebarOpen && !isMobile) {
+                                            setIsSidebarOpen(true);
+                                        }
+                                    }}
                                 >
                                     {group.items.map((item) => (
                                         <MenuItem
                                             key={item.id}
-                                            active={currentPathId === item.id}
-                                            icon={<item.icon size={16} />}
+                                            active={isItemActive(item.id, currentPathId)}
+                                            icon={<item.icon size={16} strokeWidth={1.75} />}
                                             component={<Link to={`/${item.id}`} />}
                                             onClick={() => isMobile && setIsSidebarOpen(false)}
                                         >
@@ -131,181 +170,251 @@ const Sidebar = ({
                             ))}
                         </Menu>
                     </div>
-                </ProSidebar >
-            </div >
+
+                    <div className="sidebar-footer">
+                        {showSettings && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    onSettingsClick();
+                                    if (isMobile) setIsSidebarOpen(false);
+                                }}
+                                title={t("settings", "Settings")}
+                                className={`sidebar-footer-btn ${!isSidebarOpen && !isMobile ? "collapsed" : ""}`}
+                            >
+                                <SettingsIcon size={17} strokeWidth={1.75} className="shrink-0" />
+                                {(isSidebarOpen || isMobile) && (
+                                    <span>{t("settings", "Settings")}</span>
+                                )}
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                onLogoutClick();
+                                if (isMobile) setIsSidebarOpen(false);
+                            }}
+                            disabled={isLoggingOut}
+                            title={t("logout", "Logout")}
+                            className={`sidebar-footer-btn logout ${!isSidebarOpen && !isMobile ? "collapsed" : ""}`}
+                        >
+                            {isLoggingOut ? (
+                                <ClipLoader size={15} color="var(--danger)" />
+                            ) : (
+                                <LogOut size={17} strokeWidth={1.75} className="shrink-0" />
+                            )}
+                            {(isSidebarOpen || isMobile) && (
+                                <>
+                                    <span>{t("logout", "Logout")}</span>
+                                    {userRole && (
+                                        <span className="ml-auto text-[10px] font-semibold capitalize px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+                                            {userRole}
+                                        </span>
+                                    )}
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </ProSidebar>
+            </div>
 
             <style>{`
-                .desktop-sidebar .sidebar-root {
-                    height: 100vh;
-                }
-                .custom-sidebar {
-                    
-                    background-color: #97bccc;
-                    overflow: hidden;
+                .sidebar-root {
                     height: 100%;
+                    border-right: 1px solid var(--border);
+                    background-color: var(--bg-sidebar);
                 }
+                .custom-sidebar,
                 .sidebar-root .ps-sidebar-container {
-                    background-color: #97bccc;
+                    background-color: var(--bg-sidebar) !important;
+                    color: var(--text-primary);
+                    height: 100%;
                     display: flex;
                     flex-direction: column;
                     justify-content: space-between;
                     overflow-y: auto;
                 }
-                .sidebar-root .ps-sidebar-container::-webkit-scrollbar {
-                    width: 4px;
-                }
-                .sidebar-root .ps-sidebar-container::-webkit-scrollbar-track {
-                    background: transparent;
-                }
-                .sidebar-root .ps-sidebar-container::-webkit-scrollbar-thumb {
-                    background: #7a9fb0;
+                .sidebar-inner {
+                    flex: 1;
+                    min-height: 0;
+                    overflow-y: auto;
+                    padding-bottom: 12px;
                 }
                 .sidebar-header {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    padding: 0.8rem ;
-                    min-height: 64px;
-                }
-                .sidebar-brand {
-                    display: flex;
-                    align-items: center;
-                    gap: 0.625rem;
-                    min-width: 0;
-                    transition: all 0.3s;
-                }
-                .brand-logo {
-                    width: 2rem;
-                    height: 2rem;
-                    background-color: #2f4156;
-                    border-radius: 0.375rem;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    color: white;
-                   font-size:18px;
-                   padding:5px;
-                    flex-shrink: 0;
+                    padding: 0 14px;
+                    height: 56px;
+                    border-bottom: 1px solid var(--border);
+                    margin-bottom: 8px;
                 }
                 .brand-name {
                     font-weight: 700;
-                    font-size: 1rem;
-                    color: #2f4156;
-                    white-space: nowrap;
-                    overflow: hidden;
-                    display:flex;
-                    align-items:center;
-                    gap:3px;
-                    text-overflow: ellipsis;
-                    letter-spacing: -0.025em;
+                    font-size: 15px;
+                    color: var(--text-primary);
+                    display: flex;
+                    align-items: center;
+                    gap: 9px;
+                    letter-spacing: -0.02em;
+                }
+                .brand-sub {
+                    font-size: 10.5px;
+                    color: var(--text-muted);
+                    margin-top: 1px;
+                    padding-left: 35px;
+                }
+                .brand-logo,
+                .brand-logo-collapsed {
+                    width: 26px;
+                    height: 26px;
+                    background-color: var(--primary);
+                    border-radius: 7px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    color: #ffffff;
+                    flex-shrink: 0;
                 }
                 .brand-logo-collapsed {
-                    width: 2rem;
-                    height: 2rem;
-                    background-color: #2f4156;
-                    border-radius: 0.375rem;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    color: white;
-                    font-weight: 700;
-                    font-size: 0.875rem;
+                    width: 34px;
+                    height: 34px;
                     margin: 0 auto;
                 }
-                .toggle-btn {
-                    padding: 0.375rem;
-                    background-color: rgba(47, 65, 86, 0.1);
-                    border-radius: 0.25rem;
-                    color: #2f4156;
-                    transition: all 0.2s;
-                    cursor: pointer;
-                    border: none;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
+                .sidebar-root .sidebar-menu > ul > li {
+                    border-bottom: 1px solid var(--border-subtle);
+                    padding-bottom: 2px;
+                    margin-bottom: 2px;
                 }
-                .toggle-btn:hover {
-                    background-color: rgba(47, 65, 86, 0.2);
-                }
-                .collapsed-toggle-wrap {
-                    display: flex;
-                    justify-content: center;
-                    margin-bottom: 1rem;
+                .sidebar-root .sidebar-menu > ul > li:last-child {
+                    border-bottom: none;
                 }
                 .sidebar-root .ps-menu-button {
-                 
-                    font-size: 0.875rem !important;
+                    font-size: 13px !important;
                     font-weight: 600 !important;
-                    transition: all 0.2s !important;
-                    color: #2f4156 !important;
+                    color: var(--text-secondary) !important;
+                    height: 36px !important;
+                    margin: 2px 8px !important;
+                    padding-left: 10px !important;
+                    padding-right: 10px !important;
+                    border-radius: 5px !important;
+                    border-left: 3px solid transparent;
+                    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
                 }
                 .sidebar-root .ps-menu-icon {
-                    color: #2f4156 !important;
-                    min-width: 30px !important;
+                    color: var(--text-muted) !important;
+                    min-width: 24px !important;
                 }
                 .sidebar-root .ps-menu-button:hover {
-                    background-color: rgba(122, 159, 176, 0.4) !important;
+                    background-color: var(--bg-hover) !important;
+                    color: var(--text-primary) !important;
                 }
-                .sidebar-root .ps-active .ps-menu-button {
-                    background-color: #567c8d !important;
-                    color: white !important;
+                .sidebar-root .ps-menu-button:hover .ps-menu-icon {
+                    color: var(--text-primary) !important;
                 }
-                .sidebar-root .ps-active .ps-menu-button .ps-menu-icon {
-                    color: white !important;
+                .sidebar-root .ps-submenu-root.ps-open > .ps-menu-button {
+                    background-color: var(--bg-subtle) !important;
+                    color: var(--text-primary) !important;
+                    border-left: 3px solid var(--primary) !important;
+                }
+                .sidebar-root .ps-submenu-root.ps-open > .ps-menu-button .ps-menu-icon {
+                    color: var(--primary) !important;
+                }
+                .sidebar-root .ps-active > .ps-menu-button {
+                    background-color: var(--primary-soft) !important;
+                    color: var(--primary) !important;
+                    border-left: 3px solid var(--primary) !important;
+                    font-weight: 600 !important;
+                }
+                .sidebar-root .ps-active > .ps-menu-button .ps-menu-icon {
+                    color: var(--primary) !important;
                 }
                 .sidebar-root .ps-submenu-content {
-                    background-color: #7a9fb0 !important;
-                  
+                    background-color: transparent !important;
+                    padding: 2px 0 4px 0;
                 }
                 .sidebar-root .ps-submenu-content .ps-menu-button {
-                    color: whitesmoke !important;
-                     padding-left: 0.5rem !important;
-                }
-                .sidebar-root .ps-submenu-content .ps-menu-icon {
-                    color: whitesmoke !important;
+                    margin: 1px 8px 1px 24px !important;
+                    padding-left: 10px !important;
+                    font-size: 12px !important;
+                    font-weight: 500 !important;
+                    color: var(--text-muted) !important;
+                    height: 32px !important;
+                    border-left: 1.5px solid var(--border) !important;
+                    border-radius: 0 5px 5px 0 !important;
                 }
                 .sidebar-root .ps-submenu-content .ps-menu-button:hover {
-                    background-color: rgba(122, 159, 176, 0.1) !important;
-                    color: #2f4156 !important;
+                    color: var(--text-primary) !important;
+                    background-color: var(--bg-hover) !important;
                 }
-                .sidebar-root .ps-submenu-content .ps-menu-button:hover .ps-menu-icon {
-                    color: #2f4156 !important;
-                }
-                .sidebar-root .ps-submenu-content .ps-active .ps-menu-button {
-                    background-color: #567c8d !important;
-                    color: white !important;
-                }
-                .sidebar-root .ps-submenu-content .ps-active .ps-menu-button .ps-menu-icon {
-                    color: white !important;
+                .sidebar-root .ps-submenu-content .ps-active > .ps-menu-button {
+                    background-color: var(--primary-soft) !important;
+                    color: var(--primary) !important;
+                    font-weight: 600 !important;
+                    border-left: 3px solid var(--primary) !important;
                 }
                 .sidebar-root .ps-submenu-expand-icon {
-                    color: #2f4156 !important;
+                    color: var(--text-muted) !important;
                 }
-
-               
-                .mobile-sidebar .sidebar-header {
-                    padding: 0.75rem 1rem;
-                    min-height: auto;
+                .sidebar-root .ps-collapsed .ps-submenu-expand-icon,
+                .sidebar-root .ps-collapsed .ps-menu-label {
+                    display: none !important;
                 }
-                .mobile-sidebar .brand-logo,
-                .mobile-sidebar .brand-logo-collapsed {
-                    width: 1.75rem;
-                    height: 1.75rem;
-                    font-size: 0.75rem;
+                .sidebar-root .ps-collapsed .ps-menu-button {
+                    justify-content: center !important;
+                    padding-left: 0 !important;
+                    padding-right: 0 !important;
+                    margin: 2px 10px !important;
                 }
-                .mobile-sidebar .brand-name {
-                    font-size: 0.9rem;
+                .sidebar-root .ps-collapsed .ps-menu-icon {
+                    margin-right: 0 !important;
                 }
-                .mobile-sidebar .sidebar-menu {
-                 
+                .sidebar-root .ps-collapsed .ps-submenu-content {
+                    display: none !important;
+                    visibility: hidden !important;
+                    opacity: 0 !important;
+                    pointer-events: none !important;
                 }
-            
+                .sidebar-footer {
+                    border-top: 1px solid var(--border);
+                    padding: 10px 8px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 4px;
+                    background-color: var(--bg-sidebar);
+                    flex-shrink: 0;
+                }
+                .sidebar-footer-btn {
+                    width: 100%;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    padding: 8px 10px;
+                    border-radius: 7px;
+                    font-size: 13px;
+                    font-weight: 500;
+                    color: var(--text-secondary);
+                    background: transparent;
+                    border: none;
+                    cursor: pointer;
+                    transition: background-color 0.15s ease, color 0.15s ease;
+                }
+                .sidebar-footer-btn.collapsed {
+                    justify-content: center;
+                    padding: 9px 0;
+                }
+                .sidebar-footer-btn:hover {
+                    background-color: var(--bg-hover);
+                    color: var(--text-primary);
+                }
+                .sidebar-footer-btn.logout {
+                    color: var(--danger);
+                }
+                .sidebar-footer-btn.logout:hover {
+                    background-color: var(--danger-bg);
+                    color: var(--danger);
+                }
                 @media (min-width: 769px) {
-                    .mobile-sidebar .custom-sidebar {
-                        position: relative !important;
-                        left: 0 !important;
-                         width: auto !important;
-                    }
                     .mobile-sidebar .mobile-overlay {
                         display: none;
                     }

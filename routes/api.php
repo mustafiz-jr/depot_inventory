@@ -7,17 +7,20 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\DailyTransactionController;
+use App\Http\Controllers\EmployeeAttendanceController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\GeneralController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\ListImportExportController;
 use App\Http\Controllers\LoanController;
+use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SalePurchaseReportController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\SuperAdminDashboardController;
 use App\Http\Controllers\UserController;
 
 
@@ -99,6 +102,11 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/employee-salary-details/{id}', [EmployeeController::class, 'showSalaryDetails']);
     Route::get('/employee-current-balance/{id}', [EmployeeController::class, 'getCurrentBalance']);
 
+    // Employee Attendance Routes
+    Route::get('/employee-attendance', [EmployeeAttendanceController::class, 'index']);
+    Route::post('/employee-attendance-store', [EmployeeAttendanceController::class, 'store']);
+    Route::get('/employee-attendance-monthly-report', [EmployeeAttendanceController::class, 'monthlyReport']);
+
     // Supplier Routes
     Route::get('/supplier-list', [SupplierController::class, 'index']);
     Route::post('/supplier-store', [SupplierController::class, 'store']);
@@ -143,6 +151,8 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/purchase-list', [PurchaseController::class, 'index']);
     Route::get('/purchase-create', [PurchaseController::class, 'purchaseCreate']);
     Route::post('/purchase-store', [PurchaseController::class, 'store']);
+    Route::get('/purchase-edit-data/{id}', [PurchaseController::class, 'editData']);
+    Route::put('/purchase-update/{id}', [PurchaseController::class, 'update']);
     Route::get('/purchase-invoice-data/{id}', [PurchaseController::class, 'invoiceData']);
     Route::get('/purchase-invoice-pdf/{invoice_no}', [PurchaseController::class, 'downloadPdf']);
     Route::get('/purchase-invoice-view/{id}', [PurchaseController::class, 'invoice']);
@@ -151,6 +161,8 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/purchase-return-list', [PurchaseController::class, 'returnIndex']);
     Route::get('/purchase-return-create', [PurchaseController::class, 'purchaseReturnCreate']);
     Route::post('/purchase-return-store', [PurchaseController::class, 'returnStore']);
+    Route::get('/purchase-return-edit-data/{id}', [PurchaseController::class, 'returnEditData']);
+    Route::put('/purchase-return-update/{id}', [PurchaseController::class, 'returnUpdate']);
     Route::get('/purchase-return-invoice-data/{id}', [PurchaseController::class, 'returnInvoiceData']);
     Route::get('/purchase-return-invoice-pdf/{invoice_no}', [PurchaseController::class, 'returnDownloadPdf']);
 
@@ -158,6 +170,8 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/sale-list', [SalesController::class, 'index']);
     Route::get('/sale-create', [SalesController::class, 'salesCreate']);
     Route::post('/sale-store', [SalesController::class, 'store']);
+    Route::get('/sale-edit-data/{id}', [SalesController::class, 'editData']);
+    Route::put('/sale-update/{id}', [SalesController::class, 'update']);
     Route::get('/sale-invoice-data/{id}', [SalesController::class, 'invoiceData']);
     Route::get('/sale-invoice-pdf/{invoice_no}', [SalesController::class, 'downloadPdf']);
 
@@ -165,6 +179,8 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/sales-return-list', [SalesController::class, 'returnIndex']);
     Route::get('/sales-return-create', [SalesController::class, 'returnCreate']);
     Route::post('/sales-return-store', [SalesController::class, 'returnStore']);
+    Route::get('/sales-return-edit-data/{id}', [SalesController::class, 'returnEditData']);
+    Route::put('/sales-return-update/{id}', [SalesController::class, 'returnUpdate']);
     Route::get('/sales-return-invoice-data/{id}', [SalesController::class, 'returnInvoiceData']);
     Route::get('/sales-return-invoice-pdf/{invoice_no}', [SalesController::class, 'returnDownloadPdf']);
 
@@ -186,6 +202,18 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::put('/daily-transaction/{id}', [DailyTransactionController::class, 'update']);
     Route::delete('/daily-transaction/{id}', [DailyTransactionController::class, 'destroy']);
     Route::get('daily-transaction-report', [DailyTransactionController::class, 'report']);
+
+    // Dynamic RBAC Permissions
+    Route::get('/permissions', [PermissionController::class, 'index']);
+    Route::get('/my-permissions', [PermissionController::class, 'myPermissions']);
+    Route::get('/role-permissions/{roleId}', [PermissionController::class, 'getRolePermissions']);
+    Route::post('/role-permissions/{roleId}', [PermissionController::class, 'updateRolePermissions']);
+    Route::get('/depot-permissions/{depotId}', [PermissionController::class, 'getDepotPermissions']);
+    Route::post('/depot-permissions/{depotId}', [PermissionController::class, 'updateDepotPermissions']);
+
+    // Super Admin SaaS Dashboard & Prepaid Renewal
+    Route::get('/super-admin/dashboard', [SuperAdminDashboardController::class, 'index']);
+    Route::post('/super-admin/depots/{depotId}/renew', [SuperAdminDashboardController::class, 'renew']);
 
     Route::post('/checkPass', [AuthController::class, 'checkPass']);
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);

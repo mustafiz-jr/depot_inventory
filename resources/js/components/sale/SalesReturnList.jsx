@@ -2,16 +2,18 @@ import React, { useState, useEffect, useMemo } from "react";
 import {
     Search, Building2, Calendar, FileText, DollarSign,
     Download, Hash, User,
-    PrinterIcon
+    PrinterIcon, Edit
 } from "lucide-react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import Select from "react-select";
 import Table from "../table/Table";
 import SweetAlert from "../form/SweetAlert";
+import { useLanguage } from "../../context/LanguageContext";
 
 const SalesReturnList = () => {
     const navigate = useNavigate();
+    const { t } = useLanguage();
     const [returns, setReturns] = useState([]);
     const [depots, setDepots] = useState([]);
     const [customers, setCustomers] = useState([]);
@@ -21,7 +23,7 @@ const SalesReturnList = () => {
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 10;
+    const [itemsPerPage, setItemsPerPage] = useState(10);
     const [loading, setLoading] = useState(true);
 
     const isSuperAdmin = localStorage.getItem("role_id") === "1";
@@ -39,11 +41,11 @@ const SalesReturnList = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
+            backgroundColor: "var(--bg-card)",
             borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
+            borderRadius: "4px",
             fontSize: "0.875rem",
-            minHeight: "38px",
+            minHeight: "36px",
             boxShadow: "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
@@ -51,8 +53,8 @@ const SalesReturnList = () => {
         option: (base, state) => ({
             ...base,
             fontSize: "0.875rem",
-            backgroundColor: state.isSelected ? "var(--primary)" : state.isFocused ? "#f1f5f9" : "white",
-            color: state.isSelected ? "white" : "black",
+            backgroundColor: state.isSelected ? "var(--primary)" : state.isFocused ? "var(--bg-hover)" : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -133,9 +135,10 @@ const SalesReturnList = () => {
         });
     }, [returns, selectedDepot, selectedCustomer, fromDate, toDate, searchTerm]);
 
+    const effectiveItemsPerPage = itemsPerPage === "all" ? Math.max(filteredReturns.length, 1) : itemsPerPage;
     const currentItems = filteredReturns.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
+        (currentPage - 1) * effectiveItemsPerPage,
+        currentPage * effectiveItemsPerPage
     );
 
     useEffect(() => {
@@ -144,6 +147,25 @@ const SalesReturnList = () => {
 
     const handleDownloadPdf = (returnInvoiceNo) => {
         window.open(`/api/sales-return-invoice-pdf/${returnInvoiceNo}`, "_blank");
+    };
+
+    const handleEditReturn = async (row) => {
+        const password = await SweetAlert.passwordPrompt(
+            "Verify Password",
+            `Enter your login password to edit return invoice ${row.return_invoice_no}.`
+        );
+        if (password === undefined) return;
+
+        try {
+            const res = await axios.post("/api/checkPass", { password });
+            if (res.data.success) {
+                navigate(`/sales-return-edit/${row.id}`);
+            } else {
+                SweetAlert.toast(res.data.message || "Password mismatched!", "error");
+            }
+        } catch (error) {
+            SweetAlert.toast(error.response?.data?.message || "Password verification failed.", "error");
+        }
     };
 
     const columns = [
@@ -182,110 +204,146 @@ const SalesReturnList = () => {
             header: "Action",
             width: "10%",
             render: (row) => (
-                <button
-                    onClick={() => handleDownloadPdf(row.return_invoice_no)}
-                    className="btn btn-edit flex items-center gap-2"
-                    title="Print"
-                >
-                    <PrinterIcon size={16} />
-                </button>
+                <div className="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => handleDownloadPdf(row.return_invoice_no)}
+                        className="btn btn-edit flex items-center gap-1"
+                        title="Print"
+                    >
+                        <PrinterIcon size={15} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleEditReturn(row)}
+                        className="btn btn-edit flex items-center gap-1"
+                        title="Edit Sales Return"
+                    >
+                        <Edit size={15} />
+                    </button>
+                </div>
             ),
         },
     ];
 
     return (
-        <div>
-            <div className="flex flex-col space-y-2">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
-                    <h1 className="text-title flex items-center gap-2">
-                        <FileText size={20} className="text-primary" />
-                        Sales Return List
-                    </h1>
-                    <button className="btn btn-primary" onClick={() => navigate("/sales-return")}>
-                        + New Sales Return
-                    </button>
+        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+            {/* PAGE HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: "var(--accent-soft)",
+                            borderColor: "var(--border)",
+                            color: "var(--primary)",
+                        }}
+                    >
+                        <FileText size={16} />
+                    </div>
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                                {t("sales_return_list_title", "Sales Return List")}
+                            </h1>
+                            <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
+                                {filteredReturns.length}
+                            </span>
+                        </div>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t("sales_return_list_sub", "Browse sales return invoices, filter by customer or date, and edit or reprint PDFs.")}
+                        </p>
+                    </div>
                 </div>
 
-                <div className="flex flex-wrap items-end gap-3 px-4">
-                    <div className="relative flex-1 min-w-[180px]">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 z-10" size={16} />
+                <button
+                    type="button"
+                    className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none w-fit"
+                    onClick={() => navigate("/sales-return")}
+                >
+                    {t("new_sales_return_btn", "+ New Sales Return")}
+                </button>
+            </div>
+
+            {/* FILTER TOOLBAR */}
+            <div className="py-2 border-y border-[var(--border-subtle)]">
+                <div className="flex flex-wrap items-end gap-2">
+                    <div className="flex items-center gap-2 px-2.5 h-[36px] border border-[var(--border)] rounded bg-[var(--bg-subtle)] focus-within:bg-[var(--bg-card)] focus-within:border-[var(--primary)] flex-1 min-w-[200px] transition">
+                        <Search className="text-[var(--text-muted)] shrink-0" size={15} />
                         <input
                             type="text"
-                            placeholder="Search Invoice/Customer..."
-                            className="w-full pl-10 pr-4 py-2 border border-[var(--border)] rounded-sm text-sm bg-white outline-none"
+                            placeholder={t("search_invoice_customer", "Search invoice or customer...")}
+                            className="w-full outline-none text-sm bg-transparent text-[var(--text-primary)]"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
 
                     {isSuperAdmin && (
-                        <div className="flex-1 min-w-[150px]">
+                        <div className="w-full sm:w-44 shrink-0">
                             <Select
                                 options={[
                                     { value: "all", label: "All Depots" },
                                     ...depots,
                                 ]}
-                                value={[{ value: "all", label: "All Depots" }, ...depots].find((d) => d.value === selectedDepot)}
+                                value={[{ value: "all", label: "All Depots" }, ...depots].find((d) => d.value === selectedDepot) || null}
                                 onChange={(opt) => setSelectedDepot(opt ? opt.value : "all")}
                                 styles={customSelectStyles}
-                                placeholder="Select Depot"
+                                placeholder="Filter depot..."
                                 isSearchable
                                 isClearable
-                                className="react-select-container"
+                                classNamePrefix="react-select"
                             />
                         </div>
                     )}
 
-                    <div className="flex-1 min-w-[150px]">
+                    <div className="w-full sm:w-48 shrink-0">
                         <Select
                             options={customers}
                             value={selectedCustomer}
                             onChange={(opt) => setSelectedCustomer(opt)}
                             styles={customSelectStyles}
-                            placeholder="Select Customer"
+                            placeholder="Filter customer..."
                             isSearchable
                             isClearable
-                            className="react-select-container"
+                            classNamePrefix="react-select"
                         />
                     </div>
 
-                    <div className="flex flex-1 min-w-[220px] gap-2">
+                    <div className="flex items-end gap-2 shrink-0">
                         <div className="flex flex-col">
-
-                            <label htmlFor="" className="form-label">Start Date</label>
+                            <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-0.5">{t("start_date", "Start Date")}</label>
                             <input
                                 type="date"
-                                className="flex-1 py-2 px-3 border border-[var(--border)] rounded-sm text-sm bg-white outline-none"
+                                className="h-[36px] px-2.5 border border-[var(--border)] rounded text-xs bg-[var(--bg-card)] text-[var(--text-primary)] outline-none"
                                 value={fromDate}
                                 onChange={(e) => setFromDate(e.target.value)}
-                                placeholder="From"
                             />
                         </div>
                         <div className="flex flex-col">
-                            <label htmlFor="" className="form-label">End Date</label>
+                            <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-0.5">{t("end_date", "End Date")}</label>
                             <input
                                 type="date"
-                                className="flex-1 py-2 px-3 border border-[var(--border)] rounded-sm text-sm bg-white outline-none"
+                                className="h-[36px] px-2.5 border border-[var(--border)] rounded text-xs bg-[var(--bg-card)] text-[var(--text-primary)] outline-none"
                                 value={toDate}
                                 onChange={(e) => setToDate(e.target.value)}
-                                placeholder="To"
                             />
                         </div>
                     </div>
                 </div>
-
-                <div>
-                    <Table
-                        columns={columns}
-                        data={currentItems}
-                        loading={loading}
-                        totalItems={filteredReturns.length}
-                        itemsPerPage={itemsPerPage}
-                        currentPage={currentPage}
-                        setCurrentPage={setCurrentPage}
-                    />
-                </div>
             </div>
+
+            <Table
+                columns={columns}
+                data={currentItems}
+                loading={loading}
+                totalItems={filteredReturns.length}
+                itemsPerPage={effectiveItemsPerPage}
+                itemsPerPageValue={itemsPerPage}
+                onItemsPerPageChange={setItemsPerPage}
+                currentPage={currentPage}
+                setCurrentPage={setCurrentPage}
+            />
         </div>
     );
 };

@@ -1,62 +1,88 @@
 import React, { useState, useEffect } from 'react';
-import { Package, ArrowRight, Tag } from 'lucide-react';
+import {
+    RotateCcw,
+    UserCircle,
+    List,
+    ArrowRight,
+    Phone,
+    MapPin,
+    CheckCircle2,
+} from 'lucide-react';
 import Select from 'react-select';
-import Input from "../form/Input";
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import { useNavigate } from 'react-router-dom';
+import { useLanguage } from '../../context/LanguageContext';
+
 export default function PurchaseReturn() {
+    const { t, lang } = useLanguage();
+    const isBn = lang === 'bn';
     const [suppliers, setSuppliers] = useState([]);
     const [selectedSupplier, setSelectedSupplier] = useState(null);
-    const [invoiceNumber, setInvoiceNumber] = useState('');
     const [loading, setLoading] = useState(false);
 
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
-            fontSize: "0.875rem",
-            minHeight: "38px",
-            boxShadow: "none",
-            "&:hover": { borderColor: "var(--primary)" },
+            backgroundColor: 'var(--bg-card)',
+            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
+            borderRadius: '4px',
+            fontSize: '0.8125rem',
+            minHeight: '36px',
+            height: '36px',
+            boxShadow: 'none',
+            '&:hover': { borderColor: 'var(--primary)' },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        valueContainer: (base) => ({ ...base, height: '34px', padding: '0 8px' }),
+        indicatorsContainer: (base) => ({ ...base, height: '34px' }),
+        singleValue: (base) => ({ ...base, color: 'var(--text-primary)' }),
+        input: (base) => ({ ...base, color: 'var(--text-primary)', margin: 0, padding: 0 }),
+        placeholder: (base) => ({ ...base, color: 'var(--text-muted)' }),
+        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 9999,
+            backgroundColor: 'var(--bg-card)',
+            border: '1px solid var(--border)',
+        }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.875rem",
+            fontSize: '0.8125rem',
             backgroundColor: state.isSelected
-                ? "var(--primary)"
+                ? 'var(--primary)'
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
-            cursor: "pointer",
+                    ? 'var(--bg-hover)'
+                    : 'var(--bg-card)',
+            color: state.isSelected ? '#ffffff' : 'var(--text-primary)',
+            cursor: 'pointer',
         }),
     };
+
     const depotId = localStorage.getItem('depot_id');
-    const userName = localStorage.getItem('user_name');
     const navigate = useNavigate();
+
     useEffect(() => {
         const fetchSuppliers = async () => {
             try {
                 setLoading(true);
                 const response = await axios.get('/api/supplier-list');
 
-                const filteredSuppliers = response.data.filter(
+                const filteredSuppliers = (response.data || []).filter(
                     (supplier) => String(supplier.depot_id) === String(depotId)
                 );
 
-                const options = filteredSuppliers.map(sup => ({
+                const options = filteredSuppliers.map((sup) => ({
                     value: sup.id,
                     label: `${sup.company_name} | (${sup.agent_name})`,
-                    ...sup
+                    ...sup,
                 }));
 
                 setSuppliers(options);
             } catch (error) {
-                SweetAlert.error("Fetch Error", "Failed to load supplier list.");
+                SweetAlert.error(
+                    isBn ? 'লোড ত্রুটি' : 'Fetch Error',
+                    isBn ? 'সাপ্লায়ার তালিকা লোড করা যায়নি।' : 'Failed to load supplier list.'
+                );
             } finally {
                 setLoading(false);
             }
@@ -65,63 +91,161 @@ export default function PurchaseReturn() {
         if (depotId) {
             fetchSuppliers();
         } else {
-            SweetAlert.error("Session Error", "Depot information not found. Please log in again.");
+            SweetAlert.error(
+                isBn ? 'সেশন ত্রুটি' : 'Session Error',
+                isBn ? 'ডিপো তথ্য পাওয়া যায়নি। অনুগ্রহ করে আবার লগইন করুন।' : 'Depot information not found. Please log in again.'
+            );
         }
     }, [depotId]);
 
     const handleStockReturn = () => {
         if (!selectedSupplier) {
-            return SweetAlert.error("Selection Required", "Please search and select a supplier first.");
+            return SweetAlert.error(
+                isBn ? 'নির্বাচন আবশ্যক' : 'Selection Required',
+                isBn ? 'অনুগ্রহ করে প্রথমে একটি সাপ্লায়ার নির্ধারণ করুন।' : 'Please search and select a supplier first.'
+            );
         }
 
         SweetAlert.confirm(
-            "Proceed with Return?",
-            `You are initiating a return for ${selectedSupplier.label}.`
+            isBn ? 'রিটার্ন এগিয়ে নিতে চান?' : 'Proceed with Return?',
+            isBn
+                ? `আপনি ${selectedSupplier.label}-এর জন্য রিটার্ন শুরু করতে যাচ্ছেন।`
+                : `You are initiating a return for ${selectedSupplier.label}.`
         ).then((result) => {
             if (result.isConfirmed) {
-
                 navigate('/purchase-return-create', {
-                    state: { supplierId: selectedSupplier.value }
+                    state: { supplierId: selectedSupplier.value },
                 });
             }
         });
     };
 
-
-
     return (
-        <div className="p-4">
-            <div className="grid grid-cols-1 md:grid-cols-1 gap-6">
-                <h2 className='text-title'>Purchase Return</h2>
-                <div className="border p-5 rounded border-[#d1dbe5]">
-                    <div className="flex items-center gap-2 mb-6 border-l-4 border-[#567C8D] pl-3">
-                        <Package className="text-[#567C8D]" size={20} />
-                        <h2 className='text-lg font-bold text-[#2F4156]'>Product Return from Stock</h2>
+        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+            {/* HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            borderColor: 'var(--border)',
+                            color: 'var(--primary)',
+                        }}
+                    >
+                        <RotateCcw size={16} />
                     </div>
+                    <div>
+                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {t('purchase_return', 'Purchase Return')}
+                        </h1>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t('purchase_return_sub', 'Select a supplier account to return products from stock.')}
+                        </p>
+                    </div>
+                </div>
 
-                    <div className=''>
-                        <label className="form-label">
-                            Search and select supplier
+                <button
+                    type="button"
+                    onClick={() => navigate('/purchase-return-list')}
+                    className="h-8 px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none cursor-pointer transition"
+                    style={{
+                        backgroundColor: 'var(--primary-soft)',
+                        borderColor: 'var(--primary)',
+                        color: 'var(--primary)',
+                    }}
+                    onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = 'var(--primary)';
+                        e.currentTarget.style.color = '#ffffff';
+                    }}
+                    onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = 'var(--primary-soft)';
+                        e.currentTarget.style.color = 'var(--primary)';
+                    }}
+                >
+                    <List size={14} />
+                    {t('view_purchase_return_list', 'View Purchase Return List')}
+                </button>
+            </div>
+
+            {/* SUPPLIER SELECTION CARD */}
+            <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
+                <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <UserCircle size={13} className="text-[var(--primary)]" />
+                        {t('product_return_from_stock', '1. Product Return from Stock')}
+                    </span>
+                    <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                        {suppliers.length} {t('suppliers_count', 'Suppliers')}
+                    </span>
+                </div>
+
+                <div className="p-3 sm:p-3.5 space-y-3">
+                    <div>
+                        <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                            {t('search_select_supplier', 'Search & Select Supplier')} <span style={{ color: 'var(--danger)' }}>*</span>
                         </label>
                         <Select
                             options={suppliers}
+                            value={selectedSupplier}
                             isLoading={loading}
                             onChange={setSelectedSupplier}
-                            placeholder="Type to search supplier..."
+                            placeholder={isBn ? 'সাপ্লায়ার খুঁজতে টাইপ করুন...' : 'Type to search supplier...'}
+                            isClearable
+                            isSearchable
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
                             className="react-select-container"
                             classNamePrefix="react-select"
                             styles={customSelectStyles}
                         />
                     </div>
+
+                    {selectedSupplier && (
+                        <div className="p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                            <div>
+                                <span className="text-[var(--text-muted)] block">{isBn ? 'কোম্পানি / এজেন্ট' : 'Company / Agent'}</span>
+                                <span className="font-semibold text-[var(--text-primary)]">
+                                    {selectedSupplier.company_name} ({selectedSupplier.agent_name})
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-[var(--text-muted)] flex items-center gap-1">
+                                    <Phone size={11} /> {isBn ? 'যোগাযোগ' : 'Contact'}
+                                </span>
+                                <span className="font-medium text-[var(--text-primary)]">
+                                    {selectedSupplier.phone || 'N/A'}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-[var(--text-muted)] flex items-center gap-1">
+                                    <MapPin size={11} /> {isBn ? 'ঠিকানা' : 'Address'}
+                                </span>
+                                <span className="font-medium text-[var(--text-primary)] truncate block">
+                                    {selectedSupplier.address || 'N/A'}
+                                </span>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
+                        {isBn
+                            ? 'কনফার্ম করলে স্টক এবং সাপ্লায়ার লেজার স্বয়ংক্রিয়ভাবে আপডেট হবে।'
+                            : 'Stock quantities and supplier ledger will update upon confirmation.'}
+                    </span>
                     <button
+                        type="button"
                         onClick={handleStockReturn}
-                        className='btn-primary btn mt-4'
+                        disabled={!selectedSupplier}
+                        className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none cursor-pointer"
                     >
-                        Go to Purchase Return
+                        {t('go_to_purchase_return', 'Go to Purchase Return')} <ArrowRight size={14} />
                     </button>
                 </div>
             </div>
         </div>
     );
 }
-

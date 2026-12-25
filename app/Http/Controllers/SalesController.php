@@ -97,6 +97,46 @@ class SalesController extends Controller
             )
             ->get();
 
+        // Fetch latest sold carton price per product from this customer's previous invoices
+        // (net_unit_price stores net_carton_price, discount_amount stores discount_per_ctn)
+        $productIds = $products->pluck('id')->toArray();
+        $lastPrices = [];
+
+        if (!empty($productIds)) {
+            $history = SalesItem::join('sales', 'sales_items.sale_id', '=', 'sales.id')
+                ->where('sales.depot_id', $depotId)
+                ->where('sales.customer_id', $customerId)
+                ->whereIn('sales_items.product_id', $productIds)
+                ->orderBy('sales.date', 'desc')
+                ->orderBy('sales.id', 'desc')
+                ->orderBy('sales_items.id', 'desc')
+                ->get(['sales_items.product_id', 'sales_items.net_unit_price', 'sales_items.discount_amount']);
+
+            foreach ($history as $row) {
+                if (!array_key_exists($row->product_id, $lastPrices)) {
+                    $lastPrices[$row->product_id] = round(
+                        (float) $row->net_unit_price + (float) $row->discount_amount,
+                        2
+                    );
+                }
+            }
+        }
+
+        $products->transform(function ($product) use ($lastPrices) {
+            $sizing = (float) $product->pcs_per_carton ?: 1;
+
+            if (array_key_exists($product->id, $lastPrices)) {
+                $cartonPrice = $lastPrices[$product->id];
+                $product->sale_price_big_unit = $cartonPrice;
+                $product->sale_price_small_unit = round($cartonPrice / $sizing, 2);
+                $product->price_source = 'customer_last_invoice';
+            } else {
+                $product->price_source = 'general';
+            }
+
+            return $product;
+        });
+
         $users = User::where('depot_id', $depotId)->select('id', 'name')->get();
 
         $invoiceNo = $this->generateUniqueReference($depotId, new Sale(), 'invoice_no', 'SI');
@@ -207,6 +247,157 @@ class SalesController extends Controller
             });
         } catch (\Exception $e) {
             Log::error('Sale store failed: ' . $e->getMessage());
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function editData($id)
+    {
+        $sale = Sale::with(['items.product', 'customer'])->findOrFail($id);
+        $this->validateDepotAccess($sale->depot_id);
+
+        $depotId = $sale->depot_id;
+        $currentBalance = CustomerLedger::where('customer_id', $sale->customer_id)
+            ->selectRaw('SUM(credit - debit) as balance')
+            ->first()->balance ?? 0;
+
+        if ($sale->customer) {
+            $sale->customer->current_balance = $currentBalance;
+        }
+
+        $products = Product::where('depot_id', $depotId)
+            ->select(
+                'id',
+                'depot_id',
+                'name',
+                'code',
+                'pcs_per_carton',
+                'stock_in_pcs',
+                'sale_price_big_unit',
+                'sale_price_small_unit',
+                'small_unit_name'
+            )
+            ->get();
+
+        $users = User::where('depot_id', $depotId)
+            ->select('id', 'name')
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'sale' => $sale,
+            'products' => $products,
+            'users' => $users,
+        ]);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $request->validate([
+            'depot_id' => 'required|exists:depots,id',
+            'customer_id' => 'required|exists:customers,id',
+            'date' => 'required|date',
+            'items' => 'required|array|min:1',
+            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.piece_qty' => 'required|numeric|min:0.01',
+            'items.*.piece_price' => 'required|numeric|min:0',
+            'total_amount' => 'required|numeric|min:0',
+        ]);
+
+        $sale = Sale::with('items')->findOrFail($id);
+        $this->validateDepotAccess($sale->depot_id);
+
+        $depotId = $sale->depot_id;
+        $customer = Customer::where('depot_id', $depotId)->findOrFail($request->customer_id);
+
+        try {
+            return DB::transaction(function () use ($request, $sale, $depotId, $customer) {
+                // 1. Reverse old stock deductions
+                foreach ($sale->items as $oldItem) {
+                    $restoreQty = ($oldItem->quantity ?? 0) + ($oldItem->free_quantity ?? 0);
+                    if ($restoreQty > 0) {
+                        Product::where('id', $oldItem->product_id)
+                            ->where('depot_id', $depotId)
+                            ->increment('stock_in_pcs', $restoreQty);
+                    }
+                }
+
+                // 2. Delete old items
+                SalesItem::where('sale_id', $sale->id)->delete();
+
+                // 3. Update sale header
+                $sale->update([
+                    'customer_id' => $customer->id,
+                    'date' => $request->date,
+                    'subtotal_amount' => $request->subtotal_amount ?? 0,
+                    'discount_amount' => $request->discount_amount ?? 0,
+                    'discount_percent' => $request->discount_percent ?? 0,
+                    'total_amount' => $request->total_amount,
+                    'paid_amount' => $request->paid_amount ?? 0,
+                    'due_amount' => $request->total_amount - ($request->paid_amount ?? 0),
+                    'note' => $request->note,
+                ]);
+
+                // 4. Insert new items & deduct new stock
+                $salesItemsData = [];
+                foreach ($request->items as $item) {
+                    $productId = $item['product_id'];
+                    $pieceQty = $item['piece_qty'];
+                    $bonus = $item['bonus_piece'] ?? 0;
+                    $totalQty = $pieceQty + $bonus;
+
+                    $salesItemsData[] = [
+                        'sale_id' => $sale->id,
+                        'product_id' => $productId,
+                        'quantity' => $pieceQty,
+                        'free_quantity' => $bonus,
+                        'unit_price' => $item['piece_price'],
+                        'discount_amount' => $item['discount_per_ctn'] ?? 0,
+                        'net_unit_price' => $item['net_carton_price'] ?? $item['piece_price'],
+                        'total_price' => $item['total'] ?? ($pieceQty * $item['piece_price']),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ];
+
+                    Product::where('id', $productId)
+                        ->where('depot_id', $depotId)
+                        ->decrement('stock_in_pcs', $totalQty);
+                }
+                SalesItem::insert($salesItemsData);
+
+                // 5. Update CustomerLedger
+                $ledger = CustomerLedger::where('depot_id', $depotId)
+                    ->where('reference_no', $sale->invoice_no)
+                    ->where('type', 'Sale')
+                    ->first();
+
+                if ($ledger) {
+                    $ledger->update([
+                        'customer_id' => $customer->id,
+                        'date' => $request->date,
+                        'debit' => $sale->total_amount,
+                        'credit' => $sale->paid_amount,
+                    ]);
+                } else {
+                    CustomerLedger::create([
+                        'depot_id' => $depotId,
+                        'customer_id' => $customer->id,
+                        'type' => 'Sale',
+                        'reference_no' => $sale->invoice_no,
+                        'date' => $request->date,
+                        'debit' => $sale->total_amount,
+                        'credit' => $sale->paid_amount,
+                    ]);
+                }
+
+                return response()->json([
+                    'status' => 'success',
+                    'invoice_no' => $sale->invoice_no,
+                    'sale_id' => $sale->id,
+                ], 200);
+            });
+        } catch (\Exception $e) {
+            Log::error('Sale update failed: ' . $e->getMessage());
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }
@@ -448,6 +639,202 @@ class SalesController extends Controller
             return response()->json([
                 'status'  => 'error',
                 'message' => $e->getMessage()
+            ], 422);
+        }
+    }
+
+    public function returnEditData($id)
+    {
+        $salesReturn = SalesReturn::with(['items.product', 'customer'])->findOrFail($id);
+        $this->validateDepotAccess($salesReturn->depot_id);
+
+        $depotId = $salesReturn->depot_id;
+        $firstSaleItemId = $salesReturn->items->first()?->sale_item_id;
+        $firstSaleItem = $firstSaleItemId ? SalesItem::with('sale')->find($firstSaleItemId) : null;
+        $sale = $firstSaleItem?->sale;
+
+        $returnableProducts = [];
+        if ($sale) {
+            $sale->load('items.product');
+            $saleItemIds = $sale->items->pluck('id')->toArray();
+
+            // Exclude current sales return items when computing already returned quantities
+            $otherReturned = SalesReturnItem::whereIn('sale_item_id', $saleItemIds)
+                ->where('sales_return_id', '!=', $salesReturn->id)
+                ->select('sale_item_id', DB::raw('SUM(quantity) as total_returned'))
+                ->groupBy('sale_item_id')
+                ->pluck('total_returned', 'sale_item_id');
+
+            foreach ($sale->items as $saleItem) {
+                $soldQty = (float) $saleItem->quantity;
+                $returnedQty = (float) ($otherReturned[$saleItem->id] ?? 0);
+                $availableQty = $soldQty - $returnedQty;
+                if ($availableQty > 0 && $saleItem->product) {
+                    $product = $saleItem->product;
+                    $returnableProducts[] = [
+                        'product_id'      => $product->id,
+                        'name'            => $product->name,
+                        'code'            => $product->code,
+                        'sale_item_id'    => $saleItem->id,
+                        'unit_price'      => (float) $saleItem->unit_price,
+                        'sold_qty'        => $soldQty,
+                        'returned_qty'    => $returnedQty,
+                        'available_qty'   => $availableQty,
+                        'small_unit_name' => $product->small_unit_name ?? 'Pcs',
+                        'pcs_per_carton'  => (float) ($product->pcs_per_carton ?: 1),
+                    ];
+                }
+            }
+        }
+
+        $users = User::where('depot_id', $depotId)->select('id', 'name')->get();
+
+        return response()->json([
+            'status'              => 'success',
+            'sales_return'        => $salesReturn,
+            'customer'            => $salesReturn->customer,
+            'sale'                => $sale,
+            'returnable_products' => $returnableProducts,
+            'users'               => $users,
+        ]);
+    }
+
+    public function returnUpdate(Request $request, $id)
+    {
+        $salesReturn = SalesReturn::with('items')->findOrFail($id);
+        $this->validateDepotAccess($salesReturn->depot_id);
+
+        $depotId = $salesReturn->depot_id;
+
+        $request->validate([
+            'date'          => 'required|date',
+            'note'          => 'nullable|string|max:500',
+            'approved_by'   => 'nullable|string|max:100',
+            'items'         => 'required|array|min:1',
+            'items.*.product_id'   => 'required|integer|exists:products,id',
+            'items.*.quantity'     => 'required|numeric|min:0.01',
+            'items.*.unit_price'   => 'required|numeric|min:0',
+            'items.*.sale_item_id' => 'required|integer|exists:sales_items,id',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            // 1. Reverse old stock additions
+            foreach ($salesReturn->items as $oldItem) {
+                $qty = (float) $oldItem->quantity;
+                if ($qty > 0) {
+                    Product::where('id', $oldItem->product_id)
+                        ->where('depot_id', $depotId)
+                        ->decrement('stock_in_pcs', $qty);
+                }
+            }
+
+            // 2. Delete old return items
+            SalesReturnItem::where('sales_return_id', $salesReturn->id)->delete();
+
+            // 3. Validate & compute new items
+            $saleItemIds = collect($request->items)->pluck('sale_item_id')->unique()->toArray();
+            $saleItems = SalesItem::whereIn('id', $saleItemIds)->get()->keyBy('id');
+            $otherReturnedMap = SalesReturnItem::whereIn('sale_item_id', $saleItemIds)
+                ->select('sale_item_id', DB::raw('SUM(quantity) as total_returned'))
+                ->groupBy('sale_item_id')
+                ->pluck('total_returned', 'sale_item_id');
+
+            $totalReturnAmount = 0;
+            $itemsToInsert = [];
+            $productStockUpdates = [];
+
+            foreach ($request->items as $item) {
+                $saleItemId = $item['sale_item_id'];
+                $productId = $item['product_id'];
+                $returnQty = (float) $item['quantity'];
+                $unitPrice = (float) $item['unit_price'];
+
+                $saleItem = $saleItems->get($saleItemId);
+                if (!$saleItem || $saleItem->product_id != $productId) {
+                    throw new \Exception("Invalid sale item provided for product ID {$productId}.");
+                }
+
+                $alreadyReturned = (float) ($otherReturnedMap[$saleItemId] ?? 0);
+                $availableQty = (float) $saleItem->quantity - $alreadyReturned;
+
+                if ($returnQty > $availableQty) {
+                    throw new \Exception(
+                        "Cannot return more than available quantity for product ID {$productId}. Available: {$availableQty}, Requested: {$returnQty}."
+                    );
+                }
+
+                $itemTotal = $returnQty * $unitPrice;
+                $totalReturnAmount += $itemTotal;
+
+                $itemsToInsert[] = [
+                    'sales_return_id' => $salesReturn->id,
+                    'product_id'      => $productId,
+                    'sale_item_id'    => $saleItemId,
+                    'quantity'        => $returnQty,
+                    'unit_price'      => $unitPrice,
+                    'total_price'     => $itemTotal,
+                    'created_at'      => now(),
+                    'updated_at'      => now(),
+                ];
+
+                $productStockUpdates[$productId] = ($productStockUpdates[$productId] ?? 0) + $returnQty;
+            }
+
+            // 4. Update SalesReturn in place (same return_invoice_no)
+            $salesReturn->update([
+                'date'         => $request->date,
+                'total_amount' => $totalReturnAmount,
+                'note'         => $request->note,
+                'approved_by'  => $request->approved_by,
+            ]);
+
+            SalesReturnItem::insert($itemsToInsert);
+
+            // 5. Increment stock with new return quantities
+            foreach ($productStockUpdates as $productId => $qty) {
+                Product::where('id', $productId)->where('depot_id', $depotId)
+                    ->increment('stock_in_pcs', $qty);
+            }
+
+            // 6. Update CustomerLedger
+            $ledger = CustomerLedger::where('depot_id', $depotId)
+                ->where('reference_no', $salesReturn->return_invoice_no)
+                ->where('type', 'Sales Return')
+                ->first();
+
+            if ($ledger) {
+                $ledger->update([
+                    'date'   => $request->date,
+                    'debit'  => 0,
+                    'credit' => $totalReturnAmount,
+                ]);
+            } else {
+                CustomerLedger::create([
+                    'depot_id'     => $depotId,
+                    'customer_id'  => $salesReturn->customer_id,
+                    'type'         => 'Sales Return',
+                    'reference_no' => $salesReturn->return_invoice_no,
+                    'date'         => $request->date,
+                    'debit'        => 0,
+                    'credit'       => $totalReturnAmount,
+                ]);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'status'            => 'success',
+                'message'           => 'Sales return updated successfully.',
+                'return_invoice_no' => $salesReturn->return_invoice_no,
+                'sales_return_id'   => $salesReturn->id,
+            ], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Sales Return Update Failed', ['error' => $e->getMessage()]);
+            return response()->json([
+                'status'  => 'error',
+                'message' => $e->getMessage(),
             ], 422);
         }
     }

@@ -2,61 +2,245 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import {
-    DollarSign,
     Calendar,
     FileText,
     Building2,
     ArrowLeft,
     CheckCircle2,
     Tag,
-    Hash,
+    Wallet,
+    ArrowDownLeft,
+    ArrowUpRight,
+    Save,
 } from "lucide-react";
-import Input from "../form/Input";
 import Select from "react-select";
 import { toWords } from "number-to-words";
 import SweetAlert from "../form/SweetAlert";
+import { useLanguage } from "../../context/LanguageContext";
+
+const INCOME_CATEGORIES = [
+    "Customer Collection",
+    "Bank Withdraw",
+    "Loan Taking",
+    "Others Collection",
+];
+
+const EXPENSE_CATEGORIES = [
+    "Supplier Payment",
+    "Bank Deposit",
+    "Employee Salary",
+    "Advance Pay to Employee",
+    "Transport Fee",
+    "Vehicle Service",
+    "Office Expense",
+    "Hospitality Bill",
+    "Food Expenses",
+    "House Rent",
+    "Electricity Bill",
+    "Others Expense",
+];
+
+const BANGLADESH_BANKS = [
+    "IBBL (Islami Bank Bangladesh PLC)",
+    "Pubali Bank PLC",
+    "DBBL (Dutch-Bangla Bank PLC)",
+    "Sonali Bank PLC",
+    "Janata Bank PLC",
+    "Agrani Bank PLC",
+    "Rupali Bank PLC",
+    "BRAC Bank PLC",
+    "City Bank PLC",
+    "EBL (Eastern Bank PLC)",
+    "UCB (United Commercial Bank PLC)",
+    "Mutual Trust Bank PLC (MTB)",
+    "Prime Bank PLC",
+    "Southeast Bank PLC",
+    "Dhaka Bank PLC",
+    "Jamuna Bank PLC",
+    "Mercantile Bank PLC",
+    "One Bank PLC",
+    "AB Bank PLC",
+    "Al-Arafah Islami Bank PLC",
+    "EXIM Bank PLC",
+    "First Security Islami Bank PLC",
+    "Shahjalal Islami Bank PLC",
+    "Social Islami Bank PLC (SIBL)",
+    "Standard Bank PLC",
+    "Trust Bank PLC",
+    "Bank Asia PLC",
+    "NCC Bank PLC",
+    "NRB Bank PLC",
+    "NRBC Bank PLC",
+    "Modhumoti Bank PLC",
+    "Midland Bank PLC",
+    "Meghna Bank PLC",
+    "SBAC Bank PLC",
+    "Uttara Bank PLC",
+    "IFIC Bank PLC",
+    "Standard Chartered Bank",
+    "HSBC Bangladesh",
+    "Other Bank",
+];
+
+const MOBILE_BANKS = [
+    "bKash",
+    "Nagad",
+    "Rocket (DBBL)",
+    "Upay",
+    "CellFin (IBBL)",
+    "mCash (IBBL)",
+    "Tap (Trust Bank)",
+    "OK Wallet (One Bank)",
+    "MyCash (Mercantile Bank)",
+    "TeleCash (Southeast Bank)",
+    "Islamic Wallet (Al-Arafah)",
+    "FirstPay (FSIBL)",
+    "SureCash",
+    "Pathao Pay",
+    "Other Mobile Bank",
+];
+
+const PAYMENT_METHOD_OPTIONS = [
+    { value: "cash", label: "Hand Cash", bn: "হ্যান্ড ক্যাশ" },
+    { value: "bank", label: "Online Bank", bn: "অনলাইন ব্যাংক" },
+    { value: "online", label: "Mobile Bank", bn: "মোবাইল ব্যাংক" },
+];
+
+const CATEGORY_BN = {
+    "Customer Collection": "কাস্টমার কালেকশন",
+    "Bank Withdraw": "ব্যাংক থেকে উত্তোলন",
+    "Loan Taking": "লোন গ্রহণ",
+    "Others Collection": "অন্যান্য কালেকশন",
+    "Supplier Payment": "সাপ্লায়ার পেমেন্ট",
+    "Bank Deposit": "ব্যাংকে জমা",
+    "Employee Salary": "কর্মচারীর বেতন",
+    "Advance Pay to Employee": "কর্মচারীকে অগ্রিম প্রদান",
+    "Transport Fee": "পরিবহন খরচ",
+    "Vehicle Service": "গাড়ি সার্ভিসিং",
+    "Office Expense": "অফিস খরচ",
+    "Hospitality Bill": "আপ্যায়ন বিল",
+    "Food Expenses": "খাবার খরচ",
+    "House Rent": "বাসা/দোকান ভাড়া",
+    "Electricity Bill": "বিদ্যুৎ বিল",
+    "Others Expense": "অন্যান্য খরচ",
+};
+
+const BANK_BN = {
+    "IBBL (Islami Bank Bangladesh PLC)": "ইসলামী ব্যাংক বাংলাদেশ পিএলসি (IBBL)",
+    "Pubali Bank PLC": "পূবালী ব্যাংক পিএলসি",
+    "DBBL (Dutch-Bangla Bank PLC)": "ডাচ-বাংলা ব্যাংক পিএলসি (DBBL)",
+    "Sonali Bank PLC": "সোনালী ব্যাংক পিএলসি",
+    "Janata Bank PLC": "জনতা ব্যাংক পিএলসি",
+    "Agrani Bank PLC": "অগ্রণী ব্যাংক পিএলসি",
+    "Rupali Bank PLC": "রূপালী ব্যাংক পিএলসি",
+    "BRAC Bank PLC": "ব্র্যাক ব্যাংক পিএলসি",
+    "City Bank PLC": "সিটি ব্যাংক পিএলসি",
+    "EBL (Eastern Bank PLC)": "ইস্টার্ন ব্যাংক পিএলসি (EBL)",
+    "UCB (United Commercial Bank PLC)": "ইউনাইটেড কমার্শিয়াল ব্যাংক পিএলসি (UCB)",
+    "Mutual Trust Bank PLC (MTB)": "মিউচুয়াল ট্রাস্ট ব্যাংক পিএলসি (MTB)",
+    "Prime Bank PLC": "প্রাইম ব্যাংক পিএলসি",
+    "Southeast Bank PLC": "সাউথইস্ট ব্যাংক পিএলসি",
+    "Dhaka Bank PLC": "ঢাকা ব্যাংক পিএলসি",
+    "Jamuna Bank PLC": "যমুনা ব্যাংক পিএলসি",
+    "Mercantile Bank PLC": "মার্কেন্টাইল ব্যাংক পিএলসি",
+    "One Bank PLC": "ওয়ান ব্যাংক পিএলসি",
+    "AB Bank PLC": "এবি ব্যাংক পিএলসি",
+    "Al-Arafah Islami Bank PLC": "আল-আরাফাহ ইসলামী ব্যাংক পিএলসি",
+    "EXIM Bank PLC": "এক্সিম ব্যাংক পিএলসি",
+    "First Security Islami Bank PLC": "ফার্স্ট সিকিউরিটি ইসলামী ব্যাংক পিএলসি",
+    "Shahjalal Islami Bank PLC": "শাহজালাল ইসলামী ব্যাংক পিএলসি",
+    "Social Islami Bank PLC (SIBL)": "সোশ্যাল ইসলামী ব্যাংক পিএলসি (SIBL)",
+    "Standard Bank PLC": "স্ট্যান্ডার্ড ব্যাংক পিএলসি",
+    "Trust Bank PLC": "ট্রাস্ট ব্যাংক পিএলসি",
+    "Bank Asia PLC": "ব্যাংক এশিয়া পিএলসি",
+    "NCC Bank PLC": "এনসিসি ব্যাংক পিএলসি",
+    "NRB Bank PLC": "এনআরবি ব্যাংক পিএলসি",
+    "NRBC Bank PLC": "এনআরবিসি ব্যাংক পিএলসি",
+    "Modhumoti Bank PLC": "মধুমতি ব্যাংক পিএলসি",
+    "Midland Bank PLC": "মিডল্যান্ড ব্যাংক পিএলসি",
+    "Meghna Bank PLC": "মেঘনা ব্যাংক পিএলসি",
+    "SBAC Bank PLC": "এসবিএসি ব্যাংক পিএলসি",
+    "Uttara Bank PLC": "উত্তরা ব্যাংক পিএলসি",
+    "IFIC Bank PLC": "আইএফআইসি ব্যাংক পিএলসি",
+    "Standard Chartered Bank": "স্ট্যান্ডার্ড চার্টার্ড ব্যাংক",
+    "HSBC Bangladesh": "এইচএসবিসি বাংলাদেশ",
+    "Other Bank": "অন্যান্য ব্যাংক",
+};
+
+const MOBILE_BANK_BN = {
+    "bKash": "বিকাশ (bKash)",
+    "Nagad": "নগদ (Nagad)",
+    "Rocket (DBBL)": "রকেট (DBBL)",
+    "Upay": "উপায় (Upay)",
+    "CellFin (IBBL)": "সেলফিন (IBBL)",
+    "mCash (IBBL)": "এমক্যাশ (IBBL)",
+    "Tap (Trust Bank)": "ট্যাপ (ট্রাস্ট ব্যাংক)",
+    "OK Wallet (One Bank)": "ওকে ওয়ালেট (ওয়ান ব্যাংক)",
+    "MyCash (Mercantile Bank)": "মাইক্যাশ (মার্কেন্টাইল ব্যাংক)",
+    "TeleCash (Southeast Bank)": "টেলিক্যাশ (সাউথইস্ট ব্যাংক)",
+    "Islamic Wallet (Al-Arafah)": "ইসলামিক ওয়ালেট (আল-আরাফাহ)",
+    "FirstPay (FSIBL)": "ফার্স্টপে (FSIBL)",
+    "SureCash": "শিওরক্যাশ (SureCash)",
+    "Pathao Pay": "পাঠাও পে (Pathao Pay)",
+    "Other Mobile Bank": "অন্যান্য মোবাইল ব্যাংক",
+};
 
 const DailyTransactionForm = () => {
     const { id } = useParams();
     const isEditMode = !!id;
     const navigate = useNavigate();
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
 
     const userRole = localStorage.getItem("user_role");
     const userDepotId = localStorage.getItem("depot_id");
 
     const [depots, setDepots] = useState([]);
+    const [depotEmployees, setDepotEmployees] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
+            backgroundColor: "var(--bg-card)",
             borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
+            borderRadius: "4px",
             fontSize: "0.875rem",
-            minHeight: "38px",
-            boxShadow: "none",
+            minHeight: "36px",
+            boxShadow: state.isFocused ? "0 0 0 2px var(--focus-ring)" : "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)" }),
+        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 50,
+            backgroundColor: "var(--bg-card)",
+            border: "1px solid var(--border)",
+        }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.875rem",
+            fontSize: "0.85rem",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
+                    ? "var(--bg-hover)"
+                    : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
 
+    const [selectedBank, setSelectedBank] = useState("");
+    const [selectedMobileBank, setSelectedMobileBank] = useState("");
+    const [selectedHandUser, setSelectedHandUser] = useState("");
     const [formData, setFormData] = useState({
         depot_id: userDepotId || "",
         date: new Date().toISOString().split("T")[0],
-        type: "",
+        type: "income",
+        payment_method: "cash",
         amount: "",
         category: "",
         reference_no: "",
@@ -74,8 +258,12 @@ const DailyTransactionForm = () => {
 
                 if (userRole === "super-admin") {
                     const depotRes = await axios.get("/api/depot-list", config);
-                    setDepots(depotRes.data);
+                    setDepots(depotRes.data || []);
                 }
+
+                const empRes = await axios.get("/api/employee-list", config);
+                const allEmployees = empRes.data?.data || empRes.data || [];
+                setDepotEmployees(Array.isArray(allEmployees) ? allEmployees : []);
 
                 if (isEditMode) {
                     const res = await axios.get(`/api/daily-transaction/${id}`, config);
@@ -84,7 +272,8 @@ const DailyTransactionForm = () => {
                     setFormData({
                         depot_id: data.depot_id,
                         date: data.date || new Date().toISOString().split("T")[0],
-                        type: data.type,
+                        type: data.type || "income",
+                        payment_method: data.payment_method || "cash",
                         amount: data.amount.toString(),
                         category: data.category || "",
                         reference_no: data.reference_no || "",
@@ -104,18 +293,40 @@ const DailyTransactionForm = () => {
         fetchData();
     }, [id, userRole, isEditMode, navigate]);
 
+    const activeDepotId = userRole === "super-admin" ? formData.depot_id : userDepotId;
+    const filteredDepotEmployees = depotEmployees.filter(
+        (emp) =>
+            String(emp.depot_id) === String(activeDepotId) &&
+            (!emp.status || String(emp.status).toLowerCase() === "active")
+    );
+
     const depotOptions = depots.map((d) => ({
         value: d.id,
         label: d.name,
     }));
 
+    const isIncome = formData.type === "income";
+    const baseCategories = isIncome ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    const categoryOptions =
+        formData.category && !baseCategories.includes(formData.category)
+            ? [formData.category, ...baseCategories]
+            : baseCategories;
+
     const handleToggleType = (type) => {
+        if (formData.type === type) return;
         setFormData((prev) => ({
             ...prev,
-            type: prev.type === type ? "" : type,
-            amount: "",
+            type,
+            amount: isEditMode ? prev.amount : "",
             category: "",
         }));
+    };
+
+    const handleMethodSelect = (method) => {
+        setFormData((prev) => ({ ...prev, payment_method: method }));
+        if (method !== "bank") setSelectedBank("");
+        if (method !== "online") setSelectedMobileBank("");
+        if (method !== "cash") setSelectedHandUser("");
     };
 
     const handleChange = (e) => {
@@ -170,20 +381,28 @@ const DailyTransactionForm = () => {
         }
     };
 
+    const enteredAmount = parseFloat(formData.amount || 0) || 0;
+
     const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (!formData.type) {
             return SweetAlert.error("Selection Required", "Please select Income or Expense first!");
         }
+        if (!formData.category) {
+            return SweetAlert.error("Category Required", "Please select a category.");
+        }
         if (!formData.amount || parseFloat(formData.amount) <= 0) {
             return SweetAlert.error("Invalid Amount", "Please enter a valid positive amount.");
         }
 
-        const typeLabel = formData.type === "income" ? "Income" : "Expense";
+        const typeLabel = isIncome ? "Income" : "Expense";
+        const methodLabel =
+            formData.payment_method.charAt(0).toUpperCase() +
+            formData.payment_method.slice(1);
         const result = await SweetAlert.confirm(
             isEditMode ? "Update Entry?" : "Confirm Entry?",
-            `Confirming ${typeLabel} of BDT ${formData.amount}`
+            `Confirming ${typeLabel} (${methodLabel}) of BDT ${formData.amount}`
         );
 
         if (!result.isConfirmed) return;
@@ -192,15 +411,31 @@ const DailyTransactionForm = () => {
 
         const finalDepotId = userRole === "super-admin" ? formData.depot_id : userDepotId;
 
+        let finalNote = formData.note || "";
+        if (formData.payment_method === "bank" && selectedBank) {
+            finalNote = finalNote
+                ? `[Bank: ${selectedBank}] ${finalNote}`
+                : `[Bank: ${selectedBank}]`;
+        } else if (formData.payment_method === "online" && selectedMobileBank) {
+            finalNote = finalNote
+                ? `[Mobile Bank: ${selectedMobileBank}] ${finalNote}`
+                : `[Mobile Bank: ${selectedMobileBank}]`;
+        } else if (formData.payment_method === "cash" && selectedHandUser) {
+            finalNote = finalNote
+                ? `[Hand: ${selectedHandUser}] ${finalNote}`
+                : `[Hand: ${selectedHandUser}]`;
+        }
+
         const payload = {
             ...formData,
             depot_id: finalDepotId,
             amount: parseFloat(formData.amount),
+            note: finalNote,
         };
 
-        let endpoint = isEditMode
+        const endpoint = isEditMode
             ? `/api/daily-transaction/${id}`
-            : formData.type === "income"
+            : isIncome
                 ? "/api/daily-transaction-income"
                 : "/api/daily-transaction-expense";
 
@@ -223,259 +458,354 @@ const DailyTransactionForm = () => {
         }
     };
 
+    if (isLoading && isEditMode) {
+        return (
+            <div className="p-6 text-center text-sm text-[var(--text-muted)]">
+                {isBn ? "লেনদেনের তথ্য লোড হচ্ছে..." : "Loading transaction details..."}
+            </div>
+        );
+    }
+
+    const methodBadgeText =
+        formData.payment_method === "cash"
+            ? (isBn ? "হ্যান্ড ক্যাশ" : "Hand Cash")
+            : formData.payment_method === "bank"
+                ? (isBn ? "অনলাইন ব্যাংক" : "Online Bank")
+                : (isBn ? "মোবাইল ব্যাংক" : "Mobile Bank");
+
     return (
-        <div className="p-4 w-full m-auto md:w-[80%]">
-            <div className="page-header mb-2">
-                <button onClick={() => navigate("/daily-transactions")} className="back-btn">
-                    <ArrowLeft size={14} /> Back to List
+        <div className="w-full p-3 sm:p-5 space-y-2.5">
+            {/* HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="flex items-center gap-2">
+                    <div
+                        className="w-10 h-10 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: isIncome ? "var(--subtle-bg)" : "var(--danger-bg)",
+                            borderColor: isIncome ? "var(--subtle-border)" : "var(--danger-border)",
+                            color: isIncome ? "var(--success)" : "var(--danger)",
+                        }}
+                    >
+                        {isIncome ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}
+                    </div>
+                    <div>
+                        <h1 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {isEditMode ? t("edit_transaction", "Edit Transaction") : t("add_daily_transaction", "Add Daily Transaction")}
+                        </h1>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t("daily_tx_sub", "Record daily cash, bank, or mobile bank income and expense entries.")}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => navigate("/daily-transactions")}
+                    className="h-9 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0"
+                >
+                    <ArrowLeft size={14} /> {isBn ? "লেনদেন তালিকা" : "Transaction List"}
                 </button>
-                <h1 className="page-title mt-1">
-                    {isEditMode ? "Edit Transaction" : "Add Daily Transaction"}
-                </h1>
             </div>
 
-            <div className="flex flex-col lg:flex-row justify-between gap-4 mb-1">
-                <div className="form-group">
-                    <label className="text-label flex items-center gap-2 mb-1">
-                        <CheckCircle2 size={14} /> Transaction Type
-                    </label>
-                    <div className="flex gap-2">
+            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+                {/* VOUCHER TYPE BAR */}
+                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)]">
+                        {t("transaction_details", "1. Transaction Details")}
+                    </span>
+                    <div className="inline-flex p-0.5 rounded border border-[var(--border)] bg-[var(--bg-card)]">
                         <button
                             type="button"
+                            disabled={isEditMode}
                             onClick={() => handleToggleType("income")}
-                            className={`btn font-bold ${formData.type === "income"
-                                ? "!bg-green-800 text-white"
-                                : ""
-                                }`}
+                            className="px-3.5 py-1.5 rounded-sm text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60"
                             style={{
-                                border: formData.type !== "income"
-                                    ? "1px solid var(--success)"
-                                    : "none",
+                                backgroundColor: isIncome ? "#15803D" : "transparent",
+                                color: isIncome ? "#ffffff" : "var(--text-secondary)",
                             }}
                         >
-                            Income Entry
+                            <ArrowDownLeft size={14} /> {t("income_tab", "Income")}
                         </button>
                         <button
                             type="button"
+                            disabled={isEditMode}
                             onClick={() => handleToggleType("expense")}
-                            className={`btn font-bold ${formData.type === "expense"
-                                ? "!bg-red-600 text-white"
-                                : ""
-                                }`}
+                            className="px-3.5 py-1.5 rounded-sm text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60"
                             style={{
-                                border: formData.type !== "expense"
-                                    ? "1px solid var(--danger)"
-                                    : "none",
+                                backgroundColor: !isIncome ? "#B91C1C" : "transparent",
+                                color: !isIncome ? "#ffffff" : "var(--text-secondary)",
                             }}
                         >
-                            Expense Entry
+                            <ArrowUpRight size={14} /> {t("expense_tab", "Expense")}
                         </button>
                     </div>
                 </div>
 
-                <div className="text-left lg:text-right">
-                    <span className="text-small font-bold">Selected Type</span>
-                    <div className="mt-1">
-                        <h2
-                            className="text-metric m-0"
-                            style={{
-                                color: formData.type === "income"
-                                    ? "var(--success)"
-                                    : formData.type === "expense"
-                                        ? "var(--danger)"
-                                        : "#999",
-                            }}
-                        >
-                            {formData.type === "income" && " Income"}
-                            {formData.type === "expense" && " Expense"}
-                            {!formData.type && "—"}
-                        </h2>
-                        {formData.type && (
-                            <span
-                                className="text-xs font-bold px-2 py-[2px] rounded-full"
-                                style={{
-                                    background: formData.type === "income" ? "#DCFCE7" : "#FEE2E2",
-                                    color: formData.type === "income" ? "var(--success)" : "var(--danger)",
-                                }}
-                            >
-                                {formData.type === "income" ? "Money In" : "Money Out"}
-                            </span>
-                        )}
-                    </div>
-                </div>
-            </div>
-
-            {formData.type && (
-                <form onSubmit={handleSubmit}>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-1">
-
+                {/* SECTION 1: DEPOT, DATE, CATEGORY & TYPE BADGE */}
+                <div className="p-3 sm:p-3.5 border-b border-[var(--border)]">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-end">
                         {userRole === "super-admin" && (
-                            <div className="col-span-2 form-group">
-                                <label className="text-label flex items-center gap-2 mb-1">
-                                    <Building2 size={14} /> Select Depot
+                            <div className="lg:col-span-3">
+                                <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
+                                    <Building2 size={13} className="text-[var(--primary)]" /> {isBn ? "ডিপো" : "Depot"}
                                 </label>
                                 <Select
                                     options={depotOptions}
-                                    value={depotOptions.find(
-                                        (opt) => opt.value === parseInt(formData.depot_id)
-                                    )}
+                                    value={
+                                        depotOptions.find(
+                                            (opt) => opt.value === parseInt(formData.depot_id, 10)
+                                        ) || null
+                                    }
                                     onChange={(selected) => {
+                                        setSelectedHandUser("");
                                         setFormData((prev) => ({
                                             ...prev,
                                             depot_id: selected ? selected.value : "",
                                         }));
                                     }}
                                     isClearable
-                                    placeholder="Search & Select Depot..."
+                                    placeholder={isBn ? "ডিপো নির্ধারণ করুন..." : "Select depot..."}
+                                    classNamePrefix="react-select"
                                     styles={customSelectStyles}
                                 />
                             </div>
                         )}
 
-                        <div className="col-span-2 md:col-span-1 form-group">
-                            <label className="text-label flex items-center gap-2 mb-1">
-                                <Calendar size={14} /> Date
+                        <div className={userRole === "super-admin" ? "lg:col-span-4" : "lg:col-span-6"}>
+                            <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
+                                <Tag size={13} className="text-[var(--primary)]" /> {t("category_label", "Category")}{" "}
+                                <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <select
+                                name="category"
+                                value={formData.category}
+                                onChange={handleChange}
+                                required
+                                className="w-full h-[36px] px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
+                            >
+                                <option value="">{isBn ? "ক্যাটাগরি নির্ধারণ করুন..." : "Select Category..."}</option>
+                                {categoryOptions.map((cat) => (
+                                    <option key={cat} value={cat}>
+                                        {isBn ? (CATEGORY_BN[cat] || cat) : cat}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="lg:col-span-2">
+                            <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
+                                <Calendar size={13} className="text-[var(--primary)]" /> {t("date_label", "Date")}
                             </label>
                             <input
                                 type="date"
                                 name="date"
-                                className="form-control"
                                 value={formData.date}
                                 onChange={handleChange}
                                 required
+                                className="w-full h-[36px] px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
                             />
                         </div>
 
-                        <div className="col-span-2 md:col-span-1 form-group">
-                            <Input
-                                label="Amount (BDT)"
-                                name="amount"
-                                placeholder="0.00"
-                                icon={DollarSign}
-                                value={formatCurrency(formData.amount)}
-                                onChange={handleChange}
-                                className="w-full"
-                                required
-                            />
-                        </div>
-
-                        <div className="col-span-2 form-group">
-                            <Input
-                                label="In Words"
-                                className="text-muted w-full font-semibold text-[var(--primary)]"
-                                readOnly
-                                value={formData.amount ? numberToWords(formData.amount) : ""}
-                            />
-                        </div>
-
-                        <div className="col-span-2 md:col-span-1 form-group">
-                            <label className="text-label flex items-center gap-2 mb-1">
-                                <Tag size={14} /> Category
-                            </label>
-                            <select
-                                name="category"
-                                className="form-control"
-                                value={formData.category}
-                                onChange={handleChange}
+                        <div className={userRole === "super-admin" ? "lg:col-span-3" : "lg:col-span-4"}>
+                            <div
+                                className="h-[36px] px-3 rounded border flex items-center justify-between gap-2"
+                                style={{
+                                    backgroundColor: isIncome ? "var(--success-bg)" : "var(--danger-bg)",
+                                    borderColor: isIncome ? "var(--success-border)" : "var(--danger-border)",
+                                }}
                             >
-                                <option value="">Select Category...</option>
-                                {formData.type === "income" ? (
-                                    <>
-                                        <option value="Service Charge">Service Charge</option>
-                                        <option value="Delivery Charge">Delivery Charge</option>
-                                        <option value="Revenue">Product Revenue</option>
-                                        <option value="Incentive">Supplier Incentive</option>
-                                        <option value="Discount Received">Discount Received</option>
-                                        <option value="Supplier Refund">Supplier Refund</option>
-                                        <option value="Asset Sale">Asset Sale</option>
-                                        <option value="Donation">Donation</option>
-                                        <option value="Other Income">Other Income</option>
-                                    </>
-                                ) : (
-                                    <>
-                                        <option value="Salary & Wages">Salary & Wages</option>
-                                        <option value="Staff Bonus">Staff Bonus</option>
-                                        <option value="Hospitality">Hospitality</option>
-                                        <option value="Product Unload/Uploan">Product Unload/Uploan</option>
-                                        <option value="Warehouse Rent">Warehouse Rent</option>
-                                        <option value="Electricity/Water Bill">Electricity/Water Bill</option>
-                                        <option value="Internet & Phone">Internet & Phone</option>
-                                        <option value="Transport Cost">Transport Cost</option>
-                                        <option value="Fuel & Maintenance">Fuel & Maintenance</option>
-                                        <option value="Office Supplies">Office Supplies</option>
-                                        <option value="Packaging Materials">Packaging Materials</option>
-                                        <option value="Equipment Repair">Equipment Repair</option>
-                                        <option value="Marketing & Ads">Marketing & Ads</option>
-                                        <option value="Promotional Offer">Promotional Offer</option>
-                                        <option value="Bank Charges">Bank Charges</option>
-                                        <option value="Loan Interest">Loan Interest</option>
-                                        <option value="Insurance">Insurance</option>
-                                        <option value="Damaged Goods">Damaged Goods</option>
-                                        <option value="Theft Loss">Theft Loss</option>
-                                        <option value="Fine & Penalty">Fine & Penalty</option>
-                                        <option value="Other Expense">Other Expense</option>
-                                    </>
-                                )}
-                            </select>
-                            <small className="text-xs text-gray-500">
-                                Select a category or type manually in the note field.
-                            </small>
-                        </div>
-
-                        <div className="col-span-2 md:col-span-1 form-group">
-                            <Input
-                                label="Reference No."
-                                name="reference_no"
-                                placeholder="INV-001 / Voucher #"
-                                icon={Hash}
-                                value={formData.reference_no}
-                                onChange={handleChange}
-                                className="w-full"
-                            />
-                            <small className="text-xs text-gray-500">
-                                Optional: Invoice number, voucher, or any reference.
-                            </small>
-                        </div>
-
-                        <div className="col-span-2 form-group">
-                            <label className="text-label flex items-center gap-2 mb-1">
-                                <FileText size={14} /> Note / Description
-                            </label>
-                            <textarea
-                                rows="3"
-                                name="note"
-                                className="form-control"
-                                value={formData.note}
-                                onChange={handleChange}
-                                placeholder="Describe the transaction details..."
-                            />
+                                <span className="text-[11px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
+                                    {isIncome ? (isBn ? "টাকা জমা" : "Money In") : (isBn ? "টাকা খরচ" : "Money Out")}
+                                </span>
+                                <span
+                                    className="text-sm font-bold truncate"
+                                    style={{ color: isIncome ? "var(--success)" : "var(--danger)" }}
+                                >
+                                    {isIncome ? (isBn ? "আয়" : "Income") : (isBn ? "ব্যয়" : "Expense")} • {methodBadgeText}
+                                </span>
+                            </div>
                         </div>
                     </div>
+                </div>
 
-                    <div className="flex flex-col sm:flex-row gap-3 pt-2 mt-1">
+                {/* SECTION 2: AMOUNT, PAYMENT METHOD & CONDITIONAL SELECTOR */}
+                <div className="p-3 sm:p-3.5 border-b border-[var(--border)]">
+                    <div className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] mb-3">
+                        {t("payment_details_sec", "2. Payment Details")}
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start">
+                        <div className="lg:col-span-4">
+                            <label
+                                htmlFor="daily-tx-amount"
+                                className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5"
+                            >
+                                {t("amount_bdt", "Amount (BDT)")} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <div className="relative flex items-center">
+                                <span className="absolute left-3.5 text-lg font-bold text-[var(--text-muted)]">
+                                    ৳
+                                </span>
+                                <input
+                                    id="daily-tx-amount"
+                                    name="amount"
+                                    type="text"
+                                    inputMode="decimal"
+                                    placeholder="0.00"
+                                    value={formatCurrency(formData.amount)}
+                                    onChange={handleChange}
+                                    required
+                                    className="w-full h-10 pl-9 pr-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-xl font-bold tabular-nums text-[var(--text-primary)] focus:outline-none"
+                                />
+                            </div>
+                            {enteredAmount > 0 && (
+                                <p className="text-[11px] font-medium text-[var(--primary)] mt-1">
+                                    {numberToWords(formData.amount)}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="lg:col-span-4">
+                            <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
+                                <Wallet size={13} className="text-[var(--primary)]" /> {t("payment_method", "Payment Method")}
+                            </label>
+                            <div className="flex flex-wrap gap-1.5">
+                                {PAYMENT_METHOD_OPTIONS.map((m) => {
+                                    const active = formData.payment_method === m.value;
+                                    return (
+                                        <button
+                                            key={m.value}
+                                            type="button"
+                                            onClick={() => handleMethodSelect(m.value)}
+                                            className="h-10 px-3 rounded text-xs font-semibold border transition"
+                                            style={{
+                                                backgroundColor: active ? "var(--primary)" : "var(--bg-card)",
+                                                color: active ? "#ffffff" : "var(--text-secondary)",
+                                                borderColor: active ? "var(--primary)" : "var(--border)",
+                                            }}
+                                        >
+                                            {isBn ? m.bn : m.label}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        <div className="lg:col-span-4">
+                            {formData.payment_method === "cash" && (
+                                <>
+                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
+                                        {isBn ? "হ্যান্ড ক্যাশ (কর্মচারী)" : "Hand Cash By (Employee)"}
+                                    </label>
+                                    <select
+                                        name="hand_employee"
+                                        value={selectedHandUser}
+                                        onChange={(e) => setSelectedHandUser(e.target.value)}
+                                        className="w-full h-10 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
+                                    >
+                                        <option value="">{isBn ? "কর্মচারী নির্ধারণ করুন..." : "Select Employee..."}</option>
+                                        {filteredDepotEmployees.map((emp) => (
+                                            <option key={emp.id} value={emp.name}>
+                                                {emp.name}
+                                                {emp.designation ? ` (${emp.designation})` : ""}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </>
+                            )}
+
+                            {formData.payment_method === "bank" && (
+                                <>
+                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
+                                        {isBn ? "ব্যাংক নির্ধারণ করুন" : "Select Bank"}
+                                    </label>
+                                    <select
+                                        name="bank_name"
+                                        value={selectedBank}
+                                        onChange={(e) => setSelectedBank(e.target.value)}
+                                        className="w-full h-10 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
+                                    >
+                                        <option value="">{isBn ? "ব্যাংক নির্ধারণ করুন..." : "Select Bank..."}</option>
+                                        {BANGLADESH_BANKS.map((bank) => (
+                                            <option key={bank} value={bank}>
+                                                {isBn ? (BANK_BN[bank] || bank) : bank}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </>
+                            )}
+
+                            {formData.payment_method === "online" && (
+                                <>
+                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
+                                        {isBn ? "মোবাইল ব্যাংক নির্ধারণ করুন" : "Select Mobile Bank"}
+                                    </label>
+                                    <select
+                                        name="mobile_bank_name"
+                                        value={selectedMobileBank}
+                                        onChange={(e) => setSelectedMobileBank(e.target.value)}
+                                        className="w-full h-10 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
+                                    >
+                                        <option value="">{isBn ? "মোবাইল ব্যাংক নির্ধারণ করুন..." : "Select Mobile Bank..."}</option>
+                                        {MOBILE_BANKS.map((mfs) => (
+                                            <option key={mfs} value={mfs}>
+                                                {isBn ? (MOBILE_BANK_BN[mfs] || mfs) : mfs}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                {/* SECTION 3: NARRATION */}
+                <div className="p-3 sm:p-3.5">
+                    <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
+                        <FileText size={13} className="text-[var(--primary)]" /> {t("note_remarks", "Narration / Remarks")}
+                    </label>
+                    <textarea
+                        rows="2"
+                        name="note"
+                        value={formData.note}
+                        onChange={handleChange}
+                        placeholder={isBn ? "লেনদেনের বিবরণ লিখুন..." : "Describe the transaction details..."}
+                        className="w-full rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] px-3 py-2 text-sm resize-none focus:outline-none"
+                    />
+                </div>
+
+                {/* FOOTER */}
+                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
+                        {isBn
+                            ? "লেজার-নিরপেক্ষ এন্ট্রি, স্বয়ংক্রিয় DT রেফারেন্স নম্বর তৈরি হবে।"
+                            : "Ledger-independent entry with auto-generated DT reference number."}
+                    </span>
+                    <div className="flex items-center gap-2">
                         <button
                             type="button"
                             onClick={() => navigate("/daily-transactions")}
-                            className="btn btn-delete border-red-500 border"
+                            className="h-10 px-4 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold"
                         >
-                            Discard
+                            {t("cancel", "Cancel")}
                         </button>
                         <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="btn btn-primary w-full"
+                            className="h-10 px-5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
                         >
+                            <Save size={15} />
                             {isSubmitting
-                                ? "Processing..."
+                                ? t("processing", "Processing...")
                                 : isEditMode
-                                    ? "Update Entry"
-                                    : formData.type === "income"
-                                        ? "Add Income"
-                                        : "Add Expense"}
+                                    ? t("update_entry", "Update Entry")
+                                    : isIncome
+                                        ? t("post_income", "Post Income")
+                                        : t("post_expense", "Post Expense")}
                         </button>
                     </div>
-                </form>
-            )}
+                </div>
+            </form>
         </div>
     );
 };

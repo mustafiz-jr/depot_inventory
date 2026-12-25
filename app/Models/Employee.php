@@ -26,4 +26,9 @@ class Employee extends Model
     {
         return $this->hasMany(EmployeeLedger::class);
     }
+
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(EmployeeAttendance::class);
+    }
 }

@@ -3,8 +3,11 @@ import { ArrowRight, DollarSignIcon } from "lucide-react";
 import Input from '../form/Input';
 import SweetAlert from '../form/SweetAlert';
 import axios from 'axios';
+import { useLanguage } from '../../context/LanguageContext';
 
 const MonthlyYearlyProfit = () => {
+    const { t, lang } = useLanguage();
+    const isBn = lang === 'bn';
     const [depots, setDepots] = useState([]);
     const [selectedDepot, setSelectedDepot] = useState('');
     const [startDate, setStartDate] = useState('');
@@ -43,31 +46,35 @@ const MonthlyYearlyProfit = () => {
     }));
 
     return (
-        <div className="ui-card p-6 rounded border border-[var(--border)]">
-            <div className="flex justify-between items-center mb-4">
-                <h2 className="text-subtitle flex items-center gap-2">
-                    <DollarSignIcon size={18} className="text-[var(--primary)]" />
-                    Monthly/Yearly Profit
+        <div className="p-1">
+            <div className="flex justify-between items-center mb-3">
+                <h2 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
+                    <DollarSignIcon size={16} className="text-[var(--primary)]" />
+                    {t('monthly_yearly_profit', 'Monthly/Yearly Profit')}
                 </h2>
             </div>
-            <form onSubmit={handleGenerateReport}>
+            <form onSubmit={handleGenerateReport} className="space-y-3">
                 {userRole === 'super-admin' && depots.length > 0 && (
-                    <div className="mb-3">
-                        <label className="form-label">Select Depot</label>
+                    <div>
+                        <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                            {t('select_depot', 'Select Depot')}
+                        </label>
                         <select
-                            className="w-full border border-[var(--border)] rounded px-3 py-2"
+                            className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
                             value={selectedDepot}
                             onChange={(e) => setSelectedDepot(e.target.value)}
                         >
-                            <option  value="">All Depots</option>
+                            <option value="">{isBn ? 'সকল ডিপো' : 'All Depots'}</option>
                             {depotOptions.map(opt => (
                                 <option key={opt.value} value={opt.value}>{opt.label}</option>
                             ))}
                         </select>
                     </div>
                 )}
-                <div className="mb-3">
-                    <label className="form-label">Start Date</label>
+                <div>
+                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                        {t('start_date', 'Start Date')}
+                    </label>
                     <Input
                         type="date"
                         value={startDate}
@@ -75,8 +82,10 @@ const MonthlyYearlyProfit = () => {
                         required
                     />
                 </div>
-                <div className="mb-3">
-                    <label className="form-label">End Date</label>
+                <div>
+                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                        {t('end_date', 'End Date')}
+                    </label>
                     <Input
                         type="date"
                         value={endDate}
@@ -84,17 +93,20 @@ const MonthlyYearlyProfit = () => {
                         required
                     />
                 </div>
-                <button type="submit"
-                    className="btn btn-primary flex items-center w-full justify-center"
+                <button
+                    type="submit"
+                    className="w-full h-9 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-none"
                 >
-                    View Report
-                    <ArrowRight className="ml-2" size={16} />
+                    {t('view_report', 'View Report')}
+                    <ArrowRight size={15} />
                 </button>
             </form>
-            <p className="text-xs text-gray-500 mt-2">
-                * Select date range for monthly or yearly profit report.
+            <p className="text-xs text-[var(--text-muted)] mt-2.5">
+                {isBn
+                    ? '* মাসিক বা বার্ষিক লাভ রিপোর্টের জন্য তারিখের সীমা নির্ধারণ করুন।'
+                    : '* Select date range for monthly or yearly profit report.'}
             </p>
-        </div >
+        </div>
     );
 };
 

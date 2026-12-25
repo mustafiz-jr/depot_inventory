@@ -81,8 +81,14 @@ const Input = ({
                         required={required}
                         className={`form-control ${className}`}
                         style={{
-                            paddingLeft: Icon ? "38px" : "12px",
-                            paddingRight: type === "password" ? "38px" : "12px",
+                            height: "36px",
+                            minHeight: "36px",
+                            borderRadius: "4px",
+                            backgroundColor: "var(--bg-card)",
+                            color: "var(--text-primary)",
+                            borderColor: "var(--border)",
+                            paddingLeft: Icon ? "36px" : "10px",
+                            paddingRight: type === "password" ? "36px" : "10px",
                         }}
                     />
                 )}

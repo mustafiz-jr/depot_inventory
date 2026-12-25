@@ -11,10 +11,39 @@ class DailyTransactionFlow extends Model
 
     protected $table = 'daily_transaction_flows';
 
+    public const PAYMENT_METHODS = [
+        'cash',
+        'bank',
+        'online',
+    ];
+
+    public const INCOME_CATEGORIES = [
+        'Customer Collection',
+        'Bank Withdraw',
+        'Loan Taking',
+        'Others Collection',
+    ];
+
+    public const EXPENSE_CATEGORIES = [
+        'Supplier Payment',
+        'Bank Deposit',
+        'Employee Salary',
+        'Advance Pay to Employee',
+        'Transport Fee',
+        'Vehicle Service',
+        'Office Expense',
+        'Hospitality Bill',
+        'Food Expenses',
+        'House Rent',
+        'Electricity Bill',
+        'Others Expense',
+    ];
+
     protected $fillable = [
         'depot_id',
         'date',
         'type',
+        'payment_method',
         'amount',
         'category',
         'reference_no',

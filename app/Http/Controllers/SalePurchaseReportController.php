@@ -11,16 +11,24 @@ use App\Models\SalesItem;
 use App\Models\SalesReturnItem;
 use App\Models\Supplier;
 use Illuminate\Support\Facades\DB;
+use App\Traits\DepotAccessTrait;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class SalePurchaseReportController extends Controller
 {
+    use DepotAccessTrait;
 
     private function getDepotId(Request $request): int
     {
-        return $request->get('depot_id')
+        $depotId = (int) (
+            $request->get('depot_id')
             ?? session('depot_id')
-            ?? (auth()->user()->depot_id ?? 1);
+            ?? (auth()->user()->depot_id ?? 1)
+        );
+
+        $this->validateDepotAccess($depotId);
+
+        return $depotId;
     }
 
     public function customerProductPerformanceReport(Request $request)
@@ -243,11 +251,13 @@ class SalePurchaseReportController extends Controller
             'start_date' => 'required|date',
             'end_date'   => 'required|date|after_or_equal:start_date',
             'depot_id'   => 'nullable|exists:depots,id',
+            'product_id' => 'nullable|exists:products,id',
         ]);
 
         $startDate = $request->start_date;
         $endDate   = $request->end_date;
-        $depotId   = $request->depot_id ?? session('depot_id') ?? auth()->user()->depot_id ?? 1;
+        $depotId   = $this->getDepotId($request);
+        $productId = $request->product_id;
 
         $depot = Depot::find($depotId);
 
@@ -255,6 +265,7 @@ class SalePurchaseReportController extends Controller
             ->join('products', 'sales_items.product_id', '=', 'products.id')
             ->whereBetween('sales.date', [$startDate, $endDate])
             ->when($depotId, fn($q) => $q->where('sales.depot_id', $depotId))
+            ->when($productId, fn($q) => $q->where('sales_items.product_id', $productId))
             ->select(
                 'products.id as product_id',
                 'products.name as product_name',
@@ -289,11 +300,13 @@ class SalePurchaseReportController extends Controller
             'start_date' => 'required|date',
             'end_date'   => 'required|date|after_or_equal:start_date',
             'depot_id'   => 'nullable|exists:depots,id',
+            'product_id' => 'nullable|exists:products,id',
         ]);
 
         $startDate = $request->start_date;
         $endDate   = $request->end_date;
         $depotId   = $this->getDepotId($request);
+        $productId = $request->product_id;
 
         $user = auth()->user();
         if ($user && $user->role_id != 1 && $user->depot_id != $depotId) {
@@ -332,7 +345,7 @@ class SalePurchaseReportController extends Controller
             'depot_id'    => 'nullable|exists:depots,id',
         ]);
 
-        $depotId = $request->depot_id ?? session('depot_id') ?? auth()->user()->depot_id ?? 1;
+        $depotId = $this->getDepotId($request);
         $customer = Customer::where('depot_id', $depotId)->findOrFail($request->customer_id);
         $depot = Depot::find($depotId);
         $startDate = $request->start_date;
@@ -343,6 +356,7 @@ class SalePurchaseReportController extends Controller
             ->where('sales.customer_id', $customer->id)
             ->whereBetween('sales.date', [$startDate, $endDate])
             ->when($depotId, fn($q) => $q->where('sales.depot_id', $depotId))
+            ->when($productId, fn($q) => $q->where('sales_items.product_id', $productId))
             ->select(
                 'sales.id as sale_id',
                 'sales.invoice_no',

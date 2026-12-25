@@ -133,7 +133,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
-            font-size: 13px;
+            font-size: 12px;
         }
 
         table.data-table th,

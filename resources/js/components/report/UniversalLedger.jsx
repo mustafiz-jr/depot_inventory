@@ -6,12 +6,14 @@ import { BeatLoader } from 'react-spinners';
 import Table from '../table/Table';
 import SweetAlert from '../form/SweetAlert';
 import EntityInfoSection from './EntityInfoSection';
+import { useLanguage } from '../../context/LanguageContext';
 const formatCurrency = (value) => {
     const v = Number(value) || 0;
     return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
 const UniversalLedger = () => {
+    const { t } = useLanguage();
     const location = useLocation();
     const navigate = useNavigate();
     const queryParams = new URLSearchParams(location.search);
@@ -367,7 +369,7 @@ const UniversalLedger = () => {
         <div className="p-4 animate-in fade-in duration-500">
             <div className="flex justify-between items-center mb-4 print:hidden">
                 <button className="back-btn" onClick={() => navigate(-1)}>
-                    <ArrowLeft size={18} /> Back
+                    <ArrowLeft size={18} /> {t('back', 'Back')}
                 </button>
                 <div className="flex gap-2">
                     <button
@@ -386,7 +388,7 @@ const UniversalLedger = () => {
                         }}
                         className="btn btn-primary flex items-center gap-2"
                     >
-                        <Printer size={16} /> Print Report
+                        <Printer size={16} /> {t('print_report', 'Print Report')}
                     </button>
                 </div>
             </div>
@@ -409,7 +411,7 @@ const UniversalLedger = () => {
 
                 <Table columns={columns} data={rows} showPagination={false} />
 
-                <div className="grid grid-cols-3 ">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 ">
                     <div className="p-3 flex flex-col">
                         <span className="font-bold">Total {config.debitLabel}</span>
                         <span className="">{formatCurrency(totalDebit)}</span>
@@ -419,7 +421,7 @@ const UniversalLedger = () => {
                         <span className="">{formatCurrency(totalCredit)}</span>
                     </div>
                     <div className="p-3 flex flex-col">
-                        <span className="font-bold">Final Balance</span>
+                        <span className="font-bold">{t('final_balance', 'Final Balance')}</span>
                         <span className="text-[var(--primary)]">{formatCurrency(finalBalance)}</span>
                     </div>
                 </div>

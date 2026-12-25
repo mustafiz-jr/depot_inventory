@@ -3,8 +3,10 @@ import axios from "axios";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
 import Input from "../form/Input";
+import { useLanguage } from "../../context/LanguageContext";
 
 const CustomerProductPerformance = ({ selectedDepot }) => {
+    const { t } = useLanguage();
     const [customers, setCustomers] = useState([]);
     const [products, setProducts] = useState([]);
     const [selectedCustomer, setSelectedCustomer] = useState(null);
@@ -21,24 +23,36 @@ const CustomerProductPerformance = ({ selectedDepot }) => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
+            backgroundColor: "var(--bg-card)",
             borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
-            fontSize: "0.875rem",
-            minHeight: "38px",
+            borderRadius: "4px",
+            fontSize: "0.8125rem",
+            minHeight: "36px",
+            height: "36px",
             boxShadow: "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        valueContainer: (base) => ({ ...base, height: "34px", padding: "0 8px" }),
+        indicatorsContainer: (base) => ({ ...base, height: "34px" }),
+        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
+        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
+        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 9999,
+            backgroundColor: "var(--bg-card)",
+            border: "1px solid var(--border)",
+        }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.875rem",
+            fontSize: "0.8125rem",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
+                    ? "var(--bg-hover)"
+                    : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -68,12 +82,12 @@ const CustomerProductPerformance = ({ selectedDepot }) => {
     return (
         <div className="ui-card p-6 rounded border border-[var(--border)]">
             <div className="flex justify-between items-center mb-4">
-                <h2 className="text-subtitle">Product Wise Customer Performance Report</h2>
-                <button onClick={generateReport} className="btn btn-primary">View Report</button>
+                <h2 className="text-subtitle">{t("product_wise_customer_perf", "Product Wise Customer Performance Report")}</h2>
+                <button onClick={generateReport} className="btn btn-primary">{t("view_report", "View Report")}</button>
 
             </div>
                 <div>
-                    <label className="form-label">Customer</label>
+                    <label className="form-label">{t("customer_label", "Customer")}</label>
                     <Select
                         options={customers}
                         onChange={setSelectedCustomer}
@@ -84,7 +98,7 @@ const CustomerProductPerformance = ({ selectedDepot }) => {
                     />
                 </div>
                 <div>
-                    <label className="form-label">Product</label>
+                    <label className="form-label">{t("product_label", "Product")}</label>
                     <Select
                         options={products}
                         onChange={setSelectedProduct}
@@ -98,10 +112,10 @@ const CustomerProductPerformance = ({ selectedDepot }) => {
 
                 <div>
 
-                    <Input label="Start Date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
+                    <Input label={t("start_date", "Start Date")} type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
                 </div>
                 <div>
-                    <Input label="End Date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
+                    <Input label={t("end_date", "End Date")} type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
                 </div>
             </div>
         </div>

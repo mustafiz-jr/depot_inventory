@@ -17,7 +17,7 @@ Designed for multi-branch/multi-depot distribution businesses, it enables a cent
 5. [Database Schema & Entity Relationships](#database-schema--entity-relationships)
 6. [Ledger Accounting & Reference Code Conventions](#ledger-accounting--reference-code-conventions)
 7. [Automated Background Jobs & Artisan Commands](#automated-background-jobs--artisan-commands)
-8. [Reporting & PDF Generation (19 Blade Templates)](#reporting--pdf-generation-19-blade-templates)
+8. [Reporting & PDF Generation (20 Blade Templates)](#reporting--pdf-generation-20-blade-templates)
 9. [API Endpoint Map (`routes/api.php` & `routes/web.php`)](#api-endpoint-map)
 10. [Frontend SPA Structure & Routes (`resources/js/`)](#frontend-spa-structure--routes)
 11. [Installation, Development & Deployment](#installation-development--deployment)
@@ -41,14 +41,14 @@ Designed for multi-branch/multi-depot distribution businesses, it enables a cent
 │                       Laravel 12 Backend (PHP ^8.2)                   │
 │  Middleware: auth:sanctum + check.dashboard (CheckDashboardAccess)    │
 │  Traits:     DepotAccessTrait, ReferenceNumberGenerator               │
-│  PDF Engine: barryvdh/laravel-dompdf (18 Blade views in views/pdf/)   │
+│  PDF Engine: barryvdh/laravel-dompdf (20 Blade views in views/pdf/)   │
 │  Excel I/O:  maatwebsite/excel (GenericListImport / GenericListExport)│
 │  Scheduler:  bootstrap/app.php & routes/console.php                   │
 └──────────────────────────────┬────────────────────────────────────────┘
                                │ Eloquent ORM + DB::transaction + lockForUpdate()
                                ▼
 ┌───────────────────────────────────────────────────────────────────────┐
-│                         MySQL Database (28 Tables)                    │
+│                         MySQL Database (34 Tables)                    │
 └───────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -78,6 +78,22 @@ Every operational table carries a `depot_id` foreign key referencing `depots.id`
    - Allowed dashboard login via `CheckDashboardAccess`.
    - Scoped to `auth()->user()->depot_id`.
    - Restricted from mutating protected resources where controllers explicitly check `in_array($user->role_id, [1, 2])` (e.g., Product store/update/delete, Purchase store/return, Loan CRUD/payments/interest, Excel Import/Export).
+
+### Dynamic Multi-Depot RBAC & Package Subscriptions
+- **Formula:** `Effective Access = (Depot Feature ON?) AND (Role Permission ON?)` — `Super Admin` always has full access.
+- **Database Tables (additive-only, zero changes to existing tables):**
+  - `permissions` (`id`, `name`, `module`, `label`) — 11 modules / 80 granular permissions seeded via `PermissionSeeder`.
+  - `role_permissions` (`role_id`, `permission_id`) — per-role permission assignments.
+  - `depot_permissions` (`depot_id`, `permission_id`, `is_enabled`) — per-depot feature toggles (disabling hides & blocks features without deleting any data).
+  - `depot_subscriptions` (`depot_id`, `package_key`, `yearly_price`) — tracks each depot's yearly package tier.
+- **Conflict-Free Depot Package Tiers (`DepotPermissionsPage.jsx`):**
+  - **Basic — ৳8,000 / year:** `Dashboard`, `Products & Stock`, `Sales`, `Purchase` + `Customer` & `Supplier` CRUD (`view`, `create`, `edit`, `delete` — required by database FKs for products/sales/purchases).
+  - **Medium — ৳12,000 / year:** `Basic` + `Customer` & `Supplier` Collection/Payment/Adjustment/Ledger + `Ledger Reports` (`reports.ledger_print`, `reports.due_report`) + `Daily Transaction (Cash & Bank)`.
+  - **Full ERP — ৳16,000 / year:** All 11 modules including `Employees & Attendance/Payroll`, `Loan Management`, `Profit & Pricing Reports`, and `Settings & Excel Import/Export`.
+- **Enforcement:**
+  - Backend middleware: `App\Http\Middleware\CheckPermission` (registered as `'permission'` alias in `bootstrap/app.php`).
+  - Frontend context: `PermissionContext.jsx` (`usePermissions()`, `<Can permission="..." />`, fail-closed `<ProtectedRoute permission="..." superAdminOnly />`, `403 — Access Denied` screen).
+  - Dynamic filtering applied to sidebar & routes (`app.jsx`), `LedgerSelect.jsx`, and `DueReportButtons.jsx`.
 
 ---
 
@@ -132,7 +148,8 @@ Every operational table carries a `depot_id` foreign key referencing `depots.id`
 
 ### 4. Sales & Invoice-Based Sales Return (`SalesController`)
 - **Sale (`SI` prefix):**
-  - Selects customer -> loads in-stock depot products & live customer balance (`Sale.jsx` -> `SalesCreate.jsx`).
+  - Selects customer -> loads in-stock depot products & live customer balance (`Sale.jsx` -> `SalesCreate.jsx`) with a `BeatLoader` overlay displaying `"Loading customer information and products pricing..."` until customer, ledger, and product pricing data finish loading.
+  - **Automated Customer-Wise Last-Invoice Pricing:** Fetches the selected customer's last invoice price per product directly inside `SalesController::salesCreate()` using exact original carton price `round(net_unit_price + discount_amount, 2)` (avoids `unit_price * pcs_per_carton` rounding drift) and derives `sale_price_small_unit = round(cartonPrice / pcs_per_carton, 2)`. Marks matched products with `• Last Price` in the dropdown, excludes previous discounts (always `0`), keeps prices editable, and falls back to the general product price for items never sold to that customer.
   - Supports carton/piece conversion, per-carton discount, invoice discount (`%` or flat), `paid_amount`, and **`free_quantity` / `bonus_piece`**.
   - Atomically creates `Sale`, bulk-inserts `SalesItem`s, batch-decrements `products.stock_in_pcs` by `quantity + free_quantity` using a single SQL `CASE` update, and records `CustomerLedger` (`debit = total_amount`, `credit = paid_amount`).
 - **Sales Return (`RI` prefix):**
@@ -147,9 +164,19 @@ Every operational table carries a `depot_id` foreign key referencing `depots.id`
 - **Balance Adjustments:** Allows manual balance adjustments (Customer adjustment increases customer debit & logs expense flow; Supplier adjustment increases supplier credit & logs income flow).
 - Supports editing and deleting ledger payment/adjustment rows (keeps `DailyTransactionFlow` in sync).
 
-### 6. Employee & Payroll Management (`EmployeeController`)
+### 6. Employee, Attendance & Payroll Management (`EmployeeController`, `EmployeeAttendanceController`)
 - Manages depot employees (`name`, `designation`, `joining_date`, `salary`, `status`: `active`/`inactive`).
-- **Salary Generation:** Generate monthly salary for a single active employee or bulk-generate for all active employees (`salary generated`, status `pending`) — prevents duplicate generation for the same `Y-m` month. Credits `EmployeeLedger` (`ES` prefix) without creating a cash flow entry.
+- **Unified Daily Attendance (`EmployeeAttendance.jsx`, Route `/employee-attendance`):**
+  - Applies to all active employees (no `salary_mode` filtering required). Uses shared `<Table />` and `<Input />` components, a status `<select>` (`Select Attendance`, `Present`, `Absent`, `Half Day`, `Leave`), `Quick Mark All`, and a `Report Month` + `View Report` action.
+  - **Attendance-Based Calculation (`daily_rate = round(salary / 30, 2)`):**
+    - **Friday:** `full_day` = `+daily_rate` bonus, `half_day` = `+daily_rate / 2` bonus, `absent`/`leave` = `0` (no deduction).
+    - **Non-Friday:** `absent` = `-daily_rate` deduction, `half_day` = `-daily_rate / 2` deduction, `full_day`/`leave` = `0`.
+  - Posts accrual entries to `employee_ledgers` (`EA` prefix) with **no** `DailyTransactionFlow` entry. `destroyLedger()` unlinks `employee_attendances.ledger_id`.
+  - Includes a printable A4 landscape **Monthly Attendance Report** PDF (`employee_attendance_monthly_report.blade.php`) showing days `1..31` with `P`/`A`/`H`/`L` markers and Friday highlights.
+  - Demo seeder available: `database/seeders/DemoEmployeeAttendanceSeeder.php`.
+- **Salary Generation (Attendance-Based):**
+  - Generate monthly salary for a single active employee or bulk-generate for all active employees (`salary generated`, status `pending`) — prompts for target `month` (`YYYY-MM`) via SweetAlert in `EmployeeList.jsx` and prevents duplicate generation for the same `Y-m` month.
+  - Adjusts monthly basic salary using the attendance calculation above and credits `EmployeeLedger` (`ES` prefix) without creating a cash flow entry.
 - **Salary & Advance Payments:** Supports `payment_type`: `salary pay`, `advance`, `bonus`, `ta da` with `base_salary`, `bonus`, `deduction`, and `net_salary`. Debits `EmployeeLedger` (`ES` prefix), optionally credits bonus (`EB` prefix), and logs an `expense` in `DailyTransactionFlow` (`category = 'employee_payment'`).
 
 ### 7. Loan Management (`LoanController`, `Loan`)
@@ -180,7 +207,7 @@ Every operational table carries a `depot_id` foreign key referencing `depots.id`
 
 ## Database Schema & Entity Relationships
 
-28 migrations produce the following core tables:
+29 migrations produce the following core tables:
 
 | Table | Key Columns | Relationships / Notes |
 | :--- | :--- | :--- |
@@ -202,9 +229,10 @@ Every operational table carries a `depot_id` foreign key referencing `depots.id`
 | `customer_ledgers` | `id`, `depot_id`, `customer_id`, `type`, `reference_no` (unique), `payment_id` (FK nullable), `date`, `debit`, `credit` | Joins `Sale`/`SalesReturn` via `reference_no` or `CustomerPayment` via `payment_id`. |
 | `supplier_payments` | `id`, `depot_id`, `supplier_id`, `transaction_type`, `payment_date`, `payment_method`, `amount`, `approved_by`, `approved_at`, `note` | Linked by `supplier_ledgers.payment_id`. |
 | `supplier_ledgers` | `id`, `depot_id`, `supplier_id`, `type` (`purchase`, `payment`, `return`, `adjustment`), `reference_no` (unique), `payment_id` (FK nullable), `date`, `debit`, `credit` | Joins `Purchase`/`PurchaseReturn` via `reference_no` or `SupplierPayment` via `payment_id`. |
-| `employees` | `id`, `depot_id`, `name`, `designation`, `phone`, `email`, `address`, `joining_date`, `salary`, `status` (`active`, `inactive`) | Has many `EmployeePayment` & `EmployeeLedger`. |
+| `employees` | `id`, `depot_id`, `name`, `designation`, `phone`, `email`, `address`, `joining_date`, `salary`, `salary_mode` (`monthly`, `daily_attendance`, legacy column), `status` (`active`, `inactive`) | Has many `EmployeePayment`, `EmployeeLedger`, `EmployeeAttendance`. |
+| `employee_attendances` | `id`, `employee_id` (FK `restrictOnDelete`), `depot_id` (FK), `attendance_date`, `status` (`full_day`, `half_day`, `absent`, `leave`), `daily_rate`, `earned_amount`, `ledger_id` (nullable FK -> `employee_ledgers.id`), `note` | Unique index on `(employee_id, attendance_date)`. |
 | `employee_payments` | `id`, `employee_id`, `depot_id`, `month`, `base_salary`, `bonus`, `deduction`, `net_salary`, `payment_date`, `payment_type` (`salary pay`, `advance`, `bonus`, `ta da`, `salary generated`), `status` (`pending`, `paid`), `note` | Linked by `employee_ledgers.salary_id`. |
-| `employee_ledgers` | `id`, `employee_id`, `depot_id`, `reference_no` (unique), `salary_id` (FK), `description`, `debit`, `credit`, `date` | Tracks generated salary credits vs paid salary debits. |
+| `employee_ledgers` | `id`, `employee_id`, `depot_id`, `reference_no` (unique), `salary_id` (nullable FK), `description`, `debit`, `credit`, `date` | Tracks attendance accrual (`EA`), generated salary (`ES`) credits, bonus (`EB`) credits, and paid salary debits. |
 | `loans` | `id`, `depot_id`, `lender_name`, `lender_phone`, `principal_amount`, `annual_interest_rate`, `lender_type` (`bank`, `private_investor`), `interest_type` (`flat`, `reducing`), `loan_duration_value`, `loan_duration_unit` (`days`, `months`, `years`), `start_date`, `end_date`, `status` (`active`, `inactive`, `completed`), `note` | Has many `LoanPayment` & `LoanLedger`. |
 | `loan_payments` | `id`, `loan_id`, `depot_id`, `amount`, `principal_paid`, `interest_paid`, `paid_at`, `payment_method`, `note` | Also used for `interest_increase` entries (`payment_method = 'interest_increase'`). |
 | `loan_ledgers` | `id`, `loan_id`, `depot_id`, `payment_id` (FK nullable), `reference_no` (unique), `date`, `debit`, `credit` | Initial loan liability & added interest = `debit`; payments = `credit`. |
@@ -227,6 +255,7 @@ Format: `<2-digit depot_id><TYPE_CHAR><YY><MM><6-digit zero-padded serial>` (row
 | `RI` / `R` | Purchase Return (`purchase_returns.return_invoice_no`) & Sales Return (`sales_returns.return_invoice_no`) |
 | `CL` | Customer Ledger (`customer_ledgers.reference_no`) |
 | `SL` | Supplier Ledger (`supplier_ledgers.reference_no`) |
+| `EA` | Employee Daily Attendance Accrual (`employee_ledgers.reference_no`, no cash flow) |
 | `ES` | Employee Salary / Payment (`employee_ledgers.reference_no`) |
 | `EB` | Employee Bonus (`employee_ledgers.reference_no`) |
 | `LP` | Loan Principal / Payment (`loan_ledgers.reference_no`) |
@@ -270,14 +299,14 @@ Deleting or updating those ledger/payment records updates or deletes the corresp
 | :--- | :--- | :--- | :--- |
 | Scheduled User Deactivation | `everyMinute()` | [bootstrap/app.php](bootstrap/app.php) & [routes/console.php](routes/console.php) | Sets `status = 0` for active users where `deactivation_scheduled_at <= now()`. |
 | Scheduled Depot Deactivation | `everyMinute()` | [bootstrap/app.php](bootstrap/app.php) | Sets `status = 0` for active depots where `deactivation_scheduled_at <= now()`. |
-| `employees:generate-salaries {--depot_id=all}` | `monthlyOn(15, '09:00')` | [GenerateEmployeeSalaries.php](app/Console/Commands/GenerateEmployeeSalaries.php) & [routes/console.php](routes/console.php) | Calls `EmployeeController::generateAllSalary` to create pending monthly salaries for active employees. |
+| `employees:generate-salaries {--depot_id=all}` | `monthlyOn(1, '09:00')` | [GenerateEmployeeSalaries.php](app/Console/Commands/GenerateEmployeeSalaries.php) & [routes/console.php](routes/console.php) | Calls `EmployeeController::generateAllSalary` to create attendance-based pending monthly salaries for active employees. |
 | `notifications:generate` | Manual / External Cron (also invoked live inside `DashboardController`) | [GenerateNotifications.php](app/Console/Commands/GenerateNotifications.php) | Evaluates all 6 notification triggers across all depots and upserts unread `notifications`. |
 
 ---
 
-## Reporting & PDF Generation (19 Blade Templates)
+## Reporting & PDF Generation (20 Blade Templates)
 
-All PDFs are rendered server-side using **`barryvdh/laravel-dompdf`** on A4 paper via templates in `resources/views/pdf/`:
+All PDFs are rendered server-side using **`barryvdh/laravel-dompdf`** on A4 paper via templates in `resources/views/pdf/` (standardized font hierarchy across all 20 templates; `employee_attendance_monthly_report.blade.php` uses `9px` table font to fit 34 columns in landscape):
 
 | Template (`resources/views/pdf/...`) | Controller Method | Report / Document |
 | :--- | :--- | :--- |
@@ -299,6 +328,7 @@ All PDFs are rendered server-side using **`barryvdh/laravel-dompdf`** on A4 pape
 | `monthly_yearly_profit_report.blade.php` | `LedgerController@monthlyYearlyProfitReport` | Date-range item profit report (Settings -> Password locked) |
 | `ledger_report.blade.php` | `LedgerController@print` | Printable Universal Ledger (`customer`, `supplier`, `employee`, `loan`) |
 | `due_report.blade.php` | `LedgerController@dueReport` | Entity-wise Due/Payable summary (`customer`, `supplier`, `employee`, `loan`) |
+| `employee_attendance_monthly_report.blade.php` | `EmployeeAttendanceController@monthlyReport` | A4 landscape monthly attendance matrix (`1..31`, `P`/`A`/`H`/`L`, Friday highlight) |
 | `daily_transaction_flow.blade.php` | `DailyTransactionController@report` | Daily cash flow income/expense summary |
 
 ---
@@ -321,12 +351,14 @@ All PDFs are rendered server-side using **`barryvdh/laravel-dompdf`** on A4 pape
 - **Customers:** CRUD `/api/customer-*`, `POST /api/customer-ledger-collection`, `POST /api/customer-ledger-adjustment`, `GET /api/customer-ledger`, `GET /api/customer-ledger-show`, `GET /api/ledgerCustomer`, `GET /api/customer-balance`, `GET /api/customer-collection-details/{id}`, `POST /api/customer-collection-update/{id}`, `POST /api/customer-adjustment-update/{id}`, `DELETE /api/customer-ledger-delete/{id}`
 - **Suppliers:** CRUD `/api/supplier-*`, `POST /api/supplier-ledger-payment`, `POST /api/supplier-ledger-adjustment`, `GET /api/supplier-ledger-show`, `GET /api/ledgerSupplier`, `GET /api/supplier-balance`, `GET /api/supplier-payment-details/{id}`, `POST /api/supplier-payment-update/{id}`, `POST /api/supplier-adjustment-update/{id}`, `DELETE /api/supplier-ledger-delete/{id}`
 - **Products & Product Reports:** CRUD `/api/product-*` (`POST /api/product-update/{id}`), `GET /api/reports/product-price`, `GET /api/reports/product-movement`, `GET /api/reports/product-stock`, `GET /api/reports/bonus-tracking`, `GET /api/reports/damage-tracking`, `GET /api/reports/product-performance`
-- **Employees & Payroll:** CRUD `/api/employee-*`, `POST /api/single-employee-salary-generate`, `POST /api/all-employee-salary-generate`, `GET /api/employee-list-ledger`, `GET /api/employee-ledger-show`, `POST /api/employee-salary-pay`, `POST /api/employee-salary-update/{id}`, `DELETE /api/employee-ledger-delete/{id}`, `GET /api/employee-salary-details/{id}`, `GET /api/employee-current-balance/{id}`
+- **Employees, Attendance & Payroll:** CRUD `/api/employee-*`, `GET /api/employee-attendance`, `POST /api/employee-attendance-store`, `GET /api/employee-attendance-report`, `POST /api/single-employee-salary-generate`, `POST /api/all-employee-salary-generate`, `GET /api/employee-list-ledger`, `GET /api/employee-ledger-show`, `POST /api/employee-salary-pay`, `POST /api/employee-salary-update/{id}`, `DELETE /api/employee-ledger-delete/{id}`, `GET /api/employee-salary-details/{id}`, `GET /api/employee-current-balance/{id}`
 - **Loans:** `GET /api/loan-list`, `POST /api/loan-store`, `GET /api/loan-show/{id}`, `PUT /api/loan-update/{id}`, `DELETE /api/loan-delete/{id}`, `POST /api/private-loan-interest/{id}`, `POST /api/all-private-loan-interest`, `GET /api/loan-ledger-show`, `POST /api/loan-payment-store`, `POST /api/loan-payment-update/{id}`, `DELETE /api/loan-ledger-delete/{id}`, `GET /api/loan-payment-details/{id}`, `GET /api/loan-current-balance/{id}`
-- **Purchases & Purchase Returns:** `GET /api/purchase-list`, `GET /api/purchase-create`, `POST /api/purchase-store`, `GET /api/purchase-invoice-data/{id}`, `GET /api/purchase-invoice-pdf/{invoice_no}`, `GET /api/purchase-return-list`, `GET /api/purchase-return-create`, `POST /api/purchase-return-store`, `GET /api/purchase-return-invoice-data/{id}`, `GET /api/purchase-return-invoice-pdf/{invoice_no}`
-- **Sales & Sales Returns:** `GET /api/sale-list`, `GET /api/sale-create`, `POST /api/sale-store`, `GET /api/sale-invoice-data/{id}`, `GET /api/sale-invoice-pdf/{invoice_no}`, `GET /api/sales-return-list`, `GET /api/sales-return-create`, `POST /api/sales-return-store`, `GET /api/sales-return-invoice-data/{id}`, `GET /api/sales-return-invoice-pdf/{invoice_no}`
+- **Purchases & Purchase Returns:** `GET /api/purchase-list`, `GET /api/purchase-create`, `POST /api/purchase-store`, `GET /api/purchase-edit-data/{id}`, `PUT /api/purchase-update/{id}`, `GET /api/purchase-invoice-data/{id}`, `GET /api/purchase-invoice-pdf/{invoice_no}`, `GET /api/purchase-return-list`, `GET /api/purchase-return-create`, `POST /api/purchase-return-store`, `GET /api/purchase-return-edit-data/{id}`, `PUT /api/purchase-return-update/{id}`, `GET /api/purchase-return-invoice-data/{id}`, `GET /api/purchase-return-invoice-pdf/{invoice_no}`
+- **Sales & Sales Returns:** `GET /api/sale-list`, `GET /api/sale-create`, `POST /api/sale-store`, `GET /api/sale-edit-data/{id}`, `PUT /api/sale-update/{id}`, `GET /api/sale-invoice-data/{id}`, `GET /api/sale-invoice-pdf/{invoice_no}`, `GET /api/sales-return-list`, `GET /api/sales-return-create`, `POST /api/sales-return-store`, `GET /api/sales-return-edit-data/{id}`, `PUT /api/sales-return-update/{id}`, `GET /api/sales-return-invoice-data/{id}`, `GET /api/sales-return-invoice-pdf/{invoice_no}`
 - **Ledgers, Profit & Sales Reports:** `GET /api/monthly-yearly-profit-report`, `GET /api/due-report/{type}`, `GET /api/ledger-print`, `GET /api/customer-product-performance-report`, `GET /api/supplier-customer-performance-report`, `GET /api/date-wise-product-sales-report`, `GET /api/date-invoice-wise-sales-report`, `GET /api/customer-profit-report`
 - **Daily Transactions:** `GET /api/daily-transactions`, `POST /api/daily-transaction-income`, `POST /api/daily-transaction-expense`, `GET /api/daily-transaction/{id}`, `PUT /api/daily-transaction/{id}`, `DELETE /api/daily-transaction/{id}`, `GET /api/daily-transaction-report`
+- **Dynamic RBAC Permissions (`PermissionController`):** `GET /api/permissions`, `GET /api/my-permissions`, `GET /api/role-permissions/{roleId}`, `POST /api/role-permissions/{roleId}`, `GET /api/depot-permissions/{depotId}`, `POST /api/depot-permissions/{depotId}`
+- **Super Admin SaaS Dashboard & Prepaid Billing (`SuperAdminDashboardController`):** `GET /api/super-admin/dashboard`, `POST /api/super-admin/depots/{depotId}/renew` (tracks `depot_subscription_payments`, auto-calculates `expiry_date` from prepaid amount)
 
 ---
 
@@ -334,18 +366,19 @@ All PDFs are rendered server-side using **`barryvdh/laravel-dompdf`** on A4 pape
 
 Main router is in [resources/js/app.jsx](resources/js/app.jsx) (with dynamic `basename = '/{depot_username}'` for depot users, `/` for Super Admin):
 
-- **Dashboard:** `/dashboard` -> `Dashboard.jsx`
+- **Dashboard:** `/dashboard` -> `SuperAdminDashboard.jsx` (for `super-admin`: SaaS Control Center, KPIs, package breakdown, prepaid renewals) / `Dashboard.jsx` (for `admin`/`manager`: daily income/expense, stock, sales & analytics)
 - **Accounting:**
   - `/customer-accounts`, `/dashboard/customer-payment/edit/:id` -> `CustomerCollection.jsx`
   - `/supplier-accounts`, `/dashboard/supplier-payment/edit/:id` -> `SupplierPayment.jsx`
   - `/employee-payment`, `/dashboard/employee-salary/edit/:id` -> `EmployeePayment.jsx`
+  - `/employee-attendance` -> `EmployeeAttendance.jsx`
   - `/loan-payment`, `/dashboard/loan-payment/edit/:id` -> `LoanPayment.jsx`
   - `/daily-transaction/create`, `/daily-transaction/:id` -> `DailyTransactionForm.jsx`
 - **Sales & Purchase (Hidden for `super-admin` in sidebar):**
-  - `/purchase` -> `Purchase.jsx`, `/purchase-create` -> `PurchaseCreate.jsx`, `/purchase-list` -> `PurchaseList.jsx`
-  - `/purchase-return` -> `PurchaseReturn.jsx`, `/purchase-return-create` -> `PurchaseReturnCreate.jsx`, `/purchase-return-list` -> `PurchaseReturnList.jsx`
-  - `/sale` -> `Sale.jsx`, `/sale-create` -> `SalesCreate.jsx`, `/sale-list` -> `SaleList.jsx`
-  - `/sales-return` -> `SalesReturn.jsx`, `/sales-return-create` -> `SalesReturnCreate.jsx`, `/sales-return-list` -> `SalesReturnList.jsx`
+  - `/purchase` -> `Purchase.jsx`, `/purchase-create` -> `PurchaseCreate.jsx`, `/purchase-edit/:id` -> `PurchaseCreate.jsx` (password-protected in-place edit), `/purchase-list` -> `PurchaseList.jsx`
+  - `/purchase-return` -> `PurchaseReturn.jsx`, `/purchase-return-create` -> `PurchaseReturnCreate.jsx`, `/purchase-return-edit/:id` -> `PurchaseReturnCreate.jsx` (password-protected in-place edit), `/purchase-return-list` -> `PurchaseReturnList.jsx`
+  - `/sale` -> `Sale.jsx`, `/sale-create` -> `SalesCreate.jsx`, `/sale-edit/:id` -> `SalesCreate.jsx` (password-protected in-place edit), `/sale-list` -> `SaleList.jsx`
+  - `/sales-return` -> `SalesReturn.jsx`, `/sales-return-create` -> `SalesReturnCreate.jsx`, `/sales-return-edit/:id` -> `SalesReturnCreate.jsx` (password-protected in-place edit), `/sales-return-list` -> `SalesReturnList.jsx`
 - **Setup & Registries:**
   - `/user-management`, `/user-create`, `/user-update/:id` *(Super Admin only in sidebar)*
   - `/role-permissions`, `/role-create`, `/role-update/:id` *(Super Admin only in sidebar)*
@@ -358,11 +391,14 @@ Main router is in [resources/js/app.jsx](resources/js/app.jsx) (with dynamic `ba
   - `/daily-transactions` -> `DailyTransactionList.jsx`
 - **Analytics & Reports:**
   - `/product-report` -> `ProductReportSelection.jsx`
-  - `/sales-purchase-analysis` -> `SalesPurchaseReport.jsx` (`CustomerProductPerformance`, `SupplierCustomerPerformance`, `DateWiseSalesReport`)
-  - `/ledger-report` -> `LedgerSelect.jsx` (`CustomerLedgerSelect`, `SupplierLedgerSelect`, `EmployeeLedgerSelect`, `LoanLedgerSelect`, `DueReportButtons`)
+  - `/sales-purchase-analysis` -> `SalesPurchaseReport.jsx` (`CustomerProductPerformance`, `SupplierCustomerPerformance`, `DateWiseSalesReport` with optional `product_id` filter for Product-Wise Sales Report)
+  - `/ledger-report` -> `LedgerSelect.jsx` (Unified Account Ledger selector for `customer` / `supplier` / `employee` / `loan` + Due Reports PDF generator)
   - `/ledger` -> `UniversalLedger.jsx`
-- **Settings (Header gear icon shown for `admin`):**
+- **Settings (Header gear icon shown for `admin` with `settings.view`):**
   - `/settings` -> `Settings.jsx` (`DepotSettings`, plus password-unlocked `MonthlyYearlyProfit`, `PricingReport`, `CustomerProfitReport`)
+- **Permissions (Super Admin only, bottom of sidebar):**
+  - `/permissions/roles` -> `RolePermissionsPage.jsx`
+  - `/permissions/depots` -> `DepotPermissionsPage.jsx` (`Basic ৳8,000` / `Medium ৳12,000` / `Full ERP ৳16,000`)
 
 ---
 
@@ -394,6 +430,9 @@ DB_USERNAME=root
 DB_PASSWORD=
 
 SESSION_DRIVER=database
+SESSION_LIFETIME=30
+SESSION_EXPIRE_ON_CLOSE=false
+SANCTUM_STATEFUL_DOMAINS=localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,depot_inventory.test
 CACHE_STORE=database
 QUEUE_CONNECTION=database
 ```
@@ -436,8 +475,8 @@ Point the web server document root to `/public` and update `axios.defaults.baseU
 
 When upgrading or refactoring this codebase, keep these verified details in mind:
 
-1. **Hardcoded `baseURL` in `Login.jsx`:**
-   - [resources/js/Login.jsx](resources/js/Login.jsx#L13) sets `axios.defaults.baseURL = "http://depot_inventory.test";`. Replace with `window.location.origin` or env variable before deploying to another domain/port.
+1. **Dynamic `baseURL` in `Login.jsx`:**
+   - [resources/js/Login.jsx](resources/js/Login.jsx) now uses `axios.defaults.baseURL = window.location.origin;` (no hardcoded domain).
 2. **Vite Entrypoints (`vite.config.js`):**
    - [vite.config.js](vite.config.js#L9) only lists `input: ['resources/js/app.jsx']`, while `login.blade.php` loads `@vite(['resources/css/app.css', 'resources/js/Login.jsx'])`. Ensure `resources/js/Login.jsx` and `resources/css/app.css` are added to `vite.config.js` `input` before running production `npm run build`.
 3. **Orphaned API Routes (`routes/api.php`):**
@@ -454,8 +493,36 @@ When upgrading or refactoring this codebase, keep these verified details in mind
    - `LedgerController::dueReport()` and `LedgerController::fetchLedgerData()` have minor sign-convention differences for `employee` and `loan` compared to `EmployeeController` / `LoanController` / `DashboardController` (documented above under [Ledger Accounting Conventions](#ledger-accounting--reference-code-conventions)).
 8. **Role Permissions Granularity:**
    - `RoleController` provides Role CRUD, but authorization is currently hardcoded against `role_id` (`1`, `2`, `3`) and role slugs (`super-admin`, `admin`, `manager`) rather than a dynamic permission matrix.
-9. **Automated Tests:**
+9. **Daily Cash Flow & Dashboard Sync Findings (Planned Upgrade):**
+   - `DashboardController` stat cards and 7-day chart aggregate directly from ledger/return tables (manual `daily_transaction_flows` entries only appear in Today's Tables, and `loan_ledgers` debit/credit direction is reversed vs `daily_transaction_flows`).
+   - `DailyTransactionController::store()`/`update()` blocks multiple manual entries with blank `reference_no` in the same category, lacks `role_id == 1` enforcement on `update()`/`destroy()`, and lacks a `type` filter in `DailyTransactionList.jsx` and auto-sync edit/delete locking.
+   - `LoanController::loanUpdate()` compares `$principal` against `$oldDebit` (principal + interest); `LoanController::destroyLedger()` does not delete `loan_creation` cash flow rows; `CustomerController`/`SupplierController` log adjustments as `expense`/`income` cash flow.
+10. **Automated Tests:**
    - `tests/Feature/ExampleTest.php` and `tests/Unit/ExampleTest.php` currently contain only Laravel's default boilerplate tests (`ExampleTest`). Adding Feature tests for sales/purchase/ledger transactions is recommended before major upgrades.
+
+---
+
+## Recent Updates (December 2026)
+
+- **Complete Bilingual (English / বাংলা) Coverage:**
+  - Connected `LanguageContext` (`lang === 'bn'` & `t(...)`) across `app.jsx` sidebar groups/items, `Dashboard`, `SuperAdminDashboard`, all lists (`CustomerList`, `SupplierList`, `ProductList`, `EmployeeList`, `LoanList`, `UserList`, `RoleList`, `DepotList`), all forms & vouchers (`ProductForm`, `CustomerForm`, `SupplierForm`, `EmployeeForm`, `LoanForm`, `UserForm`, `RoleForm`, `DepotForm`, `CustomerCollection`, `SupplierPayment`, `EmployeePayment`, `LoanPayment`, `DailyTransactionForm` with Bengali display maps for categories, banks, mobile banks & payment methods), trade & return screens (`Sale`, `SalesCreate`, `Purchase`, `PurchaseCreate`, `SalesReturn`, `SalesReturnCreate`, `PurchaseReturn`, `PurchaseReturnCreate`), reports (`LedgerSelect`, `DateWiseSalesReport`, `ProductReportSelection`, `PricingReport`, `MonthlyYearlyProfit`, `CustomerProfitReport`), `Settings`, `DepotSettings`, `RolePermissionsPage`, `DepotPermissionsPage`, `Table`, and `SweetAlert`.
+  - Standardized report labels to `প্রোডাক্ট ভিত্তিক` / `ইনভয়েস ভিত্তিক` and dropdown prompts to `নির্ধারণ করুন`.
+- **UI/UX Redesign & Light/Dark Theme Consistency:**
+  - **`Login.jsx`:** Minimal split-screen gradient layout with live `EN / বাং` & Dark/Light theme toggles (`ThemeProvider` wrapped at root).
+  - **`PurchaseCreate.jsx` & `SalesCreate.jsx`:** Unified sharp `tvx-card !rounded-md !shadow-none` layout with primary theme, theme-adaptive floating dropdowns, and bottom `Note (left) / Summary (right)` workspace.
+  - **`PurchaseReturnCreate.jsx` & `SalesReturnCreate.jsx`:** Matching unified layout with a negative/red theme and balanced responsive label sizing.
+  - **`Table.jsx`:** Compact sharp `6px` design, bilingual labels/pagination, and icon-free compact mobile card view.
+  - **`SweetAlert.jsx`:** Theme-aware compact modal (`360px`), responsive typography, hover button transitions, and automatic Bengali/English defaults.
+  - **Floating Theme-Aware Dropdowns:** Added `menuPortalTarget={document.body}`, `menuPosition="fixed"`, and CSS variable styling to `react-select` fields across reports (`LedgerSelect`, `DateWiseSalesReport`, `CustomerProductPerformance`, `SupplierCustomerPerformance`, `PricingReport`, `CustomerProfitReport`, `ProductReportSelection`) and trade/return forms.
+- **Persistent Sidebar Active State (`Sidebar.jsx`):**
+  - Added `CHILD_ROUTE_MAP` and `isItemActive()` so parent sidebar items remain highlighted and expanded across all child create, list, edit, and update routes.
+- **Zero-Package Page & Auth Transitions (`index.css`, `app.jsx`, `Login.jsx`):**
+  - Added 8 PowerPoint-style CSS route transitions (`0.54s–0.65s`) mapped per sidebar route, plus a lighter route loader (`220ms`, `backdrop-blur-[1px]`).
+  - Added colorful theme-matched login sweep with a staggered Welcome Screen (Depot Name, Owner Name, Email) and a curtain reveal on dashboard entry.
+  - Added a logout shatter/collapse animation (`auth-logout-break`) paired with the login page dropping in from the top (`auth-login-drop-in`).
+- **Authentication & Idle Timeout Hardening (`CheckDashboardAccess.php`, `.env`, `app.jsx`):**
+  - Enforced actual 30-minute server-side idle timeout using `last_activity_at_ts` (excluding `/api/checkStatus` background pings).
+  - Configured `SESSION_LIFETIME=30` and `SANCTUM_STATEFUL_DOMAINS` in `.env`, and guarded axios `401` interceptor against `/api/logout` and `/api/checkPass`.
 
 ---
 

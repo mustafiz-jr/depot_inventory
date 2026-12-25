@@ -8,8 +8,11 @@ import {
     CreditCard, BarChart3, Truck, UserMinus, Wallet, FileText, LayoutDashboard, WarehouseIcon,
     Menu, Languages, LucideShoppingBag, RotateCcw, BadgeDollarSign, Undo2, MoveLeft, Search, Bell, Moon,
     UserCheck,
+    CalendarCheck,
     DollarSign,
-    DollarSignIcon
+    DollarSignIcon,
+    Sun,
+    Languages as LanguagesIcon
 } from "lucide-react";
 import { BeatLoader, ClipLoader } from "react-spinners";
 
@@ -23,6 +26,7 @@ import DepotForm from "./components/depot/DepotForm";
 import CustomerList from "./components/customer/CustomerList";
 import CustomerForm from "./components/customer/CustomerForm";
 import Dashboard from "./components/Dashboard";
+import SuperAdminDashboard from "./components/SuperAdminDashboard";
 import EmployeeList from "./components/employee/EmployeeList";
 import LoanList from "./components/loan/LoanList";
 import SupplierList from "./components/supplier/SupplierList";
@@ -38,6 +42,7 @@ import EmployeeForm from "./components/employee/EmployeeForm";
 import SupplierForm from "./components/supplier/SupplierForm";
 import LedgerSelect from "./components/report/LedgerSelect";
 import EmployeePayment from "./components/employee/EmployeePayment";
+import EmployeeAttendance from "./components/employee/EmployeeAttendance";
 import UniversalLedger from "./components/report/UniversalLedger";
 import ProductReportSelection from "./components/product/ProductReportSelection";
 import Purchase from "./components/purchase/Purchase";
@@ -58,10 +63,11 @@ import SaleList from "./components/sale/SaleList";
 import SalesReturnList from "./components/sale/SalesReturnList";
 import DailyTransactionForm from "./components/transaction/DailyTransactionForm";
 import DailyTransactionList from "./components/transaction/DailyTransactionList";
-
-/* ------------------------------------------------------------------ *
- *  AUTH HELPERS  (module-level, stable references)
- * ------------------------------------------------------------------ */
+import RolePermissionsPage from "./components/permission/RolePermissionsPage";
+import DepotPermissionsPage from "./components/permission/DepotPermissionsPage";
+import { PermissionProvider, usePermissions, ProtectedRoute } from "./components/permission/PermissionContext";
+import { ThemeProvider, useTheme } from "./context/ThemeContext";
+import { LanguageProvider, useLanguage } from "./context/LanguageContext";
 
 const CLIENT_AUTH_KEYS = [
     'user_name',
@@ -69,6 +75,9 @@ const CLIENT_AUTH_KEYS = [
     'user_email',
     'depot_name',
     'depot_username',
+    'depot_id',
+    'role_id',
+    'token',
 ];
 
 const clearClientAuth = () => {
@@ -76,7 +85,11 @@ const clearClientAuth = () => {
         CLIENT_AUTH_KEYS.forEach((key) => localStorage.removeItem(key));
     } catch (_) { /* ignore */ }
     try {
+        const justLoggedOut = sessionStorage.getItem('auth_just_logged_out');
         sessionStorage.clear();
+        if (justLoggedOut) {
+            sessionStorage.setItem('auth_just_logged_out', justLoggedOut);
+        }
     } catch (_) { /* ignore */ }
 };
 
@@ -97,16 +110,13 @@ const handleLogout = async () => {
     if (logoutInProgress) return;
     logoutInProgress = true;
 
-   
-    broadcastLogout();
-
     try {
         await axios.post('/api/logout', null, { timeout: 5000 });
     } catch (_) {
-   
+        /* ignore network/401 errors and still finish client logout */
     } finally {
         clearClientAuth();
-      
+        broadcastLogout();
         window.location.replace('/login');
     }
 };
@@ -117,10 +127,13 @@ axios.interceptors.response.use(
     (error) => {
         const status = error.response?.status;
         const code = error.response?.data?.code;
+        const reqUrl = error.config?.url || '';
         const onLogin = window.location.pathname.startsWith('/login');
-        const isSessionInvalid = status === 401 || code === 'SESSION_INVALID';
+        const isLogoutReq = reqUrl.includes('/api/logout');
+        const isCheckPassReq = reqUrl.includes('/api/checkPass');
+        const isSessionInvalid = code === 'SESSION_INVALID' || (status === 401 && !isCheckPassReq);
 
-        if (isSessionInvalid && !onLogin && !logoutInProgress) {
+        if (isSessionInvalid && !onLogin && !isLogoutReq && !logoutInProgress) {
             logoutInProgress = true;
             broadcastLogout();
             clearClientAuth();
@@ -131,56 +144,59 @@ axios.interceptors.response.use(
 );
 
 
-const buildSidebarGroups = (userRole) => [
+const buildSidebarGroups = (userRole, t) => [
     {
-        title: "Accounting",
+        title: t('group_accounting', 'Accounting'),
         icon: CreditCard,
         items: [
-            { id: 'customer-accounts', name: 'Customer Accounts', icon: Wallet, component: <CustomerCollection /> },
-            { id: 'supplier-accounts', name: 'Supplier Accounts', icon: CreditCard, component: <SupplierPayment /> },
-            { id: 'employee-payment', name: 'Employee Payment', icon: CreditCard, component: <EmployeePayment /> },
-            { id: 'daily-transaction/create', name: 'Daily Cash Flow', icon: DollarSign, component: <DailyTransactionForm /> },
-            { id: 'loan-payment', name: 'Loan payment', icon: Wallet, component: <LoanPayment /> },
+            { id: 'customer-accounts', name: t('nav_customer_accounts', 'Customer Accounts'), icon: Wallet, component: <CustomerCollection /> },
+            { id: 'supplier-accounts', name: t('nav_supplier_accounts', 'Supplier Accounts'), icon: CreditCard, component: <SupplierPayment /> },
+            { id: 'employee-payment', name: t('nav_employee_payment', 'Employee Payment'), icon: CreditCard, component: <EmployeePayment /> },
+            { id: 'daily-transaction/create', name: t('nav_daily_transaction', 'Daily Transaction'), icon: DollarSign, component: <DailyTransactionForm /> },
+            { id: 'loan-payment', name: t('nav_loan_payment', 'Loan payment'), icon: Wallet, component: <LoanPayment /> },
         ],
     },
     ...(userRole !== 'super-admin' ? [{
-        title: "Sales & Purchase",
+        title: t('group_sales_purchase', 'Sales & Purchase'),
         icon: LucideShoppingBag,
         items: [
-            { id: 'purchase', name: 'Purchase Create', icon: ShoppingBag, component: <Purchase /> },
-            { id: 'purchase-return', name: 'Purchase Return Create', icon: RotateCcw, component: <PurchaseReturn /> },
-            { id: 'sale', name: 'Sale Create', icon: BadgeDollarSign, component: <Sale /> },
-            { id: 'sales-return', name: 'Sales Return Create', icon: Undo2, component: <SalesReturn /> },
-            { id: 'purchase-list', name: 'Purchase List', icon: ShoppingBag, component: <PurchaseList /> },
-            { id: 'purchase-return-list', name: 'Purchase Return List', icon: RotateCcw, component: <PurchaseReturnList /> },
-            { id: 'sale-list', name: 'Sale List', icon: BadgeDollarSign, component: <SaleList /> },
-            { id: 'sales-return-list', name: 'Sales Return List', icon: Undo2, component: <SalesReturnList /> },
+            { id: 'sale', name: t('nav_sale_create', 'Sale Create'), icon: BadgeDollarSign, component: <Sale /> },
+            { id: 'purchase', name: t('nav_purchase_create', 'Purchase Create'), icon: ShoppingBag, component: <Purchase /> },
+            { id: 'sales-return', name: t('nav_sales_return_create', 'Sales Return Create'), icon: Undo2, component: <SalesReturn /> },
+            { id: 'purchase-return', name: t('nav_purchase_return_create', 'Purchase Return Create'), icon: RotateCcw, component: <PurchaseReturn /> },
         ],
     }] : []),
     {
-        title: "Setup",
+        title: t('group_setup', 'Setup'),
         icon: SettingsIcon,
         items: [
-            ...(userRole === 'super-admin' ? [{ id: 'user-management', name: 'User Management', icon: Users, component: <UserList /> }] : []),
-            ...(userRole === 'super-admin' ? [{ id: 'role-permissions', name: 'Role Permissions', icon: Users2Icon, component: <RoleList /> }] : []),
-            ...(userRole === 'super-admin' ? [{ id: 'depot-management', name: 'Depot Management', icon: WarehouseIcon, component: <DepotList /> }] : []),
-            { id: 'customer-list', name: 'Customer List', icon: Truck, component: <CustomerList /> },
-            { id: 'supplier-list', name: 'Supplier List', icon: UserCheck, component: <SupplierList /> },
-            { id: 'employee-portal', name: 'Employee Portal', icon: Users, component: <EmployeeList /> },
-            { id: 'product-inventory', name: 'Product List', icon: ShoppingBag, component: <ProductList /> },
-            { id: 'loan-list', name: 'Loan Tracking', icon: UserMinus, component: <LoanList /> },
-            { id: 'daily-transactions', name: 'Daily Cash Flow List', icon: DollarSignIcon, component: <DailyTransactionList /> },
+            ...(userRole === 'super-admin' ? [{ id: 'user-management', name: t('nav_user_management', 'User Management'), icon: Users, component: <UserList /> }] : []),
+            ...(userRole === 'super-admin' ? [{ id: 'role-permissions', name: t('nav_role_permissions', 'Role Permissions'), icon: Users2Icon, component: <RoleList /> }] : []),
+            ...(userRole === 'super-admin' ? [{ id: 'depot-management', name: t('nav_depot_management', 'Depot Management'), icon: WarehouseIcon, component: <DepotList /> }] : []),
+            { id: 'customer-list', name: t('nav_customer_list', 'Customer List'), icon: Truck, component: <CustomerList /> },
+            { id: 'supplier-list', name: t('nav_supplier_list', 'Supplier List'), icon: UserCheck, component: <SupplierList /> },
+            { id: 'employee-portal', name: t('nav_employee_portal', 'Employee Portal'), icon: Users, component: <EmployeeList /> },
+            { id: 'product-inventory', name: t('nav_product_list', 'Product List'), icon: ShoppingBag, component: <ProductList /> },
+            { id: 'loan-list', name: t('nav_loan_tracking', 'Loan Tracking'), icon: UserMinus, component: <LoanList /> },
         ],
     },
     {
-        title: "Analytics",
+        title: t('group_analytics', 'Analytics'),
         icon: BarChart3,
         items: [
-            { id: 'product-report', name: 'Product Report', icon: FileText, component: <ProductReportSelection /> },
-            { id: 'sales-purchase-analysis', name: 'Sales & Purchase', icon: FileText, component: <SalesPurchaseReport /> },
-            { id: 'ledger-report', name: 'Ledger Reports', icon: FileText, component: <LedgerSelect /> },
+            { id: 'product-report', name: t('nav_product_report', 'Product Report'), icon: FileText, component: <ProductReportSelection /> },
+            { id: 'sales-purchase-analysis', name: t('nav_sales_purchase_analysis', 'Sales & Purchase'), icon: FileText, component: <SalesPurchaseReport /> },
+            { id: 'ledger-report', name: t('nav_ledger_reports', 'Ledger Reports'), icon: FileText, component: <LedgerSelect /> },
         ],
     },
+    ...(userRole === 'super-admin' ? [{
+        title: t('group_permissions', 'Permissions'),
+        icon: Users2Icon,
+        items: [
+            { id: 'permissions/roles', name: t('nav_role_permissions', 'Role Permissions'), icon: Users2Icon, component: <RolePermissionsPage /> },
+            { id: 'permissions/depots', name: t('nav_depot_permissions', 'Depot Permissions'), icon: WarehouseIcon, component: <DepotPermissionsPage /> },
+        ],
+    }] : []),
 ];
 
 const userRoleAtBoot = localStorage.getItem('user_role') || 'Role';
@@ -194,20 +210,148 @@ if (basename !== '/' && window.location.pathname === '/') {
     window.location.replace(basename + '/dashboard');
 }
 
+const ROUTE_PERMISSIONS = {
+    'customer-accounts': 'customer_collection.create',
+    'supplier-accounts': 'supplier_payment.create',
+    'employee-payment': 'salary.pay',
+    'daily-transaction/create': 'daily_transaction.create',
+    'loan-payment': 'loans.payment',
+    'sale': 'sales.create',
+    'purchase': 'purchase.create',
+    'sales-return': 'sales_return.create',
+    'purchase-return': 'purchase_return.create',
+    'customer-list': 'customers.view',
+    'supplier-list': 'suppliers.view',
+    'employee-portal': 'employees.view',
+    'product-inventory': 'products.view',
+    'loan-list': 'loans.view',
+    'product-report': 'products.report_stock',
+    'sales-purchase-analysis': 'reports.date_wise_sales',
+    'ledger-report': 'reports.ledger_print',
+};
+
+const PAGE_TRANSITIONS = [
+    // Dashboard — centered entrance
+    { prefixes: ['/dashboard'], cls: 'pt-zoom-fade' },
+
+    // Sales & Invoicing — slide in from right (forward / revenue motion)
+    { prefixes: ['/sale-create', '/sale-edit/', '/sale-list', '/sales-return-create', '/sales-return-edit/', '/sales-return-list'], cls: 'pt-slide-right' },
+    { prefixes: ['/sale'], cls: 'pt-slide-right' },
+
+    // Purchases & Incoming Stock — slide in from left (incoming / vendor motion)
+    { prefixes: ['/purchase-create', '/purchase-edit/', '/purchase-list', '/purchase-return-create', '/purchase-return-edit/', '/purchase-return-list'], cls: 'pt-slide-left' },
+    { prefixes: ['/purchase'], cls: 'pt-slide-left' },
+
+    // Returns — vertical reversal (opposite of original direction)
+    { prefixes: ['/sales-return'], cls: 'pt-slide-down' },
+    { prefixes: ['/purchase-return'], cls: 'pt-slide-up' },
+
+    // Customer Accounts & Lists — slide in from right (receivable / outgoing)
+    { prefixes: ['/customer-accounts', '/dashboard/customer-payment/edit/'], cls: 'pt-slide-right' },
+    { prefixes: ['/customer-list', '/customer-create', '/customer-update/'], cls: 'pt-slide-right' },
+    { prefixes: ['/customer-'], cls: 'pt-slide-right' },
+
+    // Supplier Accounts & Lists — slide in from left (payable / incoming)
+    { prefixes: ['/supplier-accounts', '/dashboard/supplier-payment/edit/'], cls: 'pt-slide-left' },
+    { prefixes: ['/supplier-list', '/supplier-create', '/supplier-edit/'], cls: 'pt-slide-left' },
+    { prefixes: ['/supplier-'], cls: 'pt-slide-left' },
+
+    // Employee Payment & Portal — slide down (payroll / personnel)
+    { prefixes: ['/employee-payment', '/dashboard/employee-salary/edit/'], cls: 'pt-slide-down' },
+    { prefixes: ['/employee-portal', '/employee-create', '/employee-update/', '/employee-attendance'], cls: 'pt-slide-up' },
+    { prefixes: ['/employee-'], cls: 'pt-slide-up' },
+
+    // Product Inventory & Reports — scale rise (stock / catalog)
+    { prefixes: ['/product-inventory', '/products/create', '/products/edit/'], cls: 'pt-scale-rise' },
+    { prefixes: ['/product-report'], cls: 'pt-wipe-reveal' },
+
+    // Loans & Payments — flip soft (financial obligation)
+    { prefixes: ['/loan-payment', '/dashboard/loan-payment/edit/'], cls: 'pt-flip-soft' },
+    { prefixes: ['/loan-list', '/loan-create', '/loan-update/'], cls: 'pt-flip-soft' },
+    { prefixes: ['/loan-'], cls: 'pt-flip-soft' },
+
+    // Daily Transactions — scale rise (cash movement)
+    { prefixes: ['/daily-transaction/create', '/daily-transactions', '/daily-transaction/'], cls: 'pt-scale-rise' },
+    { prefixes: ['/daily-transaction'], cls: 'pt-scale-rise' },
+
+    // Sales & Purchase Analysis — zoom fade (analytics)
+    { prefixes: ['/sales-purchase-analysis'], cls: 'pt-zoom-fade' },
+
+    // Ledger Reports — wipe reveal (statement / ledger)
+    { prefixes: ['/ledger', '/ledger-report'], cls: 'pt-wipe-reveal' },
+
+    // Settings — zoom fade (configuration)
+    { prefixes: ['/settings'], cls: 'pt-zoom-fade' },
+
+    // User Management — flip soft (admin access)
+    { prefixes: ['/user-management', '/user-create', '/user-update/'], cls: 'pt-flip-soft' },
+    { prefixes: ['/user-'], cls: 'pt-flip-soft' },
+
+    // Roles & Permissions — scale rise (access control)
+    { prefixes: ['/role-permissions', '/role-create', '/role-update/', '/permissions/'], cls: 'pt-scale-rise' },
+    { prefixes: ['/role-'], cls: 'pt-scale-rise' },
+
+    // Depot Management — zoom fade (multi-tenant setup)
+    { prefixes: ['/depot-management', '/depot-create', '/depot-update/'], cls: 'pt-zoom-fade' },
+    { prefixes: ['/depot-'], cls: 'pt-zoom-fade' },
+];
+
+const getPageTransition = (pathname) => {
+    const match = PAGE_TRANSITIONS.find((item) =>
+        item.prefixes.some((p) => pathname.startsWith(p))
+    );
+    return match ? match.cls : 'pt-slide-up';
+};
+
+const SUPER_ADMIN_ONLY_ROUTES = new Set([
+    'user-management',
+    'role-permissions',
+    'depot-management',
+    'permissions/roles',
+    'permissions/depots',
+]);
+
 const App = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [loading, setLoading] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const [showLoginReveal, setShowLoginReveal] = useState(() => {
+        try {
+            if (sessionStorage.getItem('auth_just_logged_in') === '1') {
+                sessionStorage.removeItem('auth_just_logged_in');
+                return true;
+            }
+        } catch (_) { /* ignore */ }
+        return false;
+    });
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+
+    useEffect(() => {
+        if (!showLoginReveal) return;
+        const timer = setTimeout(() => setShowLoginReveal(false), 900);
+        return () => clearTimeout(timer);
+    }, [showLoginReveal]);
 
    
     const userRole = localStorage.getItem('user_role') || 'Role';
-    const depotName = localStorage.getItem('depot_name') || 'Company Name';
+    const depotName = localStorage.getItem('depot_name') || 'Torvexpos';
+    const { hasPermission } = usePermissions();
+    const { isDark, toggleTheme } = useTheme();
+    const { lang, toggleLanguage, t } = useLanguage();
 
-  
-    const sidebarGroups = useMemo(() => buildSidebarGroups(userRole), [userRole]);
+    const sidebarGroups = useMemo(() => {
+        return buildSidebarGroups(userRole, t)
+            .map((group) => ({
+                ...group,
+                items: group.items.filter((item) => {
+                    const perm = ROUTE_PERMISSIONS[item.id];
+                    return !perm || hasPermission(perm);
+                }),
+            }))
+            .filter((group) => group.items.length > 0);
+    }, [userRole, hasPermission, t]);
 
    
     useEffect(() => {
@@ -273,7 +417,7 @@ const App = () => {
    
     useEffect(() => {
         setLoading(true);
-        const timer = setTimeout(() => setLoading(false), 400);
+        const timer = setTimeout(() => setLoading(false), 220);
         return () => clearTimeout(timer);
     }, [location.pathname]);
 
@@ -283,6 +427,10 @@ const App = () => {
         if (isLoggingOut || logoutInProgress) return;
         setIsLoggingOut(true);
         try {
+            sessionStorage.setItem('auth_just_logged_out', '1');
+        } catch (_) { /* ignore */ }
+        await new Promise((resolve) => setTimeout(resolve, 640));
+        try {
             await handleLogout();
         } finally {
             setIsLoggingOut(false);
@@ -290,7 +438,8 @@ const App = () => {
     };
 
     return (
-        <div className="h-screen flex flex-col overflow-hidden antialiased">
+        <div className={`h-screen flex flex-col overflow-hidden antialiased ${isLoggingOut ? 'auth-logout-break' : ''}`}>
+            {showLoginReveal && <div className="auth-curtain-reveal" />}
             <div className="flex flex-1 relative overflow-hidden">
                 <Sidebar
                     isSidebarOpen={isSidebarOpen}
@@ -298,111 +447,134 @@ const App = () => {
                     sidebarGroups={sidebarGroups}
                     isMobile={isMobile}
                     onClose={() => setIsSidebarOpen(false)}
+                    showSettings={userRole === 'admin' && hasPermission('settings.view')}
+                    onSettingsClick={goSettings}
+                    onLogoutClick={handleLogoutClick}
+                    isLoggingOut={isLoggingOut}
+                    userRole={userRole}
                 />
 
                 <div className="flex-1 flex flex-col min-w-0 transition-all duration-300 main-bg">
-                    <header className="print:hidden h-14 sm:h-16 flex justify-between items-center px-3 sm:px-6 header z-40">
-                        <div className="flex items-center gap-2">
-                            {isMobile && !isSidebarOpen && (
-                                <button
-                                    onClick={() => setIsSidebarOpen(true)}
-                                    className="p-2 rounded-lg active:scale-95"
-                                >
-                                    <Menu size={22} className="text-(--text-primary)" />
-                                </button>
-                            )}
-
-                            {!isMobile && (
-                                <button
-                                    onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                                    className="p-2 rounded-lg active:scale-95"
-                                >
-                                    <Menu size={22} className="text-(--text-primary)" />
-                                </button>
-                            )}
-                            <div className="md:hidden text-sm sm:text-base font-semibold text-(--text-primary)">
-                                {new Date().toLocaleTimeString()}
-                            </div>
-                            <Link to="/dashboard" className="hidden md:block text-lg lg:text-xl font-bold text-(--text-primary)">
-                                {depotName}
+                    <header className="print:hidden min-h-[56px] flex justify-between items-center px-3 sm:px-5 header z-40">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <button
+                                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                                className="w-9 h-9 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] flex items-center justify-center transition shrink-0"
+                                aria-label="Toggle Menu"
+                            >
+                                <Menu size={18} strokeWidth={1.85} />
+                            </button>
+                            <Link to="/dashboard" className="hidden md:flex flex-col leading-tight min-w-0">
+                                <span className="text-[15px] font-semibold tracking-tight text-[var(--text-primary)] truncate">
+                                    {depotName}
+                                </span>
+                                {localStorage.getItem('owner_name') && (
+                                    <span className="text-[11px] font-medium text-[var(--text-muted)] truncate">
+                                        {localStorage.getItem('owner_name')}
+                                    </span>
+                                )}
                             </Link>
                         </div>
-                        <div className="flex items-center gap-2 sm:gap-4">
-                            <div className="flex items-center gap-2 sm:gap-3 border-l pl-3 sm:pl-4 ml-2 border-slate-300">
-                                <div className="hidden md:block">
-                                    <NotificationButton />
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <div className="hidden sm:block text-right">
-                                        <p className="text-xs font-bold leading-none capitalize text-(--text-primary)">{userRole}</p>
-                                    </div>
-                                    {userRole === 'admin' && (
-                                        <button onClick={goSettings} className="btn hover:text-[var(--text-primary)] flex items-center justify-center">
-                                            <SettingsIcon size={20} />
-                                        </button>
-                                    )}
-                                    <button
-                                        onClick={handleLogoutClick}
-                                        disabled={isLoggingOut}
-                                        className="logout-btn flex items-center justify-center"
-                                    >
-                                        {isLoggingOut ? (
-                                            <ClipLoader size={18} color="#567c8d" />
-                                        ) : (
-                                            <LogOut size={20} />
-                                        )}
-                                    </button>
-                                </div>
+                        <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3 py-1 sm:py-0">
+                            <div className="flex items-center gap-1.5 sm:gap-2">
+                                <button
+                                    type="button"
+                                    onClick={toggleLanguage}
+                                    title="Switch Language (EN / বাংলা)"
+                                    className="px-2 py-0.5 sm:py-1 text-[11px] sm:text-xs font-semibold rounded-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition"
+                                >
+                                    {lang === 'en' ? 'বাং' : 'EN'}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={toggleTheme}
+                                    title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                                    className="p-1 sm:p-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition"
+                                >
+                                    {isDark ? <Sun size={15} /> : <Moon size={15} />}
+                                </button>
+                            </div>
+                            <div className="flex items-center sm:border-l sm:pl-3 sm:border-[var(--border)]">
+                                <NotificationButton />
                             </div>
                         </div>
                     </header>
 
                     <main className="flex-1 overflow-y-auto p-2 relative" style={{ background: "var(--bg-main)" }}>
                         {loading && (
-                            <div className="absolute inset-0 z-9999 flex items-center justify-center bg-white/60 backdrop-blur-sm">
-                                <BeatLoader color="#567C8D" size={15} margin={2} />
+                            <div className="pointer-events-none absolute inset-0 z-9999 flex items-center justify-center bg-[var(--bg-main)]/20 backdrop-blur-[1px] transition-opacity">
+                                <BeatLoader color="var(--primary)" size={12} margin={2} />
                             </div>
                         )}
-                        <div className="max-w-[1600px] mx-auto">
+                        <div
+                            key={location.pathname}
+                            className={`max-w-[1600px] mx-auto ${getPageTransition(location.pathname)}`}
+                        >
                             <Routes>
                                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
-                                <Route path="/dashboard" element={<Dashboard />} />
+                                <Route
+                                    path="/dashboard"
+                                    element={
+                                        userRole === 'super-admin' ? (
+                                            <SuperAdminDashboard />
+                                        ) : (
+                                            <ProtectedRoute permission="dashboard.view">
+                                                <Dashboard />
+                                            </ProtectedRoute>
+                                        )
+                                    }
+                                />
                                 {sidebarGroups.flatMap(group => group.items.map(item => (
-                                    <Route key={item.id} path={`/${item.id}`} element={item.component} />
+                                    <Route
+                                        key={item.id}
+                                        path={`/${item.id}`}
+                                        element={
+                                            <ProtectedRoute
+                                                permission={ROUTE_PERMISSIONS[item.id]}
+                                                superAdminOnly={SUPER_ADMIN_ONLY_ROUTES.has(item.id)}
+                                            >
+                                                {item.component}
+                                            </ProtectedRoute>
+                                        }
+                                    />
                                 )))}
-                                <Route path="/depot-create" element={<DepotForm />} />
-                                <Route path="/depot-update/:id" element={<DepotForm />} />
-                                <Route path="/loan-create" element={<LoanForm />} />
-                                <Route path="/loan-update/:id" element={<LoanForm />} />
-                                <Route path="/customer-create" element={<CustomerForm />} />
-                                <Route path="/customer-update/:id" element={<CustomerForm />} />
-                                <Route path="/products/create" element={<ProductForm />} />
-                                <Route path="/products/edit/:id" element={<ProductForm />} />
-                                <Route path="/employee-create" element={<EmployeeForm />} />
-                                <Route path="/employee-update/:id" element={<EmployeeForm />} />
-                                <Route path="/supplier-create" element={<SupplierForm />} />
-                                <Route path="/supplier-edit/:id" element={<SupplierForm />} />
-                                <Route path="/role-create" element={<RoleForm />} />
-                                <Route path="/role-update/:id" element={<RoleForm />} />
-                                <Route path="/user-create" element={<UserForm />} />
-                                <Route path="/user-update/:id" element={<UserForm />} />
-                                <Route path="/ledger" element={<UniversalLedger />} />
-                                <Route path="/dashboard/customer-payment/edit/:id" element={<CustomerCollection />} />
-                                <Route path="dashboard/supplier-payment/edit/:id" element={<SupplierPayment />} />
-                                <Route path="dashboard/employee-salary/edit/:id" element={<EmployeePayment />} />
-                                <Route path="dashboard/loan-payment/edit/:id" element={<LoanPayment />} />
-                                <Route path="/purchase-create" element={<PurchaseCreate />} />
-                                <Route path="/purchase-return" element={<PurchaseReturn />} />
-                                <Route path="/purchase-return-create" element={<PurchaseReturnCreate />} />
-                                <Route path="/sale-create" element={<SalesCreate />} />
-                                <Route path="/sales-return-create" element={<SalesReturnCreate />} />
-                                <Route path="/purchase-list" element={<PurchaseList />} />
-                                <Route path="/purchase-return-list" element={<PurchaseReturnList />} />
-                                <Route path="/sale-list" element={<SaleList />} />
-                                <Route path="/sales-return-list" element={<SalesReturnList />} />
-                                <Route path="/settings" element={<Settings />} />
-                                <Route path="/daily-transaction/create" element={<DailyTransactionForm />} />
-                                <Route path="/daily-transaction/:id" element={<DailyTransactionForm />} />
+                                <Route path="/depot-create" element={<ProtectedRoute superAdminOnly><DepotForm /></ProtectedRoute>} />
+                                <Route path="/depot-update/:id" element={<ProtectedRoute superAdminOnly><DepotForm /></ProtectedRoute>} />
+                                <Route path="/loan-create" element={<ProtectedRoute permission="loans.create"><LoanForm /></ProtectedRoute>} />
+                                <Route path="/loan-update/:id" element={<ProtectedRoute permission="loans.edit"><LoanForm /></ProtectedRoute>} />
+                                <Route path="/customer-create" element={<ProtectedRoute permission="customers.create"><CustomerForm /></ProtectedRoute>} />
+                                <Route path="/customer-update/:id" element={<ProtectedRoute permission="customers.edit"><CustomerForm /></ProtectedRoute>} />
+                                <Route path="/products/create" element={<ProtectedRoute permission="products.create"><ProductForm /></ProtectedRoute>} />
+                                <Route path="/products/edit/:id" element={<ProtectedRoute permission="products.edit"><ProductForm /></ProtectedRoute>} />
+                                <Route path="/employee-create" element={<ProtectedRoute permission="employees.create"><EmployeeForm /></ProtectedRoute>} />
+                                <Route path="/employee-update/:id" element={<ProtectedRoute permission="employees.edit"><EmployeeForm /></ProtectedRoute>} />
+                                <Route path="/supplier-create" element={<ProtectedRoute permission="suppliers.create"><SupplierForm /></ProtectedRoute>} />
+                                <Route path="/supplier-edit/:id" element={<ProtectedRoute permission="suppliers.edit"><SupplierForm /></ProtectedRoute>} />
+                                <Route path="/role-create" element={<ProtectedRoute superAdminOnly><RoleForm /></ProtectedRoute>} />
+                                <Route path="/role-update/:id" element={<ProtectedRoute superAdminOnly><RoleForm /></ProtectedRoute>} />
+                                <Route path="/user-create" element={<ProtectedRoute superAdminOnly><UserForm /></ProtectedRoute>} />
+                                <Route path="/user-update/:id" element={<ProtectedRoute superAdminOnly><UserForm /></ProtectedRoute>} />
+                                <Route path="/ledger" element={<ProtectedRoute permission="reports.ledger_print"><UniversalLedger /></ProtectedRoute>} />
+                                <Route path="/dashboard/customer-payment/edit/:id" element={<ProtectedRoute permission="customer_ledger.edit"><CustomerCollection /></ProtectedRoute>} />
+                                <Route path="/dashboard/supplier-payment/edit/:id" element={<ProtectedRoute permission="supplier_ledger.edit"><SupplierPayment /></ProtectedRoute>} />
+                                <Route path="/dashboard/employee-salary/edit/:id" element={<ProtectedRoute permission="employee_ledger.edit"><EmployeePayment /></ProtectedRoute>} />
+                                <Route path="/dashboard/loan-payment/edit/:id" element={<ProtectedRoute permission="loan_ledger.edit"><LoanPayment /></ProtectedRoute>} />
+                                <Route path="/purchase-create" element={<ProtectedRoute permission="purchase.create"><PurchaseCreate /></ProtectedRoute>} />
+                                <Route path="/purchase-edit/:id" element={<ProtectedRoute permission="purchase.create"><PurchaseCreate /></ProtectedRoute>} />
+                                <Route path="/purchase-return-create" element={<ProtectedRoute permission="purchase_return.create"><PurchaseReturnCreate /></ProtectedRoute>} />
+                                <Route path="/purchase-return-edit/:id" element={<ProtectedRoute permission="purchase_return.create"><PurchaseReturnCreate /></ProtectedRoute>} />
+                                <Route path="/sale-create" element={<ProtectedRoute permission="sales.create"><SalesCreate /></ProtectedRoute>} />
+                                <Route path="/sale-edit/:id" element={<ProtectedRoute permission="sales.create"><SalesCreate /></ProtectedRoute>} />
+                                <Route path="/sales-return-create" element={<ProtectedRoute permission="sales_return.create"><SalesReturnCreate /></ProtectedRoute>} />
+                                <Route path="/sales-return-edit/:id" element={<ProtectedRoute permission="sales_return.create"><SalesReturnCreate /></ProtectedRoute>} />
+                                <Route path="/purchase-list" element={<ProtectedRoute permission="purchase.view"><PurchaseList /></ProtectedRoute>} />
+                                <Route path="/purchase-return-list" element={<ProtectedRoute permission="purchase_return.view"><PurchaseReturnList /></ProtectedRoute>} />
+                                <Route path="/sale-list" element={<ProtectedRoute permission="sales.view"><SaleList /></ProtectedRoute>} />
+                                <Route path="/sales-return-list" element={<ProtectedRoute permission="sales_return.view"><SalesReturnList /></ProtectedRoute>} />
+                                <Route path="/settings" element={<ProtectedRoute permission="settings.view"><Settings /></ProtectedRoute>} />
+                                <Route path="/daily-transactions" element={<ProtectedRoute permission="daily_transaction.view"><DailyTransactionList /></ProtectedRoute>} />
+                                <Route path="/daily-transaction/:id" element={<ProtectedRoute permission="daily_transaction.edit"><DailyTransactionForm /></ProtectedRoute>} />
+                                <Route path="/employee-attendance" element={<ProtectedRoute permission="attendance.manage"><EmployeeAttendance /></ProtectedRoute>} />
                                 <Route path="*" element={<div className="flex flex-col items-center justify-center h-full text-slate-400">
                                     <div className="text-4xl font-bold mb-2">404</div>
                                     <div className="text-sm">Page Not Found</div>
@@ -427,9 +599,15 @@ const rootElement = document.getElementById("app");
 if (rootElement) {
     ReactDOM.createRoot(rootElement).render(
         <React.StrictMode>
-            <BrowserRouter basename={basename === '/' ? undefined : basename}>
-                <App />
-            </BrowserRouter>
+            <ThemeProvider>
+                <LanguageProvider>
+                    <BrowserRouter basename={basename === '/' ? undefined : basename}>
+                        <PermissionProvider>
+                            <App />
+                        </PermissionProvider>
+                    </BrowserRouter>
+                </LanguageProvider>
+            </ThemeProvider>
         </React.StrictMode>
     );
 }

@@ -2,8 +2,11 @@ import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import Select from "react-select";
 import { ArrowRight, DollarSign, TrendingUp } from "lucide-react";
+import { useLanguage } from "../../context/LanguageContext";
 
 const PricingReport = () => {
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
     const roleId = parseInt(localStorage.getItem("role_id"));
     const authDepotId = localStorage.getItem("depot_id");
 
@@ -21,24 +24,36 @@ const PricingReport = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
+            backgroundColor: "var(--bg-card)",
             borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
-            fontSize: "0.875rem",
-            minHeight: "38px",
+            borderRadius: "4px",
+            fontSize: "0.8125rem",
+            minHeight: "36px",
+            height: "36px",
             boxShadow: "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        valueContainer: (base) => ({ ...base, height: "34px", padding: "0 8px" }),
+        indicatorsContainer: (base) => ({ ...base, height: "34px" }),
+        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
+        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
+        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 9999,
+            backgroundColor: "var(--bg-card)",
+            border: "1px solid var(--border)",
+        }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.875rem",
+            fontSize: "0.8125rem",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
+                    ? "var(--bg-hover)"
+                    : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -98,10 +113,10 @@ const PricingReport = () => {
     }, [suppliers]);
 
     const reportOptions = [
-        { value: "buy-price", label: "Purchase Price List" },
-        { value: "sale-price", label: "Selling Price List" },
-        { value: "master-price-list", label: "Master Price List" },
-        { value: "profit-margin", label: "Profit Margin" },
+        { value: "buy-price", label: isBn ? "ক্রয় মূল্যের তালিকা" : "Purchase Price List" },
+        { value: "sale-price", label: isBn ? "বিক্রয় মূল্যের তালিকা" : "Selling Price List" },
+        { value: "master-price-list", label: isBn ? "মাস্টার মূল্যের তালিকা" : "Master Price List" },
+        { value: "profit-margin", label: isBn ? "লাভের মার্জিন" : "Profit Margin" },
     ];
 
     const handleViewReport = async () => {
@@ -130,16 +145,20 @@ const PricingReport = () => {
     };
 
     return (
-        <div className="ui-card p-6 rounded border border-[var(--border)]">
-            <div className="flex items-center gap-2 mb-5 border-l-4 border-[#567C8D] pl-3">
-                <DollarSign className="text-[#567C8D]" size={22} />
-                <h2 className="page-title">Pricing & Profit Margin Reports</h2>
+        <div className="p-1 space-y-3">
+            <div className="flex items-center gap-2">
+                <DollarSign className="text-[var(--primary)]" size={16} />
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                    {t("pricing_profit_margin_reports", "Pricing & Profit Margin Reports")}
+                </h2>
             </div>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
                 {roleId === 1 && (
                     <div>
-                        <label className="form-label">Select Depot</label>
+                        <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                            {t("select_depot", "Select Depot")}
+                        </label>
                         <Select
                             options={depots}
                             value={selectedDepotOption}
@@ -151,15 +170,20 @@ const PricingReport = () => {
                                 setReportType("");
                             }}
                             isLoading={isLoading}
-                            placeholder="Select a Depot..."
+                            placeholder={isBn ? "ডিপো নির্ধারণ করুন..." : "Select a Depot..."}
                             isClearable
+                            classNamePrefix="react-select"
                             styles={customSelectStyles}
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
                         />
                     </div>
                 )}
 
                 <div>
-                    <label className="form-label">Select Supplier</label>
+                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                        {t("select_supplier", "Select Supplier")}
+                    </label>
                     <Select
                         options={supplierOptions}
                         value={selectedSupplierOption}
@@ -167,21 +191,30 @@ const PricingReport = () => {
                             setSelectedSupplierOption(option);
                             setSelectedSupplierId(option ? option.value : "");
                         }}
-                        placeholder={selectedDepot ? "Select Supplier..." : "Select Depot First"}
+                        placeholder={
+                            selectedDepot
+                                ? (isBn ? "সাপ্লায়ার নির্ধারণ করুন..." : "Select Supplier...")
+                                : (isBn ? "প্রথমে ডিপো নির্ধারণ করুন..." : "Select Depot First")
+                        }
                         isClearable
                         isDisabled={!selectedDepot || supplierOptions.length === 0}
+                        classNamePrefix="react-select"
                         styles={customSelectStyles}
+                        menuPortalTarget={document.body}
+                        menuPosition="fixed"
                     />
                 </div>
 
                 <div>
-                    <label className="form-label">Report Type</label>
+                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                        {t("report_type", "Report Type")}
+                    </label>
                     <select
-                        className="w-full p-2 border border-[var(--border)] text-sm rounded-md focus:outline-none focus:ring-1 focus:ring-[#567C8D]"
+                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
                         value={reportType}
                         onChange={(e) => setReportType(e.target.value)}
                     >
-                        <option value="">--- Choose Report ---</option>
+                        <option value="">{isBn ? "--- রিপোর্ট নির্ধারণ করুন ---" : "--- Choose Report ---"}</option>
                         {reportOptions.map((opt) => (
                             <option key={opt.value} value={opt.value}>
                                 {opt.label}
@@ -193,13 +226,15 @@ const PricingReport = () => {
                 <button
                     onClick={handleViewReport}
                     disabled={!selectedDepot || !selectedSupplierId || !reportType}
-                    className="btn btn-primary flex items-center w-full justify-center"
+                    className="w-full h-9 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-none"
                 >
-                    View Report <ArrowRight className="ml-2" size={16} />
+                    {t("view_report", "View Report")} <ArrowRight size={15} />
                 </button>
 
-                <div className="text-xs text-gray-500 mt-2">
-                    Note: These reports show product prices and profit margins based on the selected supplier.
+                <div className="text-xs text-[var(--text-muted)]">
+                    {isBn
+                        ? "বিঃদ্রঃ: এই রিপোর্টগুলো নির্ধারিত সাপ্লায়ারের পণ্যের মূল্য ও লাভের মার্জিন দেখায়।"
+                        : "Note: These reports show product prices and profit margins based on the selected supplier."}
                 </div>
             </div>
         </div>

@@ -3,8 +3,11 @@ import axios from 'axios';
 import { Save, Building2, User, Phone, MapPin, AtSign } from 'lucide-react';
 import SweetAlert from '../form/SweetAlert';
 import Input from '../form/Input';
+import { useLanguage } from '../../context/LanguageContext';
 
 const DepotSettings = () => {
+    const { t, lang } = useLanguage();
+    const isBn = lang === 'bn';
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
@@ -22,12 +25,7 @@ const DepotSettings = () => {
         setLoading(true);
         try {
             const response = await axios.get('/api/depot/profile');
-            console.log('Depot Profile Response:', response); 
-
-            let depotData = response.data;
-            if (response.data && response.data.data) {
-                depotData = response.data.data;
-            }
+            const depotData = response.data?.data ?? response.data ?? {};
 
             setFormData({
                 name: depotData.name || '',
@@ -37,7 +35,6 @@ const DepotSettings = () => {
                 address: depotData.address || '',
             });
         } catch (error) {
-            console.error('Error fetching depot profile:', error); 
             const message = error.response?.data?.message || 'Failed to load depot information.';
             SweetAlert.error('Error', message);
         } finally {
@@ -52,13 +49,13 @@ const DepotSettings = () => {
                 .toLowerCase()
                 .replace(/\s+/g, '_')
                 .replace(/[^a-z0-9_]/g, '');
-            setFormData({
-                ...formData,
+            setFormData((prev) => ({
+                ...prev,
                 name: value,
-                username: generatedUsername
-            });
+                username: generatedUsername,
+            }));
         } else {
-            setFormData({ ...formData, [name]: value });
+            setFormData((prev) => ({ ...prev, [name]: value }));
         }
     };
 
@@ -95,7 +92,7 @@ const DepotSettings = () => {
         try {
             const response = await axios.put('/api/depot/profile/update', formData);
             SweetAlert.toast(response.data.message, 'success');
-            await fetchDepotProfile(); // refresh data
+            await fetchDepotProfile();
         } catch (error) {
             const message = error.response?.data?.message || 'Update failed. Please try again.';
             SweetAlert.error('Error', message);
@@ -105,64 +102,90 @@ const DepotSettings = () => {
     };
 
     return (
-        <div className="ui-card p-4 rounded border border-[var(--border)] mb-6">
-            <h2 className="text-subtitle flex items-center gap-2 mb-4">
-                <Building2 size={18} className="text-[var(--primary)]" />
-                Depot Settings
-            </h2>
-            <form onSubmit={handleSubmit}>
+        <div className="w-full">
+            <div className="flex items-center gap-2.5 pb-3 mb-4 border-b border-[var(--border)]">
+                <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                    <Building2 size={16} />
+                </span>
+                <div>
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                        {t('depot_profile', 'Depot Profile')}
+                    </h2>
+                    <p className="text-[11px] text-[var(--text-secondary)]">
+                        {t('depot_profile_sub', 'Basic organization details shown on invoices and reports.')}
+                    </p>
+                </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <Input
-                        label="Depot Name"
+                        label={t('depot_name', 'Depot Name')}
                         name="name"
                         value={formData.name}
                         onChange={handleChange}
                         required
                         icon={Building2}
+                        placeholder={isBn ? 'ডিপোর নাম লিখুন' : 'Enter depot name'}
                     />
+                    <div>
+                        <Input
+                            label={t('username_slug', 'Username (URL Slug)')}
+                            name="username"
+                            value={formData.username}
+                            onChange={handleChange}
+                            icon={AtSign}
+                            placeholder={isBn ? 'স্বয়ংক্রিয় ইউজারনেম' : 'auto_generated_slug'}
+                        />
+                    </div>
                     <Input
-                        label="Username"
-                        name="username"
-                        value={formData.username}
-                        onChange={handleChange}
-                        icon={AtSign}
-                    />
-                    <Input
-                        label="Owner Name"
+                        label={t('owner_name', 'Owner Name')}
                         name="owner_name"
                         value={formData.owner_name}
                         onChange={handleChange}
                         icon={User}
+                        placeholder={isBn ? 'মালিকের নাম লিখুন' : 'Enter owner name'}
                     />
                     <Input
-                        label="Phone Number"
+                        label={t('phone_number', 'Phone Number')}
                         name="phone"
                         value={formData.phone}
                         onChange={handleChange}
                         icon={Phone}
+                        placeholder="01XXXXXXXXX"
                     />
                     <div className="md:col-span-2">
-                        <label className="text-label flex items-center gap-1 mb-1">
-                            <MapPin size={14} /> Address
+                        <label
+                            htmlFor="depot-address"
+                            className="form-label text-label flex items-center gap-1.5 mb-1.5 text-xs font-medium text-[var(--text-secondary)]"
+                        >
+                            <MapPin size={14} className="text-[var(--primary)]" /> {t('address_label', 'Address')}
                         </label>
                         <textarea
+                            id="depot-address"
                             name="address"
                             rows="3"
                             value={formData.address}
                             onChange={handleChange}
-                            className="form-control resize-none w-full border border-[var(--border)] rounded px-3 py-2"
-                            placeholder="Complete address"
+                            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] px-3 py-2.5 text-sm resize-none focus:outline-none"
+                            placeholder={isBn ? 'ডিপোর সম্পূর্ণ ঠিকানা লিখুন' : 'Enter complete depot address'}
                         />
                     </div>
                 </div>
-                <div className="mt-6 flex justify-end">
+
+                <div className="pt-3 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                        {isBn
+                            ? 'পরিবর্তন সংরক্ষণের আগে পাসওয়ার্ড যাচাই করা আবশ্যক।'
+                            : 'Password verification is required before saving changes.'}
+                    </span>
                     <button
                         type="submit"
                         disabled={loading}
-                        className="btn btn-primary flex items-center gap-2"
+                        className="h-10 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 w-full sm:w-auto"
                     >
-                        <Save size={18} />
-                        {loading ? 'Updating...' : 'Update Depot Info'}
+                        <Save size={15} />
+                        {loading ? t('processing', 'Updating...') : t('update_depot_info', 'Update Depot Info')}
                     </button>
                 </div>
             </form>

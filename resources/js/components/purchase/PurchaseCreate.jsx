@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
     ArrowLeft,
     Trash2,
@@ -12,11 +12,17 @@ import SweetAlert from "../form/SweetAlert";
 import Select from "react-select";
 import Table from "../table/Table";
 import Input from "../form/Input";
+import { useLanguage } from "../../context/LanguageContext";
 
 const PurchaseCreate = () => {
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
     const location = useLocation();
     const navigate = useNavigate();
+    const { id: editPurchaseId } = useParams();
+    const isEditMode = Boolean(editPurchaseId);
     const { supplierId } = location.state || {};
+    const [effectiveSupplierId, setEffectiveSupplierId] = useState(supplierId || "");
     const depotId = localStorage.getItem("depot_id");
 
     const [products, setProducts] = useState([]);
@@ -51,24 +57,36 @@ const PurchaseCreate = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
+            backgroundColor: "var(--bg-card)",
             borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
-            fontSize: "0.875rem",
-            minHeight: "38px",
+            borderRadius: "4px",
+            fontSize: "0.8125rem",
+            minHeight: "36px",
+            height: "36px",
             boxShadow: "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        valueContainer: (base) => ({ ...base, height: "34px", padding: "0 8px" }),
+        indicatorsContainer: (base) => ({ ...base, height: "34px" }),
+        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
+        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
+        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 9999,
+            backgroundColor: "var(--bg-card)",
+            border: "1px solid var(--border)",
+        }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.875rem",
+            fontSize: "0.8125rem",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
+                    ? "var(--bg-hover)"
+                    : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -79,6 +97,74 @@ const PurchaseCreate = () => {
     };
 
     useEffect(() => {
+        if (isEditMode) {
+            setLoading(true);
+            axios
+                .get(`/api/purchase-edit-data/${editPurchaseId}`)
+                .then((res) => {
+                    const purchase = res.data.purchase;
+                    setEffectiveSupplierId(purchase.supplier_id);
+                    setSupplierData(purchase.supplier);
+
+                    const mappedUsers = (res.data.users || []).map((u) => ({
+                        value: u.name,
+                        label: u.name,
+                    }));
+                    setUsers(mappedUsers);
+
+                    setFormData((prev) => ({
+                        ...prev,
+                        date: purchase.date ? purchase.date.split("T")[0] : prev.date,
+                        discount_percent: String(purchase.discount_percent ?? 0),
+                        discount_amount: String(purchase.discount_amount ?? 0),
+                        paid_amount: String(purchase.paid_amount ?? 0),
+                        depot_id: purchase.depot_id,
+                        note: purchase.note || "",
+                        approved_by: purchase.approved_by
+                            ? { value: purchase.approved_by, label: purchase.approved_by }
+                            : mappedUsers[0] || null,
+                    }));
+
+                    const mappedItems = (purchase.items || []).map((it) => {
+                        const sizing = parseFloat(it.product?.pcs_per_carton) || 1;
+                        const qty = parseFloat(it.quantity) || 0;
+                        const unitPrice = parseFloat(it.unit_price) || 0;
+                        const ctnQty = qty / sizing;
+                        const discPerCtn = ctnQty > 0
+                            ? ((parseFloat(it.discount_amount) || 0) * sizing) / ctnQty
+                            : 0;
+                        return {
+                            product_id: it.product_id,
+                            name: it.product?.name || "Product",
+                            sizing: sizing,
+                            carton_qty: ctnQty,
+                            piece_qty: qty,
+                            bonus_piece: parseFloat(it.free_quantity ?? 0),
+                            carton_price: unitPrice * sizing,
+                            piece_price: unitPrice,
+                            discount_per_ctn: discPerCtn,
+                            net_carton_price: parseFloat(it.net_unit_price ?? (unitPrice * sizing)),
+                            total: parseFloat(it.total_price ?? 0),
+                        };
+                    });
+                    setItems(mappedItems);
+
+                    setProducts(
+                        (res.data.products || []).map((p) => ({
+                            value: p.id,
+                            label: `${p.name} (${p.code})`,
+                            ...p,
+                        }))
+                    );
+                })
+                .catch(() => {
+                    SweetAlert.error("Error", "Failed to load purchase invoice for editing.");
+                    navigate("/purchase-list");
+                })
+                .finally(() => setLoading(false));
+            return;
+        }
+
         if (supplierId) {
             setLoading(true);
             axios
@@ -235,8 +321,10 @@ const PurchaseCreate = () => {
             );
 
         const result = await SweetAlert.confirm(
-            "Confirm Purchase?",
-            "Are you sure you want to finalize this purchase?",
+            isEditMode ? "Update Purchase?" : "Confirm Purchase?",
+            isEditMode
+                ? "Are you sure you want to update this purchase invoice?"
+                : "Are you sure you want to finalize this purchase?",
         );
         if (!result.isConfirmed) return;
 
@@ -255,17 +343,23 @@ const PurchaseCreate = () => {
                 net_unit_price: (item.total / item.piece_qty).toFixed(4),
                 total_price: item.total,
             })),
-            supplier_id: supplierId,
+            supplier_id: effectiveSupplierId || supplierId,
             subtotal_amount: subtotal,
             total_amount: afterDiscount,
             approved_by_name: formData.approved_by?.value || "",
         };
-        
 
         try {
-            const response = await axios.post("/api/purchase-store", payload);
+            const response = isEditMode
+                ? await axios.put(`/api/purchase-update/${editPurchaseId}`, payload)
+                : await axios.post("/api/purchase-store", payload);
             if (response.data.status === "success") {
-                SweetAlert.toast("Purchase confirmed successfully.", "success");
+                SweetAlert.toast(
+                    isEditMode
+                        ? "Purchase updated successfully."
+                        : "Purchase confirmed successfully.",
+                    "success",
+                );
 
                
                 const invoiceNo = response.data.invoice_no;
@@ -294,27 +388,27 @@ const PurchaseCreate = () => {
     };
 
     const columns = [
-        { header: "Product", key: "name", align: "text-left" },
+        { header: isBn ? "প্রোডাক্ট" : "Product", key: "name", align: "text-left" },
         {
-            header: "Ctn",
-            render: (row) => parseFloat(row.carton_qty).toFixed(2),
+            header: isBn ? "কার্টন" : "Ctn",
+            render: (row) => Number(row.carton_qty || 0).toFixed(2),
         },
-        { header: "Pcs", render: (row) => row.piece_qty },
-        { header: "Bonus", render: (row) => row.bonus_piece },
-        { header: "Ctn Price", render: (row) => row.carton_price.toFixed(2) },
-        { header: "Pcs Price", render: (row) => row.piece_price.toFixed(2) },
+        { header: isBn ? "পিস" : "Pcs", render: (row) => row.piece_qty },
+        { header: isBn ? "বোনাস" : "Bonus", render: (row) => row.bonus_piece },
+        { header: isBn ? "কার্টন মূল্য" : "Ctn Price", render: (row) => Number(row.carton_price || 0).toFixed(2) },
+        { header: isBn ? "পিস মূল্য" : "Pcs Price", render: (row) => Number(row.piece_price || 0).toFixed(2) },
         {
-            header: "Disc/Ctn",
-            render: (row) => row.discount_per_ctn.toFixed(2),
+            header: isBn ? "ছাড়/কার্টন" : "Disc/Ctn",
+            render: (row) => Number(row.discount_per_ctn || 0).toFixed(2),
         },
         {
-            header: "Net Ctn Price",
-            render: (row) => row.net_carton_price.toFixed(2),
+            header: isBn ? "নিট কার্টন মূল্য" : "Net Ctn Price",
+            render: (row) => Number(row.net_carton_price || 0).toFixed(2),
             align: "text-center ",
         },
         {
-            header: "Total",
-            render: (row) => row.total.toFixed(2),
+            header: isBn ? "মোট" : "Total",
+            render: (row) => Number(row.total || 0).toFixed(2),
             align: "text-right font-black",
         },
         {
@@ -331,65 +425,97 @@ const PurchaseCreate = () => {
         },
     ];
 
-    if (!supplierId)
+    if (!supplierId && !isEditMode)
         return (
-            <div className="p-10 text-center text-[#567C8D] ">
-                Please select a supplier first.
+            <div className="p-10 text-center text-[var(--text-muted)]">
+                {isBn ? "অনুগ্রহ করে প্রথমে একটি সাপ্লায়ার নির্ধারণ করুন।" : "Please select a supplier first."}
             </div>
         );
 
     return (
-        <div className="">
-            <div className="p-4 flex justify-between items-center">
-                <button
-                    onClick={handleCancel}
-                    className="back-btn"
-                >
-                    <ArrowLeft size={20} />
-                    Back
-                </button>
-                <div className="flex items-center gap-2">
-                    <ShoppingCart size={20} />
-                    <h1 className="page-title">
-                        Purchase Order
-                    </h1>
+        <div className="w-full p-2.5 sm:p-3 space-y-2.5 text-xs sm:text-[13px] lg:text-sm">
+            {/* PAGE HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: "var(--accent-soft)",
+                            borderColor: "var(--border)",
+                            color: "var(--primary)",
+                        }}
+                    >
+                        <ShoppingCart size={16} />
+                    </div>
+                    <div>
+                        <h1 className="text-sm sm:text-base lg:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {isEditMode
+                                ? (isBn ? "পারচেজ অর্ডার সম্পাদনা" : "Edit Purchase Order")
+                                : t("purchase_order", "Purchase Order")}
+                        </h1>
+                        <p className="text-[11px] sm:text-xs text-[var(--text-muted)]">
+                            {isBn
+                                ? "সাপ্লায়ার নির্বাচন, প্রোডাক্ট যোগ ও ক্রয় ইনভয়েস সংরক্ষণ করুন।"
+                                : "Add purchased products, adjust discounts, and confirm the supplier invoice."}
+                        </p>
+                    </div>
                 </div>
+
+                <button
+                    type="button"
+                    onClick={handleCancel}
+                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer transition"
+                >
+                    <ArrowLeft size={14} />
+                    {isBn ? "ফিরে যান" : "Back"}
+                </button>
             </div>
 
-            <div className="p-3 mx-auto">
-                <div className="bg-white p-2 mb-4 border-[var(--border)] border rounded">
+            {/* SUPPLIER INFO & PRODUCT ENTRY CARD */}
+            <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
+                <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
+                    <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <ShoppingCart size={13} className="text-[var(--primary)]" />
+                        {isBn ? "সাপ্লায়ার তথ্য ও প্রোডাক্ট এন্ট্রি" : "Supplier Info & Product Entry"}
+                    </span>
+                    <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                        {items.length} {isBn ? "টি আইটেম" : "items"}
+                    </span>
+                </div>
 
-                    <div className="p-4 mb-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 font-bold">
-                        <div className="flex flex-col border-l-2 border-[#567C8D] pl-3">
-                            <span className="text-xs  text-[#567C8D]">
-                                Supplier
+                <div className="p-3 sm:p-3.5 space-y-3">
+                    {/* Supplier Summary Strip */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)]">
+                        <div>
+                            <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
+                                {isBn ? "সাপ্লায়ার" : "Supplier"}
                             </span>
-                            <p className="text-sm  text-[#2F4156]">
+                            <p className="text-xs sm:text-[13px] lg:text-sm font-semibold text-[var(--text-primary)] truncate">
                                 {supplierData?.company_name || "N/A"}
                             </p>
                         </div>
-                        <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-xs  text-[#567C8D]">
-                                Phone
+                        <div>
+                            <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
+                                {isBn ? "ফোন" : "Phone"}
                             </span>
-                            <p className="text-sm  text-[#2F4156]">
+                            <p className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-primary)] tabular-nums">
                                 {supplierData?.phone || "N/A"}
                             </p>
                         </div>
-                        <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3">
-                            <span className="text-xs  text-[#567C8D]">
-                                Address
+                        <div>
+                            <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
+                                {isBn ? "ঠিকানা" : "Address"}
                             </span>
-                            <p className="text-sm font-medium text-[#567C8D] truncate">
+                            <p className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-primary)] truncate">
                                 {supplierData?.address || "N/A"}
                             </p>
                         </div>
-                        <div className="flex flex-col border-l-2 border-[#D1DBE5] pl-3 col-span-2">
-                            <span className="text-xs  text-[#567C8D]">
-                                Ledger Balance
+                        <div className="col-span-2">
+                            <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
+                                {isBn ? "লেজার ব্যালেন্স" : "Ledger Balance"}
                             </span>
-                            <p className={`text-sm  ${balanceColor}`}>
-                                BDT{" "}
+                            <p className={`text-xs sm:text-sm lg:text-[15px] font-bold tabular-nums ${balanceColor}`}>
+                                {isBn ? "৳" : "BDT "}
                                 {prevBalance.toLocaleString(undefined, {
                                     minimumFractionDigits: 2,
                                 })}
@@ -397,153 +523,170 @@ const PurchaseCreate = () => {
                         </div>
                     </div>
 
-                    <div className="p-4 mb-3 border-t-2 border-[var(--primary)]">
-                        <label htmlFor="" className="form-label mb-2!">Search & Select Product</label>
+                    {/* Product Search */}
+                    <div>
+                        <label className="text-[12px] sm:text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                            {t("search_select_product", "Search & Select Product")}
+                        </label>
                         <Select
                             options={products}
                             value={selectedProduct}
                             onChange={handleProductSelect}
                             isClearable
-                            placeholder="Search Product..."
+                            placeholder={isBn ? "প্রোডাক্ট সার্চ করুন..." : "Search Product..."}
                             styles={customSelectStyles}
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
+                            classNamePrefix="react-select"
                         />
 
                         {selectedProduct && (
-                            <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-8 gap-2 mt-4 p-3 rounded">
-                                <div className="flex flex-col">
-                                    <Input
-                                        label="Ctn Qty"
-                                        type="text"
-                                        className="text-center"
-                                        value={stagedItem.carton_qty}
-                                        onChange={(e) =>
-                                            updateStagedItem(
-                                                "carton_qty",
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
+                            <div className="mt-3 p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] space-y-2.5">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                                    <div>
+                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                            {isBn ? "কার্টন পরিমাণ" : "Ctn Qty"}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            value={stagedItem.carton_qty}
+                                            onChange={(e) => updateStagedItem("carton_qty", e.target.value)}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                            {isBn ? "পিস পরিমাণ" : "Pcs Qty"}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            value={stagedItem.piece_qty}
+                                            onChange={(e) => updateStagedItem("piece_qty", e.target.value)}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                            {isBn ? "কার্টন মূল্য" : "Ctn Price"}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            value={stagedItem.carton_price}
+                                            onChange={(e) => updateStagedItem("carton_price", e.target.value)}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                            {isBn ? "পিস মূল্য" : "Pcs Price"}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            value={stagedItem.piece_price}
+                                            onChange={(e) => updateStagedItem("piece_price", e.target.value)}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                            {isBn ? "বোনাস পিস" : "Bonus Pcs"}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            value={stagedItem.bonus_piece}
+                                            onChange={(e) => updateStagedItem("bonus_piece", e.target.value)}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                            {isBn ? "ছাড়/কার্টন" : "Disc/Ctn"}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            value={stagedItem.discount_per_ctn}
+                                            onChange={(e) => updateStagedItem("discount_per_ctn", e.target.value)}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                            {isBn ? "নিট/কার্টন" : "Net/Ctn"}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            disabled
+                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] text-xs sm:text-sm text-center tabular-nums opacity-90"
+                                            value={stagedItem.net_carton_price.toFixed(2)}
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                            {isBn ? "মোট টাকা" : "Total Amount"}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            disabled
+                                            className="w-full h-[36px] px-2 rounded border border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-bold text-xs sm:text-sm text-center tabular-nums"
+                                            value={stagedItem.total.toFixed(2)}
+                                        />
+                                    </div>
                                 </div>
-                                <div className="flex flex-col">
-                                    <Input
-                                        label=" Pcs Qty"
-                                        type="text"
-                                        className="text-center"
-                                        value={stagedItem.piece_qty}
-                                        onChange={(e) =>
-                                            updateStagedItem(
-                                                "piece_qty",
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
+                                <div className="flex justify-end">
+                                    <button
+                                        type="button"
+                                        onClick={addItem}
+                                        className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition shadow-none"
+                                    >
+                                        <PlusCircle size={14} /> {isBn ? "কার্টে যোগ করুন" : "Add Item"}
+                                    </button>
                                 </div>
-                                <div className="flex flex-col">
-                                    <Input
-                                        label="Ctn Price"
-                                        type="text"
-                                        className="text-center"
-                                        value={stagedItem.carton_price}
-                                        onChange={(e) =>
-                                            updateStagedItem(
-                                                "carton_price",
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                </div>
-                                <div className="flex flex-col">
-                                    <Input
-                                        label=" Pcs Price"
-                                        type="text"
-                                        className="text-center"
-                                        value={stagedItem.piece_price}
-                                        onChange={(e) =>
-                                            updateStagedItem(
-                                                "piece_price",
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                </div>
-                                <div className="flex flex-col">
-                                    <Input
-                                        label="Bonus Pcs"
-                                        type="text"
-                                        className="text-center"
-                                        value={stagedItem.bonus_piece}
-                                        onChange={(e) =>
-                                            updateStagedItem(
-                                                "bonus_piece",
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                </div>
-                                <div className="flex flex-col">
-                                    <Input
-                                        label=" Disc/Ctn"
-                                        type="text"
-                                        className="text-center"
-                                        value={stagedItem.discount_per_ctn}
-                                        onChange={(e) =>
-                                            updateStagedItem(
-                                                "discount_per_ctn",
-                                                e.target.value,
-                                            )
-                                        }
-                                    />
-                                </div>
-                                <div className="flex flex-col">
-                                    <Input
-                                        label=" Net/Ctn"
-                                        type="text"
-                                        disabled
-                                        className="text-center"
-                                        value={stagedItem.net_carton_price.toFixed(
-                                            2,
-                                        )}
-                                    />
-                                </div>
-                                <div className="flex flex-col">
-                                    <Input
-                                        label=" Total Amount"
-                                        type="text"
-                                        disabled
-                                        className="text-center"
-                                        value={stagedItem.total.toFixed(2)}
-                                    />
-                                </div>
-                                <button
-                                    onClick={addItem}
-                                    className="btn btn-primary flex items-center justify-center gap-1"
-                                >
-                                    <PlusCircle size={14} /> Add
-                                </button>
                             </div>
                         )}
                     </div>
                 </div>
+            </div>
 
-                <div className="mb-3 overflow-hidden">
-                    <Table
-                        columns={columns}
-                        data={items.map((item, index) => ({
-                            ...item,
-                            sl: index + 1,
-                        }))}
-                        loading={loading}
-                        totalItems={items.length}
-                        itemsPerPage={100}
-                    />
-                </div>
+            {/* ITEMS TABLE */}
+            <Table
+                columns={columns}
+                data={items.map((item, index) => ({
+                    ...item,
+                    sl: index + 1,
+                }))}
+                loading={loading}
+                totalItems={items.length}
+                itemsPerPage={100}
+            />
 
-                <div className="flex flex-col md:flex-row justify-between gap-4 mt-2 ">
-                    <div className="w-full md:w-1/3 space-y-3 p-4 bg-white rounded border border-[var(--border)]">
-                        <div className="grid grid-cols-1 gap-1 border-b border-[#D1DBE5] pb-3">
+            {/* BOTTOM 2-COLUMN WORKSPACE: NOTE LEFT, SUMMARY RIGHT */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
+                <div className="md:col-span-8 tvx-card !rounded-md !shadow-none overflow-hidden flex flex-col">
+                    <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)]">
+                        <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)]">
+                            {t("note_remarks", "Note / Remarks")}
+                        </span>
+                    </div>
+                    <div className="p-3 flex-grow flex">
+                        <textarea
+                            className="w-full min-h-[220px] p-2.5 text-xs sm:text-sm outline-none bg-[var(--bg-card)] text-[var(--text-primary)] flex-grow rounded border border-[var(--border)] focus:border-[var(--primary)]"
+                            placeholder={isBn ? "অতিরিক্ত তথ্য বা মন্তব্য লিখুন..." : "Enter additional details or remarks here..."}
+                            value={formData.note}
+                            onChange={(e) =>
+                                setFormData({
+                                        ...formData,
+                                        note: e.target.value,
+                                    })
+                                }
+                            ></textarea>
+                        </div>
+                    </div>
+
+                    <div className="md:col-span-4 space-y-2.5 p-3.5 tvx-card !rounded-md !shadow-none">
+                        <div className="grid grid-cols-1 gap-2 border-b border-[var(--border)] pb-3">
                             <div className="flex flex-col gap-1">
                                 <Input
-                                    label=" Purchase Date"
+                                    label={isBn ? "ক্রয়ের তারিখ" : "Purchase Date"}
                                     type="date"
                                     required
                                     value={formData.date}
@@ -557,7 +700,7 @@ const PurchaseCreate = () => {
                             </div>
                             <div className="flex flex-col gap-1">
                                 <label className="form-label">
-                                    Purchased By{" "}
+                                    {isBn ? "ক্রয়কারী" : "Purchased By"}{" "}
                                     <span className="text-red-500">*</span>
                                 </label>
                                 <Select
@@ -569,42 +712,42 @@ const PurchaseCreate = () => {
                                             approved_by: opt,
                                         })
                                     }
-                                    placeholder="Select User"
+                                    placeholder={isBn ? "ব্যবহারকারী নির্ধারণ করুন" : "Select User"}
                                     className="text-sm"
                                     isClearable
                                     styles={customSelectStyles}
+                                    menuPortalTarget={document.body}
+                                    menuPosition="fixed"
                                 />
                             </div>
                         </div>
 
-                        <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] pb-2 pt-1">
-                            <span className="text-xs ">
-                                Previous Ledger Balance:
+                        <div className="flex justify-between items-center text-xs sm:text-[13px] border-b border-[var(--border-subtle)] pb-2 pt-1">
+                            <span className="text-[var(--text-secondary)]">
+                                {isBn ? "পূর্ববর্তী লেজার ব্যালেন্স:" : "Previous Ledger Balance:"}
                             </span>
-                            <span className='text-xs'>
+                            <span className="font-semibold tabular-nums">
                                 {prevBalance.toFixed(2)}
                             </span>
                         </div>
 
-                        <div className="flex justify-between items-center text-sm border-b border-[#D1DBE5] pb-2">
-                            <span className="text-red-600 text-xs ">
-                                Current Invoice Total:
+                        <div className="flex justify-between items-center text-xs sm:text-[13px] border-b border-[var(--border-subtle)] pb-2">
+                            <span className="text-[var(--primary)] font-medium">
+                                {isBn ? "বর্তমান ইনভয়েস মোট:" : "Current Invoice Total:"}
                             </span>
-                            <span className=" text-xs  text-red-600">
+                            <span className="font-semibold text-[var(--primary)] tabular-nums">
                                 {subtotal.toFixed(2)}
                             </span>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3 py-2 border-b border-[#D1DBE5]">
+                        <div className="grid grid-cols-2 gap-2.5 py-1.5 border-b border-[var(--border-subtle)]">
                             <div className="flex flex-col gap-1">
-
                                 <Input
-                                    label=" Discount %"
+                                    label={isBn ? "ছাড় %" : "Discount %"}
                                     type="text"
                                     value={formData.discount_percent}
                                     onChange={(e) => {
                                         const val = parseNumber(e.target.value);
-
                                         setFormData({
                                             ...formData,
                                             discount_percent: val,
@@ -615,7 +758,7 @@ const PurchaseCreate = () => {
                             </div>
                             <div className="flex flex-col gap-1">
                                 <Input
-                                    label="Discount Amount"
+                                    label={isBn ? "ছাড় টাকা" : "Discount Amount"}
                                     type="text"
                                     value={formData.discount_amount}
                                     onChange={handleDiscountAmountChange}
@@ -623,24 +766,20 @@ const PurchaseCreate = () => {
                             </div>
                         </div>
 
-                        <div className="flex justify-between items-center py-1">
-                            <span className="text-xs   text-[#2F4156]">
-                                Net Payable (Invoice):
+                        <div className="flex justify-between items-center py-1 text-xs sm:text-[13px]">
+                            <span className="text-[var(--text-primary)] font-medium">
+                                {isBn ? "নিট প্রদেয় (ইনভয়েস):" : "Net Payable (Invoice):"}
                             </span>
-                            <span className="text-xs  font-black text-[#2F4156]">
+                            <span className="font-bold text-[var(--text-primary)] tabular-nums">
                                 {afterDiscount.toFixed(2)}
                             </span>
                         </div>
 
-                        <div className="flex justify-between items-center py-1 border-t-2 border-[var(--primary)] pt-2 mb-2">
-                            <span
-                                className={`text-xs   `}
-                            >
-                                Total Outstanding:
+                        <div className="flex justify-between items-center py-2 border-t-2 border-[var(--primary)]">
+                            <span className="text-xs sm:text-[13px] font-semibold">
+                                {t("total_outstanding", "Total Outstanding")}:
                             </span>
-                            <span
-                                className={`text-xs  font-black`}
-                            >
+                            <span className="text-sm font-bold tabular-nums">
                                 {outstanding.toFixed(2)}
                             </span>
                         </div>
@@ -648,31 +787,13 @@ const PurchaseCreate = () => {
                         <button
                             onClick={handleSave}
                             disabled={loading}
-                            className="w-full btn btn-primary flex items-center justify-center gap-2"
+                            className="w-full h-9 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shadow-none"
                         >
-                            <Save size={18} />{" "}
-                            {loading ? "Processing..." : "Confirm Purchase"}
+                            <Save size={16} />{" "}
+                            {loading ? t("processing", "Processing...") : t("confirm_purchase", "Confirm Purchase")}
                         </button>
                     </div>
-
-                    <div className="w-full md:w-2/3 flex flex-col">
-                        <label className="form-label">
-                            Note / Remarks
-                        </label>
-                        <textarea
-                            className="w-full p-4 text-sm outline-none bg-white flex-grow rounded border border-[var(--border)]"
-                            placeholder="Enter additional details or remarks here..."
-                            value={formData.note}
-                            onChange={(e) =>
-                                setFormData({
-                                    ...formData,
-                                    note: e.target.value,
-                                })
-                            }
-                        ></textarea>
-                    </div>
                 </div>
-            </div>
         </div>
     );
 };

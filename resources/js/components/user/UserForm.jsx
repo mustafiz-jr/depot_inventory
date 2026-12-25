@@ -5,19 +5,28 @@ import {
     Building2,
     ShieldCheck,
     Power,
+    User,
+    Mail,
+    Lock,
+    CheckCircle2,
+    UserCog,
 } from "lucide-react";
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
 import { useNavigate, useParams } from "react-router-dom";
-import Input from "../form/Input";
-import Select from 'react-select';
+import Select from "react-select";
+import { useLanguage } from "../../context/LanguageContext";
 
 const UserForm = () => {
     const navigate = useNavigate();
     const { id } = useParams();
+    const isEditMode = !!id;
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
 
     const currentUserRole = localStorage.getItem("user_role")?.toLowerCase().trim();
-    const isSuperAdmin = currentUserRole === 'super-admin' || localStorage.getItem("role_id") === "1";
+    const isSuperAdmin =
+        currentUserRole === "super-admin" || localStorage.getItem("role_id") === "1";
 
     useEffect(() => {
         if (!isSuperAdmin) {
@@ -43,24 +52,32 @@ const UserForm = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
+            backgroundColor: "var(--bg-card)",
             borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
+            borderRadius: "4px",
             fontSize: "0.875rem",
-            minHeight: "38px",
+            minHeight: "36px",
             boxShadow: "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)" }),
+        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 50,
+            backgroundColor: "var(--bg-card)",
+            border: "1px solid var(--border)",
+        }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.875rem",
+            fontSize: "0.85rem",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
+                    ? "var(--bg-hover)"
+                    : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -69,18 +86,18 @@ const UserForm = () => {
         try {
             const [roleRes, depotRes] = await Promise.all([
                 axios.get("/api/role-list"),
-                axios.get("/api/depot-list")
+                axios.get("/api/depot-list"),
             ]);
 
-            const roleOptions = (roleRes.data.data || roleRes.data || []).map(r => ({
+            const roleOptions = (roleRes.data.data || roleRes.data || []).map((r) => ({
                 value: String(r.id),
-                label: r.name
+                label: r.name,
             }));
             setRoles(roleOptions);
 
-            const depotOptions = (depotRes.data.data || depotRes.data || []).map(d => ({
+            const depotOptions = (depotRes.data.data || depotRes.data || []).map((d) => ({
                 value: String(d.id),
-                label: d.name
+                label: d.name,
             }));
             setDepots(depotOptions);
         } catch (error) {
@@ -122,7 +139,10 @@ const UserForm = () => {
     };
 
     const handleSelectChange = (field, selectedOption) => {
-        setFormData(prev => ({ ...prev, [field]: selectedOption ? selectedOption.value : "" }));
+        setFormData((prev) => ({
+            ...prev,
+            [field]: selectedOption ? selectedOption.value : "",
+        }));
     };
 
     const handleSubmit = async (e) => {
@@ -150,7 +170,7 @@ const UserForm = () => {
 
         const result = await SweetAlert.confirm(
             id ? "Update User Record?" : "Confirm Registration?",
-            "Verify all details before saving.",
+            "Verify all details before saving."
         );
 
         if (result.isConfirmed) {
@@ -181,125 +201,211 @@ const UserForm = () => {
         }
     };
 
+    const inputClass =
+        "w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition shadow-none";
+    const labelClass =
+        "text-[13px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1";
+
     return (
-        <div className="p-4 w-full m-auto md:w-[80%]">
-            <div className="space-y-2">
-                <div className="flex justify-between items-center mb-4">
-                    <button onClick={() => navigate("/user-management")} className="back-btn">
-                        <ArrowLeft size={16} /> Back to List
-                    </button>
-                    <h2 className="page-title">
-                        {id ? "Update User Access" : "Create New User"}
-                    </h2>
+        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+            {/* HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: "var(--accent-soft)",
+                            borderColor: "var(--border)",
+                            color: "var(--primary)",
+                        }}
+                    >
+                        <UserCog size={16} />
+                    </div>
+                    <div>
+                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {isEditMode ? t("update_user_access", "Update User Access") : t("create_new_user", "Create New User")}
+                        </h1>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t("user_form_sub", "Assign depot, security role, login credentials, and account status.")}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => navigate("/user-management")}
+                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none"
+                >
+                    <ArrowLeft size={14} /> {isBn ? "ব্যবহারকারী তালিকা" : "User List"}
+                </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+                {/* SECTION 1: ASSIGNMENT */}
+                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <ShieldCheck size={13} className="text-[var(--primary)]" />
+                        {t("depot_role_assignment", "1. Depot & Role Assignment")}
+                    </span>
+                    <span className="text-xs text-[var(--text-muted)]">
+                        {isEditMode ? (isBn ? `আইডি #${id}` : `User ID #${id}`) : (isBn ? "নতুন অ্যাকাউন্ট" : "New Account")}
+                    </span>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-2">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        <div className="form-group">
-                            <label className="text-label mb-1.5 flex items-center gap-1">
-                                <Building2 size={14} /> Assigned Depot *
+                <div className="p-3 sm:p-3.5 border-b border-[var(--border)]">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className={labelClass}>
+                                <Building2 size={13} className="text-[var(--primary)]" />
+                                {t("assigned_depot", "Assigned Depot")} <span style={{ color: "var(--danger)" }}>*</span>
                             </label>
                             <Select
                                 options={depots}
-                                value={depots.find(d => d.value === String(formData.depot_id))}
-                                onChange={(opt) => handleSelectChange('depot_id', opt)}
+                                value={depots.find((d) => d.value === String(formData.depot_id)) || null}
+                                onChange={(opt) => handleSelectChange("depot_id", opt)}
                                 styles={customSelectStyles}
-                                placeholder="Select Depot"
+                                placeholder={isBn ? "ডিপো নির্ধারণ করুন..." : "Select Depot..."}
                                 isClearable
+                                classNamePrefix="react-select"
                             />
                         </div>
 
-                        <div className="form-group">
-                            <label className="text-label mb-1.5 flex items-center gap-1">
-                                <ShieldCheck size={14} /> Assign Role *
+                        <div>
+                            <label className={labelClass}>
+                                <ShieldCheck size={13} className="text-[var(--primary)]" />
+                                {t("assign_role", "Assign Role")} <span style={{ color: "var(--danger)" }}>*</span>
                             </label>
                             <Select
                                 options={roles}
-                                value={roles.find(r => r.value === String(formData.role_id))}
-                                onChange={(opt) => handleSelectChange('role_id', opt)}
+                                value={roles.find((r) => r.value === String(formData.role_id)) || null}
+                                onChange={(opt) => handleSelectChange("role_id", opt)}
                                 styles={customSelectStyles}
-                                placeholder="Select Role"
+                                placeholder={isBn ? "রোল নির্ধারণ করুন..." : "Select Role..."}
                                 isClearable
+                                classNamePrefix="react-select"
                             />
                         </div>
                     </div>
+                </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        <Input
-                            label="Full Name"
-                            name="name"
-                            value={formData.name}
-                            onChange={handleChange}
-                            placeholder="Full name"
-                            required
-                        />
+                {/* SECTION 2: ACCOUNT CREDENTIALS */}
+                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)]">
+                    <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <Lock size={13} className="text-[var(--primary)]" />
+                        {t("user_credentials_status", "2. User Credentials & Status")}
+                    </span>
+                </div>
 
-                        <Input
-                            label="Email"
-                            name="email"
-                            type="email"
-                            value={formData.email}
-                            onChange={handleChange}
-                            placeholder="example@mail.com"
-                            required
-                        />
+                <div className="p-3 sm:p-3.5 space-y-2.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className={labelClass}>
+                                <User size={13} className="text-[var(--primary)]" />
+                                {t("full_name", "Full Name")} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <input
+                                type="text"
+                                name="name"
+                                value={formData.name}
+                                onChange={handleChange}
+                                placeholder={isBn ? "পূর্ণ নাম লিখুন" : "Full name"}
+                                required
+                                className={inputClass}
+                            />
+                        </div>
 
-                        <Input
-                            label="Password"
-                            name="password"
-                            type="password"
-                            value={formData.password}
-                            onChange={handleChange}
-                            placeholder="••••••••"
-                            required={!id}
-                        />
+                        <div>
+                            <label className={labelClass}>
+                                <Mail size={13} className="text-[var(--primary)]" />
+                                {isBn ? "ইমেইল" : "Email"} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <input
+                                type="email"
+                                name="email"
+                                value={formData.email}
+                                onChange={handleChange}
+                                placeholder="example@mail.com"
+                                required
+                                className={inputClass}
+                            />
+                        </div>
 
-                        <Input
-                            label="Confirm Password"
-                            name="password_confirmation"
-                            type="password"
-                            value={formData.password_confirmation}
-                            onChange={handleChange}
-                            placeholder="••••••••"
-                            required={!id || !!formData.password}
-                        />
+                        <div>
+                            <label className={labelClass}>
+                                <Lock size={13} className="text-[var(--primary)]" />
+                                {t("password_label", "Password")} {!isEditMode && <span style={{ color: "var(--danger)" }}>*</span>}
+                            </label>
+                            <input
+                                type="password"
+                                name="password"
+                                value={formData.password}
+                                onChange={handleChange}
+                                placeholder="••••••••"
+                                required={!isEditMode}
+                                className={inputClass}
+                            />
+                        </div>
 
-                        <div className="form-group">
-                            <label className="text-label flex items-center gap-1 mb-1">
-                                <Power size={14} /> Status
+                        <div>
+                            <label className={labelClass}>
+                                <Lock size={13} className="text-[var(--primary)]" />
+                                {t("confirm_password", "Confirm Password")} {(!isEditMode || !!formData.password) && <span style={{ color: "var(--danger)" }}>*</span>}
+                            </label>
+                            <input
+                                type="password"
+                                name="password_confirmation"
+                                value={formData.password_confirmation}
+                                onChange={handleChange}
+                                placeholder="••••••••"
+                                required={!isEditMode || !!formData.password}
+                                className={inputClass}
+                            />
+                        </div>
+
+                        <div>
+                            <label className={labelClass}>
+                                <Power size={13} className="text-[var(--primary)]" />
+                                {t("status_label", "Status")}
                             </label>
                             <select
                                 name="status"
                                 value={formData.status}
                                 onChange={handleChange}
-                                className="form-control"
+                                className={inputClass}
                             >
-                                <option value={1}>Active</option>
-                                <option value={0}>Inactive</option>
+                                <option value={1}>{isBn ? "চালু" : "Active"}</option>
+                                <option value={0}>{isBn ? "বন্ধ" : "Inactive"}</option>
                             </select>
                         </div>
                     </div>
+                </div>
 
-                    <div className="flex gap-3">
+                {/* FOOTER */}
+                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
+                        {isEditMode
+                            ? (isBn ? "আগের পাসওয়ার্ড রাখতে পাসওয়ার্ড ঘর ফাঁকা রাখুন।" : "Leave password blank to keep the existing password.")
+                            : (isBn ? "সংরক্ষণের আগে ডিপো ও রোল যাচাই করে নিন।" : "Verify assigned depot and role before saving.")}
+                    </span>
+                    <div className="flex items-center gap-2">
                         <button
                             type="button"
-                            onClick={() => navigate(-1)}
-                            className="btn btn-delete border-red-500 border"
+                            onClick={() => navigate("/user-management")}
+                            className="h-8 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold shadow-none"
                         >
-                            Cancel
+                            {t("cancel", "Cancel")}
                         </button>
-
                         <button
                             type="submit"
                             disabled={loading}
-                            className="btn btn-primary w-full font-bold flex justify-center items-center gap-2"
+                            className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none"
                         >
-                            <Save size={16} />
-                            {loading ? "Processing..." : id ? "Update User" : "Register User"}
+                            <Save size={14} />
+                            {loading ? t("processing", "Processing...") : isEditMode ? t("update_user", "Update User") : t("register_user", "Register User")}
                         </button>
                     </div>
-                </form>
-            </div>
+                </div>
+            </form>
         </div>
     );
 };

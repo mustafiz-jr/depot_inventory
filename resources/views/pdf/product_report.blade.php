@@ -51,7 +51,7 @@
             margin: 0;
             padding: 0;
             line-height: 1.4;
-            font-size: 12px;
+            font-size: 13px;
         }
 
         .watermark {
@@ -84,13 +84,13 @@
         }
 
         .company-name {
-            font-size: 28px;
+            font-size: 30px;
             font-weight: bold;
             margin: 0;
         }
 
         .report-title {
-            font-size: 16px;
+            font-size: 18px;
             font-weight: bold;
             margin-top: 3px;
             letter-spacing: 0.5px;
@@ -138,7 +138,7 @@
             border-collapse: collapse;
             margin-top: 5px;
             margin-bottom: 15px;
-            font-size: 11px;
+            font-size: 12px;
             table-layout: fixed;
            
         }

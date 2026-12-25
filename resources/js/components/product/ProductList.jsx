@@ -11,9 +11,12 @@ import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
 import ListImportExport from "../ListImportExport";
+import { useLanguage } from "../../context/LanguageContext";
 
 const ProductList = () => {
     const navigate = useNavigate();
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -34,11 +37,11 @@ const ProductList = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
+            backgroundColor: "var(--bg-card)",
             borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
+            borderRadius: "4px",
             fontSize: "0.875rem",
-            minHeight: "38px",
+            minHeight: "36px",
             boxShadow: "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
@@ -49,9 +52,9 @@ const ProductList = () => {
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
+                    ? "var(--bg-hover)"
+                    : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -160,7 +163,7 @@ const ProductList = () => {
 
     const columns = [
         {
-            header: (<div className="flex items-center gap-1.5"><Hash size={14} className="text-primary" /><span>SL</span></div>),
+            header: (<div className="flex items-center gap-1.5"><Hash size={14} className="text-primary" /><span>{isBn ? "ক্রমিক" : "SL"}</span></div>),
             width: "5%",
             align: "text-center",
             render: (_, index) => (
@@ -170,12 +173,12 @@ const ProductList = () => {
             ),
         },
         {
-            header: (<div className="flex items-center gap-1.5"><QrCode size={14} className="text-primary" /><span>Code</span></div>),
+            header: (<div className="flex items-center gap-1.5"><QrCode size={14} className="text-primary" /><span>{isBn ? "কোড" : "Code"}</span></div>),
             width: "10%",
             render: (p) => <span className="text-xs font-mono">{p.code}</span>,
         },
         {
-            header: (<div className="flex items-center gap-1.5"><Package size={14} className="text-primary" /><span>Product & Supplier</span></div>),
+            header: (<div className="flex items-center gap-1.5"><Package size={14} className="text-primary" /><span>{isBn ? "প্রোডাক্ট ও সাপ্লায়ার" : "Product & Supplier"}</span></div>),
             width: isSuperAdmin ? "30%" : "",
             render: (p) => (
                 <div>
@@ -185,7 +188,7 @@ const ProductList = () => {
                     </div>
                     <div className="text-xs flex items-center gap-2 mt-1">
                         <span className="flex items-center gap-1 opacity-70">
-                            <Layers size={10} /> ({p.pcs_per_carton}/Ctn)
+                            <Layers size={10} /> ({p.pcs_per_carton}/{isBn ? "কার্টন" : "Ctn"})
                         </span>
                         <span className="flex items-center gap-1 text-[var(--primary)] font-medium">
                             <Users size={10} /> {p.supplier?.company_name}
@@ -195,7 +198,7 @@ const ProductList = () => {
             ),
         },
         ...(isSuperAdmin ? [{
-            header: (<div className="flex items-center gap-1.5"><Building2 size={14} className="text-primary" /><span>Depot</span></div>),
+            header: (<div className="flex items-center gap-1.5"><Building2 size={14} className="text-primary" /><span>{isBn ? "ডিপো" : "Depot"}</span></div>),
             width: "",
             render: (p) => (
                 <div className="flex items-center gap-1.5">
@@ -205,22 +208,22 @@ const ProductList = () => {
             ),
         }] : []),
         {
-            header: (<div className="flex items-center justify-end gap-1.5"><DollarSign size={14} className="text-primary" /><span>Pricing (BDT)</span></div>),
+            header: (<div className="flex items-center justify-end gap-1.5"><DollarSign size={14} className="text-primary" /><span>{isBn ? "মূল্য (টাকা)" : "Pricing (BDT)"}</span></div>),
             width: "",
             align: "text-right",
             render: (p) => (
                 <div className="flex flex-col items-end">
                     <div className="flex items-center gap-1 text-sm text-[var(--primary-dark)] font-bold">
-                        <DollarSign size={12} /> Sale: {p.sale_price_big_unit} / {p.sale_price_small_unit}
+                        <DollarSign size={12} /> {isBn ? "বিক্রয়" : "Sale"}: {p.sale_price_big_unit} / {p.sale_price_small_unit}
                     </div>
                     <div className="flex items-center gap-1 text-xs opacity-80">
-                        <DollarSign size={10} /> Buy: {p.buy_price_big_unit} / {p.buy_price_small_unit}
+                        <DollarSign size={10} /> {isBn ? "ক্রয়" : "Buy"}: {p.buy_price_big_unit} / {p.buy_price_small_unit}
                     </div>
                 </div>
             ),
         },
         {
-            header: (<div className="flex items-center justify-center gap-1.5"><TrendingUp size={14} className="text-primary" /><span>Stock Status</span></div>),
+            header: (<div className="flex items-center justify-center gap-1.5"><TrendingUp size={14} className="text-primary" /><span>{isBn ? "স্টকের অবস্থা" : "Stock Status"}</span></div>),
             width: "",
             align: "center",
             render: (p) => {
@@ -241,7 +244,7 @@ const ProductList = () => {
                             <span className="text-[10px] opacity-70">{p.small_unit_name}</span>
                             {loose > 0 && (
                                 <span className="text-[10px] text-gray-400 ml-1">
-                                    (Loose: {loose} {p.small_unit_name})
+                                    ({isBn ? "খুচরা" : "Loose"}: {loose} {p.small_unit_name})
                                 </span>
                             )}
                         </div>
@@ -252,95 +255,113 @@ const ProductList = () => {
     ];
 
     return (
-        <div className="">
-            <div className="space-y-2">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-2">
-                    <div className="flex items-center gap-3">
-                        <div className="bg-blue-50 rounded text-[var(--primary)]">
-                            <Package size={32} />
-                        </div>
-                        <div>
-                            <h1 className="text-xl font-bold text-slate-800">Product Inventory</h1>
-                            <p className="text-xs text-slate-500">Monitor and manage your product stock levels</p>
-                        </div>
+        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+            {/* PAGE HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: "var(--accent-soft)",
+                            borderColor: "var(--border)",
+                            color: "var(--primary)",
+                        }}
+                    >
+                        <Package size={16} />
                     </div>
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                                {t("product_inventory", "Product Inventory")}
+                            </h1>
+                            <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
+                                {totalItems}
+                            </span>
+                        </div>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t("product_inventory_sub", "Monitor and manage your product catalog and stock levels.")}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                     <ListImportExport listType="products" onImportSuccess={fetchProducts} />
-                    <button onClick={() => navigate("/products/create")} className="btn btn-primary flex justify-center gap-2">
-                        <Plus size={18} /> Add New Product
+                    <button
+                        type="button"
+                        onClick={() => navigate("/products/create")}
+                        className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none"
+                    >
+                        <Plus size={14} /> {t("add_product", "Add Product")}
                     </button>
                 </div>
+            </div>
 
-                <div className="">
-                    <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                        <div className="md:col-span-2 relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                            <input
-                                type="text"
-                                placeholder="Search by name, code or supplier..."
-                                className="form-control pl-10! w-full"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                            />
-                        </div>
+            {/* FILTER TOOLBAR */}
+            <div className="py-2 border-y border-[var(--border-subtle)]">
+                <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
+                    <div className="flex items-center gap-2 px-2.5 h-[36px] border border-[var(--border)] rounded bg-[var(--bg-subtle)] focus-within:bg-[var(--bg-card)] focus-within:border-[var(--primary)] flex-1 transition">
+                        <Search className="text-[var(--text-muted)] shrink-0" size={15} />
+                        <input
+                            type="text"
+                            placeholder={t("search_products", "Search by name, code or supplier...")}
+                            className="w-full outline-none text-sm bg-transparent text-[var(--text-primary)]"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                    </div>
 
-                        {isSuperAdmin && (
-                            <div className="w-full">
-                                <Select
-                                    options={depotOptions}
-                                    value={depotOptions.find(opt => opt.value === selectedDepot)}
-                                    onChange={(opt) => setSelectedDepot(opt ? opt.value : "all")}
-                                    styles={customSelectStyles}
-                                    placeholder="Filter Depot"
-                                    isSearchable
-                                    isClearable
-                                />
-                            </div>
-                        )}
-
-                        <div className="w-full">
+                    {isSuperAdmin && (
+                        <div className="w-full lg:w-48 shrink-0">
                             <Select
-                                options={supplierOptions}
-                                value={supplierOptions.find(opt => opt.value === selectedSupplier)}
-                                onChange={(opt) => setSelectedSupplier(opt ? opt.value : "all")}
+                                options={depotOptions.map(opt => opt.value === "all" ? { ...opt, label: isBn ? "সকল ডিপো" : "All Depots" } : opt)}
+                                value={depotOptions.map(opt => opt.value === "all" ? { ...opt, label: isBn ? "সকল ডিপো" : "All Depots" } : opt).find(opt => opt.value === selectedDepot) || null}
+                                onChange={(opt) => setSelectedDepot(opt ? opt.value : "all")}
                                 styles={customSelectStyles}
-                                placeholder="Filter Supplier"
+                                placeholder={isBn ? "ডিপো ফিল্টার..." : "Filter depot..."}
                                 isSearchable
                                 isClearable
+                                classNamePrefix="react-select"
                             />
                         </div>
+                    )}
 
-                        <div className="flex items-center gap-2">
-                            <select
-                                value={itemsPerPage}
-                                onChange={(e) => setItemsPerPage(e.target.value)}
-                                className="form-control h-9.5 text-sm"
-                            >
-                                <option value="10">10 Rows</option>
-                                <option value="20">20 Rows</option>
-                                <option value="50">50 Rows</option>
-                                <option value="all">All</option>
-                            </select>
-                            <button onClick={resetFilters} className="btn btn-delete border-red-500 border !p-1" title="Reset Filters">
-                                <X size={20} />
-                            </button>
-                        </div>
+                    <div className="w-full lg:w-52 shrink-0">
+                        <Select
+                            options={supplierOptions.map(opt => opt.value === "all" ? { ...opt, label: isBn ? "সকল সাপ্লায়ার" : "All Suppliers" } : opt)}
+                            value={supplierOptions.map(opt => opt.value === "all" ? { ...opt, label: isBn ? "সকল সাপ্লায়ার" : "All Suppliers" } : opt).find(opt => opt.value === selectedSupplier) || null}
+                            onChange={(opt) => setSelectedSupplier(opt ? opt.value : "all")}
+                            styles={customSelectStyles}
+                            placeholder={isBn ? "সাপ্লায়ার ফিল্টার..." : "Filter supplier..."}
+                            isSearchable
+                            isClearable
+                            classNamePrefix="react-select"
+                        />
                     </div>
-                </div>
 
-                <div className="">
-                    <Table
-                        columns={columns}
-                        data={currentItems}
-                        loading={loading}
-                        totalItems={totalItems}
-                        itemsPerPage={effectiveItemsPerPage}
-                        currentPage={currentPage}
-                        setCurrentPage={setCurrentPage}
-                        onEdit={(p) => navigate(`/products/edit/${p.id}`)}
-                        onDelete={handleDelete}
-                    />
+                    <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="h-[36px] w-[36px] rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--danger-bg)] text-[var(--text-secondary)] hover:text-[var(--danger)] inline-flex items-center justify-center transition shrink-0"
+                        title={isBn ? "ফিল্টার রিসেট করুন" : "Reset Filters"}
+                    >
+                        <X size={16} />
+                    </button>
                 </div>
             </div>
+
+            <Table
+                columns={columns}
+                data={currentItems}
+                loading={loading}
+                totalItems={totalItems}
+                itemsPerPage={effectiveItemsPerPage}
+                itemsPerPageValue={itemsPerPage}
+                onItemsPerPageChange={setItemsPerPage}
+                currentPage={currentPage}
+                setCurrentPage={setCurrentPage}
+                onEdit={(p) => navigate(`/products/edit/${p.id}`)}
+                onDelete={handleDelete}
+            />
         </div>
     );
 };

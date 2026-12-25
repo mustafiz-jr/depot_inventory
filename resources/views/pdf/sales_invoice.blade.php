@@ -166,7 +166,7 @@
             border: 0.5px solid gray;
             padding: 5px 4px;
             text-align: center;
-            font-size: 13px;
+            font-size: 12px;
         }
 
         table.data-table th {

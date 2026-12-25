@@ -3,81 +3,89 @@ import withReactContent from 'sweetalert2-react-content';
 
 const MySwal = withReactContent(Swal);
 
-const colors = {
-    primary: '#567c8d',
-    primaryDark: '#2F4156',
-    success: '#22C55E',
-    warning: '#F59E0B',
-    danger: '#EF4444',
-    info: '#C8D9E6',
-    bgCard: '#FFFFFF'
-};
+const isBn = () => localStorage.getItem('torvexpos_lang') === 'bn';
+
+const getBaseOptions = () => ({
+    width: '360px',
+    padding: '1rem',
+    background: 'var(--bg-card)',
+    color: 'var(--text-primary)',
+    confirmButtonColor: 'var(--primary)',
+    cancelButtonColor: 'var(--danger)',
+    buttonsStyling: true,
+    customClass: {
+        popup: '!rounded-md !border !border-[var(--border)] !shadow-lg !font-sans',
+        title: '!text-sm sm:!text-base lg:!text-lg !font-semibold !text-[var(--text-primary)] !pt-1 !pb-0',
+        htmlContainer: '!text-xs sm:!text-[13px] lg:!text-sm !text-[var(--text-secondary)] !mt-1.5 !mb-3',
+        actions: '!gap-2 !mt-2',
+        confirmButton: '!rounded !px-3.5 sm:!px-4 !py-1.5 !text-xs sm:!text-[13px] !font-semibold !shadow-none !m-0 !transition-all !duration-150 hover:!brightness-90 hover:!-translate-y-[1px] active:!scale-95',
+        cancelButton: '!rounded !px-3.5 sm:!px-4 !py-1.5 !text-xs sm:!text-[13px] !font-semibold !shadow-none !m-0 !transition-all !duration-150 hover:!brightness-90 hover:!-translate-y-[1px] active:!scale-95',
+        input: '!h-9 !text-xs sm:!text-sm !rounded !border !border-[var(--border)] !bg-[var(--bg-subtle)] !text-[var(--text-primary)] !mx-0 !my-2 !px-2.5 !shadow-none',
+    },
+});
 
 const SweetAlert = {
-
-    confirm: async (title, text, confirmButtonText = 'Yes, Proceed') => {
+    confirm: async (title, text, confirmButtonText) => {
+        const bn = isBn();
         return MySwal.fire({
-            title: title || 'Are you sure?',
-            text: text || "You won't be able to revert this!",
+            ...getBaseOptions(),
+            title: title || (bn ? 'আপনি কি নিশ্চিত?' : 'Are you sure?'),
+            text: text || (bn ? 'এই পরিবর্তনটি আর ফিরিয়ে নেওয়া যাবে না!' : "You won't be able to revert this!"),
             icon: 'warning',
+            iconColor: 'var(--warning)',
             showCancelButton: true,
-            confirmButtonColor: colors.primary,
-            cancelButtonColor: colors.danger,
-            confirmButtonText: confirmButtonText,
-            background: colors.bgCard,
-            color: colors.primaryDark,
-            iconColor: colors.warning,
-            customClass: {
-                popup: 'rounded-lg border-2 border-[var(--border)] font-[Poppins,sans-serif]',
-                title: 'font-black text-lg text-[var(--primary-dark)]',
-                confirmButton: 'px-6 py-2 font-bold text-xs ',
-                cancelButton: 'px-6 py-2 font-bold text-xs '
-            }
+            confirmButtonText: confirmButtonText || (bn ? 'হ্যাঁ, এগিয়ে যান' : 'Yes, Proceed'),
+            cancelButtonText: bn ? 'বাতিল' : 'Cancel',
         });
     },
 
     success: (title, text) => {
+        const bn = isBn();
         MySwal.fire({
-            title: title || 'Success!',
-            text: text || 'Operation completed successfully.',
+            ...getBaseOptions(),
+            title: title || (bn ? 'সফল!' : 'Success!'),
+            text: text || (bn ? 'কাজটি সফলভাবে সম্পন্ন হয়েছে।' : 'Operation completed successfully.'),
             icon: 'success',
-            iconColor: colors.primary,
-            timer: 2500,
+            iconColor: 'var(--success)',
+            timer: 2200,
             showConfirmButton: false,
-            background: colors.bgCard,
-            color: colors.primaryDark,
-            customClass: {
-                popup: 'rounded-xl border-b-4 border-[var(--success)] font-[Poppins,sans-serif]',
-                title: 'font-bold '
-            }
         });
     },
 
     error: (title, text) => {
+        const bn = isBn();
         MySwal.fire({
-            title: title || 'Error!',
-            text: text || 'Something went wrong.',
+            ...getBaseOptions(),
+            title: title || (bn ? 'ত্রুটি!' : 'Error!'),
+            text: text || (bn ? 'কোনো একটি সমস্যা হয়েছে।' : 'Something went wrong.'),
             icon: 'error',
-            iconColor: colors.danger,
-            confirmButtonColor: colors.danger,
-            background: colors.bgCard,
-            color: colors.primaryDark,
-            customClass: {
-                popup: 'rounded-xl border-b-4 border-[var(--danger)] font-[Poppins,sans-serif]',
-                title: 'font-bold '
-            }
+            iconColor: 'var(--danger)',
+            confirmButtonColor: 'var(--danger)',
+            confirmButtonText: bn ? 'ঠিক আছে' : 'OK',
         });
     },
 
     info: (title, text) => {
+        const bn = isBn();
         MySwal.fire({
-            title: title,
+            ...getBaseOptions(),
+            title: title || (bn ? 'তথ্য' : 'Info'),
             text: text,
             icon: 'info',
-            iconColor: colors.info,
-            confirmButtonColor: colors.primary,
-            background: colors.bgCard,
-            color: colors.primaryDark
+            iconColor: 'var(--primary)',
+            confirmButtonText: bn ? 'ঠিক আছে' : 'OK',
+        });
+    },
+
+    warning: (title, text) => {
+        const bn = isBn();
+        MySwal.fire({
+            ...getBaseOptions(),
+            title: title || (bn ? 'সতর্কতা' : 'Warning'),
+            text: text,
+            icon: 'warning',
+            iconColor: 'var(--warning)',
+            confirmButtonText: bn ? 'ঠিক আছে' : 'OK',
         });
     },
 
@@ -86,79 +94,69 @@ const SweetAlert = {
             toast: true,
             position: 'top-end',
             showConfirmButton: false,
-            timer: 2000,
+            timer: 2200,
             timerProgressBar: true,
-            iconColor: colors.primaryDark,
-            background: '#c8d9e6',
-            color: colors.primaryDark,
+            background: 'var(--bg-card)',
+            color: 'var(--text-primary)',
+            iconColor:
+                icon === 'error'
+                    ? 'var(--danger)'
+                    : icon === 'warning'
+                        ? 'var(--warning)'
+                        : icon === 'info'
+                            ? 'var(--primary)'
+                            : 'var(--success)',
+            customClass: {
+                popup: '!rounded-md !border !border-[var(--border)] !shadow-md !py-2 !px-3',
+                title: '!text-xs !font-medium !text-[var(--text-primary)]',
+            },
             didOpen: (toast) => {
                 toast.addEventListener('mouseenter', Swal.stopTimer);
                 toast.addEventListener('mouseleave', Swal.resumeTimer);
-            }
+            },
         });
         Toast.fire({
-            icon: icon,
-            title: title
+            icon,
+            title,
         });
     },
 
-    passwordPrompt: async (title = 'Enter Password', text = 'Please enter your password to access this section.') => {
+    passwordPrompt: async (title, text) => {
+        const bn = isBn();
         const { value: password } = await MySwal.fire({
-            title: title,
-            text: text,
+            ...getBaseOptions(),
+            title: title || (bn ? 'পাসওয়ার্ড দিন' : 'Enter Password'),
+            text: text || (bn ? 'এই অংশে প্রবেশ করতে আপনার পাসওয়ার্ড দিন।' : 'Please enter your password to access this section.'),
             input: 'password',
-            inputPlaceholder: 'Enter your password',
+            inputPlaceholder: bn ? 'আপনার পাসওয়ার্ড লিখুন' : 'Enter your password',
             showCancelButton: true,
-            confirmButtonColor: colors.primary,
-            cancelButtonColor: colors.danger,
-            confirmButtonText: 'OK',
-            background: colors.bgCard,
-            color: colors.primaryDark,
+            confirmButtonText: bn ? 'নিশ্চিত করুন' : 'OK',
+            cancelButtonText: bn ? 'বাতিল' : 'Cancel',
             inputAttributes: {
                 autocapitalize: 'off',
-                autocomplete: 'current-password'
+                autocomplete: 'current-password',
             },
-            customClass: {
-                popup: 'rounded-lg border-2 border-[var(--border)] font-[Poppins,sans-serif]',
-                title: 'font-black text-lg text-[var(--primary-dark)]',
-                confirmButton: 'px-6 py-2 font-bold text-xs',
-                cancelButton: 'px-6 py-2 font-bold text-xs'
-            }
         });
         return password;
     },
 
-    fire: (options) => {
-        const defaultOptions = {
+    fire: (options = {}) => {
+        const bn = isBn();
+        const base = getBaseOptions();
+        return MySwal.fire({
+            ...base,
             icon: 'warning',
+            iconColor: 'var(--warning)',
             showCancelButton: true,
-            confirmButtonColor: '#567c8d',
-            cancelButtonColor: colors.danger,
-            confirmButtonText: 'Yes, Proceed',
-            background: colors.bgCard,
-            color: colors.primaryDark,
-            iconColor: colors.warning,
-            customClass: {
-                popup: 'rounded-lg border-2 border-[var(--border)] font-[Poppins,sans-serif]',
-                title: 'font-black text-lg text-[var(--primary-dark)]',
-                confirmButton: 'px-6 py-2 font-bold text-xs',
-                cancelButton: 'px-6 py-2 font-bold text-xs'
-            }
-        };
-
-        let mergedCustomClass = { ...defaultOptions.customClass };
-        if (options.customClass) {
-            mergedCustomClass = { ...mergedCustomClass, ...options.customClass };
-        }
-
-        const mergedOptions = {
-            ...defaultOptions,
+            confirmButtonText: bn ? 'হ্যাঁ, এগিয়ে যান' : 'Yes, Proceed',
+            cancelButtonText: bn ? 'বাতিল' : 'Cancel',
             ...options,
-            customClass: mergedCustomClass
-        };
-
-        return MySwal.fire(mergedOptions);
-    }
+            customClass: {
+                ...base.customClass,
+                ...(options.customClass || {}),
+            },
+        });
+    },
 };
 
 export default SweetAlert;

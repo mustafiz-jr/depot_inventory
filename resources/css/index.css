@@ -1,1 +1,404 @@
 @import "tailwindcss";
+
+/* =========================================================================
+   Torvexpos — Design System Tokens
+   Light Theme: "Steel Blue & Mist"
+   Dark Theme:  "Deep Ocean Blue & Pine Green"
+   ========================================================================= */
+
+:root {
+    --font-sans: 'Inter', 'Hind Siliguri', 'Noto Sans Bengali', system-ui, -apple-system, sans-serif;
+
+    /* Surfaces */
+    --bg-main: #FFFFFF;
+    --bg-sidebar: #E3ECF2;
+    --bg-card: #FFFFFF;
+    --bg-subtle: #F8FAFC;
+    --bg-hover: #DDE7EE;
+    --bg-header: #EEF3F7;
+
+    /* Borders */
+    --border: #CFDBE4;
+    --border-subtle: #DDE7EE;
+
+    /* Text */
+    --text-primary: #10202C;
+    --text-secondary: #526A7B;
+    --text-muted: #6C8292;
+
+    /* Brand Accent (Steel Blue) */
+    --primary: #3B6E8C;
+    --primary-dark: #2D5770;
+    --primary-soft: #DFEDF5;
+    --accent-soft: #DFEDF5;
+    --focus-ring: rgba(59, 110, 140, 0.25);
+
+    /* Secondary Chart Accent */
+    --chart-secondary: #5BA4CF;
+
+    /* Semantic Tokens */
+    --success: #15803D;
+    --success-bg: #DCFCE7;
+    --success-border: #BBF7D0;
+
+    --danger: #B91C1C;
+    --danger-bg: #FEE2E2;
+    --danger-border: #FECACA;
+
+    --warning: #B45309;
+    --warning-bg: #FEF3C7;
+    --warning-border: #FDE68A;
+
+    --info: #2563EB;
+    --info-bg: #DBEAFE;
+    --info-border: #BFDBFE;
+}
+
+[data-theme="dark"] {
+    /* Surfaces (Deep Ocean Blue & Pine Green — Low-Glare Balanced) */
+    --bg-main: #0D181E;
+    --bg-sidebar: #0B151A;
+    --bg-card: #14242C;
+    --bg-subtle: #172831;
+    --bg-hover: #1E3540;
+    --bg-header: #0F1D24;
+
+    /* Borders */
+    --border: #243D48;
+    --border-subtle: #1D333D;
+
+    /* Text (Desaturated Soft Slate-Ice — zero harsh glare for 8+ hr use) */
+    --text-primary: #B8D4D2;
+    --text-secondary: #7EA8A6;
+    --text-muted: #5C8385;
+
+    /* Brand Accent (Calm Muted Pine Teal) */
+    --primary: #3A9A8A;
+    --primary-dark: #2F8173;
+    --primary-soft: rgba(58, 154, 138, 0.14);
+    --accent-soft: rgba(58, 154, 138, 0.14);
+    --focus-ring: rgba(58, 154, 138, 0.28);
+
+    /* Secondary Chart Accent (Muted Steel Blue) */
+    --chart-secondary: #689FBE;
+
+    /* Semantic Tokens (Softened for comfortable dark viewing) */
+    --success: #5CB88A;
+    --success-bg: rgba(92, 184, 138, 0.12);
+    --success-border: rgba(92, 184, 138, 0.26);
+
+    --danger: #E07A7A;
+    --danger-bg: rgba(224, 122, 122, 0.12);
+    --danger-border: rgba(224, 122, 122, 0.26);
+
+    --warning: #D9A754;
+    --warning-bg: rgba(217, 167, 84, 0.12);
+    --warning-border: rgba(217, 167, 84, 0.26);
+
+    --info: #6EA3C7;
+    --info-bg: rgba(110, 163, 199, 0.12);
+    --info-border: rgba(110, 163, 199, 0.26);
+
+    color-scheme: dark;
+}
+
+/* Global Dark Mode Overrides for Inputs, Selects & Legacy Utility Classes */
+[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-theme="dark"] select,
+[data-theme="dark"] textarea,
+[data-theme="dark"] .form-control {
+    background-color: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border) !important;
+}
+
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {
+    color: var(--text-muted) !important;
+}
+
+[data-theme="dark"] input:focus:not([type="checkbox"]):not([type="radio"]),
+[data-theme="dark"] select:focus,
+[data-theme="dark"] textarea:focus,
+[data-theme="dark"] .form-control:focus {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 2px var(--focus-ring) !important;
+    outline: none;
+}
+
+[data-theme="dark"] .bg-white {
+    background-color: var(--bg-card) !important;
+}
+
+[data-theme="dark"] .bg-gray-50,
+[data-theme="dark"] .bg-gray-100,
+[data-theme="dark"] .bg-slate-50,
+[data-theme="dark"] .bg-slate-100 {
+    background-color: var(--bg-subtle) !important;
+}
+
+[data-theme="dark"] .text-gray-900,
+[data-theme="dark"] .text-gray-800,
+[data-theme="dark"] .text-gray-700,
+[data-theme="dark"] .text-slate-900,
+[data-theme="dark"] .text-slate-800,
+[data-theme="dark"] .text-slate-700 {
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] .text-gray-600,
+[data-theme="dark"] .text-gray-500,
+[data-theme="dark"] .text-gray-400,
+[data-theme="dark"] .text-slate-600,
+[data-theme="dark"] .text-slate-500,
+[data-theme="dark"] .text-slate-400 {
+    color: var(--text-secondary) !important;
+}
+
+[data-theme="dark"] .border-gray-100,
+[data-theme="dark"] .border-gray-200,
+[data-theme="dark"] .border-gray-300,
+[data-theme="dark"] .border-slate-200,
+[data-theme="dark"] .border-slate-300 {
+    border-color: var(--border) !important;
+}
+
+[data-theme="dark"] .react-select__control {
+    background-color: var(--bg-card) !important;
+    border-color: var(--border) !important;
+}
+
+[data-theme="dark"] .react-select__menu {
+    background-color: var(--bg-card) !important;
+    border: 1px solid var(--border) !important;
+}
+
+[data-theme="dark"] .react-select__option {
+    background-color: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] .react-select__option--is-focused {
+    background-color: var(--bg-hover) !important;
+}
+
+[data-theme="dark"] .react-select__single-value,
+[data-theme="dark"] .react-select__input-container {
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] .swal2-popup {
+    background-color: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border);
+}
+
+[data-theme="dark"] .swal2-title,
+[data-theme="dark"] .swal2-html-container {
+    color: var(--text-primary) !important;
+}
+
+html, body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+}
+
+[data-lang="bn"] body {
+    line-height: 1.6;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+.main-bg {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+}
+
+.header {
+    background-color: var(--bg-header);
+    border-bottom: 1px solid var(--border);
+}
+
+/* Ultra-Flat Minimal Card Utility */
+.tvx-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+/* Semantic Status Badges */
+.active-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 6px;
+    background-color: var(--success-bg);
+    color: var(--success);
+    border: 1px solid var(--success-border);
+}
+
+.inactive-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 6px;
+    background-color: var(--danger-bg);
+    color: var(--danger);
+    border: 1px solid var(--danger-border);
+}
+
+.warning-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 6px;
+    background-color: var(--warning-bg);
+    color: var(--warning);
+    border: 1px solid var(--warning-border);
+}
+
+.info-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 6px;
+    background-color: var(--info-bg);
+    color: var(--info);
+    border: 1px solid var(--info-border);
+}
+
+/* =========================================================
+   PowerPoint-Style Route Page Transitions (No extra package)
+   ========================================================= */
+@keyframes ptZoomFade {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ptSlideRight {
+    from { opacity: 0; transform: translateX(36px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes ptSlideLeft {
+    from { opacity: 0; transform: translateX(-36px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes ptSlideUp {
+    from { opacity: 0; transform: translateY(28px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ptSlideDown {
+    from { opacity: 0; transform: translateY(-24px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ptWipeReveal {
+    from { opacity: 0; clip-path: inset(0 18% 0 0); transform: translateX(-10px); }
+    to { opacity: 1; clip-path: inset(0 0 0 0); transform: translateX(0); }
+}
+
+@keyframes ptScaleRise {
+    from { opacity: 0; transform: translateY(20px) scale(0.975); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ptFlipSoft {
+    from { opacity: 0; transform: perspective(900px) rotateY(8deg) translateX(14px); }
+    to { opacity: 1; transform: perspective(900px) rotateY(0deg) translateX(0); }
+}
+
+.pt-zoom-fade   { animation: ptZoomFade   0.58s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-slide-right { animation: ptSlideRight 0.56s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-slide-left  { animation: ptSlideLeft  0.56s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-slide-up    { animation: ptSlideUp    0.56s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-slide-down  { animation: ptSlideDown  0.54s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-wipe-reveal { animation: ptWipeReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-scale-rise  { animation: ptScaleRise  0.58s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-flip-soft   { animation: ptFlipSoft   0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* =========================================================
+   Auth Transitions: Login Sweep & Logout Collapse
+   ========================================================= */
+@keyframes authSweepIn {
+    0%   { clip-path: circle(0% at 50% 50%); opacity: 0.7; }
+    100% { clip-path: circle(150% at 50% 50%); opacity: 1; }
+}
+
+@keyframes authCurtainLift {
+    0%   { clip-path: inset(0 0 0 0); opacity: 1; }
+    100% { clip-path: inset(0 0 100% 0); opacity: 0.2; }
+}
+
+@keyframes authLogoutBreak {
+    0%   { transform: perspective(1100px) translateY(0) rotateX(0deg) rotateZ(0deg) scale(1); opacity: 1; filter: blur(0); }
+    35%  { transform: perspective(1100px) translateY(10px) rotateX(4deg) rotateZ(-0.6deg) scale(0.985); opacity: 0.92; filter: blur(0.4px); }
+    100% { transform: perspective(1100px) translateY(112vh) rotateX(22deg) rotateZ(-4deg) scale(0.84); opacity: 0; filter: blur(3px); }
+}
+
+@keyframes authLoginDropIn {
+    0%   { transform: translateY(-100vh) scale(0.96); opacity: 0; }
+    72%  { transform: translateY(10px) scale(1.01); opacity: 1; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes authWelcomeStep {
+    0%   { opacity: 0; transform: translateY(16px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+
+.auth-sweep-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    text-align: center;
+    color: #ffffff;
+    background: linear-gradient(135deg, var(--primary) 0%, #3A9A8A 48%, #689FBE 100%);
+    animation: authSweepIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.auth-welcome-step-1 { animation: authWelcomeStep 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both; }
+.auth-welcome-step-2 { animation: authWelcomeStep 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both; }
+.auth-welcome-step-3 { animation: authWelcomeStep 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both; }
+.auth-welcome-step-4 { animation: authWelcomeStep 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.75s both; }
+
+.auth-curtain-reveal {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    pointer-events: none;
+    background: linear-gradient(135deg, var(--primary) 0%, #3A9A8A 48%, #689FBE 100%);
+    animation: authCurtainLift 0.72s cubic-bezier(0.65, 0, 0.35, 1) 0.08s both;
+}
+
+.auth-logout-break {
+    animation: authLogoutBreak 0.65s cubic-bezier(0.55, 0.06, 0.68, 0.19) forwards !important;
+    transform-origin: center top;
+    pointer-events: none;
+}
+
+.auth-login-drop-in {
+    animation: authLoginDropIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

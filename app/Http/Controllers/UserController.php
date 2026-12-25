@@ -20,7 +20,14 @@ class UserController extends Controller
 
     public function index(Request $request)
     {
-        $users = User::with(['role', 'depot'])->latest()->get();
+        $authUser = auth()->user();
+        $query = User::with(['role', 'depot'])->latest();
+
+        if (!$this->isSuperAdmin($authUser)) {
+            $query->where('depot_id', $authUser->depot_id);
+        }
+
+        $users = $query->get();
 
         return response()->json([
             'success' => true,

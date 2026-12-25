@@ -5,8 +5,10 @@ import { Printer, FileText, ArrowLeft, Edit3, Trash2 } from 'lucide-react';
 import { BeatLoader } from 'react-spinners';
 import Table from '../table/Table';
 import SweetAlert from '../form/SweetAlert';
+import { useLanguage } from '../../context/LanguageContext';
 
 const EntityInfoSection = ({ type, entityInfo, startDate, endDate, authUserName }) => {
+    const { t } = useLanguage();
     const formatCurrency = (amount) => {
         return new Intl.NumberFormat('en-BD', { style: 'currency', currency: 'BDT' }).format(amount);
     };
@@ -29,11 +31,11 @@ const EntityInfoSection = ({ type, entityInfo, startDate, endDate, authUserName 
                 return (
                     <>
                         <div className="">
-                           <strong> Customer:</strong> {entityInfo?.organization_name || 'N/A'}
+                           <strong> {t('customer_label', 'Customer')}:</strong> {entityInfo?.organization_name || 'N/A'}
                             {entityInfo?.owner_name && ` (${entityInfo.owner_name})`}
                         </div>
                         <div className=""> <strong>Phone/Email:</strong> {renderPhoneEmail()}</div>
-                        <div className=""> <strong>Address:</strong> {entityInfo?.address || 'N/A'}</div>
+                        <div className=""> <strong>{t('address_label', 'Address')}:</strong> {entityInfo?.address || 'N/A'}</div>
                     </>
                 );
 
@@ -41,11 +43,11 @@ const EntityInfoSection = ({ type, entityInfo, startDate, endDate, authUserName 
                 return (
                     <>
                         <div className="">
-                            <strong> Supplier:</strong> {entityInfo?.company_name || 'N/A'}
+                            <strong> {t('supplier_label', 'Supplier')}:</strong> {entityInfo?.company_name || 'N/A'}
                             {entityInfo?.agent_name && ` (${entityInfo.agent_name})`}
                         </div>
                         <div className=""> <strong>Phone/Email:</strong> {renderPhoneEmail()}</div>
-                        <div className=""> <strong>Address:</strong> {entityInfo?.address || 'N/A'}</div>
+                        <div className=""> <strong>{t('address_label', 'Address')}:</strong> {entityInfo?.address || 'N/A'}</div>
                     </>
                 );
 

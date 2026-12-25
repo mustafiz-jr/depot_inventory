@@ -7,12 +7,15 @@ import {
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
+import { useLanguage } from "../../context/LanguageContext";
 
 const RoleList = () => {
     const navigate = useNavigate();
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
     const [searchTerm, setSearchTerm] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 10;
+    const [itemsPerPage, setItemsPerPage] = useState(10);
 
     const [roles, setRoles] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -41,14 +44,14 @@ const RoleList = () => {
             header: (
                 <div className="flex items-center gap-1.5">
                     <Hash size={14} className="text-primary" />
-                    <span>SL</span>
+                    <span>{isBn ? "ক্রমিক" : "SL"}</span>
                 </div>
             ),
             width: "5%",
             align: "text-center",
             render: (_, index) => (
                 <span className="text-muted-foreground">
-                    {(currentPage - 1) * itemsPerPage + index + 1}
+                    {index + 1}
                 </span>
             ),
         },
@@ -56,7 +59,7 @@ const RoleList = () => {
             header: (
                 <div className="flex items-center gap-1.5">
                     <ShieldCheck size={14} className="text-primary" />
-                    <span>Role Name</span>
+                    <span>{isBn ? "রোলের নাম" : "Role Name"}</span>
                 </div>
             ),
             width: "20%",
@@ -71,7 +74,7 @@ const RoleList = () => {
             header: (
                 <div className="flex items-center justify-center gap-1.5">
                     <Activity size={14} className="text-primary" />
-                    <span>Status</span>
+                    <span>{isBn ? "অবস্থা" : "Status"}</span>
                 </div>
             ),
             align: "text-center",
@@ -84,7 +87,7 @@ const RoleList = () => {
                         }`}
                 >
                     <Activity size={10} />
-                    {row.is_active ? "Active" : "Inactive"}
+                    {row.is_active ? (isBn ? "চালু" : "Active") : (isBn ? "বন্ধ" : "Inactive")}
                 </span>
             ),
         },
@@ -92,7 +95,7 @@ const RoleList = () => {
             header: (
                 <div className="flex items-center gap-1.5">
                     <FileText size={14} className="text-primary" />
-                    <span>Description</span>
+                    <span>{isBn ? "বিবরণ" : "Description"}</span>
                 </div>
             ),
             width: "%",
@@ -100,7 +103,7 @@ const RoleList = () => {
                 <div className="flex items-start gap-1.5 text-xs">
                     <FileText size={12} className="text-muted-foreground shrink-0 mt-0.5" />
                     <span className="text-muted-foreground">
-                        {row.description || "No description provided"}
+                        {row.description || (isBn ? "কোনো বিবরণ দেওয়া হয়নি" : "No description provided")}
                     </span>
                 </div>
             ),
@@ -131,66 +134,81 @@ const RoleList = () => {
         r.name.toLowerCase().includes(searchTerm.toLowerCase()),
     );
 
+    const effectiveItemsPerPage = itemsPerPage === "all" ? Math.max(filteredRoles.length, 1) : itemsPerPage;
     const paginatedData = filteredRoles.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage,
+        (currentPage - 1) * effectiveItemsPerPage,
+        currentPage * effectiveItemsPerPage,
     );
 
     return (
-        <div className="flex flex-col">
-            <div className="p-3">
-                <div className="grid grid-cols-1 lg:grid-cols-1 gap-3 items-center">
-                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 p-4">
-                        <div>
-                            <h2 className="page-title flex items-center gap-2">
-                                <Users size={18} className="text-primary" />
-                                Role Management
-                            </h2>
-                            <p className="text-xs mt-1 text-[var(--primary)]">
-                                Total: <span className="font-bold">{filteredRoles.length}</span> Roles
-                            </p>
-                        </div>
-                        <div>
-                            <button
-                                onClick={() => navigate("/role-create")}
-                                className="btn btn-primary flex items-center gap-2"
-                            >
-                                <Plus size={14} strokeWidth={3} /> Add New Role
-                            </button>
-                        </div>
+        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+            {/* PAGE HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: "var(--accent-soft)",
+                            borderColor: "var(--border)",
+                            color: "var(--primary)",
+                        }}
+                    >
+                        <Users size={16} />
                     </div>
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                                {t("role_management", "Role Management")}
+                            </h1>
+                            <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
+                                {filteredRoles.length}
+                            </span>
+                        </div>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t("role_management_sub", "Manage system access roles and descriptions.")}
+                        </p>
+                    </div>
+                </div>
 
-                    <div className="px-4">
-                        <div className="flex items-center justify-center w-full gap-2 pl-2 pr-4 border border-[var(--border)] rounded-sm text-sm bg-white outline-none">
-                            <Search className="text-muted-foreground" size={14} />
-                            <input
-                                type="text"
-                                placeholder="Search roles..."
-                                className="w-full py-1.5 outline-none text-xs"
-                                value={searchTerm}
-                                onChange={(e) => {
-                                    setSearchTerm(e.target.value);
-                                    setCurrentPage(1);
-                                }}
-                            />
-                        </div>
-                    </div>
+                <button
+                    type="button"
+                    onClick={() => navigate("/role-create")}
+                    className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none w-fit"
+                >
+                    <Plus size={14} /> {t("add_role", "Add Role")}
+                </button>
+            </div>
+
+            {/* FILTER TOOLBAR */}
+            <div className="py-2 border-y border-[var(--border-subtle)]">
+                <div className="flex items-center gap-2 px-2.5 h-[36px] border border-[var(--border)] rounded bg-[var(--bg-subtle)] focus-within:bg-[var(--bg-card)] focus-within:border-[var(--primary)] transition">
+                    <Search className="text-[var(--text-muted)] shrink-0" size={15} />
+                    <input
+                        type="text"
+                        placeholder={t("search_roles", "Search roles...")}
+                        className="w-full outline-none text-sm bg-transparent text-[var(--text-primary)]"
+                        value={searchTerm}
+                        onChange={(e) => {
+                            setSearchTerm(e.target.value);
+                            setCurrentPage(1);
+                        }}
+                    />
                 </div>
             </div>
 
-            <div className="">
-                <Table
-                    columns={columns}
-                    data={paginatedData}
-                    onEdit={isSuperAdmin ? handleEdit : null}   
-                    onDelete={isSuperAdmin ? handleDelete : null} 
-                    currentPage={currentPage}
-                    itemsPerPage={itemsPerPage}
-                    setCurrentPage={setCurrentPage}
-                    totalItems={filteredRoles.length}
-                    loading={loading}
-                />
-            </div>
+            <Table
+                columns={columns}
+                data={paginatedData}
+                onEdit={isSuperAdmin ? handleEdit : null}
+                onDelete={isSuperAdmin ? handleDelete : null}
+                currentPage={currentPage}
+                itemsPerPage={effectiveItemsPerPage}
+                itemsPerPageValue={itemsPerPage}
+                onItemsPerPageChange={setItemsPerPage}
+                setCurrentPage={setCurrentPage}
+                totalItems={filteredRoles.length}
+                loading={loading}
+            />
         </div>
     );
 };

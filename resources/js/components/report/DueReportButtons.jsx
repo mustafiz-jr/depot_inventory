@@ -1,7 +1,9 @@
 import React from 'react';
+import { usePermissions } from '../permission/PermissionContext';
 
 const DueReportButtons = () => {
     const depotId = localStorage.getItem('depot_id') || '';
+    const { hasPermission } = usePermissions();
 
     const handleDownloadPdf = (type) => {
         const url = `api/due-report/${type}?pdf=1${depotId ? `&depot_id=${depotId}` : ''}`;
@@ -9,11 +11,13 @@ const DueReportButtons = () => {
     };
 
     const buttons = [
-        { type: 'customer', label: 'Customer Due' },
-        { type: 'employee', label: 'Employee Due' },
-        { type: 'supplier', label: 'Supplier Due' },
-        { type: 'loan', label: 'Payable Loan' },
-    ];
+        { type: 'customer', label: 'Customer Due', permission: 'customer_ledger.view' },
+        { type: 'employee', label: 'Employee Due', permission: 'employee_ledger.view' },
+        { type: 'supplier', label: 'Supplier Due', permission: 'supplier_ledger.view' },
+        { type: 'loan', label: 'Payable Loan', permission: 'loans.view' },
+    ].filter((btn) => hasPermission(btn.permission));
+
+    if (buttons.length === 0) return null;
 
     return (
         <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">

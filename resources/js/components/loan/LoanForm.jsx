@@ -1,19 +1,34 @@
 import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import {
+    ArrowLeft,
+    Loader2,
+    Save,
+    Landmark,
+    Building2,
+    User,
+    Phone,
+    Calendar,
+    FileText,
+    CheckCircle2,
+    Calculator,
+} from "lucide-react";
 import SweetAlert from "../form/SweetAlert";
-import Input from "../form/Input";
 import Select from "react-select";
+import { useLanguage } from "../../context/LanguageContext";
 
 const LoanForm = () => {
     const { id } = useParams();
+    const isEditMode = !!id;
     const navigate = useNavigate();
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
 
     const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
     const storageDepotId = localStorage.getItem("depot_id");
-    const isSuperAdmin = useMemo(() =>
-        userRole === "super-admin" || localStorage.getItem("role_id") === "1",
+    const isSuperAdmin = useMemo(
+        () => userRole === "super-admin" || localStorage.getItem("role_id") === "1",
         [userRole]
     );
 
@@ -42,24 +57,32 @@ const LoanForm = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
+            backgroundColor: "var(--bg-card)",
             borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
+            borderRadius: "4px",
             fontSize: "0.875rem",
-            minHeight: "38px",
+            minHeight: "36px",
             boxShadow: "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)" }),
+        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 50,
+            backgroundColor: "var(--bg-card)",
+            border: "1px solid var(--border)",
+        }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.875rem",
+            fontSize: "0.85rem",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
+                    ? "var(--bg-hover)"
+                    : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -85,7 +108,9 @@ const LoanForm = () => {
                 return { totalInterest: 0, totalPayable: principal };
             }
 
-            const emi = principal * monthlyRate * Math.pow(1 + monthlyRate, months) / (Math.pow(1 + monthlyRate, months) - 1);
+            const emi =
+                (principal * monthlyRate * Math.pow(1 + monthlyRate, months)) /
+                (Math.pow(1 + monthlyRate, months) - 1);
             const totalPayable = emi * months;
             const totalInterest = totalPayable - principal;
             return {
@@ -104,7 +129,12 @@ const LoanForm = () => {
         if (principal > 0 && rate > 0 && duration > 0) {
             const unitMap = { years: 1, months: 1 / 12, days: 1 / 365 };
             const years = duration * (unitMap[formData.loan_duration_unit] || 0);
-            const { totalInterest, totalPayable } = calculateLoanDetails(principal, rate, years, type);
+            const { totalInterest, totalPayable } = calculateLoanDetails(
+                principal,
+                rate,
+                years,
+                type
+            );
             setCalculatedInterest(totalInterest);
             setCalculatedTotal(totalPayable);
         } else {
@@ -130,12 +160,6 @@ const LoanForm = () => {
                         label: d.name,
                     }));
                     setDepots(options);
-
-                    if (id && formData.depot_id) {
-                        const matched = options.find(opt => opt.value === String(formData.depot_id));
-                        if (matched) {
-                        }
-                    }
                 })
                 .catch((err) => console.error("Depot fetching failed:", err));
         }
@@ -188,14 +212,14 @@ const LoanForm = () => {
             return false;
         }
 
-        const duration = parseFloat(formData.loan_duration_value);
-       
-
         if (formData.end_date && formData.start_date) {
             const start = new Date(formData.start_date);
             const end = new Date(formData.end_date);
             if (end < start) {
-                SweetAlert.error("Invalid Date Range", "End date must be on or after start date.");
+                SweetAlert.error(
+                    "Invalid Date Range",
+                    "End date must be on or after start date."
+                );
                 return false;
             }
         }
@@ -247,231 +271,334 @@ const LoanForm = () => {
         }
     };
 
+    const inputClass =
+        "w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition shadow-none";
+    const labelClass =
+        "text-[13px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1";
+
     if (loading) {
         return (
-            <div className="flex justify-center items-center h-64">
-                <Loader2 className="animate-spin w-8 h-8 text-[var(--primary)]" />
-                <span className="ml-2 text-muted-foreground">Loading loan details...</span>
+            <div className="flex justify-center items-center h-64 gap-2 text-sm text-[var(--text-muted)]">
+                <Loader2 className="animate-spin w-5 h-5 text-[var(--primary)]" />
+                {isBn ? "লোনের তথ্য লোড হচ্ছে..." : "Loading loan details..."}
             </div>
         );
     }
 
     return (
-        <div className="p-4 w-full m-auto md:w-[80%]">
-            <div className="">
-                <div className="flex justify-between items-center mb-1">
-                    <button
-                        type="button"
-                        onClick={() => navigate("/loan-list")}
-                        className="back-btn"
+        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+            {/* HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: "var(--accent-soft)",
+                            borderColor: "var(--border)",
+                            color: "var(--primary)",
+                        }}
                     >
-                        <ArrowLeft size={18} /> Back to Loans
-                    </button>
-                    <h2 className="page-title">
-                        {id ? "Edit Loan Liability" : "Register New Loan"}
-                    </h2>
+                        <Landmark size={16} />
+                    </div>
+                    <div>
+                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {isEditMode ? t("edit_loan_liability", "Edit Loan Liability") : t("register_new_loan", "Register New Loan")}
+                        </h1>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t("loan_form_sub", "Configure lender details, principal, interest rate, duration, and payable estimate.")}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => navigate("/loan-list")}
+                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none"
+                >
+                    <ArrowLeft size={14} /> {isBn ? "লোন তালিকা" : "Loan List"}
+                </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+                {/* SECTION 1: LENDER INFORMATION */}
+                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <User size={13} className="text-[var(--primary)]" />
+                        {t("lender_information", "1. Lender Information")}
+                    </span>
+                    <span className="text-xs text-[var(--text-muted)]">
+                        {isEditMode ? (isBn ? `লোন আইডি #${id}` : `Loan ID #${id}`) : (isBn ? "নতুন দায় / লোন" : "New Liability")}
+                    </span>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {isSuperAdmin && (
-                            <div className="md:col-span-2 form-group">
-                                <label className="text-label mb-1.5 block">Select Depot *</label>
-                                <Select
-                                    options={depots}
-                                    value={
-                                        depots.find(
-                                            (d) => String(d.value) === String(formData.depot_id)
-                                        ) || null
-                                    }
-                                    onChange={handleDepotChange}
-                                    styles={customSelectStyles}
-                                    placeholder="Choose Depot"
-                                    isSearchable
-                                    isClearable
-                                    required
-                                />
-                            </div>
-                        )}
+                <div className="p-3 sm:p-3.5 border-b border-[var(--border)] space-y-2.5">
+                    {isSuperAdmin && (
+                        <div>
+                            <label className={labelClass}>
+                                <Building2 size={13} className="text-[var(--primary)]" />
+                                {isBn ? "নির্ধারিত ডিপো" : "Select Depot"} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <Select
+                                options={depots}
+                                value={
+                                    depots.find(
+                                        (d) => String(d.value) === String(formData.depot_id)
+                                    ) || null
+                                }
+                                onChange={handleDepotChange}
+                                styles={customSelectStyles}
+                                placeholder={isBn ? "ডিপো নির্ধারণ করুন..." : "Choose Depot..."}
+                                isSearchable
+                                isClearable
+                                classNamePrefix="react-select"
+                            />
+                        </div>
+                    )}
 
-                        <Input
-                            label="Lender Name"
-                            name="lender_name"
-                            value={formData.lender_name}
-                            onChange={handleChange}
-                            required
-                        />
-                        <Input
-                            label="Lender Phone"
-                            name="lender_phone"
-                            type="string"
-                            value={formData.lender_phone}
-                            onChange={handleChange}
-                        />
-
-                        <Input
-                            label="Principal Amount (BDT)"
-                            name="principal_amount"
-                            inputMode="decimal"
-                            value={formData.principal_amount}
-                            onChange={handleChange}
-                            required
-                            min="0.01"
-                        />
-                        <Input
-                            label="Annual Interest Rate (%)"
-                            name="annual_interest_rate"
-                            inputMode="decimal"
-                            value={formData.annual_interest_rate}
-                            onChange={handleChange}
-                            required
-                            min="0"
-                        />
-
-                        <div className="form-group">
-                            <label className="form-label">Interest Type</label>
-                            <select
-                                name="interest_type"
-                                className="form-control"
-                                value={formData.interest_type}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div>
+                            <label className={labelClass}>
+                                <User size={13} className="text-[var(--primary)]" />
+                                {t("lender_name", "Lender Name")} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <input
+                                type="text"
+                                name="lender_name"
+                                value={formData.lender_name}
                                 onChange={handleChange}
-                            >
-                                <option value="flat">Flat Rate</option>
-                                <option value="reducing">Reducing Balance (EMI)</option>
-                            </select>
+                                required
+                                placeholder={isBn ? "ব্যাংক বা ইনভেস্টরের নাম" : "Bank or investor name"}
+                                className={inputClass}
+                            />
                         </div>
 
-                        <div className="form-group">
-                            <label className="form-label">Lender Type</label>
+                        <div>
+                            <label className={labelClass}>
+                                <Phone size={13} className="text-[var(--primary)]" />
+                                {t("lender_phone", "Lender Phone")}
+                            </label>
+                            <input
+                                type="text"
+                                name="lender_phone"
+                                value={formData.lender_phone}
+                                onChange={handleChange}
+                                placeholder="01XXXXXXXXX"
+                                className={inputClass}
+                            />
+                        </div>
+
+                        <div>
+                            <label className={labelClass}>{t("lender_type", "Lender Type")}</label>
                             <select
                                 name="lender_type"
-                                className="form-control"
+                                className={inputClass}
                                 value={formData.lender_type}
                                 onChange={handleChange}
                             >
-                                <option value="bank">Bank</option>
-                                <option value="private_investor">Private Investor</option>
+                                <option value="bank">{isBn ? "ব্যাংক" : "Bank"}</option>
+                                <option value="private_investor">{isBn ? "প্রাইভেট ইনভেস্টর" : "Private Investor"}</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                {/* SECTION 2: LOAN TERMS & INTEREST */}
+                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <Calculator size={13} className="text-[var(--primary)]" />
+                        {t("loan_terms_schedule", "2. Loan Terms & Schedule")}
+                    </span>
+                    <span className="text-xs font-medium px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] tabular-nums">
+                        {isBn ? "আনুমানিক প্রদেয়" : "Est. Payable"}: ৳{calculatedTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                    </span>
+                </div>
+
+                <div className="p-3 sm:p-3.5 border-b border-[var(--border)] space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div>
+                            <label className={labelClass}>
+                                {t("principal_bdt", "Principal (BDT)")} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                name="principal_amount"
+                                value={formData.principal_amount}
+                                onChange={handleChange}
+                                required
+                                placeholder="0.00"
+                                className={`${inputClass} tabular-nums font-medium`}
+                            />
+                        </div>
+
+                        <div>
+                            <label className={labelClass}>
+                                {t("interest_rate", "Interest Rate (%)")} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                name="annual_interest_rate"
+                                value={formData.annual_interest_rate}
+                                onChange={handleChange}
+                                required
+                                placeholder="0"
+                                className={`${inputClass} tabular-nums font-medium`}
+                            />
+                        </div>
+
+                        <div>
+                            <label className={labelClass}>{t("interest_type", "Interest Type")}</label>
+                            <select
+                                name="interest_type"
+                                className={inputClass}
+                                value={formData.interest_type}
+                                onChange={handleChange}
+                            >
+                                <option value="flat">{isBn ? "ফ্ল্যাট রেট" : "Flat Rate"}</option>
+                                <option value="reducing">{isBn ? "রিডিউসিং ব্যালেন্স (EMI)" : "Reducing Balance (EMI)"}</option>
                             </select>
                         </div>
 
-                        <Input
-                            label="Duration"
-                            name="loan_duration_value"
-                            inputMode="numeric"
-                            value={formData.loan_duration_value}
-                            onChange={handleChange}
+                        <div>
+                            <label className={labelClass}>{t("status_label", "Status")}</label>
+                            <select
+                                name="status"
+                                className={inputClass}
+                                value={formData.status}
+                                onChange={handleChange}
+                            >
+                                <option value="active">{isBn ? "চালু" : "Active"}</option>
+                                <option value="inactive">{isBn ? "বন্ধ" : "Inactive"}</option>
+                                <option value="completed">{isBn ? "সম্পন্ন" : "Completed"}</option>
+                            </select>
+                        </div>
+                    </div>
 
-                        />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                        <div>
+                            <label className={labelClass}>{t("duration_label", "Duration")}</label>
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                name="loan_duration_value"
+                                value={formData.loan_duration_value}
+                                onChange={handleChange}
+                                placeholder={isBn ? "যেমন: 12" : "e.g. 12"}
+                                className={`${inputClass} tabular-nums`}
+                            />
+                        </div>
 
-                        <div className="form-group">
-                            <label className="form-label">Duration Unit</label>
+                        <div>
+                            <label className={labelClass}>{t("duration_unit", "Duration Unit")}</label>
                             <select
                                 name="loan_duration_unit"
-                                className="form-control"
+                                className={inputClass}
                                 value={formData.loan_duration_unit}
                                 onChange={handleChange}
                                 required
                             >
-                                <option value="years">Years</option>
-                                <option value="months">Months</option>
-                                <option value="days">Days</option>
+                                <option value="years">{isBn ? "বছর" : "Years"}</option>
+                                <option value="months">{isBn ? "মাস" : "Months"}</option>
+                                <option value="days">{isBn ? "দিন" : "Days"}</option>
                             </select>
                         </div>
 
-                        <Input
-                            label="Start Date"
-                            name="start_date"
-                            type="date"
-                            value={formData.start_date}
-                            onChange={handleChange}
-                            required
-                        />
-
-                        <div className="form-group">
-                            <label className="form-label">Status</label>
-                            <select
-                                name="status"
-                                className={`form-control ${formData.status === "active"
-                                    ? "text-green-600"
-                                    : formData.status === "inactive"
-                                        ? "text-red-600"
-                                        : formData.status === "completed"
-                                            ? "text-blue-600"
-                                            : ""
-                                    }`}
-                                value={formData.status}
+                        <div>
+                            <label className={labelClass}>
+                                <Calendar size={13} className="text-[var(--primary)]" />
+                                {t("start_date", "Start Date")} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <input
+                                type="date"
+                                name="start_date"
+                                value={formData.start_date}
                                 onChange={handleChange}
-                            >
-                                <option className="text-green-600" value="active">
-                                    Active
-                                </option>
-                                <option className="text-red-600" value="inactive">
-                                    Inactive
-                                </option>
-                                <option className="text-blue-600" value="completed">
-                                    Completed
-                                </option>
-                            </select>
-                        </div>
-
-                        <Input
-                            label="End Date (Optional)"
-                            name="end_date"
-                            type="date"
-                            value={formData.end_date}
-                            onChange={handleChange}
-                            min={formData.start_date}
-                        />
-
-                        <div className="form-group">
-                            <label className="form-label">Estimated Total Payable</label>
-                            <Input className="font-bold"
-                                readOnly
-                                value={calculatedTotal.toLocaleString()} BDT
+                                required
+                                className={inputClass}
                             />
-                            {calculatedInterest > 0 && (
-                                <div className="text-xs text-muted-foreground mt-1">
-                                    (Interest: {calculatedInterest.toLocaleString()} BDT)
-                                </div>
-                            )}
                         </div>
 
-                        <div className="md:col-span-2 form-group">
-                            <label className="form-label">Internal Notes for Loan</label>
-                            <textarea
-                                name="note"
-                                rows="3"
-                                className="form-control"
-                                value={formData.note}
+                        <div>
+                            <label className={labelClass}>
+                                <Calendar size={13} className="text-[var(--primary)]" />
+                                {isBn ? "শেষের তারিখ (ঐচ্ছিক)" : "End Date (Optional)"}
+                            </label>
+                            <input
+                                type="date"
+                                name="end_date"
+                                value={formData.end_date}
                                 onChange={handleChange}
-                                placeholder="Private notes..."
+                                min={formData.start_date}
+                                className={inputClass}
                             />
                         </div>
                     </div>
+                </div>
 
-                    <div className="flex gap-3">
+                {/* SECTION 3: SUMMARY & NOTES */}
+                <div className="p-3 sm:p-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                    <div className="lg:col-span-4 p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] space-y-1 text-[13px] tabular-nums">
+                        <div className="flex justify-between">
+                            <span className="text-[var(--text-secondary)]">{isBn ? "আনুমানিক সুদ" : "Est. Interest"}</span>
+                            <span className="font-medium text-[var(--text-primary)]">
+                                ৳{calculatedInterest.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                        <div className="flex justify-between pt-1 border-t border-[var(--border)] font-bold">
+                            <span className="text-[var(--text-primary)]">{isBn ? "মোট প্রদেয়" : "Total Payable"}</span>
+                            <span className="text-[var(--primary)]">
+                                ৳{calculatedTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div className="lg:col-span-8">
+                        <label className={labelClass}>
+                            <FileText size={13} className="text-[var(--primary)]" />
+                            {t("internal_loan_notes", "Internal Notes for Loan")}
+                        </label>
+                        <textarea
+                            name="note"
+                            rows="2"
+                            className="w-full px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm resize-none focus:outline-none focus:border-[var(--primary)] shadow-none"
+                            value={formData.note}
+                            onChange={handleChange}
+                            placeholder={isBn ? "অভ্যন্তরীণ নোট লিখুন..." : "Private notes..."}
+                        />
+                    </div>
+                </div>
+
+                {/* FOOTER */}
+                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
+                        {isBn
+                            ? "আসল ও সুদের হার অনুযায়ী সুদ ও মোট প্রদেয় স্বয়ংক্রিয়ভাবে হিসাব হবে।"
+                            : "Interest and total payable auto-calculate from principal and rate."}
+                    </span>
+                    <div className="flex items-center gap-2">
                         <button
                             type="button"
                             onClick={() => navigate("/loan-list")}
-                            className="btn btn-delete border-red-500 border"
+                            className="h-8 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold shadow-none"
                         >
-                            Discard
+                            {t("cancel", "Cancel")}
                         </button>
                         <button
                             type="submit"
                             disabled={submitting}
-                            className="btn btn-primary w-full flex items-center justify-center gap-2"
+                            className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none"
                         >
-                            {submitting && <Loader2 className="animate-spin w-4 h-4" />}
-                            {submitting
-                                ? "Processing..."
-                                : id
-                                    ? "Update Loan"
-                                    : "Register Loan"}
+                            {submitting ? (
+                                <Loader2 className="animate-spin w-3.5 h-3.5" />
+                            ) : (
+                                <Save size={14} />
+                            )}
+                            {submitting ? t("processing", "Processing...") : isEditMode ? t("update_loan", "Update Loan") : t("register_loan", "Register Loan")}
                         </button>
                     </div>
-                </form>
-            </div>
+                </div>
+            </form>
         </div>
     );
 };

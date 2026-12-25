@@ -1,10 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { UserCircle } from 'lucide-react';
+import {
+    ShoppingCart,
+    UserCircle,
+    List,
+    ArrowRight,
+    Phone,
+    MapPin,
+    CheckCircle2,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Select from 'react-select';
+import { useLanguage } from '../../context/LanguageContext';
 
 const Purchase = ({ onNext }) => {
     const navigate = useNavigate();
+    const { t } = useLanguage();
 
     const [suppliers, setSuppliers] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -13,25 +23,37 @@ const Purchase = ({ onNext }) => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
-            fontSize: "0.875rem",
-            minHeight: "38px",
-            boxShadow: "none",
-            "&:hover": { borderColor: "var(--primary)" },
+            backgroundColor: 'var(--bg-card)',
+            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
+            borderRadius: '4px',
+            fontSize: '0.8125rem',
+            minHeight: '36px',
+            height: '36px',
+            boxShadow: 'none',
+            '&:hover': { borderColor: 'var(--primary)' },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        valueContainer: (base) => ({ ...base, height: '34px', padding: '0 8px' }),
+        indicatorsContainer: (base) => ({ ...base, height: '34px' }),
+        singleValue: (base) => ({ ...base, color: 'var(--text-primary)' }),
+        input: (base) => ({ ...base, color: 'var(--text-primary)', margin: 0, padding: 0 }),
+        placeholder: (base) => ({ ...base, color: 'var(--text-muted)' }),
+        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 9999,
+            backgroundColor: 'var(--bg-card)',
+            border: '1px solid var(--border)',
+        }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.875rem",
+            fontSize: '0.8125rem',
             backgroundColor: state.isSelected
-                ? "var(--primary)"
+                ? 'var(--primary)'
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
-            cursor: "pointer",
+                    ? 'var(--bg-hover)'
+                    : 'var(--bg-card)',
+            color: state.isSelected ? '#ffffff' : 'var(--text-primary)',
+            cursor: 'pointer',
         }),
     };
 
@@ -42,7 +64,7 @@ const Purchase = ({ onNext }) => {
                 const response = await fetch('/api/supplier-list');
                 const data = await response.json();
 
-                const formattedOptions = data.map(s => ({
+                const formattedOptions = (Array.isArray(data) ? data : []).map((s) => ({
                     value: s.id,
                     label: `${s.company_name} | (${s.agent_name})`,
                     email: s.email,
@@ -50,12 +72,13 @@ const Purchase = ({ onNext }) => {
                     address: s.address,
                     balance: s.balance || 0,
                     depot_id: s.depot_id,
-                    company_name: s.company_name
+                    company_name: s.company_name,
+                    agent_name: s.agent_name,
                 }));
 
                 setSuppliers(formattedOptions);
             } catch (error) {
-                console.error("Error fetching suppliers:", error);
+                console.error('Error fetching suppliers:', error);
             } finally {
                 setIsLoading(false);
             }
@@ -72,7 +95,7 @@ const Purchase = ({ onNext }) => {
                 supplierPhone: selectedOption.phone,
                 supplierAddress: selectedOption.address,
                 supplierBalance: selectedOption.balance,
-                depotId: selectedOption.depot_id
+                depotId: selectedOption.depot_id,
             };
 
             if (onNext) onNext(stateData);
@@ -82,44 +105,127 @@ const Purchase = ({ onNext }) => {
     };
 
     return (
-        <div className="p-4">
-            <div className="border-b border-[var(--border)] pb-3 mb-4">
-                <h1 className="text-title">Product Purchase</h1>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2">
-
-                <div className="lg:col-span-2 form-group">
-                    <label className="text-label flex items-center gap-2 mb-2">
-                        <UserCircle size={16} strokeWidth={2.5} />
-                        Search & Select Supplier
-                    </label>
-
-                    <Select
-                        options={suppliers}
-                        value={selectedOption}
-                        onChange={setSelectedOption}
-                        isLoading={isLoading}
-                        placeholder="Type Company Name or Agent Name..."
-                        isClearable
-                        isSearchable
-                        styles={customSelectStyles}
-                        className="text-body"
-
-                    />
+        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+            {/* HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: 'var(--accent-soft)',
+                            borderColor: 'var(--border)',
+                            color: 'var(--primary)',
+                        }}
+                    >
+                        <ShoppingCart size={16} />
+                    </div>
+                    <div>
+                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {t('product_purchase', 'Product Purchase')}
+                        </h1>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t('product_purchase_sub', 'Select a supplier account to start creating a new purchase invoice.')}
+                        </p>
+                    </div>
                 </div>
 
-                <div className="lg:col-span-2">
+                <button
+                    type="button"
+                    onClick={() => navigate('/purchase-list')}
+                    className="h-8 px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none cursor-pointer transition"
+                    style={{
+                        backgroundColor: 'var(--primary-soft)',
+                        borderColor: 'var(--primary)',
+                        color: 'var(--primary)',
+                    }}
+                    onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = 'var(--primary)';
+                        e.currentTarget.style.color = '#ffffff';
+                    }}
+                    onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = 'var(--primary-soft)';
+                        e.currentTarget.style.color = 'var(--primary)';
+                    }}
+                >
+                    <List size={14} />
+                    {t('view_purchase_list', 'View Purchase List')}
+                </button>
+            </div>
+
+            {/* SUPPLIER SELECTION CARD */}
+            <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
+                <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <UserCircle size={13} className="text-[var(--primary)]" />
+                        {t('select_supplier_account', '1. Select Supplier Account')}
+                    </span>
+                    <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                        {suppliers.length} {t('suppliers_count', 'Suppliers')}
+                    </span>
+                </div>
+
+                <div className="p-3 sm:p-3.5 space-y-3">
+                    <div>
+                        <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                            {t('search_select_supplier', 'Search & Select Supplier')} <span style={{ color: 'var(--danger)' }}>*</span>
+                        </label>
+                        <Select
+                            options={suppliers}
+                            value={selectedOption}
+                            onChange={setSelectedOption}
+                            isLoading={isLoading}
+                            placeholder="Type company or agent name..."
+                            isClearable
+                            isSearchable
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
+                            classNamePrefix="react-select"
+                            styles={customSelectStyles}
+                        />
+                    </div>
+
+                    {selectedOption && (
+                        <div className="p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                            <div>
+                                <span className="text-[var(--text-muted)] block">Company / Agent</span>
+                                <span className="font-semibold text-[var(--text-primary)]">
+                                    {selectedOption.company_name} ({selectedOption.agent_name})
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-[var(--text-muted)] flex items-center gap-1">
+                                    <Phone size={11} /> Contact
+                                </span>
+                                <span className="font-medium text-[var(--text-primary)]">
+                                    {selectedOption.phone || 'N/A'}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-[var(--text-muted)] flex items-center gap-1">
+                                    <MapPin size={11} /> Address
+                                </span>
+                                <span className="font-medium text-[var(--text-primary)] truncate block">
+                                    {selectedOption.address || 'N/A'}
+                                </span>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
+                        Supplier products and purchase rates will auto-load on the next screen.
+                    </span>
                     <button
                         type="button"
                         onClick={handleProceed}
                         disabled={!selectedOption}
-                        className="btn btn-primary disabled:opacity-50"
+                        className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none cursor-pointer"
                     >
-                        Go to Purchase
+                        {t('go_to_purchase', 'Go to Purchase')} <ArrowRight size={14} />
                     </button>
                 </div>
-
             </div>
         </div>
     );

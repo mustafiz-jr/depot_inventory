@@ -9,32 +9,28 @@
     <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon/favicon-32x32.png') }}">
     <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon/favicon-16x16.png') }}">
     <link rel="manifest" href="{{ asset('favicon/site.webmanifest') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('torvexpos_theme');
+                if (saved === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <title>Torvexpos — Dashboard</title>
 
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
-
-        * {
-            font-family: "Inter", sans-serif;
-        }
-    </style>
-    <title>Dashboard</title>
-
-    {{-- Include React (Vite) --}}
     @viteReactRefresh
     @vite(['resources/js/app.jsx'])
 </head>
 
 <body class="main-bg">
-
-    {{-- React root element --}}
-    <div id="app">
-
-
-    </div>
-
+    <div id="app"></div>
     <div id="login"></div>
-
-
 </body>
 
 </html>

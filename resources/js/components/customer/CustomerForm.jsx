@@ -7,16 +7,21 @@ import {
     Mail,
     Phone,
     MapPin,
+    CheckCircle2,
+    Users,
 } from "lucide-react";
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
 import { useNavigate, useParams } from "react-router-dom";
-import Input from "../form/Input";
-import Select from "react-select"; 
+import Select from "react-select";
+import { useLanguage } from "../../context/LanguageContext";
 
 const CustomerForm = () => {
     const navigate = useNavigate();
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
     const { id } = useParams();
+    const isEditMode = !!id;
 
     const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
     const isSuperAdmin =
@@ -32,30 +37,38 @@ const CustomerForm = () => {
         address: "",
     });
 
-    const [depotOptions, setDepotOptions] = useState([]); 
+    const [depotOptions, setDepotOptions] = useState([]);
     const [loading, setLoading] = useState(false);
 
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "white",
+            backgroundColor: "var(--bg-card)",
             borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
+            borderRadius: "4px",
             fontSize: "0.875rem",
-            minHeight: "38px",
+            minHeight: "36px",
             boxShadow: "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)" }),
+        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 50,
+            backgroundColor: "var(--bg-card)",
+            border: "1px solid var(--border)",
+        }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.875rem",
+            fontSize: "0.85rem",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
+                    ? "var(--bg-hover)"
+                    : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -112,7 +125,6 @@ const CustomerForm = () => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
-   
     const handleSelectChange = (selectedOption) => {
         setFormData({
             ...formData,
@@ -126,14 +138,14 @@ const CustomerForm = () => {
         if (isSuperAdmin && !formData.depot_id) {
             SweetAlert.error(
                 "Attention!",
-                "Please select an assigned depot before saving.",
+                "Please select an assigned depot before saving."
             );
             return;
         }
 
         const result = await SweetAlert.confirm(
             id ? "Update Registry?" : "Confirm Registration?",
-            "Verify all entity details before proceeding.",
+            "Verify all entity details before proceeding."
         );
 
         if (result.isConfirmed) {
@@ -146,18 +158,15 @@ const CustomerForm = () => {
 
                 if (id) {
                     await axios.put(`/api/customer-update/${id}`, dataToSubmit);
-                    // Replaced success alert with toast
-                    SweetAlert.toast("Registry modified successfully.", 'success');
+                    SweetAlert.toast("Registry modified successfully.", "success");
                 } else {
                     await axios.post("/api/customer-store", dataToSubmit);
-                    // Replaced success alert with toast
-                    SweetAlert.toast("New customer enrollment completed.", 'success');
+                    SweetAlert.toast("New customer enrollment completed.", "success");
                 }
                 navigate("/customer-list");
             } catch (error) {
                 const errorMsg =
-                    error.response?.data?.message ||
-                    "Storage protocol failure.";
+                    error.response?.data?.message || "Storage protocol failure.";
                 SweetAlert.error("Error!", errorMsg);
             } finally {
                 setLoading(false);
@@ -165,129 +174,197 @@ const CustomerForm = () => {
         }
     };
 
+    const inputClass =
+        "w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition shadow-none";
+    const labelClass =
+        "text-[13px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1";
+
     return (
-        <div className="p-4 w-full m-auto md:w-[80%]">
-            <div className="space-y-2">
-                {/* Header Section */}
-                <div className="flex justify-between items-center mb-4">
-                    <button
-                        type="button"
-                        onClick={() => navigate("/customer-list")}
-                        className="back-btn"
+        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+            {/* HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                    <div
+                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
+                        style={{
+                            backgroundColor: "var(--accent-soft)",
+                            borderColor: "var(--border)",
+                            color: "var(--primary)",
+                        }}
                     >
-                        <ArrowLeft size={20} />
-                        Back to Registry
-                    </button>
-                    <h2 className="page-title">
-                        {id
-                            ? "Modify Customer Record"
-                            : "New Customer Registration"}
-                    </h2>
+                        <Users size={16} />
+                    </div>
+                    <div>
+                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {isEditMode ? t("modify_customer_record", "Modify Customer Record") : t("new_customer_registration", "New Customer Registration")}
+                        </h1>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {t("customer_form_sub", "Register business identity, representative contact, and office address.")}
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => navigate("/customer-list")}
+                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none"
+                >
+                    <ArrowLeft size={14} /> {isBn ? "কাস্টমার তালিকা" : "Customer List"}
+                </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+                {/* SECTION 1: BASIC INFORMATION */}
+                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <Building2 size={13} className="text-[var(--primary)]" />
+                        {t("organization_details", "1. Organization Details")}
+                    </span>
+                    <span className="text-xs text-[var(--text-muted)]">
+                        {isEditMode ? (isBn ? `কাস্টমার আইডি #${id}` : `Customer ID #${id}`) : (isBn ? "নতুন রেকর্ড" : "New Record")}
+                    </span>
                 </div>
 
-                <div className="space-y-2">
-                    <form onSubmit={handleSubmit} className="space-y-2">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                            {/* Depot Selection with react-select */}
-                            {isSuperAdmin && (
-                                <div className="col-span-1 md:col-span-2">
-                                    <label className="form-label flex items-center gap-2">
-                                        <Building2 size={16} /> Select Depot *
-                                    </label>
-                                    <Select
-                                        options={depotOptions}
-                                        value={depotOptions.find(
-                                            (opt) =>
-                                                opt.value === formData.depot_id,
-                                        )}
-                                        onChange={handleSelectChange}
-                                        styles={customSelectStyles}
-                                        placeholder="-- Search & Seelct Depot --"
-                                        isSearchable={true}
-                                        isClearable={true}
-                                    />
-                                </div>
-                            )}
+                <div className="p-3 sm:p-3.5 border-b border-[var(--border)] space-y-2.5">
+                    {isSuperAdmin && (
+                        <div>
+                            <label className={labelClass}>
+                                <Building2 size={13} className="text-[var(--primary)]" />
+                                {isBn ? "নির্ধারিত ডিপো" : "Assigned Depot"} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <Select
+                                options={depotOptions}
+                                value={depotOptions.find((opt) => opt.value === formData.depot_id) || null}
+                                onChange={handleSelectChange}
+                                styles={customSelectStyles}
+                                placeholder={isBn ? "ডিপো সার্চ ও নির্ধারণ করুন..." : "Search & Select Depot..."}
+                                isSearchable
+                                isClearable
+                                classNamePrefix="react-select"
+                            />
+                        </div>
+                    )}
 
-                            <Input
-                                label="Organization Name"
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className={labelClass}>
+                                <Building2 size={13} className="text-[var(--primary)]" />
+                                {t("organization_name", "Organization Name")} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <input
+                                type="text"
                                 name="organization_name"
                                 value={formData.organization_name}
                                 onChange={handleChange}
-                                placeholder="Legal Business Name"
-                                icon={Building2}
+                                placeholder={isBn ? "প্রতিষ্ঠানের নাম" : "Legal Business Name"}
                                 required
+                                className={inputClass}
                             />
+                        </div>
 
-                            <Input
-                                label="Owner / Representative"
+                        <div>
+                            <label className={labelClass}>
+                                <User size={13} className="text-[var(--primary)]" />
+                                {t("owner_representative", "Owner / Representative")} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <input
+                                type="text"
                                 name="owner_name"
                                 value={formData.owner_name}
                                 onChange={handleChange}
-                                placeholder="Full Name"
-                                icon={User}
+                                placeholder={isBn ? "পূর্ণ নাম" : "Full Name"}
                                 required
+                                className={inputClass}
                             />
+                        </div>
+                    </div>
+                </div>
 
-                            <Input
+                {/* SECTION 2: CONTACT & ADDRESS */}
+                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)]">
+                    <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <Phone size={13} className="text-[var(--primary)]" />
+                        {t("contact_address", "2. Contact & Address")}
+                    </span>
+                </div>
+
+                <div className="p-3 sm:p-3.5 space-y-2.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label className={labelClass}>
+                                <Mail size={13} className="text-[var(--primary)]" />
+                                {t("official_email", "Official Email")}
+                            </label>
+                            <input
                                 type="email"
-                                label="Official Email"
                                 name="email"
                                 value={formData.email}
                                 onChange={handleChange}
                                 placeholder="contact@business.com"
-                                icon={Mail}
+                                className={inputClass}
                             />
+                        </div>
 
-                            <Input
-                                label="Contact Number"
+                        <div>
+                            <label className={labelClass}>
+                                <Phone size={13} className="text-[var(--primary)]" />
+                                {t("contact_number", "Contact Number")}
+                            </label>
+                            <input
+                                type="text"
                                 name="phone"
                                 value={formData.phone}
                                 onChange={handleChange}
                                 placeholder="+880 1XXX-XXXXXX"
-                                icon={Phone}
+                                className={inputClass}
                             />
-
-                            <div className="form-group col-span-1 md:col-span-2">
-                                <label className="text-label flex items-center gap-1">
-                                    <MapPin size={16} /> Registered Office
-                                    Address
-                                </label>
-                                <textarea
-                                    name="address"
-                                    rows="3"
-                                    value={formData.address}
-                                    onChange={handleChange}
-                                    className="form-control"
-                                    placeholder="Street, Area, City and Postal Code..."
-                                ></textarea>
-                            </div>
                         </div>
+                    </div>
 
-                        <div className="flex gap-3">
-                            <button
-                                type="button"
-                                onClick={() => navigate("/customer-list")}
-                                className="btn btn-delete border-red-500 border"
-                            >
-                                Discard
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="btn btn-primary flex-1 flex items-center justify-center gap-2 py-3 "
-                            >
-                                <Save size={18} />
-                                {loading
-                                    ? "PROCESSING..."
-                                    : id
-                                      ? "Update Customer Registry"
-                                      : "Save Customer"}
-                            </button>
-                        </div>
-                    </form>
+                    <div>
+                        <label className={labelClass}>
+                            <MapPin size={13} className="text-[var(--primary)]" />
+                            {t("office_address", "Registered Office Address")}
+                        </label>
+                        <textarea
+                            name="address"
+                            rows="2"
+                            value={formData.address}
+                            onChange={handleChange}
+                            placeholder={isBn ? "রাস্তা, এলাকা, শহর ও পোস্টাল কোড..." : "Street, Area, City and Postal Code..."}
+                            className="w-full px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm resize-none focus:outline-none focus:border-[var(--primary)] shadow-none"
+                        />
+                    </div>
                 </div>
-            </div>
+
+                {/* FOOTER */}
+                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
+                        {isBn ? "তালিকায় সংরক্ষণের আগে কাস্টমারের তথ্য যাচাই করে নিন।" : "Verify customer details before saving to the registry."}
+                    </span>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => navigate("/customer-list")}
+                            className="h-8 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold shadow-none"
+                        >
+                            {t("cancel", "Cancel")}
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none"
+                        >
+                            <Save size={14} />
+                            {loading
+                                ? "Processing..."
+                                : isEditMode
+                                    ? t("update_customer", "Update Customer")
+                                    : t("save_customer", "Save Customer")}
+                        </button>
+                    </div>
+                </div>
+            </form>
         </div>
     );
 };

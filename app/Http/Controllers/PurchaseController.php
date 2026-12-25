@@ -220,6 +220,181 @@ class PurchaseController extends Controller
         }
     }
 
+    public function editData($id)
+    {
+        $purchase = Purchase::with(['items.product', 'supplier'])->findOrFail($id);
+        $this->validateDepotAccess($purchase->depot_id);
+
+        $depotId = $purchase->depot_id;
+        $currentBalance = SupplierLedger::where('supplier_id', $purchase->supplier_id)
+            ->where('depot_id', $depotId)
+            ->selectRaw('SUM(debit) - SUM(credit) as balance')
+            ->first()->balance ?? 0;
+
+        if ($purchase->supplier) {
+            $purchase->supplier->current_balance = $currentBalance;
+        }
+
+        $products = Product::where('depot_id', $depotId)
+            ->where('supplier_id', $purchase->supplier_id)
+            ->select(
+                'id',
+                'depot_id',
+                'name',
+                'code',
+                'pcs_per_carton',
+                'stock_in_pcs',
+                'buy_price_big_unit',
+                'buy_price_small_unit',
+                'small_unit_name',
+                'big_unit_name'
+            )
+            ->get();
+
+        // Ensure all products present on the purchase invoice are included even if supplier changed
+        $existingIds = $products->pluck('id')->toArray();
+        $missingIds = $purchase->items->pluck('product_id')->diff($existingIds)->unique()->toArray();
+        if (!empty($missingIds)) {
+            $extraProducts = Product::where('depot_id', $depotId)
+                ->whereIn('id', $missingIds)
+                ->select(
+                    'id',
+                    'depot_id',
+                    'name',
+                    'code',
+                    'pcs_per_carton',
+                    'stock_in_pcs',
+                    'buy_price_big_unit',
+                    'buy_price_small_unit',
+                    'small_unit_name',
+                    'big_unit_name'
+                )
+                ->get();
+            $products = $products->concat($extraProducts)->values();
+        }
+
+        $users = User::where('depot_id', $depotId)->select('id', 'name')->get();
+
+        return response()->json([
+            'status'   => 'success',
+            'purchase' => $purchase,
+            'products' => $products,
+            'users'    => $users,
+        ]);
+    }
+
+    public function update(Request $request, $id)
+    {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
+        }
+
+        $purchase = Purchase::with('items')->findOrFail($id);
+        $this->validateDepotAccess($purchase->depot_id);
+
+        $depotId = $purchase->depot_id;
+
+        $request->validate([
+            'supplier_id'  => 'required|exists:suppliers,id',
+            'items'        => 'required|array|min:1',
+            'total_amount' => 'required|numeric',
+            'date'         => 'required|date',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            // 1. Reverse old stock additions
+            foreach ($purchase->items as $oldItem) {
+                $oldQty = (float)$oldItem->quantity + (float)($oldItem->free_quantity ?? 0);
+                if ($oldQty > 0) {
+                    $product = Product::lockForUpdate()->find($oldItem->product_id);
+                    if ($product) {
+                        $product->stock_in_pcs -= $oldQty;
+                        $product->save();
+                    }
+                }
+            }
+
+            // 2. Delete old items
+            PurchaseItem::where('purchase_id', $purchase->id)->delete();
+
+            // 3. Update purchase header in place (same invoice_no)
+            $purchase->update([
+                'supplier_id'      => $request->supplier_id,
+                'date'             => $request->date,
+                'subtotal_amount'  => (float)$request->subtotal_amount,
+                'discount_percent' => (float)$request->discount_percent,
+                'discount_amount'  => (float)$request->discount_amount,
+                'total_amount'     => (float)$request->total_amount,
+                'due_amount'       => (float)$request->total_amount - (float)($purchase->paid_amount ?? 0),
+                'note'             => $request->note,
+                'approved_by'      => $request->approved_by_name,
+            ]);
+
+            // 4. Insert new items & increment stock
+            foreach ($request->items as $item) {
+                PurchaseItem::create([
+                    'purchase_id'     => $purchase->id,
+                    'product_id'      => $item['product_id'],
+                    'quantity'        => (float)$item['quantity'],
+                    'free_quantity'   => (float)($item['free_quantity'] ?? 0),
+                    'unit_price'      => (float)$item['unit_price'],
+                    'discount_amount' => (float)($item['discount_amount'] ?? 0),
+                    'net_unit_price'  => $item['net_carton_price'],
+                    'total_price'     => (float)$item['total_price'],
+                ]);
+
+                $product = Product::lockForUpdate()->find($item['product_id']);
+                if ($product) {
+                    $product->stock_in_pcs += ((float)$item['quantity'] + (float)($item['free_quantity'] ?? 0));
+                    $product->save();
+                }
+            }
+
+            // 5. Update SupplierLedger
+            $ledger = SupplierLedger::where('depot_id', $depotId)
+                ->where('reference_no', $purchase->invoice_no)
+                ->where('type', 'purchase')
+                ->first();
+
+            if ($ledger) {
+                $ledger->update([
+                    'supplier_id' => $request->supplier_id,
+                    'date'        => $request->date,
+                    'debit'       => 0,
+                    'credit'      => (float)$request->total_amount,
+                ]);
+            } else {
+                SupplierLedger::create([
+                    'depot_id'     => $depotId,
+                    'supplier_id'  => $request->supplier_id,
+                    'type'         => 'purchase',
+                    'date'         => $request->date,
+                    'reference_no' => $purchase->invoice_no,
+                    'debit'        => 0,
+                    'credit'       => (float)$request->total_amount,
+                ]);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'status'     => 'success',
+                'message'    => 'Purchase updated successfully!',
+                'invoice_no' => $purchase->invoice_no,
+                'purchase_id' => $purchase->id,
+            ]);
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Purchase Update Error: " . $e->getMessage());
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Failed to update purchase: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
     // ==================== INVOICE DATA (for view) ====================
     public function invoiceData($id)
     {
@@ -429,6 +604,172 @@ class PurchaseController extends Controller
         } catch (Exception $e) {
             DB::rollBack();
             Log::error("Return Store Error: " . $e->getMessage());
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function returnEditData($id)
+    {
+        $purchaseReturn = PurchaseReturn::with(['items.product', 'supplier'])->findOrFail($id);
+        $this->validateDepotAccess($purchaseReturn->depot_id);
+
+        $depotId = $purchaseReturn->depot_id;
+        $balance = SupplierLedger::where('supplier_id', $purchaseReturn->supplier_id)
+            ->where('depot_id', $depotId)
+            ->selectRaw('SUM(debit) - SUM(credit) as balance')
+            ->first()->balance ?? 0;
+
+        if ($purchaseReturn->supplier) {
+            $purchaseReturn->supplier->current_balance = $balance;
+        }
+
+        $oldQtyByProduct = $purchaseReturn->items->groupBy('product_id')->map(fn($g) => $g->sum('quantity'));
+
+        $products = Product::where('depot_id', $depotId)
+            ->where('supplier_id', $purchaseReturn->supplier_id)
+            ->select(
+                'id',
+                'name',
+                'code',
+                'pcs_per_carton',
+                'stock_in_pcs',
+                'buy_price_big_unit',
+                'buy_price_small_unit',
+                'small_unit_name',
+                'big_unit_name'
+            )
+            ->get();
+
+        $existingIds = $products->pluck('id')->toArray();
+        $missingIds = $purchaseReturn->items->pluck('product_id')->diff($existingIds)->unique()->toArray();
+        if (!empty($missingIds)) {
+            $extra = Product::where('depot_id', $depotId)
+                ->whereIn('id', $missingIds)
+                ->select(
+                    'id',
+                    'name',
+                    'code',
+                    'pcs_per_carton',
+                    'stock_in_pcs',
+                    'buy_price_big_unit',
+                    'buy_price_small_unit',
+                    'small_unit_name',
+                    'big_unit_name'
+                )
+                ->get();
+            $products = $products->concat($extra)->values();
+        }
+
+        $products = $products->map(function ($p) use ($oldQtyByProduct) {
+            $p->stock = (float)$p->stock_in_pcs + (float)($oldQtyByProduct[$p->id] ?? 0);
+            return $p;
+        });
+
+        $users = User::where('depot_id', $depotId)->select('id', 'name')->get();
+
+        return response()->json([
+            'status'          => 'success',
+            'purchase_return' => $purchaseReturn,
+            'supplier'        => $purchaseReturn->supplier,
+            'products'        => $products,
+            'users'           => $users,
+        ]);
+    }
+
+    public function returnUpdate(Request $request, $id)
+    {
+        $user = auth()->user();
+        if (!in_array($user->role_id, [1, 2])) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
+        }
+
+        $purchaseReturn = PurchaseReturn::with('items')->findOrFail($id);
+        $this->validateDepotAccess($purchaseReturn->depot_id);
+        $depotId = $purchaseReturn->depot_id;
+
+        $request->validate([
+            'date'         => 'required|date',
+            'total_amount' => 'required|numeric',
+            'items'        => 'required|array|min:1',
+        ]);
+
+        DB::beginTransaction();
+        try {
+            // 1. Reverse old stock deductions
+            foreach ($purchaseReturn->items as $oldItem) {
+                $qty = (float)$oldItem->quantity;
+                if ($qty > 0) {
+                    $product = Product::lockForUpdate()->find($oldItem->product_id);
+                    if ($product) {
+                        $product->stock_in_pcs += $qty;
+                        $product->save();
+                    }
+                }
+            }
+
+            // 2. Delete old items
+            $purchaseReturn->items()->delete();
+
+            // 3. Update return header in place (same return_invoice_no)
+            $purchaseReturn->update([
+                'date'         => $request->date,
+                'total_amount' => $request->total_amount,
+                'note'         => $request->note,
+                'returned_by'  => $request->returned_by,
+            ]);
+
+            // 4. Insert new items & deduct stock
+            foreach ($request->items as $item) {
+                $purchaseReturn->items()->create([
+                    'product_id'  => $item['product_id'],
+                    'quantity'    => $item['quantity'],
+                    'unit_price'  => $item['unit_price'],
+                    'total_price' => $item['total_price'],
+                ]);
+
+                $product = Product::lockForUpdate()->find($item['product_id']);
+                if ($product->stock_in_pcs < $item['quantity']) {
+                    throw new Exception("Insufficient stock for product: " . $product->name);
+                }
+                $product->stock_in_pcs -= $item['quantity'];
+                $product->save();
+            }
+
+            // 5. Update SupplierLedger
+            $ledger = SupplierLedger::where('depot_id', $depotId)
+                ->where('reference_no', $purchaseReturn->return_invoice_no)
+                ->where('type', 'return')
+                ->first();
+
+            if ($ledger) {
+                $ledger->update([
+                    'date'   => $request->date,
+                    'debit'  => $request->total_amount,
+                    'credit' => 0,
+                ]);
+            } else {
+                SupplierLedger::create([
+                    'depot_id'     => $depotId,
+                    'supplier_id'  => $purchaseReturn->supplier_id,
+                    'type'         => 'return',
+                    'date'         => $request->date,
+                    'reference_no' => $purchaseReturn->return_invoice_no,
+                    'debit'        => $request->total_amount,
+                    'credit'       => 0,
+                ]);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'status'            => 'success',
+                'message'           => 'Return updated successfully.',
+                'return_invoice_no' => $purchaseReturn->return_invoice_no,
+                'purchase_return_id' => $purchaseReturn->id,
+            ]);
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Return Update Error: " . $e->getMessage());
             return response()->json(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
     }

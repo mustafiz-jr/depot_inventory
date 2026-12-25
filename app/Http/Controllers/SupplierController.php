@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
 use App\Models\SupplierPayment;
-use App\Models\DailyTransactionFlow;
 use App\Traits\ReferenceNumberGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -212,22 +211,6 @@ class SupplierController extends Controller
                 'date'         => $validated['payment_date'],
             ]);
 
-            $supplierName = $payment->supplier->company_name ?? 'Unknown Supplier';
-            $noteText = 'Supplier payment to ' . $supplierName;
-            DailyTransactionFlow::updateOrCreate(
-                [
-                    'depot_id'     => $depotId,
-                    'category'     => 'supplier_payment',
-                    'reference_no' => $referenceNo,
-                ],
-                [
-                    'date'    => $validated['payment_date'],
-                    'type'    => 'expense',
-                    'amount'  => $validated['amount'],
-                    'note'    => $noteText,
-                ]
-            );
-
             return response()->json([
                 'status'       => 'success',
                 'message'      => 'Payment posted successfully!',
@@ -282,22 +265,6 @@ class SupplierController extends Controller
                 'date'         => $validated['payment_date'],
             ]);
 
-            $supplierName = $adjustment->supplier->company_name ?? 'Unknown Supplier';
-            $noteText = 'Supplier adjustment from ' . $supplierName;
-            DailyTransactionFlow::updateOrCreate(
-                [
-                    'depot_id'     => $depotId,
-                    'category'     => 'supplier_adjustment',
-                    'reference_no' => $referenceNo,
-                ],
-                [
-                    'date'    => $validated['payment_date'],
-                    'type'    => 'income',
-                    'amount'  => $validated['amount'],
-                    'note'    => $noteText,
-                ]
-            );
-
             return response()->json([
                 'status'       => 'success',
                 'message'      => 'Adjustment posted successfully!',
@@ -347,17 +314,6 @@ class SupplierController extends Controller
                     'date'   => $validated['payment_date'],
                 ]);
 
-                if ($oldRef) {
-                    DailyTransactionFlow::where('depot_id', $payment->depot_id)
-                        ->where('category', 'supplier_payment')
-                        ->where('reference_no', $oldRef)
-                        ->update([
-                            'date'    => $validated['payment_date'],
-                            'amount'  => $validated['amount'],
-                            'note'    => 'Supplier payment to ' . ($payment->supplier->company_name ?? 'Unknown Supplier'),
-                        ]);
-                }
-
                 return response()->json([
                     'status'  => 'success',
                     'message' => 'Payment updated successfully',
@@ -398,17 +354,6 @@ class SupplierController extends Controller
                     'credit' => $validated['amount'],
                     'date'   => $validated['payment_date'],
                 ]);
-
-                if ($oldRef) {
-                    DailyTransactionFlow::where('depot_id', $payment->depot_id)
-                        ->where('category', 'supplier_adjustment')
-                        ->where('reference_no', $oldRef)
-                        ->update([
-                            'date'    => $validated['payment_date'],
-                            'amount'  => $validated['amount'],
-                            'note'    => 'Supplier adjustment from ' . ($payment->supplier->company_name ?? 'Unknown Supplier'),
-                        ]);
-                }
 
                 return response()->json([
                     'status'  => 'success',
@@ -484,12 +429,6 @@ class SupplierController extends Controller
                 return response()->json(['message' => 'Payment ID provided but ledger has no payment.'], 400);
             }
         }
-
-        $category = ($ledger->type == 'adjustment') ? 'supplier_adjustment' : 'supplier_payment';
-        DailyTransactionFlow::where('depot_id', $ledger->depot_id)
-            ->where('category', $category)
-            ->where('reference_no', $ledger->reference_no)
-            ->delete();
 
         if ($ledger->payment_id) {
             $payment = SupplierPayment::find($ledger->payment_id);

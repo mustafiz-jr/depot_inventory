@@ -98,11 +98,7 @@
             width: 100%;
             border-collapse: collapse;
             margin-top: 5px;
-<<<<<<< HEAD
-            font-size: 13px;
-=======
             font-size: 12px;
->>>>>>> f8d8a9586253f6ca621a5a3f956c8f774d5ca4cc
         }
 
         table.data-table th,

@@ -3,8 +3,10 @@ import axios from 'axios';
 import { FaFileExport, FaFileImport } from 'react-icons/fa';
 import { ThreeDots } from 'react-loader-spinner';
 import SweetAlert from './form/SweetAlert';
+import { useLanguage } from '../context/LanguageContext';
 
 const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
+    const { t } = useLanguage();
     const fileInputRef = useRef(null);
     const [isExporting, setIsExporting] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
@@ -237,34 +239,68 @@ const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
 
     if (!isAllowed) {
         return (
-            <div className={`flex items-center gap-2 ${className}`}>
-                <button disabled className="btn btn-secondary flex items-center gap-2 opacity-50 cursor-not-allowed">
-                    <FaFileExport /> Export
+            <div className={`flex items-center gap-1.5 ${className}`}>
+                <button
+                    disabled
+                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] text-xs font-semibold inline-flex items-center gap-1.5 opacity-50 cursor-not-allowed"
+                >
+                    <FaFileExport size={12} /> {t('export_btn', 'Export')}
                 </button>
-                <button disabled className="btn btn-secondary flex items-center gap-2 opacity-50 cursor-not-allowed">
-                    <FaFileImport /> Import
+                <button
+                    disabled
+                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] text-xs font-semibold inline-flex items-center gap-1.5 opacity-50 cursor-not-allowed"
+                >
+                    <FaFileImport size={12} /> {t('import_btn', 'Import')}
                 </button>
             </div>
         );
     }
 
     return (
-        <div className={`flex items-center gap-2 ${className}`}>
+        <div className={`flex items-center gap-1.5 ${className}`}>
             <button
+                type="button"
                 onClick={handleExport}
                 disabled={isExporting || isImporting}
-                className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
+                className="h-8 px-3 rounded border text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 transition cursor-pointer shadow-none"
+                style={{
+                    backgroundColor: 'var(--success-bg)',
+                    borderColor: 'var(--success-border)',
+                    color: 'var(--success)',
+                }}
+                onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--success)';
+                    e.currentTarget.style.color = '#ffffff';
+                }}
+                onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--success-bg)';
+                    e.currentTarget.style.color = 'var(--success)';
+                }}
             >
-                {isExporting ? <ThreeDots height="20" width="30" color="#fff" /> : <FaFileExport />}
-                Export
+                {isExporting ? <ThreeDots height="14" width="24" color="currentColor" /> : <FaFileExport size={12} />}
+                {t('export_btn', 'Export')}
             </button>
             <button
+                type="button"
                 onClick={handleImportClick}
                 disabled={isImporting || isExporting || (isSuperAdmin && loadingDepots)}
-                className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
+                className="h-8 px-3 rounded border text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 transition cursor-pointer shadow-none"
+                style={{
+                    backgroundColor: 'var(--info-bg)',
+                    borderColor: 'var(--info-border)',
+                    color: 'var(--info)',
+                }}
+                onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--info)';
+                    e.currentTarget.style.color = '#ffffff';
+                }}
+                onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--info-bg)';
+                    e.currentTarget.style.color = 'var(--info)';
+                }}
             >
-                {isImporting ? <ThreeDots height="20" width="30" color="#fff" /> : <FaFileImport />}
-                Import
+                {isImporting ? <ThreeDots height="14" width="24" color="currentColor" /> : <FaFileImport size={12} />}
+                {t('import_btn', 'Import')}
             </button>
             <input
                 type="file"
