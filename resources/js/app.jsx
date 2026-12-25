@@ -317,6 +317,8 @@ const App = () => {
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [loading, setLoading] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const [showGoodbye, setShowGoodbye] = useState(false);
+    const [goodbyeName] = useState(() => localStorage.getItem('user_name') || '');
     const [showLoginReveal, setShowLoginReveal] = useState(() => {
         try {
             if (sessionStorage.getItem('auth_just_logged_in') === '1') {
@@ -429,7 +431,9 @@ const App = () => {
         try {
             sessionStorage.setItem('auth_just_logged_out', '1');
         } catch (_) { /* ignore */ }
-        await new Promise((resolve) => setTimeout(resolve, 640));
+        // Let dashboard break & fall downward, then slide Goodbye overlay down from top
+        setTimeout(() => setShowGoodbye(true), 260);
+        await new Promise((resolve) => setTimeout(resolve, 2350));
         try {
             await handleLogout();
         } finally {
@@ -438,7 +442,41 @@ const App = () => {
     };
 
     return (
-        <div className={`h-screen flex flex-col overflow-hidden antialiased ${isLoggingOut ? 'auth-logout-break' : ''}`}>
+        <>
+            {showGoodbye && (
+                <div className="auth-goodbye-overlay">
+                    <span
+                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center backdrop-blur-sm mb-1"
+                        style={{
+                            backgroundColor: isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(59, 110, 140, 0.1)",
+                            borderColor: isDark ? "rgba(255, 255, 255, 0.2)" : "rgba(59, 110, 140, 0.22)",
+                        }}
+                    >
+                        <LogOut size={28} style={{ color: isDark ? "#ffffff" : "var(--primary)" }} />
+                    </span>
+                    <div
+                        className="auth-welcome-step-1 text-xs font-semibold tracking-widest uppercase"
+                        style={{ color: isDark ? "rgba(255, 255, 255, 0.72)" : "var(--text-secondary)" }}
+                    >
+                        {lang === 'bn' ? 'বিদায়' : 'Goodbye'}
+                    </div>
+                    <h2
+                        className="auth-welcome-step-2 text-2xl sm:text-3xl font-bold tracking-tight"
+                        style={{ color: isDark ? "#ffffff" : "var(--text-primary)" }}
+                    >
+                        {lang === 'bn' ? 'আবার দেখা হবে!' : 'See you soon!'}
+                    </h2>
+                    {goodbyeName && (
+                        <div
+                            className="auth-welcome-step-3 text-sm sm:text-base font-medium"
+                            style={{ color: isDark ? "rgba(255, 255, 255, 0.88)" : "var(--text-secondary)" }}
+                        >
+                            {goodbyeName}
+                        </div>
+                    )}
+                </div>
+            )}
+            <div className={`h-screen flex flex-col overflow-hidden antialiased ${isLoggingOut ? 'auth-logout-break' : ''}`}>
             {showLoginReveal && <div className="auth-curtain-reveal" />}
             <div className="flex flex-1 relative overflow-hidden">
                 <Sidebar
@@ -592,6 +630,7 @@ const App = () => {
                 </div>
             </div>
         </div>
+        </>
     );
 };
 

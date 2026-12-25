@@ -54,7 +54,7 @@
     --info-border: #BFDBFE;
 }
 
-[data-theme="dark"] {
+:root[data-theme="dark"] {
     /* Surfaces (Deep Ocean Blue & Pine Green — Low-Glare Balanced) */
     --bg-main: #0D181E;
     --bg-sidebar: #0B151A;
@@ -374,23 +374,47 @@ html, body {
     gap: 10px;
     padding: 24px;
     text-align: center;
-    color: #ffffff;
-    background: linear-gradient(135deg, var(--primary) 0%, #3A9A8A 48%, #689FBE 100%);
-    animation: authSweepIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    color: var(--text-primary);
+    background:
+        radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.24), transparent 44%),
+        radial-gradient(circle at 82% 78%, rgba(59, 110, 140, 0.26), transparent 46%),
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.85), transparent 70%),
+        linear-gradient(135deg, #f8fbfd 0%, #e4eff5 52%, #d8e9e7 100%);
+    will-change: clip-path, opacity;
+    animation: authSweepIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.auth-welcome-step-1 { animation: authWelcomeStep 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both; }
-.auth-welcome-step-2 { animation: authWelcomeStep 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both; }
-.auth-welcome-step-3 { animation: authWelcomeStep 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.55s both; }
-.auth-welcome-step-4 { animation: authWelcomeStep 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.75s both; }
+:root[data-theme="dark"] .auth-sweep-overlay {
+    color: #ffffff;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.30), transparent 44%),
+        radial-gradient(circle at 82% 78%, rgba(47, 108, 130, 0.34), transparent 46%),
+        linear-gradient(135deg, #081217 0%, #0f242e 52%, #113236 100%);
+}
+
+.auth-welcome-step-1 { animation: authWelcomeStep 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both; }
+.auth-welcome-step-2 { animation: authWelcomeStep 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both; }
+.auth-welcome-step-3 { animation: authWelcomeStep 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.7s both; }
+.auth-welcome-step-4 { animation: authWelcomeStep 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.95s both; }
 
 .auth-curtain-reveal {
     position: fixed;
     inset: 0;
     z-index: 99999;
     pointer-events: none;
-    background: linear-gradient(135deg, var(--primary) 0%, #3A9A8A 48%, #689FBE 100%);
-    animation: authCurtainLift 0.72s cubic-bezier(0.65, 0, 0.35, 1) 0.08s both;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.24), transparent 44%),
+        radial-gradient(circle at 82% 78%, rgba(59, 110, 140, 0.26), transparent 46%),
+        linear-gradient(135deg, #f8fbfd 0%, #e4eff5 52%, #d8e9e7 100%);
+    will-change: clip-path, opacity;
+    animation: authCurtainLift 0.8s cubic-bezier(0.65, 0, 0.35, 1) 0.08s both;
+}
+
+:root[data-theme="dark"] .auth-curtain-reveal {
+    background:
+        radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.30), transparent 44%),
+        radial-gradient(circle at 82% 78%, rgba(47, 108, 130, 0.34), transparent 46%),
+        linear-gradient(135deg, #081217 0%, #0f242e 52%, #113236 100%);
 }
 
 .auth-logout-break {
@@ -401,4 +425,73 @@ html, body {
 
 .auth-login-drop-in {
     animation: authLoginDropIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes authGoodbyeSlideDown {
+    0%   { transform: translateY(-100%); opacity: 0.92; }
+    100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes authGoodbyeSlideUp {
+    0%   { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-100%); opacity: 0.92; }
+}
+
+@keyframes authLoginRiseIn {
+    0%   { transform: translateY(100vh) scale(0.96); opacity: 0; }
+    72%  { transform: translateY(-10px) scale(1.01); opacity: 1; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+.auth-goodbye-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 24px;
+    text-align: center;
+    color: var(--text-primary);
+    background:
+        radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.24), transparent 44%),
+        radial-gradient(circle at 82% 78%, rgba(59, 110, 140, 0.26), transparent 46%),
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.85), transparent 70%),
+        linear-gradient(135deg, #f8fbfd 0%, #e4eff5 52%, #d8e9e7 100%);
+    will-change: transform, opacity;
+    animation: authGoodbyeSlideDown 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+:root[data-theme="dark"] .auth-goodbye-overlay {
+    color: #ffffff;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.30), transparent 44%),
+        radial-gradient(circle at 82% 78%, rgba(47, 108, 130, 0.34), transparent 46%),
+        linear-gradient(135deg, #081217 0%, #0f242e 52%, #113236 100%);
+}
+
+.auth-goodbye-exit-up {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.24), transparent 44%),
+        radial-gradient(circle at 82% 78%, rgba(59, 110, 140, 0.26), transparent 46%),
+        linear-gradient(135deg, #f8fbfd 0%, #e4eff5 52%, #d8e9e7 100%);
+    will-change: transform, opacity;
+    animation: authGoodbyeSlideUp 0.72s cubic-bezier(0.65, 0, 0.35, 1) 0.08s both;
+}
+
+:root[data-theme="dark"] .auth-goodbye-exit-up {
+    background:
+        radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.30), transparent 44%),
+        radial-gradient(circle at 82% 78%, rgba(47, 108, 130, 0.34), transparent 46%),
+        linear-gradient(135deg, #081217 0%, #0f242e 52%, #113236 100%);
+}
+
+.auth-login-rise-in {
+    animation: authLoginRiseIn 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
 }

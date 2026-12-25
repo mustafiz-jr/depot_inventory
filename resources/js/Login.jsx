@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import {
@@ -31,7 +31,112 @@ const Login = () => {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [loading, setLoading] = useState(false);
+    const [btnOffset, setBtnOffset] = useState({ x: 0, y: 0 });
+    const [btnEscaped, setBtnEscaped] = useState(false);
     const [enteringApp, setEnteringApp] = useState(false);
+
+    const anchorRef = useRef(null);
+    const targetOffsetRef = useRef({ x: 0, y: 0 });
+    const currentOffsetRef = useRef({ x: 0, y: 0 });
+    const rafRef = useRef(null);
+
+    const isFieldsIncomplete = !email.trim() || !password.trim();
+
+    const startSpringLoop = () => {
+        if (rafRef.current) return;
+        const step = () => {
+            const cur = currentOffsetRef.current;
+            const tgt = targetOffsetRef.current;
+            const dx = tgt.x - cur.x;
+            const dy = tgt.y - cur.y;
+
+            if (Math.abs(dx) < 0.3 && Math.abs(dy) < 0.3) {
+                currentOffsetRef.current = { x: tgt.x, y: tgt.y };
+                setBtnOffset({ x: tgt.x, y: tgt.y });
+                rafRef.current = null;
+                return;
+            }
+
+            const next = {
+                x: cur.x + dx * 0.24,
+                y: cur.y + dy * 0.24,
+            };
+            currentOffsetRef.current = next;
+            setBtnOffset(next);
+            rafRef.current = requestAnimationFrame(step);
+        };
+        rafRef.current = requestAnimationFrame(step);
+    };
+
+    const setTargetOffset = (x, y) => {
+        targetOffsetRef.current = { x, y };
+        startSpringLoop();
+    };
+
+    const resetButton = () => {
+        setTargetOffset(0, 0);
+        setBtnEscaped(false);
+    };
+
+    const handleFormMouseMove = (e) => {
+        if (!isFieldsIncomplete || loading || !anchorRef.current) {
+            if (btnEscaped) resetButton();
+            return;
+        }
+
+        const rect = anchorRef.current.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+
+        // Cursor position relative to the button's FIXED resting center
+        const dx = e.clientX - centerX;
+        const dy = e.clientY - centerY;
+
+        // Trigger zone around the resting button (w-44 = 176px, h-10 = 40px)
+        const triggerHalfW = 112;
+        const triggerHalfH = 44;
+
+        // Also keep dodging if cursor chases the button while it's escaped
+        const btnCenterX = centerX + currentOffsetRef.current.x;
+        const btnCenterY = centerY + currentOffsetRef.current.y;
+        const bdx = e.clientX - btnCenterX;
+        const bdy = e.clientY - btnCenterY;
+        const insideRestingZone = Math.abs(dx) < triggerHalfW && Math.abs(dy) < triggerHalfH;
+        const nearMovedButton = Math.abs(bdx) < 96 && Math.abs(bdy) < 32;
+
+        if (!insideRestingZone && !nearMovedButton) {
+            resetButton();
+            return;
+        }
+
+        // Move opposite to the direction the mouse came from relative to resting center
+        const dist = Math.hypot(dx, dy);
+        let dirX = 0;
+        let dirY = 1; // default down if cursor hits dead-center
+
+        if (dist > 1) {
+            dirX = -dx / dist;
+            dirY = -dy / dist;
+        }
+
+        const pushX = Math.max(-90, Math.min(90, Math.round(dirX * 92)));
+        const pushY = Math.max(-44, Math.min(54, Math.round(dirY * 62)));
+
+        setTargetOffset(pushX, pushY);
+        setBtnEscaped(true);
+    };
+
+    useEffect(() => {
+        if (!isFieldsIncomplete) {
+            resetButton();
+        }
+    }, [isFieldsIncomplete]);
+
+    useEffect(() => {
+        return () => {
+            if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        };
+    }, []);
     const [welcomeInfo, setWelcomeInfo] = useState({ depot: "", owner: "", email: "" });
     const [dropFromTop] = useState(() => {
         try {
@@ -45,6 +150,10 @@ const Login = () => {
 
     const handleLogin = async (e) => {
         e.preventDefault();
+        if (isFieldsIncomplete) {
+            setBtnEscaped(true);
+            return;
+        }
         setLoading(true);
 
         try {
@@ -92,7 +201,7 @@ const Login = () => {
 
                 setTimeout(() => {
                     window.location.replace(redirectPath);
-                }, 1750);
+                }, 2750);
             }
         } catch (error) {
             SweetAlert.error(
@@ -113,24 +222,47 @@ const Login = () => {
                     : "radial-gradient(circle at 15% 20%, rgba(58, 154, 138, 0.16), transparent 42%), radial-gradient(circle at 85% 80%, rgba(104, 159, 190, 0.2), transparent 45%), #eef4f7",
             }}
         >
+            {dropFromTop && <div className="auth-goodbye-exit-up" />}
             {enteringApp && (
                 <div className="auth-sweep-overlay">
-                    <span className="auth-welcome-step-1 w-14 h-14 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center backdrop-blur-sm mb-1">
-                        <Package2 size={30} className="text-white" />
+                    <span
+                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center backdrop-blur-sm mb-1"
+                        style={{
+                            backgroundColor: isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(59, 110, 140, 0.1)",
+                            borderColor: isDark ? "rgba(255, 255, 255, 0.2)" : "rgba(59, 110, 140, 0.22)",
+                        }}
+                    >
+                        <Package2 size={30} style={{ color: isDark ? "#ffffff" : "var(--primary)" }} />
                     </span>
-                    <div className="auth-welcome-step-1 text-xs font-semibold tracking-widest text-white/85">
+                    <div
+                        className="auth-welcome-step-1 text-xs font-semibold tracking-widest uppercase"
+                        style={{ color: isDark ? "rgba(255, 255, 255, 0.72)" : "var(--text-secondary)" }}
+                    >
                         {isBn ? "স্বাগতম" : "Welcome"}
                     </div>
-                    <h2 className="auth-welcome-step-2 text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                    <h2
+                        className="auth-welcome-step-2 text-2xl sm:text-3xl font-bold tracking-tight"
+                        style={{ color: isDark ? "#ffffff" : "var(--text-primary)" }}
+                    >
                         {welcomeInfo.depot}
                     </h2>
                     {welcomeInfo.owner && (
-                        <div className="auth-welcome-step-3 text-sm sm:text-base font-medium text-white/90">
+                        <div
+                            className="auth-welcome-step-3 text-sm sm:text-base font-medium"
+                            style={{ color: isDark ? "rgba(255, 255, 255, 0.88)" : "var(--text-secondary)" }}
+                        >
                             {isBn ? "মালিক: " : "Owner: "}{welcomeInfo.owner}
                         </div>
                     )}
                     {welcomeInfo.email && (
-                        <div className="auth-welcome-step-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-xs sm:text-sm text-white/90 backdrop-blur-sm mt-1">
+                        <div
+                            className="auth-welcome-step-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs sm:text-sm backdrop-blur-sm mt-1"
+                            style={{
+                                backgroundColor: isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(59, 110, 140, 0.08)",
+                                borderColor: isDark ? "rgba(255, 255, 255, 0.18)" : "rgba(59, 110, 140, 0.2)",
+                                color: isDark ? "rgba(255, 255, 255, 0.9)" : "var(--text-primary)",
+                            }}
+                        >
                             <Mail size={13} />
                             <span>{welcomeInfo.email}</span>
                         </div>
@@ -170,7 +302,7 @@ const Login = () => {
 
             {/* Minimal Split Card */}
             <div
-                className={`relative z-10 w-full max-w-[820px] rounded-xl border overflow-hidden grid grid-cols-1 md:grid-cols-12 backdrop-blur-sm ${dropFromTop ? 'auth-login-drop-in' : ''}`}
+                className={`relative z-10 w-full max-w-[820px] rounded-xl border overflow-hidden grid grid-cols-1 md:grid-cols-12 backdrop-blur-sm ${dropFromTop ? 'auth-login-rise-in' : ''}`}
                 style={{
                     backgroundColor: isDark ? "rgba(18, 33, 40, 0.88)" : "rgba(255, 255, 255, 0.9)",
                     borderColor: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(15, 23, 42, 0.08)",
@@ -236,7 +368,11 @@ const Login = () => {
                 </div>
 
                 {/* RIGHT LOGIN FORM */}
-                <div className="md:col-span-6 p-7 sm:p-9 flex flex-col justify-center">
+                <div
+                    className="md:col-span-6 p-7 sm:p-9 flex flex-col justify-center"
+                    onMouseMove={handleFormMouseMove}
+                    onMouseLeave={resetButton}
+                >
                     {/* Mobile Brand Mark */}
                     <div className="flex md:hidden items-center gap-2 mb-6">
                         <span
@@ -268,7 +404,14 @@ const Login = () => {
                             type="email"
                             name="email"
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setEmail(val);
+                                if (val.trim() && password.trim()) {
+                                    setBtnOffset({ x: 0, y: 0 });
+                                    setBtnEscaped(false);
+                                }
+                            }}
                             placeholder={isBn ? "ইমেইল লিখুন" : "you@example.com"}
                             icon={Mail}
                             required
@@ -278,42 +421,104 @@ const Login = () => {
                             type="password"
                             name="password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setPassword(val);
+                                if (email.trim() && val.trim()) {
+                                    setBtnOffset({ x: 0, y: 0 });
+                                    setBtnEscaped(false);
+                                }
+                            }}
                             placeholder="••••••••"
                             icon={Lock}
                             required
                         />
 
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="w-full h-10 mt-2 rounded text-white text-xs sm:text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-all duration-200 hover:brightness-110 hover:-translate-y-[1px] active:scale-[0.99] disabled:opacity-60"
-                            style={{
-                                background: loading
-                                    ? "var(--primary-dark)"
-                                    : "linear-gradient(135deg, var(--primary) 0%, #1d4454 100%)",
-                                boxShadow: "0 8px 20px -6px rgba(29, 68, 84, 0.45)",
-                            }}
-                        >
-                            {loading ? (
-                                <div className="flex items-center justify-center w-full px-6">
-                                    <BarLoader
-                                        color="#ffffff"
-                                        width="100%"
-                                        height={3}
-                                        speedMultiplier={1.2}
-                                        loading={loading}
-                                        cssOverride={{ borderRadius: "4px" }}
-                                    />
-                                </div>
-                            ) : (
-                                <>
-                                    <LogIn size={16} />
-                                    <span>{t("login_btn", "Login")}</span>
-                                    <ArrowRight size={14} className="opacity-85" />
-                                </>
-                            )}
-                        </button>
+                        <div className="pt-3 flex flex-col items-center">
+                            {/* Fixed resting anchor slot — never shifts height so the string stays dead-center */}
+                            <div
+                                ref={anchorRef}
+                                className="relative w-44 h-10 flex items-center justify-center"
+                            >
+                                {/* String / thread SVG locked 1:1 to button movement via rAF spring */}
+                                {(Math.abs(btnOffset.x) > 0.5 || Math.abs(btnOffset.y) > 0.5) && (
+                                    <svg
+                                        className="pointer-events-none absolute top-1/2 left-1/2 overflow-visible"
+                                        style={{ width: 0, height: 0, zIndex: 10 }}
+                                        aria-hidden="true"
+                                    >
+                                        <line
+                                            x1="0"
+                                            y1="0"
+                                            x2={btnOffset.x}
+                                            y2={btnOffset.y}
+                                            stroke={isDark ? "rgba(94, 234, 212, 0.8)" : "rgba(29, 68, 84, 0.6)"}
+                                            strokeWidth="1.5"
+                                            strokeDasharray="3 2"
+                                        />
+                                        <circle
+                                            cx="0"
+                                            cy="0"
+                                            r="3.5"
+                                            fill={isDark ? "#5eead4" : "var(--primary)"}
+                                        />
+                                        <circle
+                                            cx={btnOffset.x}
+                                            cy={btnOffset.y}
+                                            r="2.5"
+                                            fill={isDark ? "#5eead4" : "var(--primary)"}
+                                        />
+                                    </svg>
+                                )}
+                                <button
+                                    type="submit"
+                                    disabled={loading}
+                                    className="w-44 h-10 rounded text-white text-xs sm:text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:brightness-110 active:scale-[0.99] disabled:opacity-60 select-none"
+                                    style={{
+                                        background: loading
+                                            ? "var(--primary-dark)"
+                                            : "linear-gradient(135deg, var(--primary) 0%, #1d4454 100%)",
+                                        boxShadow: "0 8px 20px -6px rgba(29, 68, 84, 0.45)",
+                                        transform: `translate(${btnOffset.x}px, ${btnOffset.y}px)`,
+                                        willChange: "transform",
+                                        position: "relative",
+                                        zIndex: 20,
+                                    }}
+                                >
+                                    {loading ? (
+                                        <div className="flex items-center justify-center w-full px-6">
+                                            <BarLoader
+                                                color="#ffffff"
+                                                width="100%"
+                                                height={3}
+                                                speedMultiplier={1.2}
+                                                loading={loading}
+                                                cssOverride={{ borderRadius: "4px" }}
+                                            />
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <LogIn size={16} />
+                                            <span>{t("login_btn", "Login")}</span>
+                                            <ArrowRight size={14} className="opacity-85" />
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                            {/* Reserved fixed height so warning message never shifts the anchor */}
+                            <div className="h-5 mt-2 flex items-center justify-center">
+                                {btnEscaped && isFieldsIncomplete && (
+                                    <p
+                                        className="text-[11px] text-center font-medium"
+                                        style={{ color: "var(--warning)" }}
+                                    >
+                                        {isBn
+                                            ? "আগে ইমেইল ও পাসওয়ার্ড পূরণ করুন!"
+                                            : "Please fill in email and password first!"}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
                     </form>
                 </div>
             </div>

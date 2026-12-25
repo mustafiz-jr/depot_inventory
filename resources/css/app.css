@@ -1,35 +1,8 @@
-:root {
-    --primary: #567c8d;
-    --primary-light: #7a9fb0;
-    --primary-dark: #2f4156;
-
-    --accent: #c8d9e6;
-    --accent-soft: #f5efeb;
-
-    --bg-main: #f4f7f9;
-    --bg-card: #ffffff;
-    --bg-sidebar: #2f4156;
-
-    --text-primary: #2f4156;
-    --text-secondary: #567c8d;
-    --text-light: #ffffff;
-
-    --success: #22c55e;
-    --warning: #f59e0b;
-    --danger: #ef4444;
-    --info: #c8d9e6;
-    --border: #d1dbe5;
-
-}
-
-.header {
-    background-color: var(--accent);
-    color: var(--text-primary);
-    padding: 1rem 2rem;
-}
+/* Legacy app styles — theme tokens, .header, .active-badge, .inactive-badge
+   are owned by resources/css/index.css so light/dark themes stay in sync. */
 
 .logout-btn {
-    color: var(--primary-dark);
+    color: var(--text-primary);
     padding: 15px 20px;
     transition: 0.3s;
 }
@@ -53,33 +26,6 @@
     color: var(--danger);
     font-weight: 500;
 }
-
-.active-badge {
-    text-align: center;
-    font-weight: 600;
-    background-color: #00ff5e27;
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    justify-content: center;
-    padding: 3px 7px;
-    color: green;
-    border-radius: 37px;
-}
-
-.inactive-badge {
-    text-align: center;
-    font-weight: 600;
-    background-color: rgba(255, 0, 0, 0.203);
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    justify-content: center;
-    padding: 3px 7px;
-    color: red;
-    border-radius: 37px;
-}
-
 
 .success-badge {
     text-align: center;
@@ -128,7 +74,7 @@
 /* Primary Button */
 .btn-primary {
     background: var(--primary);
-    color: var(--text-light);
+    color: #ffffff;
 }
 
 .btn-primary:hover {
@@ -186,7 +132,7 @@
 
 .ui-table thead {
     background: var(--primary);
-    color: var(--text-light);
+    color: #ffffff;
 }
 
 .ui-table th,
@@ -198,7 +144,7 @@
 }
 
 .ui-table tbody tr:hover {
-    background: #c8d9e66f;
+    background: var(--bg-hover);
 }
 
 .ui-table-striped tbody tr:nth-child(even) {
@@ -244,7 +190,8 @@
     padding: 8px 12px;
     border-radius: 6px;
     border: 1px solid var(--border);
-    background: white;
+    background: var(--bg-card);
+    color: var(--text-primary);
     font-size: 0.85rem;
     transition: border 0.2s ease;
 }
