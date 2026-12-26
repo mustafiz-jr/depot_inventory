@@ -7,12 +7,25 @@ const PermissionContext = createContext({
     permissions: [],
     isSuperAdmin: false,
     loaded: false,
+    packageKey: "full",
+    packageName: "Full ERP",
+    monthlyPrice: 1250,
+    yearlyPrice: 15000,
+    enabledFlows: [],
+    contract: null,
     hasPermission: () => false,
+    hasAnyPermission: () => false,
     refreshPermissions: () => {},
 });
 
 export const PermissionProvider = ({ children }) => {
     const [permissions, setPermissions] = useState([]);
+    const [packageKey, setPackageKey] = useState("full");
+    const [packageName, setPackageName] = useState("Full ERP");
+    const [monthlyPrice, setMonthlyPrice] = useState(1250);
+    const [yearlyPrice, setYearlyPrice] = useState(15000);
+    const [enabledFlows, setEnabledFlows] = useState([]);
+    const [contract, setContract] = useState(null);
     const [isSuperAdmin, setIsSuperAdmin] = useState(
         localStorage.getItem("user_role") === "super-admin" ||
         localStorage.getItem("role_id") === "1"
@@ -24,6 +37,16 @@ export const PermissionProvider = ({ children }) => {
             const res = await axios.get("/api/my-permissions");
             setIsSuperAdmin(Boolean(res.data?.is_super_admin));
             setPermissions(res.data?.permissions || []);
+            if (res.data?.package_key) setPackageKey(res.data.package_key);
+            if (res.data?.package_name) setPackageName(res.data.package_name);
+            if (res.data?.monthly_price !== undefined) {
+                setMonthlyPrice(Number(res.data.monthly_price));
+            }
+            if (res.data?.yearly_price !== undefined) {
+                setYearlyPrice(Number(res.data.yearly_price));
+            }
+            setEnabledFlows(res.data?.enabled_flows || []);
+            setContract(res.data?.contract || null);
         } catch (_) {
             /* fail closed if permissions cannot be fetched for non-super-admin */
         } finally {
@@ -45,9 +68,32 @@ export const PermissionProvider = ({ children }) => {
         [isSuperAdmin, loaded, permissions]
     );
 
+    const hasAnyPermission = useCallback(
+        (perms) => {
+            if (!perms || perms.length === 0) return true;
+            if (isSuperAdmin) return true;
+            if (!loaded) return false;
+            return perms.some((perm) => permissions.includes(perm));
+        },
+        [isSuperAdmin, loaded, permissions]
+    );
+
     return (
         <PermissionContext.Provider
-            value={{ permissions, isSuperAdmin, loaded, hasPermission, refreshPermissions }}
+            value={{
+                permissions,
+                isSuperAdmin,
+                loaded,
+                packageKey,
+                packageName,
+                monthlyPrice,
+                yearlyPrice,
+                enabledFlows,
+                contract,
+                hasPermission,
+                hasAnyPermission,
+                refreshPermissions,
+            }}
         >
             {children}
         </PermissionContext.Provider>
@@ -56,44 +102,48 @@ export const PermissionProvider = ({ children }) => {
 
 export const usePermissions = () => useContext(PermissionContext);
 
-export const Can = ({ permission, children, fallback = null }) => {
-    const { hasPermission } = usePermissions();
-    return hasPermission(permission) ? children : fallback;
+export const Can = ({ permission, anyOf, children, fallback = null }) => {
+    const { hasPermission, hasAnyPermission } = usePermissions();
+    const allowed = anyOf ? hasAnyPermission(anyOf) : hasPermission(permission);
+    return allowed ? children : fallback;
 };
 
 export const AccessDenied = ({ message = "You do not have permission to access this page." }) => {
     const navigate = useNavigate();
     return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
-            <div className="bg-white border border-[var(--border)] rounded-md p-6 max-w-md w-full">
-                <ShieldAlert size={36} className="mx-auto text-red-600 mb-3" />
-                <h2 className="text-lg font-bold text-gray-800">403 — Access Denied</h2>
-                <p className="text-xs text-gray-500 mt-1 mb-4">{message}</p>
+            <div className="tvx-card border border-[var(--border)] rounded-md p-6 max-w-md w-full">
+                <ShieldAlert size={36} className="mx-auto mb-3" style={{ color: "var(--danger)" }} />
+                <h2 className="text-lg font-bold text-[var(--text-primary)]">403 — Access Denied</h2>
+                <p className="text-xs text-[var(--text-secondary)] mt-1 mb-4">{message}</p>
                 <button
                     type="button"
-                    onClick={() => navigate("/dashboard")}
-                    className="btn btn-primary inline-flex items-center gap-2"
+                    onClick={() => navigate("/")}
+                    className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-2"
                 >
-                    <ArrowLeft size={14} /> Back to Dashboard
+                    <ArrowLeft size={14} /> Go Home
                 </button>
             </div>
         </div>
     );
 };
 
-export const ProtectedRoute = ({ permission, superAdminOnly = false, children }) => {
-    const { hasPermission, isSuperAdmin, loaded } = usePermissions();
+export const ProtectedRoute = ({ permission, anyOf, superAdminOnly = false, children }) => {
+    const { hasPermission, hasAnyPermission, isSuperAdmin, loaded } = usePermissions();
 
     if (isSuperAdmin) return children;
     if (!loaded) {
         return (
-            <div className="p-8 text-center text-xs text-gray-400">
+            <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                 Checking permissions...
             </div>
         );
     }
     if (superAdminOnly && !isSuperAdmin) {
         return <AccessDenied message="Only Super Admin can access this page." />;
+    }
+    if (Array.isArray(anyOf) && anyOf.length > 0 && !hasAnyPermission(anyOf)) {
+        return <AccessDenied />;
     }
     if (permission && !hasPermission(permission)) {
         return <AccessDenied />;

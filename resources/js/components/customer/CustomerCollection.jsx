@@ -18,6 +18,7 @@ import Select from "react-select";
 import { toWords } from "number-to-words";
 import SweetAlert from "../form/SweetAlert";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePermissions } from "../permission/PermissionContext";
 
 const PAYMENT_METHODS = [
     { key: "cash", dbValue: "cash", label: "Cash Payment", bn: "নগদ পেমেন্ট" },
@@ -174,6 +175,8 @@ const CustomerCollection = () => {
     const isEditMode = !!id;
     const navigate = useNavigate();
     const { t, lang } = useLanguage();
+    const { hasPermission } = usePermissions();
+    const canViewEmployees = hasPermission("employees.view");
     const isBn = lang === "bn";
 
     const userRole = localStorage.getItem("user_role");
@@ -248,18 +251,27 @@ const CustomerCollection = () => {
         const fetchData = async () => {
             try {
                 const config = getAuthConfig();
-                const [custRes, depotRes, empRes] = await Promise.all([
+                const [custRes, depotRes] = await Promise.all([
                     axios.get("/api/customer-list", config),
                     userRole === "super-admin"
                         ? axios.get("/api/depot-list", config)
                         : Promise.resolve({ data: [] }),
-                    axios.get("/api/employee-list", config),
                 ]);
 
                 setCustomers(custRes.data || []);
                 if (userRole === "super-admin") setDepots(depotRes.data || []);
-                const allEmployees = empRes.data?.data || empRes.data || [];
-                setDepotEmployees(Array.isArray(allEmployees) ? allEmployees : []);
+
+                if (canViewEmployees) {
+                    try {
+                        const empRes = await axios.get("/api/employee-list", config);
+                        const allEmployees = empRes.data?.data || empRes.data || [];
+                        setDepotEmployees(Array.isArray(allEmployees) ? allEmployees : []);
+                    } catch (_) {
+                        setDepotEmployees([]);
+                    }
+                } else {
+                    setDepotEmployees([]);
+                }
 
                 if (isEditMode) {
                     const editRes = await axios.get(
@@ -334,7 +346,7 @@ const CustomerCollection = () => {
             }
         };
         fetchData();
-    }, [id, userRole, isEditMode]);
+    }, [id, userRole, isEditMode, canViewEmployees]);
 
     const fetchPresentBalance = async (customerId) => {
         setIsBalanceLoading(true);
@@ -851,7 +863,7 @@ const CustomerCollection = () => {
                                         />
                                     </div>
 
-                                    {uiMethod === "cash" && (
+                                    {uiMethod === "cash" && canViewEmployees && (
                                         <div>
                                             <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
                                                 {isBn ? "ক্যাশ গ্রহণকারী কর্মচারী" : "Cash Received By (Employee)"}
@@ -1004,8 +1016,8 @@ const CustomerCollection = () => {
                     <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1.5">
                         <CheckCircle2 size={13} className="text-[var(--primary)]" />
                         {isBn
-                            ? "সরাসরি কাস্টমার লেজারে পোস্ট হবে (ডেইলি ট্রানজ্যাকশনে অটো-এন্ট্রি হবে না)।"
-                            : "Posts directly to Customer Ledger (no Daily Transaction auto-entry)."}
+                            ? "সরাসরি কাস্টমার লেজারে পোস্ট হবে "
+                            : "Posts directly to Customer Ledger "}
                     </span>
                     <div className="flex items-center gap-2">
                         <button

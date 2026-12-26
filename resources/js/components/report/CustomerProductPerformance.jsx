@@ -75,7 +75,8 @@ const CustomerProductPerformance = ({ selectedDepot }) => {
             return;
         }
         const depotParam = selectedDepot ? `&depot_id=${selectedDepot}` : "";
-        const url = `api/customer-product-performance-report?customer_id=${selectedCustomer.value}&product_id=${selectedProduct.value}&start_date=${startDate}&end_date=${endDate}${depotParam}`;
+        const activeLang = localStorage.getItem('torvexpos_lang') === 'bn' ? 'bn' : 'en';
+        const url = `/api/customer-product-performance-report?customer_id=${selectedCustomer.value}&product_id=${selectedProduct.value}&start_date=${startDate}&end_date=${endDate}&lang=${activeLang}${depotParam}`;
         window.open(url, "_blank");
     };
 

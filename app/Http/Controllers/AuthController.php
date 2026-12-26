@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DepotSubscription;
+use App\Support\DepotPackageCatalog;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -9,6 +12,45 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    private const CONTRACT_EXPIRED_MESSAGE = 'Your contract is expired. Please pay the subscription fee to the software owner to renew your contract.';
+
+    private function isSuperAdmin($user): bool
+    {
+        return ((int) $user->role_id === 1)
+            || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+    }
+
+    private function checkDepotContract($user): ?array
+    {
+        if (!$user || $this->isSuperAdmin($user) || !$user->depot_id) {
+            return null;
+        }
+
+        $sub = DepotSubscription::where('depot_id', $user->depot_id)->first();
+        if (!$sub || !$sub->expiry_date) {
+            return null;
+        }
+
+        $expiry = Carbon::parse($sub->expiry_date)->toDateString();
+        $breakdown = DepotPackageCatalog::remainingBreakdown($expiry);
+
+        if ($breakdown['is_expired']) {
+            if ($sub->is_active_subscription) {
+                $sub->update(['is_active_subscription' => false]);
+            }
+            if ($user->depot && (int) $user->depot->status === 1) {
+                $user->depot->update(['status' => 0]);
+            }
+        }
+
+        return [
+            'package_key' => DepotPackageCatalog::normalizePackageKey($sub->package_key),
+            'package_name' => DepotPackageCatalog::packageName($sub->package_key),
+            'start_date' => $sub->start_date ? Carbon::parse($sub->start_date)->toDateString() : null,
+            'expiry_date' => $expiry,
+            ...$breakdown,
+        ];
+    }
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -29,7 +71,16 @@ class AuthController extends Controller
             ]);
         }
 
-        $user = Auth::user();
+        $user = Auth::user()->load('role', 'depot');
+
+        // Auto-lock & block login if contract expiry date has passed (after midnight 12:00 AM)
+        $contract = $this->checkDepotContract($user);
+        if ($contract && $contract['is_expired']) {
+            Auth::logout();
+            throw ValidationException::withMessages([
+                'email' => [self::CONTRACT_EXPIRED_MESSAGE],
+            ]);
+        }
 
         if ($user->depot && (int) $user->depot->status !== 1) {
             Auth::logout();
@@ -39,7 +90,6 @@ class AuthController extends Controller
         }
 
         $request->session()->regenerate();
-        $user = Auth::user()->load('role', 'depot');
 
         $allowedRoles = ['super-admin', 'admin', 'manager'];
         $userRole = $user->role->slug ?? $user->role->name ?? '';
@@ -73,6 +123,22 @@ class AuthController extends Controller
     {
         $user = $request->user();
 
+        if ($user) {
+            $user->loadMissing('role', 'depot');
+            $contract = $this->checkDepotContract($user);
+            if ($contract && $contract['is_expired']) {
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return response()->json([
+                    'active'  => false,
+                    'message' => self::CONTRACT_EXPIRED_MESSAGE,
+                    'code'    => 'CONTRACT_EXPIRED',
+                ], 401);
+            }
+        }
+
         if (
             !$user
             || (int) $user->status !== 1
@@ -90,7 +156,10 @@ class AuthController extends Controller
             ], 401);
         }
 
-        return response()->json(['active' => true]);
+        return response()->json([
+            'active' => true,
+            'contract' => $contract ?? null,
+        ]);
     }
 
     public function logout(Request $request)

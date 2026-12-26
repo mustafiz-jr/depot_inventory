@@ -30,7 +30,7 @@ const Settings = () => {
         }
 
         try {
-            const response = await axios.post('api/checkPass', { password });
+            const response = await axios.post('/api/checkPass', { password });
             if (response.data.success) {
                 SweetAlert.toast('Access granted!', 'success');
                 setShowReports(true);

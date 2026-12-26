@@ -261,9 +261,13 @@ const DailyTransactionForm = () => {
                     setDepots(depotRes.data || []);
                 }
 
-                const empRes = await axios.get("/api/employee-list", config);
-                const allEmployees = empRes.data?.data || empRes.data || [];
-                setDepotEmployees(Array.isArray(allEmployees) ? allEmployees : []);
+                try {
+                    const empRes = await axios.get("/api/employee-list", config);
+                    const allEmployees = empRes.data?.data || empRes.data || [];
+                    setDepotEmployees(Array.isArray(allEmployees) ? allEmployees : []);
+                } catch (_) {
+                    setDepotEmployees([]);
+                }
 
                 if (isEditMode) {
                     const res = await axios.get(`/api/daily-transaction/${id}`, config);

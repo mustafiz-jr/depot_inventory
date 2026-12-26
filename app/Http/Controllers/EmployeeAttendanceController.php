@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Depot;
 use App\Models\Employee;
 use App\Models\EmployeeAttendance;
+use App\Support\PdfGenerator;
 use App\Traits\DepotAccessTrait;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -221,16 +221,23 @@ class EmployeeAttendanceController extends Controller
             }
         }
 
-        return Pdf::loadView('pdf.employee_attendance_monthly_report', [
-            'depot'         => $depot,
-            'month'         => $month,
-            'monthLabel'    => $monthLabel,
-            'daysInMonth'   => $daysInMonth,
-            'fridayDays'    => $fridayDays,
-            'employees'     => $employees,
-            'attendanceMap' => $attendanceMap,
-        ])
-            ->setPaper('A4', 'landscape')
-            ->stream("employee_attendance_{$month}.pdf");
+        return PdfGenerator::stream(
+            'pdf.employee_attendance_monthly_report',
+            [
+                'depot'         => $depot,
+                'month'         => $month,
+                'monthLabel'    => $monthLabel,
+                'daysInMonth'   => $daysInMonth,
+                'fridayDays'    => $fridayDays,
+                'employees'     => $employees,
+                'attendanceMap' => $attendanceMap,
+            ],
+            "employee_attendance_{$month}.pdf",
+            'A4',
+            'L',
+            ['top' => 28, 'right' => 7, 'bottom' => 24, 'left' => 7, 'header' => 6, 'footer' => 6],
+            $depot->name ?? 'Company',
+            0.07
+        );
     }
 }

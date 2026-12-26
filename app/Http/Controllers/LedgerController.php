@@ -14,8 +14,8 @@ use App\Models\SalesItem;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
 use App\Traits\DepotAccessTrait;
+use App\Support\PdfGenerator;
 use Illuminate\Http\Request;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -56,11 +56,16 @@ class LedgerController extends Controller
                 'endDate'       => $endDate,
             ]);
 
-            $pdf = Pdf::loadView('pdf.ledger_report', $viewData)
-                ->setPaper('A4')
-                ->stream('Ledger_Report_' . date('Ymd_His') . '.pdf');
-
-            return $pdf;
+            return PdfGenerator::stream(
+                'pdf.ledger_report',
+                $viewData,
+                'Ledger_Report_' . date('Ymd_His') . '.pdf',
+                'A4',
+                'P',
+                ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+                $depot->name ?? 'Company',
+                0.08
+            );
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json(['error' => 'Entity not found.'], 404);
         } catch (\Exception $e) {
@@ -333,9 +338,16 @@ class LedgerController extends Controller
 
             $data = $this->prepareDueData($type, $depotId);
 
-            return Pdf::loadView('pdf.due_report', $data)
-                ->setPaper('A4')
-                ->stream($type . '_due_list_' . date('Ymd_His') . '.pdf');
+            return PdfGenerator::stream(
+                'pdf.due_report',
+                $data,
+                $type . '_due_list_' . date('Ymd_His') . '.pdf',
+                'A4',
+                'P',
+                ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+                $data['depot']->name ?? 'Company',
+                0.08
+            );
         } catch (\Exception $e) {
             Log::error('Due report error: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to generate due report: ' . $e->getMessage()], 500);
@@ -513,18 +525,23 @@ class LedgerController extends Controller
                 ];
             }
 
-            $pdf = Pdf::loadView('pdf.monthly_yearly_profit_report', [
-                'depot'        => $depot,
-                'start_date'   => $startDate,
-                'end_date'     => $endDate,
-                'period_label' => $periodLabel,
-                'reportData'   => $reportData,
-                'totalProfit'  => $totalProfit,
-            ])
-                ->setPaper('A4')
-                ->stream('profit_report_' . date('Ymd_His') . '.pdf');
-
-            return $pdf;
+            return PdfGenerator::stream(
+                'pdf.monthly_yearly_profit_report',
+                [
+                    'depot'        => $depot,
+                    'start_date'   => $startDate,
+                    'end_date'     => $endDate,
+                    'period_label' => $periodLabel,
+                    'reportData'   => $reportData,
+                    'totalProfit'  => $totalProfit,
+                ],
+                'profit_report_' . date('Ymd_His') . '.pdf',
+                'A4',
+                'P',
+                ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+                $depot->name ?? 'Company',
+                0.08
+            );
         } catch (\Exception $e) {
             Log::error('Profit report error: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to generate profit report: ' . $e->getMessage()], 500);

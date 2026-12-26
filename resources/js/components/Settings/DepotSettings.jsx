@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Save, Building2, User, Phone, MapPin, AtSign } from 'lucide-react';
+import { Save, Building2, User, Phone, MapPin, AtSign, ShieldCheck, CalendarClock } from 'lucide-react';
 import SweetAlert from '../form/SweetAlert';
 import Input from '../form/Input';
 import { useLanguage } from '../../context/LanguageContext';
+import { formatRemainingText } from '../../utils/subscriptionDate';
 
 const DepotSettings = () => {
     const { t, lang } = useLanguage();
     const isBn = lang === 'bn';
     const [loading, setLoading] = useState(false);
+    const [subscription, setSubscription] = useState(null);
     const [formData, setFormData] = useState({
         name: '',
         username: '',
@@ -26,6 +28,7 @@ const DepotSettings = () => {
         try {
             const response = await axios.get('/api/depot/profile');
             const depotData = response.data?.data ?? response.data ?? {};
+            setSubscription(response.data?.subscription || null);
 
             setFormData({
                 name: depotData.name || '',
@@ -102,7 +105,107 @@ const DepotSettings = () => {
     };
 
     return (
-        <div className="w-full">
+        <div className="w-full space-y-4">
+            {subscription && (
+                <div
+                    className="rounded border p-3 sm:p-3.5"
+                    style={{
+                        backgroundColor: subscription.is_expired
+                            ? 'var(--danger-bg)'
+                            : subscription.status === 'expiring_soon'
+                                ? 'var(--warning-bg)'
+                                : 'var(--bg-subtle)',
+                        borderColor: subscription.is_expired
+                            ? 'var(--danger-border)'
+                            : subscription.status === 'expiring_soon'
+                                ? 'var(--warning)'
+                                : 'var(--border)',
+                    }}
+                >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[var(--border)]">
+                        <div className="flex items-center gap-2">
+                            <span
+                                className="w-8 h-8 rounded flex items-center justify-center shrink-0"
+                                style={{
+                                    backgroundColor: 'var(--primary-soft)',
+                                    color: 'var(--primary)',
+                                }}
+                            >
+                                <CalendarClock size={16} />
+                            </span>
+                            <div>
+                                <div className="text-xs font-semibold text-[var(--text-primary)]">
+                                    {isBn ? 'সাবস্ক্রিপশন ও কনট্রাক্টের মেয়াদ' : 'Subscription & Contract Status'}
+                                </div>
+                                <div className="text-[11px] text-[var(--text-secondary)]">
+                                    {subscription.package_name} — ৳{Number(subscription.monthly_price || 0).toLocaleString()}/{isBn ? 'মাস' : 'mo'}
+                                </div>
+                            </div>
+                        </div>
+                        <span
+                            className="px-2.5 py-1 rounded border text-[11px] font-semibold w-fit"
+                            style={{
+                                backgroundColor: subscription.is_expired
+                                    ? 'var(--danger)'
+                                    : subscription.status === 'expiring_soon'
+                                        ? 'var(--warning)'
+                                        : 'var(--success)',
+                                borderColor: 'transparent',
+                                color: '#ffffff',
+                            }}
+                        >
+                            {subscription.is_expired
+                                ? (isBn ? 'মেয়াদোত্তীর্ণ' : 'Expired')
+                                : subscription.status === 'expiring_soon'
+                                    ? (isBn ? 'শীঘ্রই শেষ হচ্ছে' : 'Expiring Soon')
+                                    : subscription.expiry_date
+                                        ? (isBn ? 'চালু' : 'Active')
+                                        : (isBn ? 'নির্ধারিত নয়' : 'Not Set')}
+                        </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
+                            <div className="text-[11px] text-[var(--text-muted)]">
+                                {isBn ? 'শুরুর তারিখ' : 'Start Date'}
+                            </div>
+                            <div className="font-semibold text-[var(--text-primary)] tabular-nums mt-0.5">
+                                {subscription.start_date || '—'}
+                            </div>
+                        </div>
+                        <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
+                            <div className="text-[11px] text-[var(--text-muted)]">
+                                {isBn ? 'মেয়াদ শেষের তারিখ' : 'Expiry Date'}
+                            </div>
+                            <div className="font-semibold text-[var(--text-primary)] tabular-nums mt-0.5">
+                                {subscription.expiry_date ? `${subscription.expiry_date} (12:00 AM)` : '—'}
+                            </div>
+                        </div>
+                        <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
+                            <div className="text-[11px] text-[var(--text-muted)]">
+                                {subscription.is_expired
+                                    ? (isBn ? 'অতিক্রান্ত সময়' : 'Overdue By')
+                                    : (isBn ? 'অবশিষ্ট মেয়াদ (বছর / মাস / দিন)' : 'Remaining (Year / Month / Day)')}
+                            </div>
+                            <div
+                                className="font-bold tabular-nums mt-0.5"
+                                style={{
+                                    color: subscription.is_expired
+                                        ? 'var(--danger)'
+                                        : subscription.status === 'expiring_soon'
+                                            ? 'var(--warning)'
+                                            : 'var(--primary)',
+                                }}
+                            >
+                                {subscription.expiry_date
+                                    ? formatRemainingText(subscription, isBn)
+                                    : (isBn ? 'নির্ধারিত নয়' : 'Not Configured')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <div className="flex items-center gap-2.5 pb-3 mb-4 border-b border-[var(--border)]">
                 <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
                     <Building2 size={16} />

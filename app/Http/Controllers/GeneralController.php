@@ -3,7 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Depot;
+use App\Models\DepotSubscription;
+use App\Models\DepotSubscriptionPayment;
+use App\Models\Permission;
 use App\Models\User;
+use App\Support\DepotPackageCatalog;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +67,13 @@ class GeneralController extends Controller
             'email' => 'required|email|max:255|unique:users,email',
             'password' => 'required|string|min:6|confirmed',
             'address' => 'nullable|string',
+            'package_key' => 'nullable|in:half_inventory,full,custom',
+            'monthly_price' => 'nullable|numeric|min:1',
+            'initial_paid_amount' => 'required|numeric|min:1',
+            'payment_date' => 'nullable|date',
+            'payment_method' => 'nullable|string|max:30',
+            'expiry_date' => 'nullable|date|after_or_equal:payment_date',
+            'note' => 'nullable|string|max:500',
         ]);
 
         return DB::transaction(function () use ($validated, $request) {
@@ -83,12 +95,69 @@ class GeneralController extends Controller
                 'status' => 1,
             ]);
 
+            $packageKey = DepotPackageCatalog::normalizePackageKey($validated['package_key'] ?? DepotPackageCatalog::DEFAULT_PACKAGE);
+            $prices = DepotPackageCatalog::resolvePrices(
+                $packageKey,
+                isset($validated['monthly_price']) ? (float) $validated['monthly_price'] : null,
+                null,
+                null
+            );
+
+            $paymentDate = Carbon::parse($validated['payment_date'] ?? now()->toDateString())->startOfDay();
+            $amount = (float) $validated['initial_paid_amount'];
+            $calc = DepotPackageCatalog::calculateExpiry($paymentDate, $amount, $prices['monthly_price']);
+
+            $finalExpiry = !empty($validated['expiry_date'])
+                ? Carbon::parse($validated['expiry_date'])->startOfDay()
+                : Carbon::parse($calc['new_expiry_date'])->startOfDay();
+            $finalDaysCovered = max(0, (int) $paymentDate->diffInDays($finalExpiry, false));
+
+            $subscription = DepotSubscription::create([
+                'depot_id' => $depot->id,
+                'package_key' => $packageKey,
+                'yearly_price' => $prices['yearly_price'],
+                'start_date' => $paymentDate->toDateString(),
+                'expiry_date' => $finalExpiry->toDateString(),
+                'paid_amount' => round($amount, 2),
+                'advance_months' => $calc['months_covered'],
+                'is_active_subscription' => true,
+            ]);
+
+            $payment = DepotSubscriptionPayment::create([
+                'depot_id' => $depot->id,
+                'invoice_no' => DepotPackageCatalog::generateInvoiceNo(),
+                'type' => 'initial',
+                'package_key' => $packageKey,
+                'monthly_price' => $prices['monthly_price'],
+                'payment_method' => $validated['payment_method'] ?? 'cash',
+                'amount' => round($amount, 2),
+                'months_covered' => $calc['months_covered'],
+                'days_covered' => $finalDaysCovered,
+                'payment_date' => $paymentDate->toDateString(),
+                'previous_expiry_date' => null,
+                'new_expiry_date' => $finalExpiry->toDateString(),
+                'note' => $validated['note'] ?? 'Opening subscription payment',
+                'created_by' => auth()->id(),
+            ]);
+
+            $allPermissionNames = Permission::pluck('name')->all();
+            if (!empty($allPermissionNames)) {
+                $enabledNames = $packageKey === 'custom'
+                    ? $allPermissionNames
+                    : DepotPackageCatalog::permissionNamesForPackage($packageKey, $allPermissionNames);
+                DepotPackageCatalog::syncDepotPermissions($depot->id, $enabledNames);
+            }
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Depot and admin user created successfully!',
                 'data' => [
                     'depot' => $depot,
-                    'role' => 'Admin'
+                    'role' => 'Admin',
+                    'package_key' => $packageKey,
+                    'subscription' => $subscription,
+                    'payment' => $payment,
+                    'memo_url' => "/api/super-admin/subscription-payments/{$payment->id}/memo-pdf",
                 ]
             ], 201);
         });
@@ -226,11 +295,27 @@ class GeneralController extends Controller
             ], 404);
         }
 
-        $depot = Depot::where('id', $user->depot_id)->firstOrFail();
+        $depot = Depot::with('subscription')->where('id', $user->depot_id)->firstOrFail();
+        $sub = $depot->subscription;
+        $pkgKey = DepotPackageCatalog::normalizePackageKey($sub?->package_key);
+        $defaultPrices = DepotPackageCatalog::defaultPrices($pkgKey);
+        $yearlyPrice = (float) ($sub?->yearly_price ?? $defaultPrices['yearly_price']);
+        $expiryDate = $sub?->expiry_date ? Carbon::parse($sub->expiry_date)->toDateString() : null;
+        $breakdown = DepotPackageCatalog::remainingBreakdown($expiryDate);
 
         return response()->json([
             'status' => 'success',
-            'data' => $depot
+            'data' => $depot,
+            'subscription' => [
+                'package_key' => $pkgKey,
+                'package_name' => DepotPackageCatalog::packageName($pkgKey),
+                'monthly_price' => round($yearlyPrice / 12, 2),
+                'yearly_price' => round($yearlyPrice, 2),
+                'start_date' => $sub?->start_date ? Carbon::parse($sub->start_date)->toDateString() : null,
+                'expiry_date' => $expiryDate,
+                'paid_amount' => (float) ($sub?->paid_amount ?? 0),
+                ...$breakdown,
+            ],
         ]);
     }
 

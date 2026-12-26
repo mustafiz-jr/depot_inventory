@@ -495,3 +495,27 @@ html, body {
 .auth-login-rise-in {
     animation: authLoginRiseIn 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
 }
+
+@keyframes tvxMarqueeScroll {
+    0% {
+        transform: translateX(100%);
+    }
+    100% {
+        transform: translateX(-100%);
+    }
+}
+
+.tvx-marquee-wrap {
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.tvx-marquee-track {
+    display: inline-block;
+    min-width: 100%;
+    animation: tvxMarqueeScroll 22s linear infinite;
+}
+
+.tvx-marquee-wrap:hover .tvx-marquee-track {
+    animation-play-state: paused;
+}

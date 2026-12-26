@@ -6,7 +6,8 @@ const DueReportButtons = () => {
     const { hasPermission } = usePermissions();
 
     const handleDownloadPdf = (type) => {
-        const url = `api/due-report/${type}?pdf=1${depotId ? `&depot_id=${depotId}` : ''}`;
+        const activeLang = localStorage.getItem('torvexpos_lang') === 'bn' ? 'bn' : 'en';
+        const url = `/api/due-report/${type}?pdf=1&lang=${activeLang}${depotId ? `&depot_id=${depotId}` : ''}`;
         window.open(url, '_blank');
     };
 

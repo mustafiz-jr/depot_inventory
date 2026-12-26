@@ -7,7 +7,6 @@ import {
     LogIn,
     Sun,
     Moon,
-    Package2,
     Globe,
     ArrowRight,
 } from "lucide-react";
@@ -127,6 +126,21 @@ const Login = () => {
     };
 
     useEffect(() => {
+        try {
+            const expiredMsg = sessionStorage.getItem('auth_expired_msg');
+            if (expiredMsg) {
+                sessionStorage.removeItem('auth_expired_msg');
+                SweetAlert.error(
+                    isBn ? 'কনট্রাক্ট মেয়াদোত্তীর্ণ' : 'Contract Expired',
+                    isBn
+                        ? 'আপনার কনট্রাক্টের মেয়াদ শেষ হয়ে গেছে। অনুগ্রহ করে সফটওয়্যার মালিককে সাবস্ক্রিপশন ফি পরিশোধ করে কনট্রাক্ট নবায়ন করুন।'
+                        : expiredMsg
+                );
+            }
+        } catch (_) { /* ignore */ }
+    }, []);
+
+    useEffect(() => {
         if (!isFieldsIncomplete) {
             resetButton();
         }
@@ -226,13 +240,17 @@ const Login = () => {
             {enteringApp && (
                 <div className="auth-sweep-overlay">
                     <span
-                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center backdrop-blur-sm mb-1"
+                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center backdrop-blur-sm mb-1 overflow-hidden"
                         style={{
                             backgroundColor: isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(59, 110, 140, 0.1)",
                             borderColor: isDark ? "rgba(255, 255, 255, 0.2)" : "rgba(59, 110, 140, 0.22)",
                         }}
                     >
-                        <Package2 size={30} style={{ color: isDark ? "#ffffff" : "var(--primary)" }} />
+                        <img
+                            src="/favicon/android-chrome-192x192.png"
+                            alt="Torvexpos"
+                            className="w-full h-full object-contain"
+                        />
                     </span>
                     <div
                         className="auth-welcome-step-1 text-xs font-semibold tracking-widest uppercase"
@@ -316,8 +334,8 @@ const Login = () => {
                     className="hidden md:flex md:col-span-6 flex-col justify-between p-9 relative overflow-hidden text-white"
                     style={{
                         background: isDark
-                            ? "linear-gradient(155deg, #1b4d5a 0%, #0d2630 55%, #09171e 100%)"
-                            : "linear-gradient(155deg, var(--primary) 0%, #1d4454 60%, #122b36 100%)",
+                            ? "linear-gradient(145deg, #256f7a 0%, #194d5c 35%, #0f2f3c 68%, #091820 100%)"
+                            : "linear-gradient(145deg, #4b8fb3 0%, #3B6E8C 35%, #234e63 68%, #102a36 100%)",
                     }}
                 >
                     {/* Soft Glowing Gradient Orbs */}
@@ -334,14 +352,18 @@ const Login = () => {
                         style={{
                             backgroundImage:
                                 "radial-gradient(#ffffff 1px, transparent 1px)",
-                            backgroundSize: "20px 20px",
+                            backgroundSize: "30px 30px",
                         }}
                     />
 
                     {/* Minimal Brand */}
                     <div className="relative z-10 inline-flex items-center gap-2.5 w-fit">
-                        <span className="w-9 h-9 rounded-lg bg-white/15 border border-white/25 flex items-center justify-center backdrop-blur-sm">
-                            <Package2 size={19} className="text-white" />
+                        <span className="w-9 h-9 rounded-lg flex items-center justify-center overflow-hidden bg-transparent border-0">
+                            <img
+                                src="/favicon/android-chrome-192x192.png"
+                                alt="Torvexpos"
+                                className="w-full h-full object-contain"
+                            />
                         </span>
                         <span className="text-base font-bold tracking-wide text-white">Torvexpos</span>
                     </div>
@@ -376,10 +398,14 @@ const Login = () => {
                     {/* Mobile Brand Mark */}
                     <div className="flex md:hidden items-center gap-2 mb-6">
                         <span
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-white"
-                            style={{ background: "linear-gradient(135deg, var(--primary), #1d4454)" }}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden"
+                            style={{ background: "transparent" }}
                         >
-                            <Package2 size={17} />
+                            <img
+                                src="/favicon/android-chrome-192x192.png"
+                                alt="Torvexpos"
+                                className="w-full h-full object-contain"
+                            />
                         </span>
                         <span className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
                             Torvexpos

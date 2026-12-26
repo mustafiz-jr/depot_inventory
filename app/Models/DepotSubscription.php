@@ -29,6 +29,15 @@ class DepotSubscription extends Model
         'is_active_subscription' => 'boolean',
     ];
 
+    protected $appends = [
+        'monthly_price',
+    ];
+
+    public function getMonthlyPriceAttribute(): float
+    {
+        return round(((float) $this->yearly_price) / 12, 2);
+    }
+
     public function depot()
     {
         return $this->belongsTo(Depot::class);

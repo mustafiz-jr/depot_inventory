@@ -551,8 +551,8 @@ const EmployeePayment = () => {
                     <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1.5">
                         <CheckCircle2 size={13} className="text-[var(--primary)]" />
                         {isBn
-                            ? "সরাসরি কর্মচারী লেজারে পোস্ট হবে (ডেইলি ট্রানজ্যাকশনে অটো-এন্ট্রি হবে না)।"
-                            : "Posts directly to Employee Ledger (no Daily Transaction auto-entry)."}
+                            ? "সরাসরি কর্মচারী লেজারে পোস্ট হবে "
+                            : "Posts directly to Employee Ledger"}
                     </span>
                     <div className="flex items-center gap-2">
                         <button

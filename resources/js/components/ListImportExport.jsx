@@ -4,9 +4,13 @@ import { FaFileExport, FaFileImport } from 'react-icons/fa';
 import { ThreeDots } from 'react-loader-spinner';
 import SweetAlert from './form/SweetAlert';
 import { useLanguage } from '../context/LanguageContext';
+import { usePermissions } from './permission/PermissionContext';
 
 const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
     const { t } = useLanguage();
+    const { hasPermission } = usePermissions();
+    const canExport = hasPermission('data.export');
+    const canImport = hasPermission('data.import');
     const fileInputRef = useRef(null);
     const [isExporting, setIsExporting] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
@@ -237,6 +241,10 @@ const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
         }
     };
 
+    if (!canExport && !canImport) {
+        return null;
+    }
+
     if (!isAllowed) {
         return (
             <div className={`flex items-center gap-1.5 ${className}`}>
@@ -258,6 +266,7 @@ const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
 
     return (
         <div className={`flex items-center gap-1.5 ${className}`}>
+            {canExport && (
             <button
                 type="button"
                 onClick={handleExport}
@@ -280,6 +289,9 @@ const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
                 {isExporting ? <ThreeDots height="14" width="24" color="currentColor" /> : <FaFileExport size={12} />}
                 {t('export_btn', 'Export')}
             </button>
+            )}
+            {canImport && (
+            <>
             <button
                 type="button"
                 onClick={handleImportClick}
@@ -309,6 +321,8 @@ const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
                 accept=".xlsx,.xls"
                 className="hidden"
             />
+            </>
+            )}
         </div>
     );
 };

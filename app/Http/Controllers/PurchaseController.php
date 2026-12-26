@@ -14,8 +14,8 @@ use App\Traits\DepotAccessTrait;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Support\PdfGenerator;
 use Illuminate\Support\Facades\Log;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class PurchaseController extends Controller
 {
@@ -465,9 +465,16 @@ class PurchaseController extends Controller
             $purchase->prev_balance = $prevBalance;
             $purchase->current_total_balance = $prevBalance + $purchase->total_amount;
 
-            return Pdf::loadView('pdf.purchase_invoice', compact('purchase'))
-                ->setPaper('A4')
-                ->stream("purchase_invoice_{$invoice_no}.pdf");
+            return PdfGenerator::stream(
+                'pdf.purchase_invoice',
+                compact('purchase'),
+                "purchase_invoice_{$invoice_no}.pdf",
+                'A4',
+                'P',
+                ['top' => 30, 'right' => 10, 'bottom' => 28, 'left' => 10, 'header' => 7, 'footer' => 7],
+                $purchase->depot->name ?? 'Company',
+                0.08
+            );
         } catch (Exception $e) {
             Log::error("PDF Error: " . $e->getMessage());
             return response()->json(['error' => 'PDF generation failed.'], 500);
@@ -838,9 +845,16 @@ class PurchaseController extends Controller
             $returnAmount = (float) $purchaseReturn->total_amount;
             $netOutstanding = $previousBalance + $returnAmount;
 
-            return Pdf::loadView('pdf.purchase_return_invoice', compact('purchaseReturn', 'previousBalance', 'netOutstanding'))
-                ->setPaper('A4')
-                ->stream("purchase_return_{$invoice_no}.pdf");
+            return PdfGenerator::stream(
+                'pdf.purchase_return_invoice',
+                compact('purchaseReturn', 'previousBalance', 'netOutstanding'),
+                "purchase_return_{$invoice_no}.pdf",
+                'A4',
+                'P',
+                ['top' => 30, 'right' => 10, 'bottom' => 28, 'left' => 10, 'header' => 7, 'footer' => 7],
+                $purchaseReturn->depot->name ?? 'WAREHOUSE',
+                0.08
+            );
         } catch (Exception $e) {
             Log::error("Return PDF Error: " . $e->getMessage());
             return response()->json(['error' => 'PDF generation failed.'], 500);

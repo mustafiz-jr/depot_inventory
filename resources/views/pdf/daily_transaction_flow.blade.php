@@ -1,385 +1,320 @@
-<!DOCTYPE html>
-<html lang="en">
+@php
+    $colors = [
+        '#019185', '#92400E', '#9D174D', '#C2410C', '#6D28D9', '#1D4ED8', '#166534', '#52525B',
+        '#5B21B6', '#4D7C0F', '#991B1B', '#155E75', '#4338CA', '#A16207', '#0F766E', '#7E22CE',
+        '#4F46E5', '#4B5563', '#15803D', '#B45309', '#0369A1', '#6B21A8', '#B91C1C', '#581C87',
+        '#0891B2', '#65A30D', '#92400E', '#2563EB', '#166534',
+    ];
+    $depotId = $depot->id ?? (auth()->user()?->depot_id ?? 1);
+    $selectedColor = $colors[max(0, $depotId - 1) % count($colors)];
+    $hex = ltrim($selectedColor, '#');
+    $r = (int) round(hexdec(substr($hex, 0, 2)) * 0.12 + 255 * 0.88);
+    $g = (int) round(hexdec(substr($hex, 2, 2)) * 0.12 + 255 * 0.88);
+    $b = (int) round(hexdec(substr($hex, 4, 2)) * 0.12 + 255 * 0.88);
+    $headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
 
+    $logoPath = public_path('favicon/android-chrome-192x192.png');
+    $logoDataUri = is_file($logoPath)
+        ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+        : null;
+@endphp
+<!DOCTYPE html>
+<html lang="{{ $pdfLang ?? 'en' }}">
 <head>
     <meta charset="UTF-8">
-    <title>Daily Cash & Bank Flow Report</title>
-    @php
-        $colors = [
-            '#019185',
-            '#92400E',
-            '#9D174D',
-            '#C2410C',
-            '#6D28D9',
-            '#1D4ED8',
-            '#166534',
-            '#52525B',
-            '#5B21B6',
-            '#4D7C0F',
-            '#991B1B',
-            '#155E75',
-            '#4338CA',
-            '#A16207',
-            '#0F766E',
-            '#7E22CE',
-            '#4F46E5',
-            '#4B5563',
-            '#15803D',
-            '#B45309',
-            '#0369A1',
-            '#6B21A8',
-            '#B91C1C',
-            '#581C87',
-            '#0891B2',
-            '#65A30D',
-            '#92400E',
-            '#2563EB',
-            '#166534',
-        ];
-        $depotId = $depot->id ?? 1;
-        $colorIndex = ($depotId - 1) % count($colors);
-        $selectedColor = $colors[$colorIndex];
-    @endphp
+    <title>{{ $t('Daily Cash & Bank Flow Report', 'দৈনিক ক্যাশ ও ব্যাংক লেনদেন রিপোর্ট') }}</title>
     <style>
         @page {
-            size: A4 landscape;
-            margin: 120px 30px 100px 30px;
+            header: pageHeader;
+            footer: pageFooter;
+            margin-top: 28mm;
+            margin-bottom: 24mm;
+            margin-left: 10mm;
+            margin-right: 10mm;
+            margin-header: 6mm;
+            margin-footer: 6mm;
         }
-
         body {
-            font-family: "Inter", sans-serif;
             margin: 0;
             padding: 0;
-            line-height: 1.35;
-            font-size: 12px;
+            font-size: 8.8pt;
+            line-height: 1.38;
+            color: #1f2937;
         }
+        table { border-collapse: collapse; }
+        .muted { color: #64748b; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
 
-        .watermark {
-            position: fixed;
-            top: 45%;
-            left: 50%;
-            transform: translate(-50%, -50%) rotate(-35deg);
-            opacity: 0.08;
-            font-size: 52px;
-            color: #000;
-            width: 100%;
-            text-align: center;
-            z-index: -1000;
-            font-weight: bold;
-            text-transform: uppercase;
-        }
-
-        .header-fixed {
-            position: fixed;
-            top: -95px;
-            left: 0;
-            right: 0;
-            height: 85px;
-            text-align: center;
-        }
-
-        .primary-color {
-            color: {{ $selectedColor }} !important;
-        }
-
+        .hdr-table { width: 100%; }
         .company-name {
-            font-size: 28px;
+            font-size: 17pt;
             font-weight: bold;
+            color: {{ $selectedColor }};
+            line-height: 1.15;
+            text-align: center;
             margin: 0;
         }
-
         .report-title {
-            font-size: 16px;
-            font-weight: bold;
-            margin-top: 2px;
-            letter-spacing: 0.4px;
-        }
-
-        .footer-fixed {
-            position: fixed;
-            bottom: -75px;
-            left: 0;
-            right: 0;
-            height: 65px;
-        }
-
-        .signature-container {
-            width: 100%;
-            margin-top: 25px;
-        }
-
-        .signature-box {
-            width: 200px;
-            float: right;
+            @if(!$isBn)
+                font-family: segoesc, cursive;
+                font-size: 12.5pt;
+                font-weight: bold;
+                letter-spacing: 0.2px;
+            @else
+                font-style: italic;
+                font-size: 13pt;
+                font-weight: bold;
+                letter-spacing: 0.2px;
+            @endif
+            color: #334155;
             text-align: center;
-            border-top: 1px solid #000;
-            padding-top: 4px;
-            font-weight: bold;
-            font-size: 12px;
+            margin-top: 2px;
+        }
+        .hdr-rule-main {
+            border-bottom: 2px solid {{ $selectedColor }};
+            height: 5px;
+            font-size: 1pt;
+            line-height: 1pt;
         }
 
-        .info-section {
-            width: 100%;
-            margin-bottom: 12px;
-            font-size: 12px;
-            border: none;
-        }
+        .info-table { width: 100%; margin-bottom: 10px; font-size: 8.6pt; }
+        .info-table td { border: none; padding: 2px 0; vertical-align: top; color: #334155; }
 
-        .split-layout {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-
-        .split-col {
-            width: 49%;
-            vertical-align: top;
-            padding: 0;
-        }
-
-        .split-gap {
-            width: 2%;
-        }
+        .split-layout { width: 100%; border-collapse: collapse; }
+        .split-col { width: 49%; vertical-align: top; padding: 0; border: none; }
+        .split-gap { width: 2%; border: none; }
 
         .section-title {
-            font-size: 12px;
+            font-size: 9pt;
             font-weight: bold;
             padding: 5px 8px;
-            margin: 0;
-            background-color: #f3f4f6;
-            color: #111827;
-            border: 0.5px solid #6b7280;
-            border-bottom: none;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
+            background-color: {{ $headerBgTint }};
+            color: {{ $selectedColor }};
+            border-top: 0.5px solid #cbd5e1;
+            border-left: 0.5px solid #cbd5e1;
+            border-right: 0.5px solid #cbd5e1;
+            border-bottom: 0.5px solid {{ $selectedColor }};
         }
-
-        .section-title.bank,
-        .section-title.cash {
-            background-color: #f3f4f6;
-            color: #111827;
-        }
-
-        table.data-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 11px;
-        }
-
-        table.data-table th,
-        table.data-table td {
-            border: 0.5px solid #6b7280;
-            padding: 4px 4px;
-        }
-
-        table.data-table th {
-            background-color: #f3f4f6;
+        table.data-table { width: 100%; border-collapse: collapse; font-size: 8.3pt; }
+        table.data-table thead th.col-hdr {
+            background-color: #f1f5f9;
+            color: {{ $selectedColor }};
             font-weight: bold;
+            padding: 4.5px 4px;
+            border-bottom: 0.5px solid {{ $selectedColor }};
+            border-left: 0.5px solid #cbd5e1;
+            border-right: 0.5px solid #cbd5e1;
             text-align: center;
         }
-
-        table.data-table thead {
-            display: table-header-group !important;
+        table.data-table tbody td {
+            border-bottom: 0.5px solid #cbd5e1;
+            border-left: 0.5px solid #e2e8f0;
+            border-right: 0.5px solid #e2e8f0;
+            padding: 4.5px 4px;
+            color: #1f2937;
         }
-
-        table.data-table tr {
-            page-break-inside: avoid !important;
-        }
-
-        .summary-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 8px;
-            font-size: 12px;
-        }
-
-        .summary-table td {
-            border: 0.5px solid #6b7280;
-            padding: 5px 6px;
-        }
-
-        .summary-highlight-bank,
-        .summary-highlight-cash {
-            background-color: #f3f4f6;
+        .row-alt td { background-color: #f8fafc; }
+        .row-subtotal td {
+            background-color: #f1f5f9;
             font-weight: bold;
-            color: #111827;
+            border-top: 0.5px solid #94a3b8;
+            color: #0f172a;
         }
 
-        .empty-cell {
+        .summary-table { width: 100%; border: 0.6px solid #cbd5e1; margin-top: 7px; font-size: 8.6pt; }
+        .summary-table td { border-bottom: 0.5px solid #e2e8f0; padding: 4.5px 7px; color: #334155; }
+        .summary-closing td {
+            background-color: #f8fafc;
+            border-top: 0.5px solid {{ $selectedColor }};
+            border-bottom: 0.5px solid {{ $selectedColor }};
+            font-weight: bold;
+            color: {{ $selectedColor }};
+            padding: 5.5px 7px;
+        }
+
+        .empty-cell { text-align: center; font-style: italic; color: #64748b; padding: 10px 6px; }
+        .method-tag { font-size: 7.5pt; color: #64748b; font-style: italic; }
+
+        .sig-table { width: 100%; }
+        .sig-line {
+            border-top: 0.9px solid #475569;
+            padding-top: 4px;
+            font-weight: bold;
+            font-size: 8.4pt;
+            color: #1e293b;
             text-align: center;
-            font-style: italic;
-            color: #64748b;
-            padding: 12px 6px !important;
         }
-
-        .method-tag {
-            font-size: 9px;
-            color: #4b5563;
-            font-style: italic;
-        }
-
-        .text-left {
-            text-align: left !important;
-        }
-
-        .text-right {
-            text-align: right !important;
-        }
-
-        .text-center {
-            text-align: center !important;
-        }
-
-        .clearfix::after {
-            content: "";
-            clear: both;
-            display: table;
-        }
+        table.data-table thead th.text-left, table.data-table tbody td.text-left,
+        table th.text-left, table td.text-left, .text-left { text-align: left; }
+        table.data-table thead th.text-right, table.data-table tbody td.text-right,
+        table th.text-right, table td.text-right, .text-right { text-align: right; }
+        table.data-table thead th.text-center, table.data-table tbody td.text-center,
+        table th.text-center, table td.text-center, .text-center { text-align: center; }
     </style>
 </head>
-
 <body>
-    <div class="watermark">{{ $depot->name ?? 'ERP SYSTEM' }}</div>
-
-    <div class="header-fixed">
-        <div style="border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 4px;">
-            <h1 class="company-name primary-color">{{ $depot->name ?? 'ERP SYSTEM' }}</h1>
-            <div class="report-title">Daily Cash &amp; Bank Flow Report</div>
-        </div>
-    </div>
-
-    <div class="footer-fixed">
-        <div class="signature-container clearfix">
-            <div class="signature-box">Authorized Signature</div>
-        </div>
-    </div>
-
-    <div class="content-area">
-        <table class="info-section">
+    <htmlpageheader name="pageHeader">
+        <table class="hdr-table">
             <tr>
-                <td style="border:none; text-align:left; padding:0; width: 55%; vertical-align: top;">
-                    <strong>Depot:</strong> {{ $depot->name ?? 'N/A' }}<br>
-                    <strong>Address:</strong> {{ $depot->address ?? 'N/A' }}
+                <td style="width:12%; border:none;">&nbsp;</td>
+                <td style="width:76%; vertical-align:middle; text-align:center; border:none;">
+                    <div class="company-name">{{ $depot->name ?? 'ERP SYSTEM' }}</div>
+                    <div class="report-title">{{ $t('Daily Cash & Bank Flow Report', 'দৈনিক ক্যাশ ও ব্যাংক লেনদেন রিপোর্ট') }}</div>
                 </td>
-                <td style="border:none; text-align:right; padding:0; width: 45%; vertical-align: top;">
-                    <strong>Report Date:</strong> {{ $reportDate ?? $startDate }}<br>
-                    <strong>Generated At:</strong> {{ now()->format('d-m-Y h:i A') }}<br>
-                    <strong>Generated By:</strong> {{ $generatedBy ?? (auth()->user()->name ?? 'System') }}
+                <td style="width:12%; vertical-align:middle; text-align:right; border:none;">
+                    @if(!empty($logoDataUri))
+                        <img src="{{ $logoDataUri }}" alt="Torvexpos" style="width:44px; height:44px;" />
+                    @endif
                 </td>
             </tr>
         </table>
+        <div class="hdr-rule-main">&nbsp;</div>
+    </htmlpageheader>
 
-        <table class="split-layout">
+    <htmlpagefooter name="pageFooter">
+        <table class="sig-table">
             <tr>
-                <!-- LEFT SIDE: BANK / ONLINE FLOW -->
-                <td class="split-col">
-                    <div class="section-title bank">Bank / Online Flow</div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 7%;">SL</th>
-                                <th style="width: 24%;">Ref No</th>
-                                <th style="width: 33%;">Particulars</th>
-                                <th style="width: 18%;" class="text-right">In (TK)</th>
-                                <th style="width: 18%;" class="text-right">Out (TK)</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($bankRows as $row)
-                                <tr>
-                                    <td class="text-center">{{ $row['sl'] }}</td>
-                                    <td class="text-left">{{ $row['reference'] }}</td>
-                                    <td class="text-left">
-                                        {{ $row['category'] }}
-                                        <span class="method-tag">({{ $row['payment_method'] }})</span>
-                                    </td>
-                                    <td class="text-right">{{ $row['income'] > 0 ? number_format($row['income'], 2) : '—' }}</td>
-                                    <td class="text-right">{{ $row['expense'] > 0 ? number_format($row['expense'], 2) : '—' }}</td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="5" class="empty-cell">No bank / online entries for this date.</td>
-                                </tr>
-                            @endforelse
-                            <tr style="font-weight: bold; background-color: #f9fafb;">
-                                <td colspan="3" class="text-right">Total Bank / Online:</td>
-                                <td class="text-right">{{ number_format($bankInflow, 2) }}</td>
-                                <td class="text-right">{{ number_format($bankOutflow, 2) }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-
-                    <table class="summary-table">
-                        <tr>
-                            <td class="text-left" style="width: 58%;">Bank / Online Inflow</td>
-                            <td class="text-right" style="width: 42%;">{{ number_format($bankInflow, 2) }} TK</td>
-                        </tr>
-                        <tr>
-                            <td class="text-left">Bank / Online Outflow</td>
-                            <td class="text-right">{{ number_format($bankOutflow, 2) }} TK</td>
-                        </tr>
-                        <tr class="summary-highlight-bank">
-                            <td class="text-left">Bank Balance</td>
-                            <td class="text-right">{{ number_format($bankBalance, 2) }} TK</td>
-                        </tr>
-                    </table>
+                <td style="width:75%; border:none; font-size:7.5pt; color:#64748b; vertical-align:bottom;">
+                    {{ $t('Page', 'পৃষ্ঠা') }} {PAGENO} / {nbpg}
                 </td>
-
-                <td class="split-gap"></td>
-
-                <!-- RIGHT SIDE: CASH FLOW -->
-                <td class="split-col">
-                    <div class="section-title cash">Cash Flow</div>
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 7%;">SL</th>
-                                <th style="width: 24%;">Ref No</th>
-                                <th style="width: 33%;">Particulars</th>
-                                <th style="width: 18%;" class="text-right">In (TK)</th>
-                                <th style="width: 18%;" class="text-right">Out (TK)</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @forelse ($cashRows as $row)
-                                <tr>
-                                    <td class="text-center">{{ $row['sl'] }}</td>
-                                    <td class="text-left">{{ $row['reference'] }}</td>
-                                    <td class="text-left">{{ $row['category'] }}</td>
-                                    <td class="text-right">{{ $row['income'] > 0 ? number_format($row['income'], 2) : '—' }}</td>
-                                    <td class="text-right">{{ $row['expense'] > 0 ? number_format($row['expense'], 2) : '—' }}</td>
-                                </tr>
-                            @empty
-                                <tr>
-                                    <td colspan="5" class="empty-cell">No cash entries for this date.</td>
-                                </tr>
-                            @endforelse
-                            <tr style="font-weight: bold; background-color: #f9fafb;">
-                                <td colspan="3" class="text-right">Total Cash:</td>
-                                <td class="text-right">{{ number_format($cashInflow, 2) }}</td>
-                                <td class="text-right">{{ number_format($cashOutflow, 2) }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-
-                    <table class="summary-table">
-                        <tr>
-                            <td class="text-left" style="width: 58%;">Cash Inflow</td>
-                            <td class="text-right" style="width: 42%;">{{ number_format($cashInflow, 2) }} TK</td>
-                        </tr>
-                        <tr>
-                            <td class="text-left">Cash Outflow</td>
-                            <td class="text-right">{{ number_format($cashOutflow, 2) }} TK</td>
-                        </tr>
-                        <tr class="summary-highlight-cash">
-                            <td class="text-left">Cash-in-Hand</td>
-                            <td class="text-right">{{ number_format($cashInHand, 2) }} TK</td>
-                        </tr>
-                    </table>
+                <td style="width:25%; border:none; vertical-align:bottom;">
+                    <div class="sig-line">{{ $t('Authorized Signature', 'অনুমোদিত স্বাক্ষর') }}</div>
                 </td>
             </tr>
         </table>
-    </div>
+    </htmlpagefooter>
+
+    <table class="info-table">
+        <tr>
+            <td style="width:55%; text-align:left;">
+                <strong>{{ $t('Depot:', 'ডিপো:') }}</strong> <span style="color:#0f172a; font-weight:bold;">{{ $depot->name ?? $t('N/A', 'প্রযোজ্য নয়') }}</span><br>
+                <strong>{{ $t('Address:', 'ঠিকানা:') }}</strong> {{ $depot->address ?? $t('N/A', 'প্রযোজ্য নয়') }}
+            </td>
+            <td style="width:45%; text-align:right;">
+                <strong>{{ $t('Report Date:', 'রিপোর্ট তারিখ:') }}</strong> {{ $bnNum($reportDate ?? $startDate) }}<br>
+                <strong>{{ $t('Generated At:', 'তৈরির সময়:') }}</strong> {{ $d(now(), 'd-m-Y h:i A') }}<br>
+                <strong>{{ $t('Generated By:', 'প্রস্তুতকারী:') }}</strong> {{ $generatedBy ?? (auth()->user()?->name ?? $t('System', 'সিস্টেম')) }}
+            </td>
+        </tr>
+    </table>
+
+    <table class="split-layout">
+        <tr>
+            <td class="split-col">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th colspan="5" class="section-title text-left">{{ $t('BANK / ONLINE FLOW', 'ব্যাংক / মোবাইল ব্যাংক লেনদেন') }}</th>
+                        </tr>
+                        <tr>
+                            <th class="col-hdr text-center" style="width:7%;">{{ $t('SL', 'ক্রমিক') }}</th>
+                            <th class="col-hdr text-left" style="width:24%;">{{ $t('Ref No', 'রেফ নং') }}</th>
+                            <th class="col-hdr text-left" style="width:33%;">{{ $t('Particulars', 'বিবরণ') }}</th>
+                            <th class="col-hdr text-right" style="width:18%;">{{ $t('In (TK)', 'জমা (৳)') }}</th>
+                            <th class="col-hdr text-right" style="width:18%;">{{ $t('Out (TK)', 'খরচ (৳)') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($bankRows as $idx => $row)
+                            <tr class="{{ $idx % 2 === 1 ? 'row-alt' : '' }}">
+                                <td class="text-center muted">{{ $bnNum($row['sl']) }}</td>
+                                <td class="text-left">{{ $bnNum($row['reference']) }}</td>
+                                <td class="text-left">
+                                    {{ $row['category'] }}
+                                    <span class="method-tag">({{ $tv($row['payment_method']) }})</span>
+                                </td>
+                                <td class="text-right">{{ $row['income'] > 0 ? $n($row['income'], 2) : '—' }}</td>
+                                <td class="text-right">{{ $row['expense'] > 0 ? $n($row['expense'], 2) : '—' }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="empty-cell">
+                                    {{ $t('No bank / online entries for this date.', 'এই তারিখে কোনো ব্যাংক বা মোবাইল ব্যাংক লেনদেন নেই।') }}
+                                </td>
+                            </tr>
+                        @endforelse
+                        <tr class="row-subtotal">
+                            <td colspan="3" class="text-right">{{ $t('Total Bank / Online:', 'মোট ব্যাংক / অনলাইন:') }}</td>
+                            <td class="text-right">{{ $n($bankInflow, 2) }}</td>
+                            <td class="text-right">{{ $n($bankOutflow, 2) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <table class="summary-table">
+                    <tr>
+                        <td class="text-left" style="width:58%;">{{ $t('Bank / Online Inflow', 'ব্যাংক / অনলাইন জমা') }}</td>
+                        <td class="text-right" style="width:42%;">{{ $n($bankInflow, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-left">{{ $t('Bank / Online Outflow', 'ব্যাংক / অনলাইন খরচ') }}</td>
+                        <td class="text-right">{{ $n($bankOutflow, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                    </tr>
+                    <tr class="summary-closing">
+                        <td class="text-left">{{ $t('Bank Balance', 'ব্যাংক ব্যালেন্স') }}</td>
+                        <td class="text-right">{{ $n($bankBalance, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                    </tr>
+                </table>
+            </td>
+
+            <td class="split-gap">&nbsp;</td>
+
+            <td class="split-col">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th colspan="5" class="section-title text-left">{{ $t('CASH FLOW', 'ক্যাশ লেনদেন') }}</th>
+                        </tr>
+                        <tr>
+                            <th class="col-hdr text-center" style="width:7%;">{{ $t('SL', 'ক্রমিক') }}</th>
+                            <th class="col-hdr text-left" style="width:24%;">{{ $t('Ref No', 'রেফ নং') }}</th>
+                            <th class="col-hdr text-left" style="width:33%;">{{ $t('Particulars', 'বিবরণ') }}</th>
+                            <th class="col-hdr text-right" style="width:18%;">{{ $t('In (TK)', 'জমা (৳)') }}</th>
+                            <th class="col-hdr text-right" style="width:18%;">{{ $t('Out (TK)', 'খরচ (৳)') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($cashRows as $idx => $row)
+                            <tr class="{{ $idx % 2 === 1 ? 'row-alt' : '' }}">
+                                <td class="text-center muted">{{ $bnNum($row['sl']) }}</td>
+                                <td class="text-left">{{ $bnNum($row['reference']) }}</td>
+                                <td class="text-left">{{ $row['category'] }}</td>
+                                <td class="text-right">{{ $row['income'] > 0 ? $n($row['income'], 2) : '—' }}</td>
+                                <td class="text-right">{{ $row['expense'] > 0 ? $n($row['expense'], 2) : '—' }}</td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="empty-cell">
+                                    {{ $t('No cash entries for this date.', 'এই তারিখে কোনো ক্যাশ লেনদেন নেই।') }}
+                                </td>
+                            </tr>
+                        @endforelse
+                        <tr class="row-subtotal">
+                            <td colspan="3" class="text-right">{{ $t('Total Cash:', 'মোট ক্যাশ:') }}</td>
+                            <td class="text-right">{{ $n($cashInflow, 2) }}</td>
+                            <td class="text-right">{{ $n($cashOutflow, 2) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <table class="summary-table">
+                    <tr>
+                        <td class="text-left" style="width:58%;">{{ $t('Cash Inflow', 'ক্যাশ জমা') }}</td>
+                        <td class="text-right" style="width:42%;">{{ $n($cashInflow, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                    </tr>
+                    <tr>
+                        <td class="text-left">{{ $t('Cash Outflow', 'ক্যাশ খরচ') }}</td>
+                        <td class="text-right">{{ $n($cashOutflow, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                    </tr>
+                    <tr class="summary-closing">
+                        <td class="text-left">{{ $t('Cash-in-Hand', 'হাতে নগদ (Cash-in-Hand)') }}</td>
+                        <td class="text-right">{{ $n($cashInHand, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
 </body>
-
 </html>

@@ -11,10 +11,22 @@ import {
     Lock,
     CheckCircle2,
     Info,
+    Wallet,
+    Calendar,
 } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import { useLanguage } from '../../context/LanguageContext';
+import {
+    calculateExactExpiry,
+    diffDaysBetween,
+    PAYMENT_METHOD_OPTIONS,
+} from '../../utils/subscriptionDate';
+
+const PACKAGE_DEFAULTS = {
+    half_inventory: 1000,
+    full: 1250,
+};
 
 const DepotForm = () => {
     const navigate = useNavigate();
@@ -24,6 +36,7 @@ const DepotForm = () => {
     const [loading, setLoading] = useState(false);
     const isEditMode = !!id;
 
+    const todayStr = new Date().toISOString().split('T')[0];
     const [formData, setFormData] = useState({
         name: '',
         username: '',
@@ -32,7 +45,36 @@ const DepotForm = () => {
         address: '',
         email: '',
         password: '',
+        package_key: 'full',
+        monthly_price: 1250,
+        initial_paid_amount: 1250,
+        payment_date: todayStr,
+        payment_method: 'cash',
+        expiry_date: calculateExactExpiry(todayStr, 1250, 1250).expiryDate,
+        note: '',
     });
+    const [manualExpiryEdited, setManualExpiryEdited] = useState(false);
+
+    const activeMonthlyRate =
+        formData.package_key === 'custom'
+            ? Math.max(0, Number(formData.monthly_price) || 0)
+            : PACKAGE_DEFAULTS[formData.package_key] || 1250;
+
+    const liveCalc = calculateExactExpiry(
+        formData.payment_date,
+        formData.initial_paid_amount,
+        activeMonthlyRate
+    );
+
+    useEffect(() => {
+        if (isEditMode || manualExpiryEdited) return;
+        setFormData((prev) => {
+            if (prev.expiry_date === liveCalc.expiryDate) return prev;
+            return { ...prev, expiry_date: liveCalc.expiryDate };
+        });
+    }, [isEditMode, manualExpiryEdited, liveCalc.expiryDate]);
+
+    const finalDaysCovered = diffDaysBetween(formData.payment_date, formData.expiry_date);
 
     const fetchDepotData = useCallback(async () => {
         if (!isEditMode) return;
@@ -88,6 +130,24 @@ const DepotForm = () => {
             if (!formData.password || formData.password.length < 6) {
                 return SweetAlert.error('Error', 'Password must be at least 6 characters.');
             }
+            if (!Number(formData.initial_paid_amount) || Number(formData.initial_paid_amount) <= 0) {
+                return SweetAlert.error(
+                    isBn ? 'পেমেন্ট আবশ্যক' : 'Payment Required',
+                    isBn ? 'ডিপো খোলার সময় প্রাথমিক সাবস্ক্রিপশন ফি প্রদান করতে হবে।' : 'Initial subscription payment is required when opening a depot.'
+                );
+            }
+            if (formData.package_key === 'custom' && (!Number(formData.monthly_price) || Number(formData.monthly_price) <= 0)) {
+                return SweetAlert.error(
+                    isBn ? 'মাসিক রেট দিন' : 'Monthly Rate Required',
+                    isBn ? 'কাস্টম প্যাকেজের জন্য সঠিক মাসিক রেট লিখুন।' : 'Please enter a valid monthly price for the custom package.'
+                );
+            }
+            if (!formData.expiry_date || formData.expiry_date < formData.payment_date) {
+                return SweetAlert.error(
+                    isBn ? 'ভুল মেয়াদ তারিখ' : 'Invalid Expiry Date',
+                    isBn ? 'মেয়াদ শেষের তারিখ অবশ্যই শুরুর তারিখের সমান বা পরে হতে হবে।' : 'Expiry date must be on or after the payment date.'
+                );
+            }
         }
 
         const confirmMsg = isEditMode
@@ -125,9 +185,27 @@ const DepotForm = () => {
                     email: formData.email,
                     password: formData.password,
                     password_confirmation: formData.password,
+                    package_key: formData.package_key,
+                    monthly_price: activeMonthlyRate,
+                    initial_paid_amount: Number(formData.initial_paid_amount),
+                    payment_date: formData.payment_date,
+                    payment_method: formData.payment_method,
+                    expiry_date: formData.expiry_date,
+                    note: formData.note || undefined,
                 };
-                await axios.post('/api/depot-store', payload);
-                SweetAlert.toast('New Depot Registered successfully.', 'success');
+                const res = await axios.post('/api/depot-store', payload);
+                const memoUrl = res.data?.data?.memo_url;
+                if (memoUrl) {
+                    const openMemo = await SweetAlert.confirm(
+                        isBn ? 'ডিপো সফলভাবে তৈরি হয়েছে!' : 'Depot Created Successfully!',
+                        isBn ? 'প্রাথমিক সাবস্ক্রিপশন মেমো PDF এখনই খুলবেন?' : 'Would you like to open the Initial Subscription Memo PDF now?'
+                    );
+                    if (openMemo.isConfirmed) {
+                        window.open(`${memoUrl}?lang=${lang}`, '_blank');
+                    }
+                } else {
+                    SweetAlert.toast('New Depot Registered successfully.', 'success');
+                }
             }
 
             navigate('/depot-management');
@@ -314,6 +392,191 @@ const DepotForm = () => {
                                         placeholder={isBn ? 'কমপক্ষে ৬ অক্ষর' : 'Min 6 characters'}
                                         className={inputClass}
                                     />
+                                </div>
+                            </div>
+                            <div className="pt-2 space-y-3 border-t border-[var(--border-subtle)]">
+                                <div>
+                                    <label className={labelClass}>
+                                        <Building2 size={13} className="text-[var(--primary)]" />
+                                        {isBn ? 'ডিপো প্যাকেজ নির্বাচন করুন' : 'Select Depot Package'}
+                                    </label>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                        {[
+                                            {
+                                                key: 'half_inventory',
+                                                title: 'Half Inventory',
+                                                price: isBn ? '৳১,০০০/মাস' : '৳1,000/mo',
+                                                sub: isBn ? '১ম–৭ম ফ্লো অন্তর্ভুক্ত' : '1st–7th Flows Included',
+                                            },
+                                            {
+                                                key: 'full',
+                                                title: 'Full ERP',
+                                                price: isBn ? '৳১,২৫০/মাস' : '৳1,250/mo',
+                                                sub: isBn ? 'সকল ১৩টি ফ্লো অন্তর্ভুক্ত' : 'All 13 Flows Included',
+                                            },
+                                            {
+                                                key: 'custom',
+                                                title: isBn ? 'কাস্টম' : 'Custom',
+                                                price: isBn ? `৳${activeMonthlyRate}/মাস` : `৳${activeMonthlyRate}/mo`,
+                                                sub: isBn ? 'নিজের মতো রেট নির্ধারণ' : 'Custom monthly rate',
+                                            },
+                                        ].map((pkg) => {
+                                            const active = formData.package_key === pkg.key;
+                                            return (
+                                                <button
+                                                    key={pkg.key}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        const nextRate =
+                                                            pkg.key === 'custom'
+                                                                ? formData.monthly_price || 1250
+                                                                : PACKAGE_DEFAULTS[pkg.key];
+                                                        setManualExpiryEdited(false);
+                                                        setFormData((prev) => ({
+                                                            ...prev,
+                                                            package_key: pkg.key,
+                                                            monthly_price: nextRate,
+                                                            initial_paid_amount: nextRate,
+                                                        }));
+                                                    }}
+                                                    className="text-left p-2.5 rounded border transition"
+                                                    style={{
+                                                        backgroundColor: active ? 'var(--primary-soft)' : 'var(--bg-card)',
+                                                        borderColor: active ? 'var(--primary)' : 'var(--border)',
+                                                    }}
+                                                >
+                                                    <div className="flex items-center justify-between text-xs font-semibold">
+                                                        <span className="text-[var(--text-primary)]">{pkg.title}</span>
+                                                        <span style={{ color: 'var(--primary)' }}>{pkg.price}</span>
+                                                    </div>
+                                                    <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">{pkg.sub}</div>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="p-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] space-y-2.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
+                                            <Wallet size={13} className="text-[var(--primary)]" />
+                                            {isBn ? '৩. প্রাথমিক সাবস্ক্রিপশন পেমেন্ট (বাধ্যতামূলক)' : '3. Opening Subscription Payment (Required)'}
+                                        </span>
+                                        <span className="text-[11px] font-semibold text-[var(--primary)] tabular-nums">
+                                            {liveCalc.monthsCovered} {isBn ? 'মাস' : 'mo'} ({finalDaysCovered} {isBn ? 'দিন' : 'days'})
+                                        </span>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                        {formData.package_key === 'custom' && (
+                                            <div>
+                                                <label className={labelClass}>
+                                                    {isBn ? 'মাসিক রেট (৳)' : 'Monthly Rate (৳)'} <span style={{ color: 'var(--danger)' }}>*</span>
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min="1"
+                                                    step="0.01"
+                                                    value={formData.monthly_price}
+                                                    onChange={(e) => {
+                                                        setManualExpiryEdited(false);
+                                                        setFormData({ ...formData, monthly_price: e.target.value });
+                                                    }}
+                                                    className={inputClass}
+                                                />
+                                            </div>
+                                        )}
+
+                                        <div>
+                                            <label className={labelClass}>
+                                                {isBn ? 'পরিশোধিত টাকা (৳)' : 'Initial Paid Amount (৳)'} <span style={{ color: 'var(--danger)' }}>*</span>
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                step="0.01"
+                                                required
+                                                value={formData.initial_paid_amount}
+                                                onChange={(e) => {
+                                                    setManualExpiryEdited(false);
+                                                    setFormData({ ...formData, initial_paid_amount: e.target.value });
+                                                }}
+                                                className={inputClass}
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className={labelClass}>
+                                                <Calendar size={12} className="text-[var(--primary)]" />
+                                                {isBn ? 'শুরুর / পেমেন্ট তারিখ' : 'Start / Payment Date'}
+                                            </label>
+                                            <input
+                                                type="date"
+                                                required
+                                                value={formData.payment_date}
+                                                onChange={(e) => {
+                                                    setManualExpiryEdited(false);
+                                                    setFormData({ ...formData, payment_date: e.target.value });
+                                                }}
+                                                className={inputClass}
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <label className={labelClass}>
+                                                {isBn ? 'পেমেন্ট পদ্ধতি' : 'Payment Method'}
+                                            </label>
+                                            <select
+                                                value={formData.payment_method}
+                                                onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
+                                                className={inputClass}
+                                            >
+                                                {PAYMENT_METHOD_OPTIONS.map((m) => (
+                                                    <option key={m.value} value={m.value}>
+                                                        {isBn ? m.bn : m.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <div className="flex items-center justify-between mb-1">
+                                                <label className="text-[13px] font-medium text-[var(--text-secondary)]">
+                                                    {isBn ? 'মেয়াদ শেষের তারিখ' : 'Expiry Date'} <span style={{ color: 'var(--danger)' }}>*</span>
+                                                </label>
+                                                {manualExpiryEdited && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setManualExpiryEdited(false)}
+                                                        className="text-[10px] font-semibold text-[var(--primary)] hover:underline"
+                                                    >
+                                                        {isBn ? 'অটো' : 'Auto'}
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <input
+                                                type="date"
+                                                required
+                                                min={formData.payment_date}
+                                                value={formData.expiry_date}
+                                                onChange={(e) => {
+                                                    setManualExpiryEdited(true);
+                                                    setFormData({ ...formData, expiry_date: e.target.value });
+                                                }}
+                                                className={inputClass}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <input
+                                            type="text"
+                                            value={formData.note}
+                                            onChange={(e) => setFormData({ ...formData, note: e.target.value })}
+                                            placeholder={isBn ? 'পেমেন্ট নোট (ঐচ্ছিক, যেমন: রসিদ নং / রেফারেন্স)...' : 'Payment note (optional, e.g. receipt / reference)...'}
+                                            className={inputClass}
+                                        />
+                                    </div>
                                 </div>
                             </div>
                             <p className="text-xs text-[var(--text-muted)]">

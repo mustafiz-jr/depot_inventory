@@ -11,8 +11,8 @@ use App\Models\SalesItem;
 use App\Models\SalesReturnItem;
 use App\Traits\DepotAccessTrait;
 use Illuminate\Http\Request;
+use App\Support\PdfGenerator;
 use Illuminate\Support\Facades\DB;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
@@ -523,9 +523,16 @@ class ProductController extends Controller
             'total_sales_value'       => $totalSalesValue,
         ];
 
-        return Pdf::loadView('pdf.product_movement_report', $data)
-            ->setPaper('A4')
-            ->stream("product-movement-{$product->code}.pdf");
+        return PdfGenerator::stream(
+            'pdf.product_movement_report',
+            $data,
+            "product-movement-{$product->code}.pdf",
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $data['depot']->name ?? 'Company',
+            0.08
+        );
     }
 
     private function calculateStockUpToDate($productId, $depotId, $supplierId, $date, $before = true)
@@ -659,9 +666,16 @@ class ProductController extends Controller
             'reportType'      => $reportType,
         ];
 
-        return Pdf::loadView('pdf.product_report', $data)
-            ->setPaper('A4')
-            ->stream("report-{$reportType}.pdf");
+        return PdfGenerator::stream(
+            'pdf.product_report',
+            $data,
+            "report-{$reportType}.pdf",
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+            auth()->user()->depot->name ?? 'Company',
+            0.08
+        );
     }
 
     public function getBonusTrackingReport(Request $request)
@@ -759,9 +773,16 @@ class ProductController extends Controller
             'end_date'   => $endDate,
         ];
 
-        return Pdf::loadView('pdf.product_bonus_report', $data)
-            ->setPaper('A4')
-            ->stream("bonus-{$product->code}.pdf");
+        return PdfGenerator::stream(
+            'pdf.product_bonus_report',
+            $data,
+            "bonus-{$product->code}.pdf",
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $product->depot->name ?? 'Company',
+            0.08
+        );
     }
 
     public function getDamageTrackingReport(Request $request)
@@ -857,9 +878,16 @@ class ProductController extends Controller
             'end_date'   => $endDate,
         ];
 
-        return Pdf::loadView('pdf.product_damage_report', $data)
-            ->setPaper('A4')
-            ->stream("damage-{$product->code}.pdf");
+        return PdfGenerator::stream(
+            'pdf.product_damage_report',
+            $data,
+            "damage-{$product->code}.pdf",
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $product->depot->name ?? 'Company',
+            0.08
+        );
     }
 
 
@@ -938,15 +966,23 @@ class ProductController extends Controller
                 ->get(['id', 'name', 'code', 'pcs_per_carton']);
 
             if ($products->isEmpty()) {
-                $pdf = Pdf::loadView('pdf.supplier_performance_detailed', [
-                    'depot'      => $depot,
-                    'supplier'   => $supplier,
-                    'startDate'  => $startDate,
-                    'endDate'    => $endDate,
-                    'reportData' => [],
-                    'formatQty'  => $formatQty,
-                ]);
-                return $pdf->setPaper('A4')->stream("supplier_performance_{$supplier->id}.pdf");
+                return PdfGenerator::stream(
+                    'pdf.supplier_performance_detailed',
+                    [
+                        'depot'      => $depot,
+                        'supplier'   => $supplier,
+                        'startDate'  => $startDate,
+                        'endDate'    => $endDate,
+                        'reportData' => [],
+                        'formatQty'  => $formatQty,
+                    ],
+                    "supplier_performance_{$supplier->id}.pdf",
+                    'A4',
+                    'P',
+                    ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+                    $depot->name ?? 'Company',
+                    0.08
+                );
             }
 
             $productIds = $products->pluck('id')->toArray();
@@ -1163,16 +1199,23 @@ class ProductController extends Controller
                 ];
             }
 
-            $pdf = Pdf::loadView('pdf.supplier_performance_detailed', [
-                'depot' => $depot,
-                'supplier' => $supplier,
-                'startDate' => $startDate,
-                'endDate' => $endDate,
-                'reportData' => $reportData,
-                'formatQty' => $formatQty,
-            ])->setPaper("A4");
-
-            return $pdf->stream("supplier_performance_{$supplier->id}.pdf");
+            return PdfGenerator::stream(
+                'pdf.supplier_performance_detailed',
+                [
+                    'depot' => $depot,
+                    'supplier' => $supplier,
+                    'startDate' => $startDate,
+                    'endDate' => $endDate,
+                    'reportData' => $reportData,
+                    'formatQty' => $formatQty,
+                ],
+                "supplier_performance_{$supplier->id}.pdf",
+                'A4',
+                'P',
+                ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+                $depot->name ?? 'Company',
+                0.08
+            );
         }
 
         // ============================================================
@@ -1359,20 +1402,27 @@ class ProductController extends Controller
             'pendingReturnValue'
         );
 
-        $pdf = Pdf::loadView('pdf.product_performance_detailed', [
-            'depot' => $depot,
-            'product' => $product,
-            'startDate' => $startDate,
-            'endDate' => $endDate,
-            'purchaseItems' => $purchaseItems,
-            'purchaseReturnItems' => $purchaseReturnItems,
-            'salesByCustomer' => $salesByCustomer,
-            'salesReturnsByCustomer' => $salesReturnsByCustomer,
-            'totals' => $totals,
-            'formatQty' => $formatQty,
-        ]);
-
-        return $pdf->setPaper('A4')->stream("product_performance_{$product->id}.pdf");
+        return PdfGenerator::stream(
+            'pdf.product_performance_detailed',
+            [
+                'depot' => $depot,
+                'product' => $product,
+                'startDate' => $startDate,
+                'endDate' => $endDate,
+                'purchaseItems' => $purchaseItems,
+                'purchaseReturnItems' => $purchaseReturnItems,
+                'salesByCustomer' => $salesByCustomer,
+                'salesReturnsByCustomer' => $salesReturnsByCustomer,
+                'totals' => $totals,
+                'formatQty' => $formatQty,
+            ],
+            "product_performance_{$product->id}.pdf",
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $depot->name ?? 'Company',
+            0.08
+        );
     }
 
 

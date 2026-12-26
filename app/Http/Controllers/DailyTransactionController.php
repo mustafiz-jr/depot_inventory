@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\DailyTransactionFlow;
+use App\Support\PdfGenerator;
 use App\Traits\DepotAccessTrait;
 use App\Traits\ReferenceNumberGenerator;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -378,8 +378,15 @@ class DailyTransactionController extends Controller
             'generatedBy'   => $user->name ?? 'System',
         ];
 
-        return Pdf::loadView('pdf.daily_transaction_flow', $data)
-            ->setPaper('A4', 'landscape')
-            ->stream('daily_transaction_summary_' . $reportDate . '.pdf');
+        return PdfGenerator::stream(
+            'pdf.daily_transaction_flow',
+            $data,
+            'daily_transaction_summary_' . $reportDate . '.pdf',
+            'A4',
+            'L',
+            ['top' => 30, 'right' => 8, 'bottom' => 24, 'left' => 8, 'header' => 6, 'footer' => 6],
+            $depot->name ?? 'ERP SYSTEM',
+            0.07
+        );
     }
 }

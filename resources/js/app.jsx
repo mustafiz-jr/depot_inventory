@@ -65,7 +65,7 @@ import DailyTransactionForm from "./components/transaction/DailyTransactionForm"
 import DailyTransactionList from "./components/transaction/DailyTransactionList";
 import RolePermissionsPage from "./components/permission/RolePermissionsPage";
 import DepotPermissionsPage from "./components/permission/DepotPermissionsPage";
-import { PermissionProvider, usePermissions, ProtectedRoute } from "./components/permission/PermissionContext";
+import { PermissionProvider, usePermissions, ProtectedRoute, AccessDenied } from "./components/permission/PermissionContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import { LanguageProvider, useLanguage } from "./context/LanguageContext";
 
@@ -86,9 +86,13 @@ const clearClientAuth = () => {
     } catch (_) { /* ignore */ }
     try {
         const justLoggedOut = sessionStorage.getItem('auth_just_logged_out');
+        const expiredMsg = sessionStorage.getItem('auth_expired_msg');
         sessionStorage.clear();
         if (justLoggedOut) {
             sessionStorage.setItem('auth_just_logged_out', justLoggedOut);
+        }
+        if (expiredMsg) {
+            sessionStorage.setItem('auth_expired_msg', expiredMsg);
         }
     } catch (_) { /* ignore */ }
 };
@@ -131,10 +135,18 @@ axios.interceptors.response.use(
         const onLogin = window.location.pathname.startsWith('/login');
         const isLogoutReq = reqUrl.includes('/api/logout');
         const isCheckPassReq = reqUrl.includes('/api/checkPass');
-        const isSessionInvalid = code === 'SESSION_INVALID' || (status === 401 && !isCheckPassReq);
+        const isSessionInvalid =
+            code === 'SESSION_INVALID' ||
+            code === 'CONTRACT_EXPIRED' ||
+            (status === 401 && !isCheckPassReq);
 
         if (isSessionInvalid && !onLogin && !isLogoutReq && !logoutInProgress) {
             logoutInProgress = true;
+            if (code === 'CONTRACT_EXPIRED' && error.response?.data?.message) {
+                try {
+                    sessionStorage.setItem('auth_expired_msg', error.response.data.message);
+                } catch (_) { /* ignore */ }
+            }
             broadcastLogout();
             clearClientAuth();
             window.location.replace('/login');
@@ -211,8 +223,8 @@ if (basename !== '/' && window.location.pathname === '/') {
 }
 
 const ROUTE_PERMISSIONS = {
-    'customer-accounts': 'customer_collection.create',
-    'supplier-accounts': 'supplier_payment.create',
+    'customer-accounts': ['customer_collection.create', 'customer_adjustment.create'],
+    'supplier-accounts': ['supplier_payment.create', 'supplier_adjustment.create'],
     'employee-payment': 'salary.pay',
     'daily-transaction/create': 'daily_transaction.create',
     'loan-payment': 'loans.payment',
@@ -339,7 +351,14 @@ const App = () => {
    
     const userRole = localStorage.getItem('user_role') || 'Role';
     const depotName = localStorage.getItem('depot_name') || 'Torvexpos';
-    const { hasPermission } = usePermissions();
+    const { hasPermission, hasAnyPermission, loaded: permissionsLoaded, contract } = usePermissions();
+    const showExpiryMarquee =
+        userRole !== 'super-admin' &&
+        contract &&
+        !contract.is_expired &&
+        contract.days_left !== null &&
+        contract.days_left >= 0 &&
+        contract.days_left <= 15;
     const { isDark, toggleTheme } = useTheme();
     const { lang, toggleLanguage, t } = useLanguage();
 
@@ -349,11 +368,20 @@ const App = () => {
                 ...group,
                 items: group.items.filter((item) => {
                     const perm = ROUTE_PERMISSIONS[item.id];
-                    return !perm || hasPermission(perm);
+                    if (!perm) return true;
+                    return Array.isArray(perm) ? hasAnyPermission(perm) : hasPermission(perm);
                 }),
             }))
             .filter((group) => group.items.length > 0);
-    }, [userRole, hasPermission, t]);
+    }, [userRole, hasPermission, hasAnyPermission, t]);
+
+    const firstAccessiblePath = useMemo(() => {
+        if (userRole === 'super-admin' || hasPermission('dashboard.view')) {
+            return '/dashboard';
+        }
+        const firstGroup = sidebarGroups.find((g) => g.items.length > 0);
+        return firstGroup ? `/${firstGroup.items[0].id}` : null;
+    }, [userRole, hasPermission, sidebarGroups]);
 
    
     useEffect(() => {
@@ -446,13 +474,17 @@ const App = () => {
             {showGoodbye && (
                 <div className="auth-goodbye-overlay">
                     <span
-                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center backdrop-blur-sm mb-1"
+                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center backdrop-blur-sm mb-1 overflow-hidden"
                         style={{
                             backgroundColor: isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(59, 110, 140, 0.1)",
                             borderColor: isDark ? "rgba(255, 255, 255, 0.2)" : "rgba(59, 110, 140, 0.22)",
                         }}
                     >
-                        <LogOut size={28} style={{ color: isDark ? "#ffffff" : "var(--primary)" }} />
+                        <img
+                            src="/favicon/android-chrome-192x192.png"
+                            alt="Torvexpos"
+                            className="w-full h-full object-contain"
+                        />
                     </span>
                     <div
                         className="auth-welcome-step-1 text-xs font-semibold tracking-widest uppercase"
@@ -485,6 +517,7 @@ const App = () => {
                     sidebarGroups={sidebarGroups}
                     isMobile={isMobile}
                     onClose={() => setIsSidebarOpen(false)}
+                    showDashboard={userRole === 'super-admin' || hasPermission('dashboard.view')}
                     showSettings={userRole === 'admin' && hasPermission('settings.view')}
                     onSettingsClick={goSettings}
                     onLogoutClick={handleLogoutClick}
@@ -539,6 +572,29 @@ const App = () => {
                     </header>
 
                     <main className="flex-1 overflow-y-auto p-2 relative" style={{ background: "var(--bg-main)" }}>
+                        {showExpiryMarquee && (
+                            <div
+                                className="mb-2 rounded border px-3 py-1.5 text-xs font-semibold flex items-center gap-2 print:hidden"
+                                style={{
+                                    backgroundColor: "var(--warning-bg)",
+                                    borderColor: "var(--warning-border, var(--warning))",
+                                    color: "var(--warning)",
+                                }}
+                            >
+                                <Bell size={14} className="shrink-0" />
+                                <div className="tvx-marquee-wrap flex-1 min-w-0">
+                                    <span className="tvx-marquee-track">
+                                        {lang === 'bn'
+                                            ? contract.days_left === 0
+                                                ? `সতর্কবার্তা: আপনার ডিপোর কনট্রাক্টের মেয়াদ আজ (${contract.expiry_date}) রাত ১২:০০ টায় শেষ হবে! অনুগ্রহ করে দ্রুত সাবস্ক্রিপশন ফি পরিশোধ করে কনট্রাক্ট নবায়ন করুন।`
+                                                : `সতর্কবার্তা: আপনার ডিপোর কনট্রাক্টের মেয়াদ শেষ হতে আর মাত্র ${contract.days_left} দিন বাকি আছে (মেয়াদ: ${contract.expiry_date})। রাত ১২:০০ টায় অটো-লক এড়াতে অনুগ্রহ করে সাবস্ক্রিপশন ফি পরিশোধ করে কনট্রাক্ট নবায়ন করুন।`
+                                            : contract.days_left === 0
+                                                ? `Reminder: Your depot contract expires tonight (${contract.expiry_date}) at 12:00 AM! Please pay the subscription fee to renew your contract and avoid lockout.`
+                                                : `Reminder: Only ${contract.days_left} day(s) remaining before your depot contract expires (${contract.expiry_date}). Please pay the subscription fee to renew before midnight lock.`}
+                                    </span>
+                                </div>
+                            </div>
+                        )}
                         {loading && (
                             <div className="pointer-events-none absolute inset-0 z-9999 flex items-center justify-center bg-[var(--bg-main)]/20 backdrop-blur-[1px] transition-opacity">
                                 <BeatLoader color="var(--primary)" size={12} margin={2} />
@@ -555,27 +611,43 @@ const App = () => {
                                     element={
                                         userRole === 'super-admin' ? (
                                             <SuperAdminDashboard />
+                                        ) : !permissionsLoaded ? (
+                                            <div className="p-8 text-center text-xs text-[var(--text-muted)]">
+                                                {lang === 'bn' ? 'পারমিশন যাচাই হচ্ছে...' : 'Checking permissions...'}
+                                            </div>
+                                        ) : hasPermission('dashboard.view') ? (
+                                            <Dashboard />
+                                        ) : firstAccessiblePath && firstAccessiblePath !== '/dashboard' ? (
+                                            <Navigate to={firstAccessiblePath} replace />
                                         ) : (
-                                            <ProtectedRoute permission="dashboard.view">
-                                                <Dashboard />
-                                            </ProtectedRoute>
+                                            <AccessDenied
+                                                message={
+                                                    lang === 'bn'
+                                                        ? 'আপনার ডিপো প্যাকেজে কোনো মডিউল চালু নেই।'
+                                                        : 'No modules are enabled for your depot package.'
+                                                }
+                                            />
                                         )
                                     }
                                 />
-                                {sidebarGroups.flatMap(group => group.items.map(item => (
-                                    <Route
-                                        key={item.id}
-                                        path={`/${item.id}`}
-                                        element={
-                                            <ProtectedRoute
-                                                permission={ROUTE_PERMISSIONS[item.id]}
-                                                superAdminOnly={SUPER_ADMIN_ONLY_ROUTES.has(item.id)}
-                                            >
-                                                {item.component}
-                                            </ProtectedRoute>
-                                        }
-                                    />
-                                )))}
+                                {sidebarGroups.flatMap(group => group.items.map(item => {
+                                    const reqPerm = ROUTE_PERMISSIONS[item.id];
+                                    return (
+                                        <Route
+                                            key={item.id}
+                                            path={`/${item.id}`}
+                                            element={
+                                                <ProtectedRoute
+                                                    permission={Array.isArray(reqPerm) ? undefined : reqPerm}
+                                                    anyOf={Array.isArray(reqPerm) ? reqPerm : undefined}
+                                                    superAdminOnly={SUPER_ADMIN_ONLY_ROUTES.has(item.id)}
+                                                >
+                                                    {item.component}
+                                                </ProtectedRoute>
+                                            }
+                                        />
+                                    );
+                                }))}
                                 <Route path="/depot-create" element={<ProtectedRoute superAdminOnly><DepotForm /></ProtectedRoute>} />
                                 <Route path="/depot-update/:id" element={<ProtectedRoute superAdminOnly><DepotForm /></ProtectedRoute>} />
                                 <Route path="/loan-create" element={<ProtectedRoute permission="loans.create"><LoanForm /></ProtectedRoute>} />
@@ -592,7 +664,7 @@ const App = () => {
                                 <Route path="/role-update/:id" element={<ProtectedRoute superAdminOnly><RoleForm /></ProtectedRoute>} />
                                 <Route path="/user-create" element={<ProtectedRoute superAdminOnly><UserForm /></ProtectedRoute>} />
                                 <Route path="/user-update/:id" element={<ProtectedRoute superAdminOnly><UserForm /></ProtectedRoute>} />
-                                <Route path="/ledger" element={<ProtectedRoute permission="reports.ledger_print"><UniversalLedger /></ProtectedRoute>} />
+                                <Route path="/ledger" element={<ProtectedRoute anyOf={['reports.ledger_print', 'customer_ledger.view', 'supplier_ledger.view', 'employee_ledger.view', 'loans.view']}><UniversalLedger /></ProtectedRoute>} />
                                 <Route path="/dashboard/customer-payment/edit/:id" element={<ProtectedRoute permission="customer_ledger.edit"><CustomerCollection /></ProtectedRoute>} />
                                 <Route path="/dashboard/supplier-payment/edit/:id" element={<ProtectedRoute permission="supplier_ledger.edit"><SupplierPayment /></ProtectedRoute>} />
                                 <Route path="/dashboard/employee-salary/edit/:id" element={<ProtectedRoute permission="employee_ledger.edit"><EmployeePayment /></ProtectedRoute>} />

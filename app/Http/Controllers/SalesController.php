@@ -16,8 +16,8 @@ use App\Traits\DepotAccessTrait;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use App\Support\PdfGenerator;
 use Illuminate\Support\Facades\Log;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class SalesController extends Controller
 {
@@ -410,9 +410,16 @@ class SalesController extends Controller
 
         $this->validateDepotAccess($sale->depot_id);
 
-        return Pdf::loadView('pdf.sales_invoice', ['sale' => $sale])
-            ->setpaper('A4')
-            ->stream('Invoice-' . $sale->invoice_no . '.pdf');
+        return PdfGenerator::stream(
+            'pdf.sales_invoice',
+            ['sale' => $sale],
+            'Invoice-' . $sale->invoice_no . '.pdf',
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 28, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $sale->depot->name ?? 'Company Name',
+            0.08
+        );
     }
 
     // ---------- Sales Return ----------
@@ -883,11 +890,18 @@ class SalesController extends Controller
             ->selectRaw('SUM(credit - debit) as balance')
             ->first()->balance ?? 0;
 
-        return Pdf::loadView('pdf.sales_return_invoice', [
-            'salesReturn'     => $salesReturn,
-            'previousBalance' => $previousBalance,
-        ])
-            ->setpaper('A4')
-            ->stream('Sales Return-' . $salesReturn->return_invoice_no . '.pdf');
+        return PdfGenerator::stream(
+            'pdf.sales_return_invoice',
+            [
+                'salesReturn'     => $salesReturn,
+                'previousBalance' => $previousBalance,
+            ],
+            'Sales Return-' . $salesReturn->return_invoice_no . '.pdf',
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 28, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $salesReturn->depot->name ?? 'Company Name',
+            0.08
+        );
     }
 }

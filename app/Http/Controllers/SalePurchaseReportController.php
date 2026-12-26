@@ -11,8 +11,8 @@ use App\Models\SalesItem;
 use App\Models\SalesReturnItem;
 use App\Models\Supplier;
 use Illuminate\Support\Facades\DB;
+use App\Support\PdfGenerator;
 use App\Traits\DepotAccessTrait;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class SalePurchaseReportController extends Controller
 {
@@ -108,24 +108,32 @@ class SalePurchaseReportController extends Controller
         $smallUnit = $product->small_unit_name ?? 'Pcs';
         $pcsPerCarton = $product->pcs_per_carton ?? 1;
 
-        return Pdf::loadView('pdf.customer_product_performance', [
-            'depot'          => $depot,
-            'customer'       => $customer,
-            'product'        => $product,
-            'startDate'      => $startDate,
-            'endDate'        => $endDate,
-            'bigUnit'        => $bigUnit,
-            'smallUnit'      => $smallUnit,
-            'pcsPerCarton'   => $pcsPerCarton,
-            'rows'           => $rows,
-            'totalSaleQty'   => $totalSaleQty,
-            'totalSaleValue' => $totalSaleValue,
-            'totalReturnQty' => $totalReturnQty,
-            'totalReturnValue' => $totalReturnValue,
-            'netQty'         => $netQty,
-            'netValue'       => $netValue,
-        ])
-            ->setPaper('A4')->stream("customer_{$customer->id}_product_{$product->id}_performance.pdf");
+        return PdfGenerator::stream(
+            'pdf.customer_product_performance',
+            [
+                'depot'          => $depot,
+                'customer'       => $customer,
+                'product'        => $product,
+                'startDate'      => $startDate,
+                'endDate'        => $endDate,
+                'bigUnit'        => $bigUnit,
+                'smallUnit'      => $smallUnit,
+                'pcsPerCarton'   => $pcsPerCarton,
+                'rows'           => $rows,
+                'totalSaleQty'   => $totalSaleQty,
+                'totalSaleValue' => $totalSaleValue,
+                'totalReturnQty' => $totalReturnQty,
+                'totalReturnValue' => $totalReturnValue,
+                'netQty'         => $netQty,
+                'netValue'       => $netValue,
+            ],
+            "customer_{$customer->id}_product_{$product->id}_performance.pdf",
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $depot->name ?? 'Company',
+            0.08
+        );
     }
 
 
@@ -152,21 +160,29 @@ class SalePurchaseReportController extends Controller
             ->pluck('id');
 
         if ($productIds->isEmpty()) {
-            return Pdf::loadView('pdf.supplier_customer_performance_report', [
-                'supplier' => $supplier,
-                'customer' => $customer,
-                'rows' => collect(),
-                'startDate' => $startDate,
-                'endDate' => $endDate,
-                'totalSaleQty' => 0,
-                'totalSaleValue' => 0,
-                'totalReturnQty' => 0,
-                'totalReturnValue' => 0,
-                'netQty' => 0,
-                'netValue' => 0,
-                'depot' => $depot,
-            ])
-                ->setPaper('A4')->stream("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
+            return PdfGenerator::stream(
+                'pdf.supplier_customer_performance_report',
+                [
+                    'supplier' => $supplier,
+                    'customer' => $customer,
+                    'rows' => collect(),
+                    'startDate' => $startDate,
+                    'endDate' => $endDate,
+                    'totalSaleQty' => 0,
+                    'totalSaleValue' => 0,
+                    'totalReturnQty' => 0,
+                    'totalReturnValue' => 0,
+                    'netQty' => 0,
+                    'netValue' => 0,
+                    'depot' => $depot,
+                ],
+                "supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf",
+                'A4',
+                'P',
+                ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+                $depot->name ?? 'Company',
+                0.08
+            );
         }
 
         $salesItems = SalesItem::with(['sale', 'product'])
@@ -229,20 +245,29 @@ class SalePurchaseReportController extends Controller
         $netQty  = $totalSaleQty - $totalReturnQty;
         $netValue = $totalSaleValue - $totalReturnValue;
 
-        return Pdf::loadView('pdf.supplier_customer_performance_report', [
-            'supplier' => $supplier,
-            'customer' => $customer,
-            'rows' => $rows,
-            'startDate' => $startDate,
-            'endDate' => $endDate,
-            'totalSaleQty' => $totalSaleQty,
-            'totalSaleValue' => $totalSaleValue,
-            'totalReturnQty' => $totalReturnQty,
-            'totalReturnValue' => $totalReturnValue,
-            'netQty' => $netQty,
-            'netValue' => $netValue,
-            'depot' => $depot,
-        ])->setPaper('A4')->stream("supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf");
+        return PdfGenerator::stream(
+            'pdf.supplier_customer_performance_report',
+            [
+                'supplier' => $supplier,
+                'customer' => $customer,
+                'rows' => $rows,
+                'startDate' => $startDate,
+                'endDate' => $endDate,
+                'totalSaleQty' => $totalSaleQty,
+                'totalSaleValue' => $totalSaleValue,
+                'totalReturnQty' => $totalReturnQty,
+                'totalReturnValue' => $totalReturnValue,
+                'netQty' => $netQty,
+                'netValue' => $netValue,
+                'depot' => $depot,
+            ],
+            "supplier_{$supplier->id}_customer_{$customer->id}_performance.pdf",
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $depot->name ?? 'Company',
+            0.08
+        );
     }
 
     public function dateWiseSalesReport(Request $request)
@@ -281,17 +306,23 @@ class SalePurchaseReportController extends Controller
         $totalQuantity = $salesData->sum('total_quantity');
         $totalAmount   = $salesData->sum('total_amount');
 
-        $pdf = Pdf::loadView('pdf.date_wise_sales_report', [
-            'depot'        => $depot,
-            'startDate'    => $startDate,
-            'endDate'      => $endDate,
-            'salesData'    => $salesData,
-            'totalQuantity' => $totalQuantity,
-            'totalAmount'  => $totalAmount,
-        ])
-            ->setPaper('A4')->stream("date_wise_sales_{$startDate}_to_{$endDate}.pdf");
-
-        return $pdf;
+        return PdfGenerator::stream(
+            'pdf.date_wise_sales_report',
+            [
+                'depot'        => $depot,
+                'startDate'    => $startDate,
+                'endDate'      => $endDate,
+                'salesData'    => $salesData,
+                'totalQuantity' => $totalQuantity,
+                'totalAmount'  => $totalAmount,
+            ],
+            "date_wise_sales_{$startDate}_to_{$endDate}.pdf",
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $depot->name ?? 'Company',
+            0.08
+        );
     }
 
     public function dateInvoiceWiseSalesReport(Request $request)
@@ -324,15 +355,22 @@ class SalePurchaseReportController extends Controller
 
         $totalAmount = $invoices->sum('total_amount');
 
-        return Pdf::loadView('pdf.date_invoice_wise_sales_report', [
-            'depot'       => $depot,
-            'startDate'   => $startDate,
-            'endDate'     => $endDate,
-            'invoices'    => $invoices,
-            'totalAmount' => $totalAmount,
-        ])
-            ->setPaper('A4')
-            ->stream("date_invoice_wise_sales_{$startDate}_to_{$endDate}.pdf");
+        return PdfGenerator::stream(
+            'pdf.date_invoice_wise_sales_report',
+            [
+                'depot'       => $depot,
+                'startDate'   => $startDate,
+                'endDate'     => $endDate,
+                'invoices'    => $invoices,
+                'totalAmount' => $totalAmount,
+            ],
+            "date_invoice_wise_sales_{$startDate}_to_{$endDate}.pdf",
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $depot->name ?? 'Company',
+            0.08
+        );
     }
 
 
@@ -350,6 +388,7 @@ class SalePurchaseReportController extends Controller
         $depot = Depot::find($depotId);
         $startDate = $request->start_date;
         $endDate = $request->end_date;
+        $productId = $request->product_id;
 
         $salesProfit = SalesItem::join('sales', 'sales_items.sale_id', '=', 'sales.id')
             ->join('products', 'sales_items.product_id', '=', 'products.id')
@@ -373,18 +412,24 @@ class SalePurchaseReportController extends Controller
         $totalCost       = $salesProfit->sum('total_cost');
         $totalProfit     = $salesProfit->sum('profit');
 
-        $pdf = Pdf::loadView('pdf.customer_profit_report', [
-            'depot'           => $depot,
-            'customer'        => $customer,
-            'startDate'       => $startDate,
-            'endDate'         => $endDate,
-            'salesProfit'     => $salesProfit,
-            'totalSaleAmount' => $totalSaleAmount,
-            'totalCost'       => $totalCost,
-            'totalProfit'     => $totalProfit,
-        ])
-            ->setPaper('A4')->stream("customer_{$customer->id}_profit_{$startDate}_to_{$endDate}.pdf");
-
-        return $pdf;
+        return PdfGenerator::stream(
+            'pdf.customer_profit_report',
+            [
+                'depot'           => $depot,
+                'customer'        => $customer,
+                'startDate'       => $startDate,
+                'endDate'         => $endDate,
+                'salesProfit'     => $salesProfit,
+                'totalSaleAmount' => $totalSaleAmount,
+                'totalCost'       => $totalCost,
+                'totalProfit'     => $totalProfit,
+            ],
+            "customer_{$customer->id}_profit_{$startDate}_to_{$endDate}.pdf",
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+            $depot->name ?? 'ERP SYSTEM',
+            0.08
+        );
     }
 }

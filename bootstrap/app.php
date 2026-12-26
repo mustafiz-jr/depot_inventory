@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->statefulApi();
+        $middleware->encryptCookies(except: ['torvexpos_lang']);
 
         $middleware->alias([
             'check.dashboard' => \App\Http\Middleware\CheckDashboardAccess::class,
@@ -39,5 +40,26 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->update(['status' => 0]);
             Log::info("Deactivated {$count} depots at " . now());
         })->everyMinute();
+
+        // Auto-lock expired depot contracts strictly at midnight (12:00 AM)
+        $schedule->call(function () {
+            $today = \Carbon\Carbon::today()->toDateString();
+            $expiredDepotIds = \App\Models\DepotSubscription::whereNotNull('expiry_date')
+                ->whereDate('expiry_date', '<', $today)
+                ->pluck('depot_id')
+                ->all();
+
+            if (!empty($expiredDepotIds)) {
+                \App\Models\DepotSubscription::whereIn('depot_id', $expiredDepotIds)
+                    ->where('is_active_subscription', true)
+                    ->update(['is_active_subscription' => false]);
+
+                $lockedCount = \App\Models\Depot::whereIn('id', $expiredDepotIds)
+                    ->where('status', 1)
+                    ->update(['status' => 0]);
+
+                Log::info("Auto-locked {$lockedCount} expired depots at midnight ({$today}).");
+            }
+        })->dailyAt('00:00');
     })
     ->withExceptions(function (Exceptions $exceptions) {})->create();

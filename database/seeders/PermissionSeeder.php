@@ -6,6 +6,7 @@ use App\Models\Depot;
 use App\Models\DepotSubscription;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Support\DepotPackageCatalog;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -173,11 +174,15 @@ class PermissionSeeder extends Seeder
             }
         }
 
-        // Default all existing depots to 'full' (16,000/yr) so zero live access is lost
+        // Default all existing depots without a subscription to 'full' (1,250/mo = 15,000/yr)
+        $defaults = DepotPackageCatalog::defaultPrices(DepotPackageCatalog::DEFAULT_PACKAGE);
         foreach (Depot::all() as $depot) {
             DepotSubscription::firstOrCreate(
                 ['depot_id' => $depot->id],
-                ['package_key' => 'full', 'yearly_price' => 16000.00]
+                [
+                    'package_key' => DepotPackageCatalog::DEFAULT_PACKAGE,
+                    'yearly_price' => $defaults['yearly_price'],
+                ]
             );
         }
     }

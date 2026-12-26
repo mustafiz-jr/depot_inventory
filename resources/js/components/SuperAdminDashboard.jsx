@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import Swal from "sweetalert2";
 import {
     Building2,
     CheckCircle2,
@@ -12,15 +12,30 @@ import {
     RefreshCw,
     Search,
     Plus,
+    FileText,
+    History,
+    X,
+    Calendar,
+    Save,
 } from "lucide-react";
 import SweetAlert from "./form/SweetAlert";
 import { useLanguage } from "../context/LanguageContext";
+import {
+    calculateExactExpiry,
+    diffDaysBetween,
+    formatRemainingText,
+    PAYMENT_METHOD_OPTIONS,
+} from "../utils/subscriptionDate";
 
 const PACKAGE_LABELS = {
-    basic: "Basic",
-    medium: "Medium",
+    half_inventory: "Half Inventory",
     full: "Full ERP",
     custom: "Custom",
+};
+
+const PACKAGE_DEFAULTS = {
+    half_inventory: 1000,
+    full: 1250,
 };
 
 const formatMoney = (val) =>
@@ -28,6 +43,8 @@ const formatMoney = (val) =>
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
     });
+
+const todayStr = () => new Date().toISOString().split("T")[0];
 
 const SuperAdminDashboard = () => {
     const { t, lang } = useLanguage();
@@ -45,12 +62,32 @@ const SuperAdminDashboard = () => {
         total_collected: 0,
     });
     const [packageCounts, setPackageCounts] = useState({
-        basic: 0,
-        medium: 0,
+        half_inventory: 0,
         full: 0,
         custom: 0,
     });
     const [clients, setClients] = useState([]);
+
+    // Contract Renew Modal State
+    const [renewClient, setRenewClient] = useState(null);
+    const [renewSubmitting, setRenewSubmitting] = useState(false);
+    const [renewManualExpiry, setRenewManualExpiry] = useState(false);
+    const [renewForm, setRenewForm] = useState({
+        package_key: "full",
+        monthly_price: 1250,
+        amount: 1250,
+        payment_date: todayStr(),
+        payment_method: "cash",
+        expiry_date: "",
+        note: "",
+    });
+
+    // Payment History & Edit Dates Modal State
+    const [historyClient, setHistoryClient] = useState(null);
+    const [historyLoading, setHistoryLoading] = useState(false);
+    const [historyPayments, setHistoryPayments] = useState([]);
+    const [editDates, setEditDates] = useState({ start_date: "", expiry_date: "" });
+    const [savingDates, setSavingDates] = useState(false);
 
     const fetchDashboard = useCallback(async () => {
         setLoading(true);
@@ -86,56 +123,147 @@ const SuperAdminDashboard = () => {
         });
     }, [clients, packageFilter, searchTerm]);
 
-    const handleRenew = async (client) => {
-        const today = new Date().toISOString().split("T")[0];
-        const { value: formValues } = await Swal.fire({
-            title: `Renew — ${client.name}`,
-            html: `
-                <div style="text-align:left;font-size:13px;">
-                    <p style="margin-bottom:8px;color:#555;">
-                        Package: <strong>${PACKAGE_LABELS[client.package_key] || client.package_key}</strong>
-                        (৳${Number(client.yearly_price).toLocaleString()}/yr • ৳${Number(client.monthly_price).toLocaleString()}/mo)
-                    </p>
-                    <label style="display:block;font-weight:600;margin-bottom:4px;">Payment Amount (BDT)</label>
-                    <input id="renew-amount" type="number" min="1" step="0.01" class="swal2-input" style="margin:0 0 10px 0;width:100%;" value="${client.yearly_price}" />
-                    <label style="display:block;font-weight:600;margin-bottom:4px;">Payment Date</label>
-                    <input id="renew-date" type="date" class="swal2-input" style="margin:0 0 10px 0;width:100%;" value="${today}" />
-                    <label style="display:block;font-weight:600;margin-bottom:4px;">Note (Optional)</label>
-                    <input id="renew-note" type="text" class="swal2-input" style="margin:0;width:100%;" placeholder="Cash / bKash / Bank ref..." />
-                </div>
-            `,
-            showCancelButton: true,
-            confirmButtonText: "Confirm Payment & Renew",
-            preConfirm: () => {
-                const amount = parseFloat(document.getElementById("renew-amount")?.value || "0");
-                const payment_date = document.getElementById("renew-date")?.value;
-                const note = document.getElementById("renew-note")?.value || "";
-                if (!amount || amount <= 0) {
-                    Swal.showValidationMessage("Enter a valid positive amount.");
-                    return false;
-                }
-                if (!payment_date) {
-                    Swal.showValidationMessage("Select a payment date.");
-                    return false;
-                }
-                return { amount, payment_date, note };
-            },
+    // Determine renew base date (prepaid rule: extend from active expiry, else payment_date)
+    const renewBaseDate = useMemo(() => {
+        if (!renewClient) return renewForm.payment_date;
+        const prev = renewClient.expiry_date;
+        if (prev && prev > renewForm.payment_date) return prev;
+        return renewForm.payment_date;
+    }, [renewClient, renewForm.payment_date]);
+
+    const renewMonthlyRate =
+        renewForm.package_key === "custom"
+            ? Math.max(0, Number(renewForm.monthly_price) || 0)
+            : PACKAGE_DEFAULTS[renewForm.package_key] || 1250;
+
+    const renewCalc = useMemo(
+        () => calculateExactExpiry(renewBaseDate, renewForm.amount, renewMonthlyRate),
+        [renewBaseDate, renewForm.amount, renewMonthlyRate]
+    );
+
+    useEffect(() => {
+        if (!renewClient || renewManualExpiry) return;
+        setRenewForm((prev) => {
+            if (prev.expiry_date === renewCalc.expiryDate) return prev;
+            return { ...prev, expiry_date: renewCalc.expiryDate };
         });
+    }, [renewClient, renewManualExpiry, renewCalc.expiryDate]);
 
-        if (!formValues) return;
+    const openRenewModal = (client) => {
+        const pkgKey = client.package_key || "full";
+        const mPrice = Number(client.monthly_price) || PACKAGE_DEFAULTS[pkgKey] || 1250;
+        const payDate = todayStr();
+        const base = client.expiry_date && client.expiry_date > payDate ? client.expiry_date : payDate;
+        const calc = calculateExactExpiry(base, mPrice, mPrice);
 
-        try {
-            const res = await axios.post(
-                `/api/super-admin/depots/${client.id}/renew`,
-                formValues
+        setRenewManualExpiry(false);
+        setRenewClient(client);
+        setRenewForm({
+            package_key: pkgKey,
+            monthly_price: mPrice,
+            amount: mPrice,
+            payment_date: payDate,
+            payment_method: "cash",
+            expiry_date: calc.expiryDate,
+            note: "",
+        });
+    };
+
+    const handleRenewSubmit = async (e) => {
+        e.preventDefault();
+        if (!renewClient) return;
+        if (!Number(renewForm.amount) || Number(renewForm.amount) <= 0) {
+            return SweetAlert.error(
+                isBn ? "ভুল পরিমাণ" : "Invalid Amount",
+                isBn ? "সঠিক পেমেন্ট পরিমাণ লিখুন।" : "Please enter a valid positive payment amount."
             );
-            SweetAlert.toast(res.data?.message || "Depot renewed successfully.", "success");
-            fetchDashboard();
+        }
+        if (!renewForm.expiry_date) {
+            return SweetAlert.error(
+                isBn ? "তারিখ আবশ্যক" : "Date Required",
+                isBn ? "নতুন মেয়াদ শেষের তারিখ নির্বাচন করুন।" : "Please select a new expiry date."
+            );
+        }
+
+        setRenewSubmitting(true);
+        try {
+            const res = await axios.post(`/api/super-admin/depots/${renewClient.id}/renew`, {
+                package_key: renewForm.package_key,
+                monthly_price: renewMonthlyRate,
+                amount: Number(renewForm.amount),
+                payment_date: renewForm.payment_date,
+                payment_method: renewForm.payment_method,
+                expiry_date: renewForm.expiry_date,
+                note: renewForm.note || undefined,
+            });
+
+            const memoUrl = res.data?.memo_url;
+            setRenewClient(null);
+            await fetchDashboard();
+
+            if (memoUrl) {
+                const openMemo = await SweetAlert.confirm(
+                    isBn ? "কনট্রাক্ট নবায়ন সম্পন্ন!" : "Contract Renewed!",
+                    isBn
+                        ? "রিনিউ মেমো PDF এখনই ওপেন/প্রিন্ট করবেন?"
+                        : "Would you like to open the Renewal Memo PDF now?"
+                );
+                if (openMemo.isConfirmed) {
+                    window.open(`${memoUrl}?lang=${lang}`, "_blank");
+                }
+            } else {
+                SweetAlert.toast(res.data?.message || "Depot renewed successfully.", "success");
+            }
         } catch (error) {
             SweetAlert.error(
-                "Failed",
+                isBn ? "ব্যর্থ হয়েছে" : "Failed",
                 error.response?.data?.message || "Renewal failed."
             );
+        } finally {
+            setRenewSubmitting(false);
+        }
+    };
+
+    const openHistoryModal = async (client) => {
+        setHistoryClient(client);
+        setHistoryLoading(true);
+        setHistoryPayments([]);
+        setEditDates({
+            start_date: client.start_date || "",
+            expiry_date: client.expiry_date || "",
+        });
+        try {
+            const res = await axios.get(`/api/super-admin/depots/${client.id}/payments`);
+            setHistoryPayments(res.data?.payments || []);
+            if (res.data?.subscription) {
+                setEditDates({
+                    start_date: res.data.subscription.start_date || "",
+                    expiry_date: res.data.subscription.expiry_date || "",
+                });
+            }
+        } catch (error) {
+            SweetAlert.error("Error", error.response?.data?.message || "Failed to load payment history.");
+        } finally {
+            setHistoryLoading(false);
+        }
+    };
+
+    const handleSaveDates = async (e) => {
+        e.preventDefault();
+        if (!historyClient || !editDates.expiry_date) return;
+        setSavingDates(true);
+        try {
+            await axios.put(`/api/super-admin/depots/${historyClient.id}/subscription-dates`, editDates);
+            SweetAlert.toast(
+                isBn ? "মেয়াদের তারিখ আপডেট হয়েছে।" : "Contract dates updated successfully.",
+                "success"
+            );
+            await fetchDashboard();
+            setHistoryClient((prev) => (prev ? { ...prev, ...editDates } : null));
+        } catch (error) {
+            SweetAlert.error("Error", error.response?.data?.message || "Failed to update dates.");
+        } finally {
+            setSavingDates(false);
         }
     };
 
@@ -145,6 +273,9 @@ const SuperAdminDashboard = () => {
         if (status === "locked") return <span className="inactive-badge">{isBn ? "লকড" : "Locked"}</span>;
         return <span className="active-badge">{isBn ? "চালু" : "Active"}</span>;
     };
+
+    const inputClass =
+        "w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition";
 
     return (
         <div className="p-3 sm:p-4 lg:p-5 space-y-4">
@@ -157,8 +288,8 @@ const SuperAdminDashboard = () => {
                     </h1>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                         {isBn
-                            ? "প্রিপেইড ডিপো ক্লায়েন্ট, প্যাকেজ সাবস্ক্রিপশন, নবায়ন এবং অ্যাক্সেস কন্ট্রোল।"
-                            : "Prepaid depot clients, package subscriptions, renewals & access control."}
+                            ? "প্রিপেইড ডিপো ক্লায়েন্ট, প্যাকেজ সাবস্ক্রিপশন, কনট্রাক্ট নবায়ন এবং অ্যাক্সেস কন্ট্রোল।"
+                            : "Prepaid depot clients, package subscriptions, contract renewals & access control."}
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -260,13 +391,12 @@ const SuperAdminDashboard = () => {
                 </div>
             </div>
 
-            {/* Package Filter Chips (horizontally scrollable on mobile) */}
+            {/* Package Filter Chips */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1">
                 {[
                     { key: "all", label: `${isBn ? "সব" : "All"} (${summary.total_depots})` },
-                    { key: "basic", label: `${isBn ? "বেসিক" : "Basic"} ৳8k (${packageCounts.basic || 0})` },
-                    { key: "medium", label: `${isBn ? "মিডিয়াম" : "Medium"} ৳12k (${packageCounts.medium || 0})` },
-                    { key: "full", label: `${isBn ? "ফুল ERP" : "Full ERP"} ৳16k (${packageCounts.full || 0})` },
+                    { key: "half_inventory", label: `${isBn ? "হাফ ইনভেন্টরি" : "Half Inventory"} ৳1,000/${isBn ? "মাস" : "mo"} (${packageCounts.half_inventory || 0})` },
+                    { key: "full", label: `${isBn ? "ফুল ERP" : "Full ERP"} ৳1,250/${isBn ? "মাস" : "mo"} (${packageCounts.full || 0})` },
                     { key: "custom", label: `${isBn ? "কাস্টম" : "Custom"} (${packageCounts.custom || 0})` },
                 ].map((chip) => (
                     <button
@@ -294,7 +424,7 @@ const SuperAdminDashboard = () => {
                         <tr className="bg-[var(--bg-subtle)] border-b border-[var(--border)] text-[11px] tracking-wider text-[var(--text-secondary)]">
                             <th className="text-left px-3.5 py-2.5 font-semibold">{isBn ? "ডিপো / ক্লায়েন্ট" : "Depot / Client"}</th>
                             <th className="text-center px-3.5 py-2.5 font-semibold">{isBn ? "প্যাকেজ" : "Package"}</th>
-                            <th className="text-right px-3.5 py-2.5 font-semibold">{isBn ? "বার্ষিক / মাসিক" : "Yearly / Monthly"}</th>
+                            <th className="text-right px-3.5 py-2.5 font-semibold">{isBn ? "মাসিক / বার্ষিক" : "Monthly / Yearly"}</th>
                             <th className="text-center px-3.5 py-2.5 font-semibold">{isBn ? "শুরু" : "Started"}</th>
                             <th className="text-center px-3.5 py-2.5 font-semibold">{isBn ? "মেয়াদ শেষ" : "Expiry Date"}</th>
                             <th className="text-right px-3.5 py-2.5 font-semibold">{isBn ? "মোট পরিশোধ" : "Total Paid"}</th>
@@ -334,10 +464,10 @@ const SuperAdminDashboard = () => {
                                     </td>
                                     <td className="px-3.5 py-2.5 text-right tabular-nums">
                                         <div className="font-semibold text-[var(--text-primary)]">
-                                            ৳{Number(client.yearly_price).toLocaleString()}/yr
+                                            ৳{formatMoney(client.monthly_price)}/{isBn ? "মাস" : "mo"}
                                         </div>
                                         <div className="text-[11px] text-[var(--text-secondary)]">
-                                            ৳{formatMoney(client.monthly_price)}/mo
+                                            ৳{Number(client.yearly_price).toLocaleString()}/{isBn ? "বছর" : "yr"}
                                         </div>
                                     </td>
                                     <td className="px-3.5 py-2.5 text-center tabular-nums text-[var(--text-secondary)]">
@@ -349,7 +479,14 @@ const SuperAdminDashboard = () => {
                                                 <div className="font-medium text-[var(--text-primary)]">{client.expiry_date}</div>
                                                 <div className="text-[11px] text-[var(--text-secondary)]">
                                                     {client.days_left >= 0
-                                                        ? `${client.days_left} ${isBn ? "দিন বাকি" : "days left"}`
+                                                        ? formatRemainingText(
+                                                              {
+                                                                  years: client.remaining_years,
+                                                                  months: client.remaining_months,
+                                                                  days: client.remaining_days,
+                                                              },
+                                                              isBn
+                                                          )
                                                         : `${Math.abs(client.days_left)} ${isBn ? "দিন অতিক্রান্ত" : "days overdue"}`}
                                                 </div>
                                             </>
@@ -365,15 +502,23 @@ const SuperAdminDashboard = () => {
                                         <div className="flex items-center justify-center gap-1.5">
                                             <button
                                                 type="button"
-                                                onClick={() => handleRenew(client)}
-                                                className="h-8 px-2.5 rounded-md bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-medium"
+                                                onClick={() => openRenewModal(client)}
+                                                className="h-8 px-2.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-medium"
                                             >
                                                 {isBn ? "নবায়ন" : "Renew"}
                                             </button>
                                             <button
                                                 type="button"
-                                                onClick={() => navigate("/permissions/depots")}
-                                                className="h-8 px-2.5 rounded-md border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-medium inline-flex items-center gap-1"
+                                                onClick={() => openHistoryModal(client)}
+                                                className="h-8 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-medium inline-flex items-center gap-1"
+                                                title={isBn ? "পেমেন্ট হিস্ট্রি ও মেয়াদ এডিট" : "Payment history & edit dates"}
+                                            >
+                                                <History size={13} /> {isBn ? "মেমো" : "Memo"}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => navigate(`/permissions/depots?depot=${client.id}`)}
+                                                className="h-8 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-medium inline-flex items-center gap-1"
                                             >
                                                 <ShieldCheck size={13} /> {isBn ? "অ্যাক্সেস" : "Access"}
                                             </button>
@@ -385,6 +530,359 @@ const SuperAdminDashboard = () => {
                     </tbody>
                 </table>
             </div>
+
+            {/* CONTRACT RENEW MODAL */}
+            {renewClient && createPortal(
+                <div
+                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-3 sm:p-4 overflow-y-auto"
+                    onClick={() => setRenewClient(null)}
+                >
+                    <div
+                        className="tvx-card w-full max-w-lg !rounded-md overflow-hidden shadow-xl max-h-[90vh] flex flex-col my-auto"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="px-4 py-3 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between shrink-0">
+                            <div>
+                                <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                                    {isBn ? "কনট্রাক্ট নবায়ন ফর্ম" : "Contract Renewal Form"}
+                                </h3>
+                                <p className="text-[11px] text-[var(--text-secondary)]">
+                                    {renewClient.name} • {isBn ? "বর্তমান মেয়াদ:" : "Current Expiry:"}{" "}
+                                    <strong>{renewClient.expiry_date || (isBn ? "নির্ধারিত নয়" : "Not set")}</strong>
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setRenewClient(null)}
+                                className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleRenewSubmit} className="p-4 space-y-3 overflow-y-auto">
+                            {/* Package Selector */}
+                            <div>
+                                <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
+                                    {isBn ? "প্যাকেজ নির্বাচন করুন" : "Select Package"}
+                                </label>
+                                <div className="grid grid-cols-3 gap-2">
+                                    {[
+                                        { key: "half_inventory", label: "Half Inventory", rate: "৳1,000/mo" },
+                                        { key: "full", label: "Full ERP", rate: "৳1,250/mo" },
+                                        { key: "custom", label: isBn ? "কাস্টম" : "Custom", rate: `৳${renewMonthlyRate}/mo` },
+                                    ].map((pkg) => {
+                                        const active = renewForm.package_key === pkg.key;
+                                        return (
+                                            <button
+                                                key={pkg.key}
+                                                type="button"
+                                                onClick={() => {
+                                                    const nextRate =
+                                                        pkg.key === "custom"
+                                                            ? renewForm.monthly_price || 1250
+                                                            : PACKAGE_DEFAULTS[pkg.key];
+                                                    setRenewManualExpiry(false);
+                                                    setRenewForm((prev) => ({
+                                                        ...prev,
+                                                        package_key: pkg.key,
+                                                        monthly_price: nextRate,
+                                                        amount: nextRate,
+                                                    }));
+                                                }}
+                                                className="p-2 rounded border text-left transition"
+                                                style={{
+                                                    backgroundColor: active ? "var(--primary-soft)" : "var(--bg-card)",
+                                                    borderColor: active ? "var(--primary)" : "var(--border)",
+                                                }}
+                                            >
+                                                <div className="text-xs font-semibold text-[var(--text-primary)]">{pkg.label}</div>
+                                                <div className="text-[11px] font-medium" style={{ color: "var(--primary)" }}>
+                                                    {pkg.rate}
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                {renewForm.package_key === "custom" && (
+                                    <div>
+                                        <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                                            {isBn ? "মাসিক রেট (৳)" : "Monthly Rate (৳)"}
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            step="0.01"
+                                            value={renewForm.monthly_price}
+                                            onChange={(e) => {
+                                                setRenewManualExpiry(false);
+                                                setRenewForm((prev) => ({ ...prev, monthly_price: e.target.value }));
+                                            }}
+                                            className={inputClass}
+                                        />
+                                    </div>
+                                )}
+
+                                <div>
+                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                                        {isBn ? "পেমেন্ট পরিমাণ (৳)" : "Payment Amount (৳)"} *
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        step="0.01"
+                                        required
+                                        value={renewForm.amount}
+                                        onChange={(e) => {
+                                            setRenewManualExpiry(false);
+                                            setRenewForm((prev) => ({ ...prev, amount: e.target.value }));
+                                        }}
+                                        className={inputClass}
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                                        {isBn ? "পেমেন্ট তারিখ" : "Payment Date"} *
+                                    </label>
+                                    <input
+                                        type="date"
+                                        required
+                                        value={renewForm.payment_date}
+                                        onChange={(e) => {
+                                            setRenewManualExpiry(false);
+                                            setRenewForm((prev) => ({ ...prev, payment_date: e.target.value }));
+                                        }}
+                                        className={inputClass}
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                                        {isBn ? "পেমেন্ট পদ্ধতি" : "Payment Method"}
+                                    </label>
+                                    <select
+                                        value={renewForm.payment_method}
+                                        onChange={(e) =>
+                                            setRenewForm((prev) => ({ ...prev, payment_method: e.target.value }))
+                                        }
+                                        className={inputClass}
+                                    >
+                                        {PAYMENT_METHOD_OPTIONS.map((m) => (
+                                            <option key={m.value} value={m.value}>
+                                                {isBn ? m.bn : m.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <div className="flex items-center justify-between mb-1">
+                                        <label className="text-xs font-medium text-[var(--text-secondary)]">
+                                            {isBn ? "নতুন মেয়াদ শেষ" : "New Expiry Date"} *
+                                        </label>
+                                        {renewManualExpiry && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setRenewManualExpiry(false)}
+                                                className="text-[10px] font-semibold text-[var(--primary)] hover:underline"
+                                            >
+                                                {isBn ? "অটো" : "Auto"}
+                                            </button>
+                                        )}
+                                    </div>
+                                    <input
+                                        type="date"
+                                        required
+                                        value={renewForm.expiry_date}
+                                        onChange={(e) => {
+                                            setRenewManualExpiry(true);
+                                            setRenewForm((prev) => ({ ...prev, expiry_date: e.target.value }));
+                                        }}
+                                        className={inputClass}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Live Summary */}
+                            <div className="px-3 py-2 rounded border border-[var(--border)] bg-[var(--bg-subtle)] flex items-center justify-between text-xs tabular-nums">
+                                <span className="text-[var(--text-secondary)]">
+                                    {isBn ? `হিসাবের বেস: ${renewBaseDate}` : `Base date: ${renewBaseDate}`}
+                                </span>
+                                <span className="font-bold text-[var(--primary)]">
+                                    +{renewCalc.monthsCovered} {isBn ? "মাস" : "mo"} ({diffDaysBetween(renewBaseDate, renewForm.expiry_date)} {isBn ? "দিন" : "days"})
+                                </span>
+                            </div>
+
+                            <div>
+                                <input
+                                    type="text"
+                                    value={renewForm.note}
+                                    onChange={(e) => setRenewForm((prev) => ({ ...prev, note: e.target.value }))}
+                                    placeholder={isBn ? "নোট (ঐচ্ছিক, যেমন: বিকাশ ট্রানজ্যাকশন আইডি)..." : "Note (optional, e.g. bKash / Bank ref)..."}
+                                    className={inputClass}
+                                />
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                                <button
+                                    type="button"
+                                    onClick={() => setRenewClient(null)}
+                                    className="h-9 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold"
+                                >
+                                    {isBn ? "বাতিল" : "Cancel"}
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={renewSubmitting}
+                                    className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold disabled:opacity-50"
+                                >
+                                    {renewSubmitting
+                                        ? (isBn ? "সংরক্ষণ হচ্ছে..." : "Processing...")
+                                        : (isBn ? "নবায়ন ও মেমো তৈরি করুন" : "Confirm Renewal & Memo")}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>,
+                document.body
+            )}
+
+            {/* PAYMENT HISTORY & EDIT DATES MODAL */}
+            {historyClient && createPortal(
+                <div
+                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-3 sm:p-4 overflow-y-auto"
+                    onClick={() => setHistoryClient(null)}
+                >
+                    <div
+                        className="tvx-card w-full max-w-2xl !rounded-md overflow-hidden shadow-xl max-h-[90vh] flex flex-col my-auto"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="px-4 py-3 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between shrink-0">
+                            <div>
+                                <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                                    <History size={15} className="text-[var(--primary)]" />
+                                    {isBn ? "পেমেন্ট মেমো ও মেয়াদ ব্যবস্থাপনা" : "Payment Memos & Contract Dates"}
+                                </h3>
+                                <p className="text-[11px] text-[var(--text-secondary)]">{historyClient.name}</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setHistoryClient(null)}
+                                className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <div className="p-4 overflow-y-auto space-y-4">
+                            {/* Manual Date Edit */}
+                            <form
+                                onSubmit={handleSaveDates}
+                                className="p-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] flex flex-col sm:flex-row sm:items-end gap-2.5"
+                            >
+                                <div className="flex-1">
+                                    <label className="text-[11px] font-medium text-[var(--text-secondary)] flex items-center gap-1 mb-1">
+                                        <Calendar size={12} className="text-[var(--primary)]" />
+                                        {isBn ? "শুরুর তারিখ" : "Start Date"}
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={editDates.start_date}
+                                        onChange={(e) => setEditDates((prev) => ({ ...prev, start_date: e.target.value }))}
+                                        className={inputClass}
+                                    />
+                                </div>
+                                <div className="flex-1">
+                                    <label className="text-[11px] font-medium text-[var(--text-secondary)] flex items-center gap-1 mb-1">
+                                        <Calendar size={12} className="text-[var(--primary)]" />
+                                        {isBn ? "মেয়াদ শেষের তারিখ" : "Expiry Date"} *
+                                    </label>
+                                    <input
+                                        type="date"
+                                        required
+                                        value={editDates.expiry_date}
+                                        onChange={(e) => setEditDates((prev) => ({ ...prev, expiry_date: e.target.value }))}
+                                        className={inputClass}
+                                    />
+                                </div>
+                                <button
+                                    type="submit"
+                                    disabled={savingDates}
+                                    className="h-[36px] px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50"
+                                >
+                                    <Save size={13} />
+                                    {savingDates ? (isBn ? "আপডেট হচ্ছে..." : "Saving...") : (isBn ? "তারিখ আপডেট" : "Update Dates")}
+                                </button>
+                            </form>
+
+                            {/* Payment History Table */}
+                            <div className="border border-[var(--border)] rounded overflow-x-auto">
+                                <table className="w-full text-xs border-collapse">
+                                    <thead>
+                                        <tr className="bg-[var(--bg-subtle)] border-b border-[var(--border)] text-[var(--text-secondary)]">
+                                            <th className="text-left px-3 py-2 font-semibold">{isBn ? "ইনভয়েস নং" : "Invoice"}</th>
+                                            <th className="text-center px-3 py-2 font-semibold">{isBn ? "ধরন" : "Type"}</th>
+                                            <th className="text-center px-3 py-2 font-semibold">{isBn ? "তারিখ" : "Date"}</th>
+                                            <th className="text-right px-3 py-2 font-semibold">{isBn ? "টাকা" : "Amount"}</th>
+                                            <th className="text-center px-3 py-2 font-semibold">{isBn ? "নতুন মেয়াদ" : "New Expiry"}</th>
+                                            <th className="text-center px-3 py-2 font-semibold">PDF</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {historyLoading ? (
+                                            <tr>
+                                                <td colSpan={6} className="text-center p-6 text-[var(--text-muted)]">
+                                                    {isBn ? "লোড হচ্ছে..." : "Loading..."}
+                                                </td>
+                                            </tr>
+                                        ) : historyPayments.length === 0 ? (
+                                            <tr>
+                                                <td colSpan={6} className="text-center p-6 text-[var(--text-muted)]">
+                                                    {isBn ? "এখনো কোনো পেমেন্ট রেকর্ড নেই।" : "No payment records found yet."}
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            historyPayments.map((p) => (
+                                                <tr key={p.id} className="border-b border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]">
+                                                    <td className="px-3 py-2 font-mono font-medium text-[var(--text-primary)]">
+                                                        {p.invoice_no || `SUB-${p.id}`}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-center capitalize text-[var(--text-secondary)]">
+                                                        {p.type === "initial" ? (isBn ? "প্রাথমিক" : "Initial") : (isBn ? "নবায়ন" : "Renew")}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-center tabular-nums text-[var(--text-secondary)]">
+                                                        {p.payment_date}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-right font-semibold tabular-nums text-[var(--text-primary)]">
+                                                        ৳{formatMoney(p.amount)}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-center tabular-nums text-[var(--text-primary)]">
+                                                        {p.new_expiry_date}
+                                                    </td>
+                                                    <td className="px-3 py-2 text-center">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => window.open(`${p.memo_url}?lang=${lang}`, "_blank")}
+                                                            className="h-7 px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--primary)] hover:text-white text-[var(--text-primary)] inline-flex items-center gap-1 transition"
+                                                        >
+                                                            <FileText size={12} /> PDF
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>,
+                document.body
+            )}
         </div>
     );
 };

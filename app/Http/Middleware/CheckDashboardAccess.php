@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\DepotSubscription;
+use Carbon\Carbon;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -9,8 +11,8 @@ use Illuminate\Support\Facades\Auth;
 
 class CheckDashboardAccess
 {
- 
     private const IDLE_TIMEOUT_MINUTES = 30;
+    private const CONTRACT_EXPIRED_MESSAGE = 'Your contract is expired. Please pay the subscription fee to the software owner to renew your contract.';
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -37,15 +39,29 @@ class CheckDashboardAccess
         }
 
       
-        if ($user->depot && (int) $user->depot->status !== 1) {
-            return $this->sessionInvalid($request, 'Your depot has been deactivated.');
-        }
-
         $allowedRoles = ['super-admin', 'admin', 'manager'];
         $userRole = $user->role?->slug ?? $user->role?->name ?? '';
 
         if (!in_array($userRole, $allowedRoles)) {
             return $this->sessionInvalid($request, 'Access Denied! Unauthorized role.');
+        }
+
+        // Enforce contract expiry lock strictly at midnight 12:00 AM after expiry date passes
+        if ($userRole !== 'super-admin' && (int) $user->role_id !== 1 && $user->depot_id) {
+            $sub = DepotSubscription::where('depot_id', $user->depot_id)->first();
+            if ($sub && $sub->expiry_date && Carbon::today()->greaterThan(Carbon::parse($sub->expiry_date)->startOfDay())) {
+                if ($sub->is_active_subscription) {
+                    $sub->update(['is_active_subscription' => false]);
+                }
+                if ($user->depot && (int) $user->depot->status === 1) {
+                    $user->depot->update(['status' => 0]);
+                }
+                return $this->sessionInvalid($request, self::CONTRACT_EXPIRED_MESSAGE, 'CONTRACT_EXPIRED');
+            }
+        }
+
+        if ($user->depot && (int) $user->depot->status !== 1) {
+            return $this->sessionInvalid($request, 'Your depot has been deactivated.');
         }
 
         // Enforce 30-minute server-side idle timeout
@@ -66,7 +82,7 @@ class CheckDashboardAccess
         return $next($request);
     }
 
-    private function sessionInvalid(Request $request, string $message): Response
+    private function sessionInvalid(Request $request, string $message, string $code = 'SESSION_INVALID'): Response
     {
         if (Auth::check()) {
             Auth::logout();
@@ -77,7 +93,7 @@ class CheckDashboardAccess
         if ($request->expectsJson()) {
             return response()->json([
                 'message' => $message,
-                'code'    => 'SESSION_INVALID',
+                'code'    => $code,
             ], 401);
         }
 

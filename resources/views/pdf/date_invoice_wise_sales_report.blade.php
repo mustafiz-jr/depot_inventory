@@ -1,283 +1,222 @@
-<!DOCTYPE html>
-<html lang="en">
+@php
+    $colors = [
+        '#019185', '#92400E', '#9D174D', '#C2410C', '#6D28D9', '#1D4ED8', '#166534', '#52525B',
+        '#5B21B6', '#4D7C0F', '#991B1B', '#155E75', '#4338CA', '#A16207', '#0F766E', '#7E22CE',
+        '#4F46E5', '#4B5563', '#15803D', '#B45309', '#0369A1', '#6B21A8', '#B91C1C', '#581C87',
+        '#0891B2', '#65A30D', '#92400E', '#2563EB', '#166534',
+    ];
+    $depotId = $depot->id ?? (auth()->user()?->depot_id ?? 1);
+    $selectedColor = $colors[max(0, $depotId - 1) % count($colors)];
+    $hex = ltrim($selectedColor, '#');
+    $r = (int) round(hexdec(substr($hex, 0, 2)) * 0.12 + 255 * 0.88);
+    $g = (int) round(hexdec(substr($hex, 2, 2)) * 0.12 + 255 * 0.88);
+    $b = (int) round(hexdec(substr($hex, 4, 2)) * 0.12 + 255 * 0.88);
+    $headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
 
+    $logoPath = public_path('favicon/android-chrome-192x192.png');
+    $logoDataUri = is_file($logoPath)
+        ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+        : null;
+@endphp
+<!DOCTYPE html>
+<html lang="{{ $pdfLang ?? 'en' }}">
 <head>
     <meta charset="UTF-8">
-    <title>Date Invoice Wise Sales Report</title>
-    @php
-    $colors = [
-    '#019185',
-    '#92400E',
-    '#9D174D',
-    '#C2410C',
-    '#6D28D9',
-    '#1D4ED8',
-    '#166534',
-    '#52525B',
-    '#5B21B6',
-    '#4D7C0F',
-    '#991B1B',
-    '#155E75',
-    '#4338CA',
-    '#A16207',
-    '#0F766E',
-    '#7E22CE',
-    '#4F46E5',
-    '#4B5563',
-    '#15803D',
-    '#B45309',
-    '#0369A1',
-    '#6B21A8',
-    '#B91C1C',
-    '#581C87',
-    '#0891B2',
-    '#65A30D',
-    '#92400E',
-    '#2563EB',
-    '#166534',
-    ];
-    $depotId = $depot->id ?? 1;
-    $colorIndex = ($depotId - 1) % count($colors);
-    $selectedColor = $colors[$colorIndex];
-    @endphp
+    <title>{{ $t('Date & Invoice Wise Sales Report', 'তারিখ ও ইনভয়েস ভিত্তিক বিক্রয় রিপোর্ট') }}</title>
     <style>
         @page {
-            size: A4;
-            margin: 130px 40px 140px 40px;
+            header: pageHeader;
+            footer: pageFooter;
+            margin-top: 30mm;
+            margin-bottom: 27mm;
+            margin-left: 14mm;
+            margin-right: 14mm;
+            margin-header: 9mm;
+            margin-footer: 8mm;
         }
-
         body {
-            font-family: "Inter", sans-serif;
             margin: 0;
             padding: 0;
+            font-size: 9.2pt;
             line-height: 1.4;
-            font-size: 13px;
+            color: #1f2937;
         }
+        table { border-collapse: collapse; }
+        .muted { color: #64748b; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
 
-        .watermark {
-            position: fixed;
-            top: 40%;
-            left: 50%;
-            transform: translate(-50%, -50%) rotate(-45deg);
-            opacity: 0.1;
-            font-size: 45px;
-            color: #000;
-            width: 100%;
-            text-align: center;
-            z-index: -1000;
-            font-weight: bold;
-            text-transform: uppercase;
-        }
-
-        .header-fixed {
-            position: fixed;
-            top: -100px;
-            left: 0;
-            right: 0;
-            height: 90px;
-            text-align: center;
-        }
-
-        .primary-color {
-            color: {{$selectedColor}}!important;
-        }
-
+        .hdr-table { width: 100%; }
         .company-name {
-            font-size: 30px;
+            font-size: 17.5pt;
             font-weight: bold;
+            color: {{ $selectedColor }};
+            line-height: 1.15;
+            text-align: center;
             margin: 0;
         }
-
         .report-title {
-            font-size: 18px;
-            font-weight: bold;
-            margin-top: 3px;
-            letter-spacing: 0.5px;
-        }
-
-        .footer-fixed {
-            position: fixed;
-            bottom: -110px;
-            left: 0;
-            right: 0;
-            height: 100px;
-        }
-
-        .signature-container {
-            width: 100%;
-            margin-top: 45px;
-        }
-
-        .signature-box {
-            width: 200px;
-            float: right;
+            @if(!$isBn)
+                font-family: segoesc, cursive;
+                font-size: 12.5pt;
+                font-weight: bold;
+                letter-spacing: 0.2px;
+            @else
+                font-style: italic;
+                font-size: 13pt;
+                font-weight: bold;
+                letter-spacing: 0.2px;
+            @endif
+            color: #334155;
             text-align: center;
-            border-top: 1px solid #000;
-            padding-top: 5px;
+            margin-top: 2px;
+        }
+        .hdr-rule-main {
+            border-bottom: 2px solid {{ $selectedColor }};
+            height: 6px;
+            font-size: 1pt;
+            line-height: 1pt;
+        }
+
+        .info-table { width: 100%; margin-bottom: 12px; font-size: 8.6pt; }
+        .info-table td { border: none; padding: 2px 0; vertical-align: top; line-height: 1.5; color: #334155; }
+
+        table.data-table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 8.7pt; }
+        table.data-table thead th {
+            background-color: {{ $headerBgTint }};
+            color: {{ $selectedColor }};
             font-weight: bold;
-            font-size: 12px;
-        }
-
-        .info-section {
-            width: 100%;
-            margin-bottom: 20px;
-            font-size: 15px !important;
-        }
-
-        table.data-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 5px;
-            font-size: 12px;
-        }
-
-        table.data-table th,
-        table.data-table td {
-            border: 0.5px solid #6b7280;
-            padding: 6px 5px;
-        }
-
-        table.data-table th {
-            background-color: #f3f4f6;
-            font-weight: bold;
+            padding: 6px 4px;
+            border-top: 0.5px solid #cbd5e1;
+            border-bottom: 0.5px solid {{ $selectedColor }};
+            border-left: 0.5px solid #cbd5e1;
+            border-right: 0.5px solid #cbd5e1;
             text-align: left;
+            vertical-align: middle;
         }
-
-        table.data-table thead {
-            display: table-header-group !important;
+        table.data-table tbody td {
+            border-bottom: 0.5px solid #cbd5e1;
+            border-left: 0.5px solid #e2e8f0;
+            border-right: 0.5px solid #e2e8f0;
+            padding: 5.5px 4px;
+            vertical-align: middle;
+            color: #1f2937;
         }
-
-        table.data-table tr {
-            page-break-inside: avoid !important;
-        }
-
-        .text-left {
-            text-align: left !important;
-        }
-
-        .text-right {
-            text-align: right !important;
-        }
-
-        .text-center {
-            text-align: center !important;
-        }
-
-        .summary-section {
-            width: 100%;
-            margin-top: 25px;
-            page-break-inside: avoid !important;
-        }
-
-        .summary-title {
-            font-size: 12px;
+        .row-alt td { background-color: #f8fafc; }
+        .row-net td {
+            background-color: #f8fafc;
             font-weight: bold;
-            margin-bottom: 5px;
-
-            border-bottom: 1px solid {{$selectedColor}};
-            padding-bottom: 3px;
+            font-size: 9.4pt;
+            color: {{ $selectedColor }};
+            padding: 6.5px 4px;
         }
 
-        .summary-table {
-            width: 45%;
-            float: right;
-            border-collapse: collapse;
-            font-size: 12px;
+        .sig-table { width: 100%; }
+        .sig-line {
+            border-top: 0.9px solid #475569;
+            padding-top: 4px;
+            font-weight: bold;
+            font-size: 8.4pt;
+            color: #1e293b;
+            text-align: center;
         }
-
-        .summary-table td {
-            border: 0.5px solid #6b7280;
-            padding: 6px 8px;
-        }
-
-        .clearfix::after {
-            content: "";
-            clear: both;
-            display: table;
-        }
+        table.data-table thead th.text-left, table.data-table tbody td.text-left,
+        table th.text-left, table td.text-left, .text-left { text-align: left; }
+        table.data-table thead th.text-right, table.data-table tbody td.text-right,
+        table th.text-right, table td.text-right, .text-right { text-align: right; }
+        table.data-table thead th.text-center, table.data-table tbody td.text-center,
+        table th.text-center, table td.text-center, .text-center { text-align: center; }
     </style>
 </head>
-
 <body>
-    <div class="watermark">{{ $depot->name ?? 'Company Name' }}</div>
-
-    <div class="header-fixed">
-        <div style="border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 5px;">
-            <h1 class="company-name primary-color">{{ $depot->name ?? 'Company Name' }}</h1>
-            <div class="report-title">Date & Invoice Wise Sales Report</div>
-        </div>
-    </div>
-
-    <div class="footer-fixed">
-        <div class="signature-container clearfix">
-
-            <div class="signature-box">Authorized Signature</div>
-        </div>
-    </div>
-
-    <div class="content-area">
-        <table class="info-section" style="width:100%; border:none;">
+    <htmlpageheader name="pageHeader">
+        <table class="hdr-table">
             <tr>
-                <td style="border:none; text-align:left; padding:0; width: 55%; vertical-align: top; line-height: 1.6;">
-                    <strong>Depot:</strong> {{ $depot->name ?? 'All Depots' }}<br>
-                    <strong>Address:</strong> {{ $depot->address ?? 'N/A' }} <br>
-                    <strong>Total Invoices:</strong> {{ count($invoices) }}
-
+                <td style="width:15%; border:none;">&nbsp;</td>
+                <td style="width:70%; vertical-align:middle; text-align:center; border:none;">
+                    <div class="company-name">{{ $depot->name ?? $t('Company Name', 'প্রতিষ্ঠানের নাম') }}</div>
+                    <div class="report-title">{{ $t('Date & Invoice Wise Sales Report', 'তারিখ ও ইনভয়েস ভিত্তিক বিক্রয় রিপোর্ট') }}</div>
                 </td>
-                <td
-                    style="border:none; text-align:right; padding:0; width: 45%; vertical-align: top; line-height: 1.6;">
-                    <strong>Period:</strong> {{ date('d-m-Y', strtotime($startDate)) }} →
-                    {{ date('d-m-Y', strtotime($endDate)) }}<br>
-                    <strong>Generated:</strong> {{ now()->format('d-m-Y h:i A') }}<br>
-                    <strong>By:</strong> {{ auth()->user()?->name ?? 'System' }}
+                <td style="width:15%; vertical-align:middle; text-align:right; border:none;">
+                    @if(!empty($logoDataUri))
+                        <img src="{{ $logoDataUri }}" alt="Torvexpos" style="width:46px; height:46px;" />
+                    @endif
                 </td>
             </tr>
         </table>
+        <div class="hdr-rule-main">&nbsp;</div>
+    </htmlpageheader>
 
-        @if (count($invoices) > 0)
+    <htmlpagefooter name="pageFooter">
+        <table class="sig-table">
+            <tr>
+                <td style="width:68%; border:none; font-size:7.5pt; color:#64748b; vertical-align:bottom;">
+                    {{ $t('Page', 'পৃষ্ঠা') }} {PAGENO} / {nbpg}
+                </td>
+                <td style="width:32%; border:none; vertical-align:bottom;">
+                    <div class="sig-line">{{ $t('Authorized Signature', 'অনুমোদিত স্বাক্ষর') }}</div>
+                </td>
+            </tr>
+        </table>
+    </htmlpagefooter>
+
+    <table class="info-table">
+        <tr>
+            <td style="width:55%; text-align:left;">
+                <strong>{{ $t('Depot:', 'ডিপো:') }}</strong> <span style="color:#0f172a; font-weight:bold;">{{ $depot->name ?? $t('All Depots', 'সকল ডিপো') }}</span><br>
+                <strong>{{ $t('Address:', 'ঠিকানা:') }}</strong> {{ $depot->address ?? $t('N/A', 'প্রযোজ্য নয়') }}<br>
+                <strong>{{ $t('Total Invoices:', 'মোট ইনভয়েস:') }}</strong> {{ $bnNum(count($invoices)) }}
+            </td>
+            <td style="width:45%; text-align:right;">
+                <strong>{{ $t('Period:', 'সময়কাল:') }}</strong> {{ $d($startDate, 'd-m-Y') }} &rarr; {{ $d($endDate, 'd-m-Y') }}<br>
+                <strong>{{ $t('Generated:', 'তৈরির সময়:') }}</strong> {{ $d(now(), 'd-m-Y h:i A') }}<br>
+                <strong>{{ $t('By:', 'প্রস্তুতকারী:') }}</strong> {{ auth()->user()?->name ?? $t('System', 'সিস্টেম') }}
+            </td>
+        </tr>
+    </table>
+
+    @if (count($invoices) > 0)
         <table class="data-table">
             <thead>
                 <tr>
-                    <th style="width: 5%;" class="text-center">SL</th>
-                    <th style="width: 11%;">Date</th>
-                    <th style="width: 17%;">Invoice Number</th>
-                    <th style="width: 20%;">Customer Name</th>
-                    <th style="width: 19%;">Address</th>
-                    <th style="width: 14%;" class="text-right">Invoice Total (TK)</th>
-                    <th style="width: 14%;" class="text-right">Running Total (TK)</th>
+                    <th style="width:5%;" class="text-center">{{ $t('SL', 'ক্রমিক') }}</th>
+                    <th style="width:11%;" class="text-center">{{ $t('Date', 'তারিখ') }}</th>
+                    <th style="width:17%;" class="text-left">{{ $t('Invoice Number', 'চালান নং') }}</th>
+                    <th style="width:20%;" class="text-left">{{ $t('Customer Name', 'কাস্টমারের নাম') }}</th>
+                    <th style="width:19%;" class="text-left">{{ $t('Address', 'ঠিকানা') }}</th>
+                    <th style="width:14%;" class="text-right">{{ $t('Invoice Total (TK)', 'চালান মোট (৳)') }}</th>
+                    <th style="width:14%;" class="text-right">{{ $t('Running Total (TK)', 'চলমান মোট (৳)') }}</th>
                 </tr>
             </thead>
             <tbody>
                 @php $runningTotal = 0; @endphp
                 @foreach ($invoices as $i => $invoice)
-                @php $runningTotal += $invoice->total_amount; @endphp
-                <tr>
-                    <td class="text-center">{{ $i + 1 }}</td>
-                    <td class="text-left">{{ date('d-m-Y', strtotime($invoice->date)) }}</td>
-                    <td class="text-left">{{ $invoice->invoice_no }}</td>
-                    <td class="text-left">{{ $invoice->customer->organization_name  ?? 'N/A' }}</td>
-                    <td class="text-left">{{ $invoice->customer->address  ?? 'N/A' }}</td>
-                    <td class="text-right">{{ number_format($invoice->total_amount, 2) }}</td>
-                    <td class="text-right">{{ number_format($runningTotal, 2) }}</td>
-                </tr>
+                    @php $runningTotal += $invoice->total_amount; @endphp
+                    <tr class="{{ $i % 2 === 1 ? 'row-alt' : '' }}">
+                        <td class="text-center muted">{{ $bnNum($i + 1) }}</td>
+                        <td class="text-center">{{ $d($invoice->date, 'd-m-Y') }}</td>
+                        <td class="text-left">{{ $bnNum($invoice->invoice_no) }}</td>
+                        <td class="text-left">{{ $invoice->customer->organization_name ?? $t('N/A', 'প্রযোজ্য নয়') }}</td>
+                        <td class="text-left">{{ $invoice->customer->address ?? $t('N/A', 'প্রযোজ্য নয়') }}</td>
+                        <td class="text-right">{{ $n($invoice->total_amount, 2) }}</td>
+                        <td class="text-right">{{ $n($runningTotal, 2) }}</td>
+                    </tr>
                 @endforeach
 
-                <tr style="font-weight: bold; background-color: #f9fafb;">
-                    <td colspan="5" class="text-right">Total:</td>
-                    <td class="text-right">{{ number_format($totalAmount, 2) }}</td>
-                    <td class="text-right">{{ number_format($runningTotal, 2) }}</td>
+                <tr class="row-net">
+                    <td colspan="5" class="text-right">{{ $t('Total:', 'মোট:') }}</td>
+                    <td class="text-right">{{ $n($totalAmount, 2) }}</td>
+                    <td class="text-right">{{ $n($runningTotal, 2) }}</td>
                 </tr>
             </tbody>
         </table>
-        @else
-        <div
-            style="text-align:center; margin-top:50px; border: 1px dashed #cbd5e1; padding: 20px; border-radius: 4px;">
-            <p style="margin:0; font-style: italic; color: #64748b; font-size: 12px;">
-                No sales invoices found for the selected period.
-            </p>
+    @else
+        <div style="text-align:center; margin-top:40px; border:1px dashed #cbd5e1; padding:18px;">
+            <span style="font-style:italic; color:#64748b;">
+                {{ $t('No sales invoices found for the selected period.', 'নির্বাচিত সময়ে কোনো বিক্রয় চালান পাওয়া যায়নি।') }}
+            </span>
         </div>
-        @endif
-    </div>
+    @endif
 </body>
-
 </html>

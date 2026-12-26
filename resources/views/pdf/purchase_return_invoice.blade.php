@@ -1,305 +1,399 @@
-<!DOCTYPE html>
-<html lang="en">
+@php
+    $selectedColor = '#991B1B';
+    // Soft 12% tint of Dark Red on white (mPDF-safe low-opacity header bg)
+    $hex = ltrim($selectedColor, '#');
+    $r = (int) round(hexdec(substr($hex, 0, 2)) * 0.12 + 255 * 0.88);
+    $g = (int) round(hexdec(substr($hex, 2, 2)) * 0.12 + 255 * 0.88);
+    $b = (int) round(hexdec(substr($hex, 4, 2)) * 0.12 + 255 * 0.88);
+    $headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
 
+    $previousBalance = $previousBalance ?? 0;
+    $netOutstanding = $previousBalance - $purchaseReturn->total_amount;
+
+    $logoPath = public_path('favicon/android-chrome-192x192.png');
+    $logoDataUri = is_file($logoPath)
+        ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
+        : null;
+@endphp
+<!DOCTYPE html>
+<html lang="{{ $pdfLang ?? 'en' }}">
 <head>
     <meta charset="UTF-8">
-    <title>Purchase Return Invoice - {{ $purchaseReturn->invoice_no }}</title>
-    @php
-        $colors = ['#ED2839'];
-        $depotId = auth()->user()->depot_id ?? 1;
-        $colorIndex = ($depotId - 1) % count($colors);
-        $selectedColor = $colors[$colorIndex];
-
-        $previousBalance = $previousBalance ?? 0;
-        $netOutstanding = $previousBalance - $purchaseReturn->total_amount;
-    @endphp
+    <title>{{ $t('Purchase Return Invoice', 'ক্রয় ফেরত চালান') }} - {{ $purchaseReturn->return_invoice_no }}</title>
     <style>
         @page {
-            size: A4;
-            margin: 130px 40px 140px 40px;
+            header: pageHeader;
+            footer: pageFooter;
+            margin-top: 30mm;
+            margin-bottom: 29mm;
+            margin-left: 14mm;
+            margin-right: 14mm;
+            margin-header: 9mm;
+            margin-footer: 8mm;
         }
-
         body {
-            font-family: "Inter", sans-serif;
             margin: 0;
             padding: 0;
+            font-size: 9.2pt;
             line-height: 1.4;
-            font-size: 13px;
+            color: #1f2937;
         }
+        table { border-collapse: collapse; }
+        .primary-color { color: {{ $selectedColor }}; }
+        .muted { color: #64748b; }
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
 
-        .watermark {
-            position: fixed;
-            top: 40%;
-            left: 50%;
-            transform: translate(-50%, -50%) rotate(-45deg);
-            opacity: 0.1;
-            font-size: 45px;
-            color: #000;
-            width: 100%;
-            text-align: center;
-            z-index: -1000;
-            font-weight: bold;
-            text-transform: uppercase;
-        }
-
-        .header-fixed {
-            position: fixed;
-            top: -100px;
-            left: 0;
-            right: 0;
-            height: 90px;
-            text-align: center;
-        }
-
-        .top-corner-design {
-            position: absolute;
-            top: -10px;
-            left: -40px;
-            width: 20px;
-            height: 100px;
-            border-radius: 0 5px 5px 0;
-            background-color: {{ $selectedColor }} !important;
-        }
-
-        .bottom-corner-design {
-            position: absolute;
-            bottom: -10px;
-            right: -40px;
-            width: 20px;
-            height: 100px;
-            border-radius: 5px 0 0 5px;
-            background-color: {{ $selectedColor }} !important;
-        }
-
-        .primary-color {
-            color: {{ $selectedColor }} !important;
-        }
-
+        /* Header */
+        .hdr-table { width: 100%; }
         .company-name {
-            font-size: 30px;
+            font-size: 17.5pt;
             font-weight: bold;
+            color: {{ $selectedColor }};
+            line-height: 1.15;
             margin: 0;
         }
-
-        .footer-fixed {
-            position: fixed;
-            bottom: -110px;
-            left: 0;
-            right: 0;
-            height: 100px;
+        .company-address {
+            font-size: 8.6pt;
+            color: #475569;
+            margin-top: 3px;
+        }
+        .inv-badge-cell {
+            border: none;
+            background-color: transparent;
+            padding: 2px 0;
+            text-align: right;
+            vertical-align: middle;
+        }
+        .inv-badge-title {
+            @if(!$isBn)
+                font-family: segoesc, cursive;
+                font-size: 15.5pt;
+                font-weight: bold;
+                letter-spacing: 0.2px;
+            @else
+                font-style: italic;
+                font-size: 16pt;
+                font-weight: bold;
+                letter-spacing: 0.2px;
+            @endif
+            color: {{ $selectedColor }};
+            line-height: 1.1;
+        }
+        .hdr-rule-main {
+            border-bottom: 2px solid {{ $selectedColor }};
+            height: 6px;
+            font-size: 1pt;
+            line-height: 1pt;
         }
 
-        .signature-container {
-            width: 100%;
-            margin-top: 45px;
+        /* Party & Meta */
+        .meta-wrap { width: 100%; margin-bottom: 12px; }
+        .meta-card {
+            border: none;
+            background-color: transparent;
+            padding: 2px 0;
+            vertical-align: top;
         }
-
-        .signature-box {
-            width: 28%;
-            float: left;
-            text-align: center;
-            border-top: 1px solid #000;
-            padding-top: 5px;
+        .party-name {
+            font-size: 10pt;
             font-weight: bold;
-            font-size: 12px;
-            margin: 0 2.6%;
+            color: #0f172a;
+            margin-bottom: 2px;
         }
-
-        .customer-info-section {
-            width: 100%;
-            margin-bottom: 15px;
-            padding-bottom: 10px;
-            font-size: 15px !important;
+        .party-line {
+            font-size: 8.6pt;
+            color: #334155;
+            line-height: 1.45;
         }
+        .kv-table { width: 100%; }
+        .kv-table td {
+            border: none;
+            padding: 1.5px 0;
+            font-size: 8.6pt;
+            vertical-align: top;
+        }
+        .kv-label { color: #64748b; width: 42%; }
+        .kv-value { color: #0f172a; font-weight: bold; text-align: right; width: 58%; }
 
+        /* Items Table */
         table.data-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 5px;
-            font-size: 12px;
+            font-size: 8.8pt;
         }
-
-        table.data-table th,
-        table.data-table td {
-            border: 0.5px solid gray;
-            padding: 5px 4px;
-            text-align: center;
-        }
-
-        table.data-table th {
-            background-color: #f3f4f6;
+        table.data-table thead th {
+            background-color: {{ $headerBgTint }};
+            color: {{ $selectedColor }};
             font-weight: bold;
+            padding: 6px 5px;
+            border-top: 0.5px solid #cbd5e1;
+            border-bottom: 0.5px solid {{ $selectedColor }};
+            border-left: 0.5px solid #cbd5e1;
+            border-right: 0.5px solid #cbd5e1;
+            text-align: center;
+            vertical-align: middle;
+        }
+        table.data-table tbody td {
+            border-bottom: 0.5px solid #cbd5e1;
+            border-left: 0.5px solid #e2e8f0;
+            border-right: 0.5px solid #e2e8f0;
+            padding: 5.5px 5px;
+            vertical-align: middle;
+            color: #1f2937;
+        }
+        .row-alt td { background-color: #f8fafc; }
+        .row-net td {
+            background-color: #f8fafc;
+            font-weight: bold;
+            font-size: 9.5pt;
+            color: {{ $selectedColor }};
+            padding: 6.5px 5px;
         }
 
-        table.data-table tr {
-            page-break-inside: avoid;
+        /* Bottom Summary */
+        .bottom-wrap { width: 100%; margin-top: 13px; }
+        .info-box {
+            border: none;
+            background-color: transparent;
+            padding: 2px 0;
+            font-size: 8.7pt;
+            color: #1e293b;
+        }
+        .info-box-label {
+            font-size: 7.8pt;
+            font-weight: bold;
+            color: {{ $selectedColor }};
+            letter-spacing: {{ $isBn ? '0.1px' : '0.6px' }};
+            margin-bottom: 2px;
+        }
+        .summary-table { width: 100%; border: 0.6px solid #cbd5e1; }
+        .summary-table thead th {
+            background-color: #f1f5f9;
+            color: {{ $selectedColor }};
+            font-size: 8pt;
+            font-weight: bold;
+            letter-spacing: {{ $isBn ? '0.1px' : '0.6px' }};
+            padding: 5px 8px;
+            border-bottom: 0.8px solid #cbd5e1;
+            text-align: left;
+        }
+        .summary-table tbody td {
+            padding: 5px 8px;
+            font-size: 8.9pt;
+            border-bottom: 0.5px solid #e2e8f0;
+            color: #334155;
+        }
+        .summary-closing td {
+            background-color: #f8fafc;
+            border-top: 0.5px solid {{ $selectedColor }};
+            border-bottom: 0.5px solid {{ $selectedColor }};
+            font-weight: bold;
+            font-size: 9.4pt;
+            color: {{ $selectedColor }};
+            padding: 6px 8px;
         }
 
-        .text-left {
-            text-align: left !important;
+        /* Footer */
+        .footer-rule { padding-top: 12px; }
+        .sig-table { width: 100%; }
+        .sig-cell { width: 29%; text-align: center; vertical-align: bottom; border: none; }
+        .sig-gap { width: 6.5%; border: none; }
+        .sig-line {
+            border-top: 0.9px solid #475569;
+            padding-top: 4px;
+            font-size: 8.4pt;
+            font-weight: bold;
+            color: #1e293b;
         }
-
-        .text-right {
-            text-align: right !important;
+        .footer-meta { width: 100%; margin-top: 7px; }
+        .footer-meta td {
+            border: none;
+            font-size: 7.5pt;
+            color: #64748b;
+            padding: 0;
         }
-
-        .calculation-section {
-            width: 100%;
-            margin-top: 15px;
-            page-break-inside: avoid;
-        }
-
-        .summary-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .summary-table td {
-            border: 0.5px solid gray;
-            padding: 4px;
-            text-align: right;
-        }
-
-        .clearfix::after {
-            content: "";
-            clear: both;
-            display: table;
-        }
+        table.data-table thead th.text-left, table.data-table tbody td.text-left,
+        table th.text-left, table td.text-left, .text-left { text-align: left; }
+        table.data-table thead th.text-right, table.data-table tbody td.text-right,
+        table th.text-right, table td.text-right, .text-right { text-align: right; }
+        table.data-table thead th.text-center, table.data-table tbody td.text-center,
+        table th.text-center, table td.text-center, .text-center { text-align: center; }
     </style>
 </head>
-
 <body>
-    <div class="watermark">{{ $purchaseReturn->depot->name ?? 'WAREHOUSE' }}</div>
-
-    <div class="header-fixed">
-        <div class="top-corner-design"></div>
-        <div style="border-bottom: 2px solid {{ $selectedColor }}; padding-bottom: 5px;">
-            <h1 class="company-name primary-color">{{ $purchaseReturn->depot->name ?? 'Company Name' }}</h1>
-            <p style="margin: 3px 0 0 0; font-size: 18px;">{{ $purchaseReturn->depot->address }}</p>
-        </div>
-    </div>
-
-    <div class="footer-fixed">
-        <div class="bottom-corner-design"></div>
-        <div class="signature-container clearfix">
-            <div class="signature-box">Authorized By</div>
-            <div class="signature-box">Delivered By</div>
-            <div class="signature-box">Received By</div>
-        </div>
-    </div>
-
-    <div class="customer-info-section">
-        <table style="width:100%; border:none; margin-bottom: 10px;">
+    <htmlpageheader name="pageHeader">
+        <table class="hdr-table">
             <tr>
-                <td style="border:none; text-align:left; padding:0; width: 50%;">
-                    <p style="margin:2px 0; font-size: 15px; font-weight: bold;">Invoice No: <strong
-                            class="primary-color">{{ $purchaseReturn->return_invoice_no }}</strong></p>
-                    <p style="margin:2px 0;"><strong>Date:</strong>
-                        {{ \Carbon\Carbon::parse($purchaseReturn->date)->format('d-m-Y') }}</p>
+                <td style="width:66%; vertical-align:middle; border:none; padding-right:10px;">
+                    <div class="company-name">{{ $purchaseReturn->depot->name ?? $t('Company Name', 'প্রতিষ্ঠানের নাম') }}</div>
+                    @if(!empty($purchaseReturn->depot->address))
+                        <div class="company-address">{{ $purchaseReturn->depot->address }}</div>
+                    @endif
                 </td>
-                <td style="border:none; text-align:right; padding:0; width: 50%;">
-                    <h3 class="primary-color" style="margin:0; letter-spacing: 1px;">PURCHASE RETURN INVOICE</h3>
-                    <p style="margin:2px 0;"><strong>Returned By:</strong> {{ auth()->user()->name }}</p>
+                <td style="width:34%; vertical-align:middle; border:none;">
+                    <table style="width:100%;">
+                        <tr>
+                            <td class="inv-badge-cell">
+                                @if(!empty($logoDataUri))
+                                    <img src="{{ $logoDataUri }}" alt="Torvexpos" style="width:50px; height:50px;" />
+                                @endif
+                            </td>
+                        </tr>
+                    </table>
                 </td>
             </tr>
         </table>
+        <div class="hdr-rule-main">&nbsp;</div>
+    </htmlpageheader>
 
-        <table style="width:100%; border:none;">
-            <tr>
-                <td style="border:none; text-align:left; padding:0; width: 60%; vertical-align: top;">
-                    <strong>Returned To:</strong> {{ $purchaseReturn->supplier->company_name }}<br>
-                    <strong>Address:</strong> {{ $purchaseReturn->supplier->address }}
-                </td>
-                <td style="border:none; text-align:right; padding:0; width: 40%; vertical-align: top;">
-                    <strong>Phone:</strong> {{ $purchaseReturn->supplier->phone }}<br>
-                    <strong>Email:</strong> {{ $purchaseReturn->supplier->email }}
-                </td>
-            </tr>
-        </table>
-    </div>
+    <htmlpagefooter name="pageFooter">
+        <div class="footer-rule">
+            <table class="sig-table">
+                <tr>
+                    <td class="sig-cell"><div class="sig-line">{{ $t('Authorized By', 'অনুমোদিত স্বাক্ষর') }}</div></td>
+                    <td class="sig-gap">&nbsp;</td>
+                    <td class="sig-cell"><div class="sig-line">{{ $t('Delivered By', 'সরবরাহকারীর স্বাক্ষর') }}</div></td>
+                    <td class="sig-gap">&nbsp;</td>
+                    <td class="sig-cell"><div class="sig-line">{{ $t('Received By', 'গ্রহীতার স্বাক্ষর') }}</div></td>
+                </tr>
+            </table>
+            <table class="footer-meta">
+                <tr>
+                    <td class="text-right" style="vertical-align:middle;">{{ $t('Page', 'পৃষ্ঠা') }} {PAGENO} / {nbpg}</td>
+                </tr>
+            </table>
+        </div>
+    </htmlpagefooter>
 
+    <!-- PARTY & RETURN META -->
+    <table class="meta-wrap">
+        <tr>
+            <td class="meta-card" style="width:58%;">
+                <div class="party-name">{{ $purchaseReturn->supplier->company_name }}</div>
+                @if(!empty($purchaseReturn->supplier->address))
+                    <div class="party-line"><strong>{{ $t('Address:', 'ঠিকানা:') }}</strong> {{ $purchaseReturn->supplier->address }}</div>
+                @endif
+                @if(!empty($purchaseReturn->supplier->phone))
+                    <div class="party-line"><strong>{{ $t('Phone:', 'ফোন:') }}</strong> {{ $bnNum($purchaseReturn->supplier->phone) }}</div>
+                @endif
+                @if(!empty($purchaseReturn->supplier->email))
+                    <div class="party-line"><strong>{{ $t('Email:', 'ইমেইল:') }}</strong> {{ $purchaseReturn->supplier->email }}</div>
+                @endif
+            </td>
+            <td style="width:3%; border:none;">&nbsp;</td>
+            <td class="meta-card" style="width:39%;">
+                <div class="inv-badge-title" style="margin-bottom:5px; text-align:right;">{{ $t('Purchase Return', 'ক্রয় ফেরত চালান') }}</div>
+                <table class="kv-table">
+                    <tr>
+                        <td class="kv-label">{{ $t('Return No', 'ফেরত নং') }}</td>
+                        <td class="kv-value primary-color">{{ $bnNum($purchaseReturn->return_invoice_no) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="kv-label">{{ $t('Date', 'তারিখ') }}</td>
+                        <td class="kv-value">{{ $d($purchaseReturn->date, 'd-m-Y') }}</td>
+                    </tr>
+                    <tr>
+                        <td class="kv-label">{{ $t('Returned By', 'ফেরতদাতা') }}</td>
+                        <td class="kv-value">{{ auth()->user()?->name ?? $t('System', 'সিস্টেম') }}</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <!-- LINE ITEMS TABLE -->
     <table class="data-table">
         <thead>
             <tr>
-                <th style="width: 5%;">SL</th>
-                <th style="width: 44%;">Product Description</th>
-                <th style="width: 10%;">Ctn</th>
-                <th style="width: 10%;">Pcs</th>
-                <th style="width: 10%;">Ctn Rate</th>
-                <th style="width: 10%;">Pcs Rate</th>
-                <th style="width: 11%;">Total</th>
+                <th style="width:6%;">{{ $t('SL', 'ক্রমিক') }}</th>
+                <th style="width:42%;" class="text-left">{{ $t('Product Description', 'পণ্যের বিবরণ') }}</th>
+                <th style="width:9%;">{{ $t('Ctn', 'কার্টন') }}</th>
+                <th style="width:9%;">{{ $t('Pcs', 'পিস') }}</th>
+                <th style="width:10%;" class="text-right">{{ $t('Ctn Rate', 'কার্টন দর') }}</th>
+                <th style="width:10%;" class="text-right">{{ $t('Pcs Rate', 'পিস দর') }}</th>
+                <th style="width:14%;" class="text-right">{{ $t('Total', 'মোট') }}</th>
             </tr>
         </thead>
         <tbody>
-            @php
-                $tQty = 0;
-                $tCtn = 0;
-            @endphp
+            @php $tQty = 0; $tCtn = 0; @endphp
             @foreach ($purchaseReturn->items as $index => $item)
                 @php
                     $pcsPerCarton = $item->product->pcs_per_carton ?: 1;
                     $tQty += $item->quantity;
                     $tCtn += $item->quantity / $pcsPerCarton;
                 @endphp
-                <tr>
-                    <td>{{ $index + 1 }}</td>
+                <tr class="{{ $index % 2 === 1 ? 'row-alt' : '' }}">
+                    <td class="text-center muted">{{ $bnNum($index + 1) }}</td>
                     <td class="text-left">{{ $item->product->name }}</td>
-                    <td>{{ number_format($item->quantity / $pcsPerCarton, 2) }}</td>
-                    <td>{{ number_format($item->quantity, 0) }}</td>
-                    <td>{{ number_format($item->unit_price * $pcsPerCarton, 2) }}</td>
-                    <td>{{ number_format($item->unit_price, 2) }}</td>
-                    <td class="text-right">{{ number_format($item->total_price, 2) }}</td>
+                    <td class="text-center">{{ $n($item->quantity / $pcsPerCarton, 2) }}</td>
+                    <td class="text-center">{{ $n($item->quantity, 0) }}</td>
+                    <td class="text-right">{{ $n($item->unit_price * $pcsPerCarton, 2) }}</td>
+                    <td class="text-right">{{ $n($item->unit_price, 2) }}</td>
+                    <td class="text-right">{{ $n($item->total_price, 2) }}</td>
                 </tr>
             @endforeach
 
-            <tr style="font-weight:bold;">
-                <td colspan="2" class="text-right">Total:</td>
-                <td>{{ number_format($tCtn, 2) }}</td>
-                <td>{{ number_format($tQty, 0) }}</td>
+            <tr class="row-net">
+                <td colspan="2" class="text-right">{{ $t('Total Return:', 'মোট ফেরত:') }}</td>
+                <td class="text-center">{{ $n($tCtn, 2) }}</td>
+                <td class="text-center">{{ $n($tQty, 0) }}</td>
                 <td colspan="2"></td>
-                <td class="text-right">{{ number_format($purchaseReturn->total_amount, 2) }}</td>
+                <td class="text-right">{{ $n($purchaseReturn->total_amount, 2) }}</td>
             </tr>
         </tbody>
     </table>
 
-    <div class="calculation-section clearfix">
-        <div style="width: 55%; float: left;">
-            <p style="margin: 5px 0;" class="primary-color">
-                <strong>In Words:</strong>
-                @php
-                    $amountInWords = '';
-                    if (class_exists('NumberFormatter')) {
-                        $formatter = new NumberFormatter('en', NumberFormatter::SPELLOUT);
-                        $amountInWords = $formatter->format($purchaseReturn->total_amount);
-                    } else {
-                        $amountInWords = number_format($purchaseReturn->total_amount, 2);
-                    }
-                @endphp
-                {{ ucwords($amountInWords) }} Taka Only.
-            </p>
-            @if ($purchaseReturn->note)
-                <p style="margin: 8px 0 0 0;"><strong>Note:</strong> {{ $purchaseReturn->note }}</p>
-            @endif
-        </div>
+    <!-- WORDS, NOTE & ACCOUNT SUMMARY -->
+    <table class="bottom-wrap">
+        <tr>
+            <td style="width:56%; vertical-align:top; border:none;">
+                <table style="width:100%;">
+                    <tr>
+                        <td class="info-box">
+                            <div class="info-box-label">{{ $t('AMOUNT IN WORDS', 'কথায়') }}</div>
+                            <div>{{ $words((float) $purchaseReturn->total_amount) }}</div>
+                        </td>
+                    </tr>
+                </table>
 
-        <div style="width: 40%; float: right;">
-            <table class="summary-table">
-                <tr>
-                    <td style="width: 60%;" class="text-left">Previous Balance</td>
-                    <td style="width: 40%;" class="text-right">{{ number_format($previousBalance, 2) }}</td>
-                </tr>
-                <tr>
-                    <td class="text-left">Return Amount (-)</td>
-                    <td class="text-right">{{ number_format($purchaseReturn->total_amount, 2) }}</td>
-                </tr>
-                <tr style="font-weight: bold;">
-                    <td class="text-left">Outstanding Balance</td>
-                    <td class="text-right">{{ number_format($netOutstanding, 2) }}</td>
-                </tr>
-            </table>
-        </div>
-    </div>
-
+                @if ($purchaseReturn->note)
+                    <table style="width:100%; margin-top:8px;">
+                        <tr>
+                            <td class="info-box">
+                                <div class="info-box-label" style="color:#475569;">{{ $t('NOTE / REMARKS', 'নোট / বিবরণ') }}</div>
+                                <div>{{ $purchaseReturn->note }}</div>
+                            </td>
+                        </tr>
+                    </table>
+                @endif
+            </td>
+            <td style="width:4%; border:none;">&nbsp;</td>
+            <td style="width:40%; vertical-align:top; border:none;">
+                <table class="summary-table">
+                    <thead>
+                        <tr>
+                            <th colspan="2">{{ $t('ACCOUNT SUMMARY', 'হিসাবের সারসংক্ষেপ') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="text-left" style="width:60%;">{{ $t('Previous Balance', 'পূর্ববর্তী ব্যালেন্স') }}</td>
+                            <td class="text-right" style="width:40%;">{{ $n($previousBalance, 2) }}</td>
+                        </tr>
+                        <tr>
+                            <td class="text-left">{{ $t('Return Amount (-)', 'ফেরতের পরিমাণ (-)') }}</td>
+                            <td class="text-right">{{ $n($purchaseReturn->total_amount, 2) }}</td>
+                        </tr>
+                        <tr class="summary-closing">
+                            <td class="text-left">{{ $t('Outstanding Balance', 'মোট বকেয়া ব্যালেন্স') }}</td>
+                            <td class="text-right">{{ $n($netOutstanding, 2) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </td>
+        </tr>
+    </table>
 </body>
-
 </html>

@@ -19,6 +19,11 @@ class Depot extends Model
         return (bool) $this->status;
     }
 
+    public function subscription()
+    {
+        return $this->hasOne(DepotSubscription::class);
+    }
+
     public function user()
     {
         return $this->hasOne(User::class);

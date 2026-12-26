@@ -6,6 +6,7 @@ use App\Models\Depot;
 use App\Models\DepotSubscription;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Support\DepotPackageCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -90,10 +91,18 @@ class PermissionController extends Controller
         }
 
         $depot = Depot::findOrFail($depotId);
+        $defaults = DepotPackageCatalog::defaultPrices(DepotPackageCatalog::DEFAULT_PACKAGE);
+
         $subscription = DepotSubscription::firstOrCreate(
             ['depot_id' => $depot->id],
-            ['package_key' => 'full', 'yearly_price' => 16000.00]
+            [
+                'package_key' => DepotPackageCatalog::DEFAULT_PACKAGE,
+                'yearly_price' => $defaults['yearly_price'],
+            ]
         );
+
+        $normalizedKey = DepotPackageCatalog::normalizePackageKey($subscription->package_key);
+        $allPermissionNames = Permission::pluck('name')->all();
 
         $rows = DB::table('depot_permissions')
             ->join('permissions', 'depot_permissions.permission_id', '=', 'permissions.id')
@@ -101,18 +110,32 @@ class PermissionController extends Controller
             ->select('permissions.name', 'depot_permissions.is_enabled')
             ->get();
 
-        // If no explicit rows exist yet, default all permissions to enabled
         if ($rows->isEmpty()) {
-            $enabledNames = Permission::pluck('name')->values();
+            // If no explicit rows exist yet, derive from subscription package (default: full)
+            $enabledNames = $normalizedKey === 'half_inventory'
+                ? DepotPackageCatalog::permissionNamesForPackage('half_inventory', $allPermissionNames)
+                : $allPermissionNames;
         } else {
             $disabled = $rows->where('is_enabled', false)->pluck('name')->all();
-            $enabledNames = Permission::whereNotIn('name', $disabled)->pluck('name')->values();
+            $enabledNames = array_values(array_diff($allPermissionNames, $disabled));
         }
+
+        $enabledFlows = DepotPackageCatalog::enabledFlowsFromPermissions($enabledNames, $allPermissionNames);
+        $yearlyPrice = (float) $subscription->yearly_price;
+        $monthlyPrice = round($yearlyPrice / 12, 2);
 
         return response()->json([
             'depot' => $depot,
-            'subscription' => $subscription,
-            'permissions' => $enabledNames,
+            'subscription' => [
+                ...$subscription->toArray(),
+                'package_key' => $normalizedKey,
+                'package_name' => DepotPackageCatalog::packageName($normalizedKey),
+                'monthly_price' => $monthlyPrice,
+                'yearly_price' => round($yearlyPrice, 2),
+            ],
+            'permissions' => array_values($enabledNames),
+            'enabled_flows' => $enabledFlows,
+            'packages' => array_values(DepotPackageCatalog::PACKAGES),
         ]);
     }
 
@@ -125,50 +148,69 @@ class PermissionController extends Controller
         $validated = $request->validate([
             'permissions' => 'required|array',
             'permissions.*' => 'string|exists:permissions,name',
-            'package_key' => 'nullable|in:basic,medium,full,custom',
+            'package_key' => 'nullable|in:half_inventory,full,custom,basic,medium',
+            'monthly_price' => 'nullable|numeric|min:0',
             'yearly_price' => 'nullable|numeric|min:0',
         ]);
 
         $depot = Depot::findOrFail($depotId);
-        $enabledSet = array_flip($validated['permissions']);
-        $allPermissions = Permission::all();
+        $allPermissionNames = Permission::pluck('name')->all();
+        $enabledNames = array_values(array_unique($validated['permissions']));
 
-        DB::transaction(function () use ($depot, $allPermissions, $enabledSet, $validated) {
-            foreach ($allPermissions as $perm) {
-                DB::table('depot_permissions')->updateOrInsert(
-                    ['depot_id' => $depot->id, 'permission_id' => $perm->id],
-                    [
-                        'is_enabled' => isset($enabledSet[$perm->name]),
-                        'updated_at' => now(),
-                        'created_at' => now(),
-                    ]
-                );
-            }
+        // Always detect exact package from enabled permissions so UI & DB never drift out of sync
+        $detectedPackageKey = DepotPackageCatalog::detectPackageKey($enabledNames, $allPermissionNames);
+        $existingSub = DepotSubscription::where('depot_id', $depot->id)->first();
 
-            DepotSubscription::updateOrCreate(
+        $prices = DepotPackageCatalog::resolvePrices(
+            $detectedPackageKey,
+            isset($validated['monthly_price']) ? (float) $validated['monthly_price'] : null,
+            isset($validated['yearly_price']) ? (float) $validated['yearly_price'] : null,
+            $existingSub ? (float) $existingSub->yearly_price : null
+        );
+
+        $subscription = DB::transaction(function () use ($depot, $enabledNames, $detectedPackageKey, $prices) {
+            DepotPackageCatalog::syncDepotPermissions($depot->id, $enabledNames);
+
+            return DepotSubscription::updateOrCreate(
                 ['depot_id' => $depot->id],
                 [
-                    'package_key' => $validated['package_key'] ?? 'custom',
-                    'yearly_price' => $validated['yearly_price'] ?? 16000.00,
+                    'package_key' => $detectedPackageKey,
+                    'yearly_price' => $prices['yearly_price'],
                 ]
             );
         });
 
+        $enabledFlows = DepotPackageCatalog::enabledFlowsFromPermissions($enabledNames, $allPermissionNames);
+
         return response()->json([
             'status' => 'success',
             'message' => 'Depot permissions updated successfully.',
-            'count' => count($validated['permissions']),
+            'count' => count($enabledNames),
+            'subscription' => [
+                ...$subscription->toArray(),
+                'package_key' => $detectedPackageKey,
+                'package_name' => DepotPackageCatalog::packageName($detectedPackageKey),
+                'monthly_price' => $prices['monthly_price'],
+                'yearly_price' => $prices['yearly_price'],
+            ],
+            'enabled_flows' => $enabledFlows,
         ]);
     }
 
     public function myPermissions()
     {
         $user = auth()->user();
+        $allPermissionNames = Permission::pluck('name')->all();
 
         if ($this->isSuperAdmin($user)) {
             return response()->json([
                 'is_super_admin' => true,
-                'permissions' => Permission::pluck('name')->values(),
+                'permissions' => array_values($allPermissionNames),
+                'package_key' => 'full',
+                'package_name' => DepotPackageCatalog::packageName('full'),
+                'monthly_price' => DepotPackageCatalog::PACKAGES['full']['monthly_price'],
+                'yearly_price' => DepotPackageCatalog::PACKAGES['full']['yearly_price'],
+                'enabled_flows' => array_keys(DepotPackageCatalog::FLOWS),
             ]);
         }
 
@@ -178,18 +220,52 @@ class PermissionController extends Controller
             ->pluck('permissions.name')
             ->all();
 
-        $disabledForDepot = DB::table('depot_permissions')
+        $depotRows = DB::table('depot_permissions')
             ->join('permissions', 'depot_permissions.permission_id', '=', 'permissions.id')
             ->where('depot_permissions.depot_id', $user->depot_id)
-            ->where('depot_permissions.is_enabled', false)
-            ->pluck('permissions.name')
-            ->all();
+            ->select('permissions.name', 'depot_permissions.is_enabled')
+            ->get();
+
+        $subscription = $user->depot_id
+            ? DepotSubscription::where('depot_id', $user->depot_id)->first()
+            : null;
+        $packageKey = DepotPackageCatalog::normalizePackageKey($subscription?->package_key);
+        $defaultPrices = DepotPackageCatalog::defaultPrices($packageKey);
+        $yearlyPrice = (float) ($subscription?->yearly_price ?? $defaultPrices['yearly_price']);
+
+        if ($depotRows->isEmpty()) {
+            $depotEnabledNames = $packageKey === 'half_inventory'
+                ? DepotPackageCatalog::permissionNamesForPackage('half_inventory', $allPermissionNames)
+                : $allPermissionNames;
+            $disabledForDepot = array_values(array_diff($allPermissionNames, $depotEnabledNames));
+        } else {
+            $disabledForDepot = $depotRows->where('is_enabled', false)->pluck('name')->all();
+            $depotEnabledNames = array_values(array_diff($allPermissionNames, $disabledForDepot));
+        }
 
         $effective = array_values(array_diff($rolePermNames, $disabledForDepot));
+        $enabledFlows = DepotPackageCatalog::enabledFlowsFromPermissions($depotEnabledNames, $allPermissionNames);
+
+        $expiryDate = $subscription?->expiry_date
+            ? \Carbon\Carbon::parse($subscription->expiry_date)->toDateString()
+            : null;
+        $contractBreakdown = DepotPackageCatalog::remainingBreakdown($expiryDate);
 
         return response()->json([
             'is_super_admin' => false,
             'permissions' => $effective,
+            'package_key' => $packageKey,
+            'package_name' => DepotPackageCatalog::packageName($packageKey),
+            'monthly_price' => round($yearlyPrice / 12, 2),
+            'yearly_price' => round($yearlyPrice, 2),
+            'enabled_flows' => $enabledFlows,
+            'contract' => [
+                'start_date' => $subscription?->start_date
+                    ? \Carbon\Carbon::parse($subscription->start_date)->toDateString()
+                    : null,
+                'expiry_date' => $expiryDate,
+                ...$contractBreakdown,
+            ],
         ]);
     }
 }

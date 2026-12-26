@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { Sidebar as ProSidebar, Menu, MenuItem, SubMenu } from "react-pro-sidebar";
 import { Link, useLocation } from "react-router-dom";
-import { LayoutDashboard, X, Package2, Settings as SettingsIcon, LogOut } from "lucide-react";
+import { LayoutDashboard, X, Settings as SettingsIcon, LogOut } from "lucide-react";
 import { ClipLoader } from "react-spinners";
 import { useLanguage } from "./context/LanguageContext";
 
@@ -34,6 +34,7 @@ const Sidebar = ({
     userEmail = localStorage.getItem("user_email") || "",
     isMobile = false,
     onClose = () => { },
+    showDashboard = true,
     showSettings = false,
     onSettingsClick = () => { },
     onLogoutClick = () => { },
@@ -117,8 +118,12 @@ const Sidebar = ({
                             {isSidebarOpen ? (
                                 <div className="min-w-0">
                                     <div className="brand-name">
-                                        <span className="brand-logo">
-                                            <Package2 size={16} strokeWidth={2} />
+                                        <span className="brand-logo" style={{ overflow: "hidden", padding: 0, background: "transparent" }}>
+                                            <img
+                                                src="/favicon/android-chrome-192x192.png"
+                                                alt="Torvexpos"
+                                                className="w-full h-full object-contain rounded-md"
+                                            />
                                         </span>
                                         <span className="truncate">Torvexpos</span>
                                     </div>
@@ -127,21 +132,27 @@ const Sidebar = ({
                                     </div>
                                 </div>
                             ) : (
-                                <div className="brand-logo-collapsed" title="Torvexpos">
-                                    <Package2 size={18} strokeWidth={2} />
+                                <div className="brand-logo-collapsed" title="Torvexpos" style={{ overflow: "hidden", padding: 0, background: "transparent" }}>
+                                    <img
+                                        src="/favicon/android-chrome-192x192.png"
+                                        alt="Torvexpos"
+                                        className="w-full h-full object-contain rounded-md"
+                                    />
                                 </div>
                             )}
                         </div>
 
                         <Menu className="sidebar-menu">
-                            <MenuItem
-                                icon={<LayoutDashboard size={18} strokeWidth={1.75} />}
-                                active={currentPathId === "dashboard"}
-                                component={<Link to="/dashboard" />}
-                                onClick={() => isMobile && setIsSidebarOpen(false)}
-                            >
-                                {t("dashboard", "Dashboard")}
-                            </MenuItem>
+                            {showDashboard && (
+                                <MenuItem
+                                    icon={<LayoutDashboard size={18} strokeWidth={1.75} />}
+                                    active={currentPathId === "dashboard"}
+                                    component={<Link to="/dashboard" />}
+                                    onClick={() => isMobile && setIsSidebarOpen(false)}
+                                >
+                                    {t("dashboard", "Dashboard")}
+                                </MenuItem>
+                            )}
 
                             {sidebarGroups.map((group) => (
                                 <SubMenu
