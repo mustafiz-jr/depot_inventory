@@ -193,7 +193,7 @@ const EmployeeList = () => {
                 SweetAlert.error(
                     "Failed!",
                     err.response?.data?.message ||
-                        "Error occurred while generating salary."
+                    "Error occurred while generating salary."
                 );
             }
         }
@@ -412,14 +412,7 @@ const EmployeeList = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => navigate("/employee-attendance")}
-                        className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 shadow-none"
-                    >
-                        <CalendarCheck size={14} className="text-[var(--primary)]" />
-                        {t("attendance_btn", "Attendance")}
-                    </button>
+
                     <ListImportExport
                         listType="employees"
                         onImportSuccess={fetchData}
@@ -500,6 +493,27 @@ const EmployeeList = () => {
                                 {t("generate_all_salaries", "Generate All Salaries")}
                             </>
                         )}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => navigate("/employee-attendance")}
+                        className="h-[36px] px-4 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer border"
+                        style={{
+                            backgroundColor: "var(--primary-soft)",
+                            borderColor: "var(--primary)",
+                            color: "var(--primary)",
+                        }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = "var(--primary)";
+                            e.currentTarget.style.color = "#ffffff";
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = "var(--primary-soft)";
+                            e.currentTarget.style.color = "var(--primary)";
+                        }}
+                    >
+                        <CalendarCheck size={14}/>
+                        {t("attendance_btn", "Attendance")}
                     </button>
                 </div>
             </div>
