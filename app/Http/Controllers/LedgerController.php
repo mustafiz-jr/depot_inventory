@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\CustomerLedger;
 use App\Models\Depot;
+use App\Models\DepotSubscription;
 use App\Models\Employee;
 use App\Models\EmployeeLedger;
 use App\Models\Loan;
@@ -13,16 +14,81 @@ use App\Models\Sale;
 use App\Models\SalesItem;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
+use App\Support\DepotPackageCatalog;
 use App\Traits\DepotAccessTrait;
 use App\Support\PdfGenerator;
 use Illuminate\Http\Request;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class LedgerController extends Controller
 {
     use DepotAccessTrait;
+
+    private function checkEffectivePermission(string $permissionName): bool
+    {
+        $user = auth()->user();
+        if (!$user) {
+            return false;
+        }
+        if ($this->isSuperAdminUser($user)) {
+            return true;
+        }
+        if (!$user->depot_id) {
+            return false;
+        }
+
+        $permId = DB::table('permissions')->where('name', $permissionName)->value('id');
+        if (!$permId) {
+            return false;
+        }
+
+        $hasDepotRows = DB::table('depot_permissions')
+            ->where('depot_id', $user->depot_id)
+            ->exists();
+
+        if ($hasDepotRows) {
+            $flag = DB::table('depot_permissions')
+                ->where('depot_id', $user->depot_id)
+                ->where('permission_id', $permId)
+                ->value('is_enabled');
+            if ($flag !== null && !(bool) $flag) {
+                return false;
+            }
+        } else {
+            $sub = DepotSubscription::where('depot_id', $user->depot_id)->first();
+            $pkgKey = DepotPackageCatalog::normalizePackageKey($sub?->package_key);
+            if ($pkgKey === 'half_inventory') {
+                $allPermNames = DB::table('permissions')->pluck('name')->all();
+                $allowed = DepotPackageCatalog::permissionNamesForPackage('half_inventory', $allPermNames);
+                if (!in_array($permissionName, $allowed, true)) {
+                    return false;
+                }
+            }
+        }
+
+        return DB::table('role_permissions')
+            ->where('role_id', $user->role_id)
+            ->where('permission_id', $permId)
+            ->exists();
+    }
+
+    private function ensureTypePermission(string $type): void
+    {
+        $perm = match ($type) {
+            'customer' => 'customer_ledger.view',
+            'supplier' => 'supplier_ledger.view',
+            'employee' => 'employee_ledger.view',
+            'loan'     => 'loans.view',
+            default    => abort(400, 'Invalid ledger type'),
+        };
+
+        if (!$this->checkEffectivePermission($perm)) {
+            abort(403, 'This feature is disabled for your depot package or role.');
+        }
+    }
 
 
     public function print(Request $request)
@@ -37,6 +103,7 @@ class LedgerController extends Controller
             ]);
 
             $type = $request->type;
+            $this->ensureTypePermission($type);
             $entityId = $request->id;
             $startDate = $request->start_date;
             $endDate = $request->end_date;
@@ -66,6 +133,8 @@ class LedgerController extends Controller
                 $depot->name ?? 'Company',
                 0.08
             );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            throw $e;
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return response()->json(['error' => 'Entity not found.'], 404);
         } catch (\Exception $e) {
@@ -334,6 +403,7 @@ class LedgerController extends Controller
                 return response()->json(['error' => 'Please select a depot.'], 400);
             }
 
+            $this->ensureTypePermission($type);
             $this->validateDepotAccess($depotId);
 
             $data = $this->prepareDueData($type, $depotId);
@@ -348,6 +418,8 @@ class LedgerController extends Controller
                 $data['depot']->name ?? 'Company',
                 0.08
             );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error('Due report error: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to generate due report: ' . $e->getMessage()], 500);
@@ -364,13 +436,16 @@ class LedgerController extends Controller
 
         switch ($type) {
             case 'customer':
-                $entities = Customer::where('depot_id', $depotId)->get();
+                $entities = Customer::where('depot_id', $depotId)->get(['id', 'organization_name', 'owner_name', 'phone', 'email']);
+                $sums = CustomerLedger::where('depot_id', $depotId)
+                    ->selectRaw('customer_id, SUM(debit) as total_debit, SUM(credit) as total_credit')
+                    ->groupBy('customer_id')
+                    ->get()
+                    ->keyBy('customer_id');
+
                 foreach ($entities as $entity) {
-                    $totalDebit = CustomerLedger::where('depot_id', $depotId)
-                        ->where('customer_id', $entity->id)->sum('debit');
-                    $totalCredit = CustomerLedger::where('depot_id', $depotId)
-                        ->where('customer_id', $entity->id)->sum('credit');
-                    $balance = $totalCredit - $totalDebit;
+                    $rowSum = $sums->get($entity->id);
+                    $balance = (float) ($rowSum->total_credit ?? 0) - (float) ($rowSum->total_debit ?? 0);
                     $rows[] = [
                         'organization' => e($entity->organization_name),
                         'owner'        => e($entity->owner_name),
@@ -384,13 +459,16 @@ class LedgerController extends Controller
                 break;
 
             case 'supplier':
-                $entities = Supplier::where('depot_id', $depotId)->get();
+                $entities = Supplier::where('depot_id', $depotId)->get(['id', 'company_name', 'agent_name', 'phone', 'email']);
+                $sums = SupplierLedger::where('depot_id', $depotId)
+                    ->selectRaw('supplier_id, SUM(debit) as total_debit, SUM(credit) as total_credit')
+                    ->groupBy('supplier_id')
+                    ->get()
+                    ->keyBy('supplier_id');
+
                 foreach ($entities as $entity) {
-                    $totalCredit = SupplierLedger::where('depot_id', $depotId)
-                        ->where('supplier_id', $entity->id)->sum('credit');
-                    $totalDebit = SupplierLedger::where('depot_id', $depotId)
-                        ->where('supplier_id', $entity->id)->sum('debit');
-                    $balance = $totalDebit - $totalCredit;
+                    $rowSum = $sums->get($entity->id);
+                    $balance = (float) ($rowSum->total_debit ?? 0) - (float) ($rowSum->total_credit ?? 0);
                     $rows[] = [
                         'company' => e($entity->company_name),
                         'agent'   => e($entity->agent_name),
@@ -404,13 +482,16 @@ class LedgerController extends Controller
                 break;
 
             case 'employee':
-                $entities = Employee::where('depot_id', $depotId)->get();
+                $entities = Employee::where('depot_id', $depotId)->get(['id', 'name', 'designation', 'salary', 'phone', 'email']);
+                $sums = EmployeeLedger::where('depot_id', $depotId)
+                    ->selectRaw('employee_id, SUM(debit) as total_debit, SUM(credit) as total_credit')
+                    ->groupBy('employee_id')
+                    ->get()
+                    ->keyBy('employee_id');
+
                 foreach ($entities as $entity) {
-                    $totalCredit = EmployeeLedger::where('depot_id', $depotId)
-                        ->where('employee_id', $entity->id)->sum('credit');
-                    $totalDebit = EmployeeLedger::where('depot_id', $depotId)
-                        ->where('employee_id', $entity->id)->sum('debit');
-                    $balance = $totalDebit - $totalCredit;
+                    $rowSum = $sums->get($entity->id);
+                    $balance = (float) ($rowSum->total_debit ?? 0) - (float) ($rowSum->total_credit ?? 0);
                     $rows[] = [
                         'name'        => e($entity->name),
                         'designation' => e($entity->designation),
@@ -425,19 +506,22 @@ class LedgerController extends Controller
                 break;
 
             case 'loan':
-                $entities = Loan::where('depot_id', $depotId)->get();
+                $entities = Loan::where('depot_id', $depotId)->get(['id', 'lender_name', 'lender_type', 'principal_amount', 'lender_phone']);
+                $sums = LoanLedger::where('depot_id', $depotId)
+                    ->selectRaw('loan_id, SUM(debit) as total_debit, SUM(credit) as total_credit')
+                    ->groupBy('loan_id')
+                    ->get()
+                    ->keyBy('loan_id');
+
                 foreach ($entities as $entity) {
-                    $totalCredit = LoanLedger::where('depot_id', $depotId)
-                        ->where('loan_id', $entity->id)->sum('credit');
-                    $totalDebit = LoanLedger::where('depot_id', $depotId)
-                        ->where('loan_id', $entity->id)->sum('debit');
-                    $balance = $totalCredit - $totalDebit;
+                    $rowSum = $sums->get($entity->id);
+                    $balance = (float) ($rowSum->total_credit ?? 0) - (float) ($rowSum->total_debit ?? 0);
                     $rows[] = [
-                        'lender'    => e($entity->lender_name),
-                        'type'      => e($entity->lender_type),
-                        'principal' => $entity->principal_amount,
-                        'lender_phone'     => e($entity->lender_phone),
-                        'balance'   => $balance,
+                        'lender'       => e($entity->lender_name),
+                        'type'         => e($entity->lender_type),
+                        'principal'    => $entity->principal_amount,
+                        'lender_phone' => e($entity->lender_phone),
+                        'balance'      => $balance,
                     ];
                     if ($balance > 0) $totalDue += $balance;
                     if ($balance < 0) $totalPayable += abs($balance);

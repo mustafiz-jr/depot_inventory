@@ -4,10 +4,16 @@ import CustomerProductPerformance from "./CustomerProductPerformance";
 import SupplierCustomerPerformance from "./SupplierCustomerPerformance";
 import DateWiseSalesReport from "./DateWiseSalesReport";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePermissions } from "../permission/PermissionContext";
 
 const SalesPurchaseReport = () => {
     const [selectedDepot] = useState("");
     const { t } = useLanguage();
+    const { hasPermission, hasAnyPermission } = usePermissions();
+
+    const showCustomerProduct = hasPermission("reports.customer_product");
+    const showSupplierCustomer = hasPermission("reports.supplier_customer");
+    const showDateWise = hasAnyPermission(["reports.date_wise_sales", "reports.invoice_wise_sales"]);
 
     return (
         <div className="w-full p-2.5 sm:p-3 space-y-3">
@@ -36,9 +42,9 @@ const SalesPurchaseReport = () => {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
-                <CustomerProductPerformance selectedDepot={selectedDepot} />
-                <SupplierCustomerPerformance selectedDepot={selectedDepot} />
-                <DateWiseSalesReport selectedDepot={selectedDepot} />
+                {showCustomerProduct && <CustomerProductPerformance selectedDepot={selectedDepot} />}
+                {showSupplierCustomer && <SupplierCustomerPerformance selectedDepot={selectedDepot} />}
+                {showDateWise && <DateWiseSalesReport selectedDepot={selectedDepot} />}
             </div>
         </div>
     );

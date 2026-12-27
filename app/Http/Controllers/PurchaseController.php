@@ -134,10 +134,14 @@ class PurchaseController extends Controller
         $request->validate([
             'supplier_id'   => 'required|exists:suppliers,id',
             'depot_id'      => 'required|exists:depots,id',
-            'items'         => 'required|array|min:0',
-            'total_amount'  => 'required|numeric',
+            'items'         => 'required|array|min:1',
+            'items.*.product_id' => 'required|integer|exists:products,id',
+            'items.*.quantity'   => 'required|numeric|min:0.01',
+            'total_amount'  => 'required|numeric|min:0',
             'date'          => 'required|date',
         ]);
+
+        Supplier::where('depot_id', $request->depot_id)->findOrFail($request->supplier_id);
 
         DB::beginTransaction();
         try {
@@ -180,7 +184,9 @@ class PurchaseController extends Controller
                     'total_price'     => (float)$item['total_price'],
                 ]);
 
-                $product = Product::lockForUpdate()->find($item['product_id']);
+                $product = Product::where('depot_id', $request->depot_id)
+                    ->lockForUpdate()
+                    ->findOrFail($item['product_id']);
                 $product->stock_in_pcs += ((float)$item['quantity'] + (float)($item['free_quantity'] ?? 0));
                 $product->save();
             }
@@ -298,9 +304,13 @@ class PurchaseController extends Controller
         $request->validate([
             'supplier_id'  => 'required|exists:suppliers,id',
             'items'        => 'required|array|min:1',
-            'total_amount' => 'required|numeric',
+            'items.*.product_id' => 'required|integer|exists:products,id',
+            'items.*.quantity'   => 'required|numeric|min:0.01',
+            'total_amount' => 'required|numeric|min:0',
             'date'         => 'required|date',
         ]);
+
+        Supplier::where('depot_id', $depotId)->findOrFail($request->supplier_id);
 
         DB::beginTransaction();
         try {
@@ -308,7 +318,7 @@ class PurchaseController extends Controller
             foreach ($purchase->items as $oldItem) {
                 $oldQty = (float)$oldItem->quantity + (float)($oldItem->free_quantity ?? 0);
                 if ($oldQty > 0) {
-                    $product = Product::lockForUpdate()->find($oldItem->product_id);
+                    $product = Product::where('depot_id', $depotId)->lockForUpdate()->find($oldItem->product_id);
                     if ($product) {
                         $product->stock_in_pcs -= $oldQty;
                         $product->save();
@@ -345,7 +355,9 @@ class PurchaseController extends Controller
                     'total_price'     => (float)$item['total_price'],
                 ]);
 
-                $product = Product::lockForUpdate()->find($item['product_id']);
+                $product = Product::where('depot_id', $depotId)
+                    ->lockForUpdate()
+                    ->findOrFail($item['product_id']);
                 if ($product) {
                     $product->stock_in_pcs += ((float)$item['quantity'] + (float)($item['free_quantity'] ?? 0));
                     $product->save();
@@ -402,6 +414,8 @@ class PurchaseController extends Controller
             ->where('invoice_no', $id)
             ->firstOrFail();
 
+        $this->validateDepotAccess($purchase->depot_id);
+
         $ledger = SupplierLedger::where('reference_no', $id)
             ->where('supplier_id', $purchase->supplier_id)
             ->where('depot_id', $purchase->depot_id)
@@ -444,6 +458,8 @@ class PurchaseController extends Controller
                 ->where('invoice_no', $invoice_no)
                 ->firstOrFail();
 
+            $this->validateDepotAccess($purchase->depot_id);
+
             $ledger = SupplierLedger::where('reference_no', $invoice_no)
                 ->where('supplier_id', $purchase->supplier_id)
                 ->where('depot_id', $purchase->depot_id)
@@ -475,6 +491,10 @@ class PurchaseController extends Controller
                 $purchase->depot->name ?? 'Company',
                 0.08
             );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            throw $e;
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['error' => 'Purchase invoice not found.'], 404);
         } catch (Exception $e) {
             Log::error("PDF Error: " . $e->getMessage());
             return response()->json(['error' => 'PDF generation failed.'], 500);
@@ -548,8 +568,21 @@ class PurchaseController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
         }
 
-        $depotId = $user->depot_id;
+        $depotId = ($user->role_id == 1 && $request->filled('depot_id'))
+            ? (int) $request->depot_id
+            : (int) $user->depot_id;
         $this->validateDepotAccess($depotId);
+
+        $request->validate([
+            'supplier_id'        => 'required|integer|exists:suppliers,id',
+            'date'               => 'required|date',
+            'total_amount'       => 'required|numeric|min:0',
+            'items'              => 'required|array|min:1',
+            'items.*.product_id' => 'required|integer|exists:products,id',
+            'items.*.quantity'   => 'required|numeric|min:0.01',
+        ]);
+
+        Supplier::where('depot_id', $depotId)->findOrFail($request->supplier_id);
 
         DB::beginTransaction();
         try {
@@ -584,7 +617,9 @@ class PurchaseController extends Controller
                     'total_price' => $item['total_price'],
                 ]);
 
-                $product = Product::lockForUpdate()->find($item['product_id']);
+                $product = Product::where('depot_id', $depotId)
+                    ->lockForUpdate()
+                    ->findOrFail($item['product_id']);
                 if ($product->stock_in_pcs < $item['quantity']) {
                     throw new Exception("Insufficient stock for product: " . $product->name);
                 }
@@ -706,7 +741,7 @@ class PurchaseController extends Controller
             foreach ($purchaseReturn->items as $oldItem) {
                 $qty = (float)$oldItem->quantity;
                 if ($qty > 0) {
-                    $product = Product::lockForUpdate()->find($oldItem->product_id);
+                    $product = Product::where('depot_id', $depotId)->lockForUpdate()->find($oldItem->product_id);
                     if ($product) {
                         $product->stock_in_pcs += $qty;
                         $product->save();
@@ -734,7 +769,9 @@ class PurchaseController extends Controller
                     'total_price' => $item['total_price'],
                 ]);
 
-                $product = Product::lockForUpdate()->find($item['product_id']);
+                $product = Product::where('depot_id', $depotId)
+                    ->lockForUpdate()
+                    ->findOrFail($item['product_id']);
                 if ($product->stock_in_pcs < $item['quantity']) {
                     throw new Exception("Insufficient stock for product: " . $product->name);
                 }
@@ -789,6 +826,8 @@ class PurchaseController extends Controller
             ->where('return_invoice_no', $id)
             ->firstOrFail();
 
+        $this->validateDepotAccess($return->depot_id);
+
         $ledger = SupplierLedger::where('reference_no', $id)
             ->where('supplier_id', $return->supplier_id)
             ->where('depot_id', $return->depot_id)
@@ -823,6 +862,8 @@ class PurchaseController extends Controller
                 ->where('return_invoice_no', $invoice_no)
                 ->firstOrFail();
 
+            $this->validateDepotAccess($purchaseReturn->depot_id);
+
             $ledger = SupplierLedger::where('reference_no', $invoice_no)
                 ->where('supplier_id', $purchaseReturn->supplier_id)
                 ->where('depot_id', $purchaseReturn->depot_id)
@@ -855,6 +896,10 @@ class PurchaseController extends Controller
                 $purchaseReturn->depot->name ?? 'WAREHOUSE',
                 0.08
             );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            throw $e;
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['error' => 'Purchase return invoice not found.'], 404);
         } catch (Exception $e) {
             Log::error("Return PDF Error: " . $e->getMessage());
             return response()->json(['error' => 'PDF generation failed.'], 500);

@@ -40,9 +40,10 @@ class CustomerController extends Controller
         }
 
 
-        $this->validateDepotAccess($request->depot_id);
+        $validated = $validator->validated();
+        $this->validateDepotAccess($validated['depot_id']);
 
-        $customer = Customer::create($request->all());
+        $customer = Customer::create($validated);
 
         return response()->json([
             'message' => 'Customer created successfully!',
@@ -82,11 +83,12 @@ class CustomerController extends Controller
         }
 
 
-        if ($request->has('depot_id')) {
-            $this->validateDepotAccess($request->depot_id);
+        $validated = $validator->validated();
+        if (array_key_exists('depot_id', $validated)) {
+            $this->validateDepotAccess($validated['depot_id']);
         }
 
-        $customer->update($request->all());
+        $customer->update($validated);
 
         return response()->json([
             'message' => 'Customer updated successfully!',

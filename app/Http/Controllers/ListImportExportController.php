@@ -42,6 +42,9 @@ class ListImportExportController extends Controller
             }
 
             $modelClass = $this->getModelClass($listType);
+            if ($user->role_id != 1 && in_array($listType, ['depots', 'roles', 'users'], true)) {
+                return response()->json(['message' => 'Unauthorized.'], 403);
+            }
             $query = $modelClass::query();
 
             if ($user->role_id != 1) {
@@ -82,6 +85,10 @@ class ListImportExportController extends Controller
         }
 
         $depotId = $request->depot_id ?? null;
+
+        if ($user->role_id != 1 && in_array($listType, ['depots', 'roles', 'users'], true)) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
 
         if ($depotId) {
             $this->validateDepotAccess($depotId);

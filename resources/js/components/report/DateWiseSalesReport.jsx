@@ -1,15 +1,25 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import Select from "react-select";
 import { Calendar, FileText, Eye, Package } from "lucide-react";
 import SweetAlert from "../form/SweetAlert";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePermissions } from "../permission/PermissionContext";
 
 const DateWiseSalesReport = ({ selectedDepot }) => {
     const { t, lang } = useLanguage();
+    const { hasPermission } = usePermissions();
     const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
     const storageDepotId = localStorage.getItem("depot_id") || "";
     const isSuperAdmin = userRole === "super-admin" || localStorage.getItem("role_id") === "1";
+
+    const reportOptions = useMemo(
+        () => [
+            { value: "product_wise", label: lang === "bn" ? "প্রোডাক্ট ভিত্তিক" : "Product Wise", permission: "reports.date_wise_sales" },
+            { value: "invoice_wise", label: lang === "bn" ? "ইনভয়েস ভিত্তিক" : "Invoice Wise", permission: "reports.invoice_wise_sales" },
+        ].filter((opt) => hasPermission(opt.permission)),
+        [lang, hasPermission]
+    );
 
     const [reportType, setReportType] = useState("product_wise");
     const [products, setProducts] = useState([]);
@@ -18,10 +28,11 @@ const DateWiseSalesReport = ({ selectedDepot }) => {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
 
-    const reportOptions = [
-        { value: "product_wise", label: lang === "bn" ? "প্রোডাক্ট ভিত্তিক" : "Product Wise" },
-        { value: "invoice_wise", label: lang === "bn" ? "ইনভয়েস ভিত্তিক" : "Invoice Wise" },
-    ];
+    useEffect(() => {
+        if (reportOptions.length > 0 && !reportOptions.some((opt) => opt.value === reportType)) {
+            setReportType(reportOptions[0].value);
+        }
+    }, [reportOptions, reportType]);
 
     useEffect(() => {
         if (reportType !== "product_wise") return;

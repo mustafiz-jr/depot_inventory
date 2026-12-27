@@ -12,10 +12,12 @@ import Select from "react-select";
 import Input from "../form/Input";
 import SweetAlert from "../form/SweetAlert";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePermissions } from "../permission/PermissionContext";
 
 const ProductReportSelection = () => {
     const navigate = useNavigate();
     const { t, lang } = useLanguage();
+    const { hasPermission } = usePermissions();
     const isBn = lang === "bn";
 
     const roleId = parseInt(localStorage.getItem("role_id"));
@@ -248,21 +250,27 @@ const ProductReportSelection = () => {
         window.open(url, "_blank");
     };
 
-    const productReportOptions = [
-        { value: "product-movement", label: isBn ? "প্রোডাক্ট মুভমেন্ট রিপোর্ট (সেল/ক্রয়/রিটার্ন)" : "Product Movement Report (Sale/Purchase/Return)" },
-        { value: "bonus-tracking", label: isBn ? "বোনাস ট্র্যাকিং রিপোর্ট (সেল/ক্রয়)" : "Bonus Tracking Report (Sale/Purchase)" },
-        { value: "damage-return", label: isBn ? "ড্যামেজ/রিটার্ন ট্র্যাকিং রিপোর্ট" : "Damage/Return Tracking Report" },
-        { value: "performance", label: isBn ? "প্রোডাক্ট পারফরম্যান্স রিপোর্ট" : "Product Performance Report" },
-    ];
+    const productReportOptions = useMemo(
+        () => [
+            { value: "product-movement", label: isBn ? "প্রোডাক্ট মুভমেন্ট রিপোর্ট (সেল/ক্রয়/রিটার্ন)" : "Product Movement Report (Sale/Purchase/Return)", permission: "products.report_movement" },
+            { value: "bonus-tracking", label: isBn ? "বোনাস ট্র্যাকিং রিপোর্ট (সেল/ক্রয়)" : "Bonus Tracking Report (Sale/Purchase)", permission: "products.report_bonus" },
+            { value: "damage-return", label: isBn ? "ড্যামেজ/রিটার্ন ট্র্যাকিং রিপোর্ট" : "Damage/Return Tracking Report", permission: "products.report_damage" },
+            { value: "performance", label: isBn ? "প্রোডাক্ট পারফরম্যান্স রিপোর্ট" : "Product Performance Report", permission: "products.report_performance" },
+        ].filter((opt) => hasPermission(opt.permission)),
+        [isBn, hasPermission]
+    );
 
-    const supplierReportOptions = [
-        { value: "stock-summary", label: isBn ? "বর্তমান স্টক সারসংক্ষেপ" : "Current Stock Summary" },
-        { value: "low-stock", label: isBn ? "কম স্টক (Low Stock)" : "Low Stock" },
-        { value: "non-moving", label: isBn ? "অব্যবহৃত / নন-মুভিং আইটেম" : "Non Moving Items" },
-        { value: "stock-price-list", label: isBn ? "মূল্যসহ স্টক তালিকা" : "Stock With Price" },
-        { value: "out-of-stock", label: isBn ? "স্টক শেষ (Out Of Stock)" : "Out Of Stock" },
-        { value: "performance", label: isBn ? "সাপ্লায়ার পারফরম্যান্স রিপোর্ট" : "Supplier Performance Report" },
-    ];
+    const supplierReportOptions = useMemo(
+        () => [
+            { value: "stock-summary", label: isBn ? "বর্তমান স্টক সারসংক্ষেপ" : "Current Stock Summary", permission: "products.report_stock" },
+            { value: "low-stock", label: isBn ? "কম স্টক (Low Stock)" : "Low Stock", permission: "products.report_stock" },
+            { value: "non-moving", label: isBn ? "অব্যবহৃত / নন-মুভিং আইটেম" : "Non Moving Items", permission: "products.report_stock" },
+            { value: "stock-price-list", label: isBn ? "মূল্যসহ স্টক তালিকা" : "Stock With Price", permission: "products.report_stock" },
+            { value: "out-of-stock", label: isBn ? "স্টক শেষ (Out Of Stock)" : "Out Of Stock", permission: "products.report_stock" },
+            { value: "performance", label: isBn ? "সাপ্লায়ার পারফরম্যান্স রিপোর্ট" : "Supplier Performance Report", permission: "products.report_performance" },
+        ].filter((opt) => hasPermission(opt.permission)),
+        [isBn, hasPermission]
+    );
 
     return (
         <div className="w-full p-2.5 sm:p-3 space-y-3">

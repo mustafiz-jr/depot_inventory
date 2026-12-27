@@ -64,7 +64,7 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::delete('/loan-delete/{id}', [LoanController::class, 'loanDestroy'])->middleware('permission:loans.delete');
     Route::post('private-loan-interest/{id}', [LoanController::class, 'generatePrivateInvestorLoanInterest'])->middleware('permission:loans.interest_generate');
     Route::post('all-private-loan-interest', [LoanController::class, 'generateAllPrivateInvestorLoanInterest'])->middleware('permission:loans.interest_generate');
-    Route::get('/loan-ledger-show', [LoanController::class, 'ledgerShow'])->middleware('permission:loans.view|reports.ledger_print');
+    Route::get('/loan-ledger-show', [LoanController::class, 'ledgerShow'])->middleware('permission:loans.view');
     Route::post('/loan-payment-store', [LoanController::class, 'storePayment'])->middleware('permission:loans.payment');
     Route::post('/loan-payment-update/{id}', [LoanController::class, 'updatePayment'])->middleware('permission:loan_ledger.edit');
     Route::delete('/loan-ledger-delete/{id}', [LoanController::class, 'destroyLedger'])->middleware('permission:loan_ledger.delete');
@@ -94,8 +94,8 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::delete('/employee-delete/{id}', [EmployeeController::class, 'destroy'])->middleware('permission:employees.delete');
     Route::post('/single-employee-salary-generate', [EmployeeController::class, 'generateSingleSalary'])->middleware('permission:salary.generate');
     Route::post('/all-employee-salary-generate', [EmployeeController::class, 'generateAllSalary'])->middleware('permission:salary.generate');
-    Route::get('/employee-list-ledger', [EmployeeController::class, 'employeeListLedger'])->middleware('permission:employee_ledger.view|salary.pay|reports.ledger_print');
-    Route::get('/employee-ledger-show', [EmployeeController::class, 'ledgerShow'])->middleware('permission:employee_ledger.view|reports.ledger_print');
+    Route::get('/employee-list-ledger', [EmployeeController::class, 'employeeListLedger'])->middleware('permission:employee_ledger.view|salary.pay');
+    Route::get('/employee-ledger-show', [EmployeeController::class, 'ledgerShow'])->middleware('permission:employee_ledger.view');
     Route::post('/employee-salary-pay', [EmployeeController::class, 'paySalary'])->middleware('permission:salary.pay');
     Route::post('/employee-salary-update/{id}', [EmployeeController::class, 'updateSalary'])->middleware('permission:employee_ledger.edit');
     Route::delete('/employee-ledger-delete/{id}', [EmployeeController::class, 'destroyLedger'])->middleware('permission:employee_ledger.delete');
@@ -108,15 +108,15 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/employee-attendance-monthly-report', [EmployeeAttendanceController::class, 'monthlyReport'])->middleware('permission:attendance.report|attendance.manage');
 
     // Supplier Routes
-    Route::get('/supplier-list', [SupplierController::class, 'index'])->middleware('permission:suppliers.view|supplier_payment.create|supplier_adjustment.create|supplier_ledger.view|products.create|products.edit|products.report_performance|purchase.create|purchase.view|purchase_return.create|purchase_return.view|reports.supplier_customer|reports.ledger_print');
+    Route::get('/supplier-list', [SupplierController::class, 'index'])->middleware('permission:suppliers.view|supplier_payment.create|supplier_adjustment.create|supplier_ledger.view|products.create|products.edit|products.report_performance|purchase.create|purchase.view|purchase_return.create|purchase_return.view|reports.supplier_customer');
     Route::post('/supplier-store', [SupplierController::class, 'store'])->middleware('permission:suppliers.create');
     Route::get('/supplier-show/{id}', [SupplierController::class, 'show'])->middleware('permission:suppliers.view|suppliers.edit');
     Route::put('/supplier-update/{id}', [SupplierController::class, 'update'])->middleware('permission:suppliers.edit');
     Route::delete('/supplier-delete/{id}', [SupplierController::class, 'destroy'])->middleware('permission:suppliers.delete');
     Route::post('/supplier-ledger-payment', [SupplierController::class, 'payment'])->middleware('permission:supplier_payment.create');
     Route::post('/supplier-ledger-adjustment', [SupplierController::class, 'adjustment'])->middleware('permission:supplier_adjustment.create');
-    Route::get('/supplier-ledger-show', [SupplierController::class, 'ledgerShow'])->middleware('permission:supplier_ledger.view|reports.ledger_print');
-    Route::get('ledgerSupplier', [SupplierController::class, 'ledgerSupplier'])->middleware('permission:supplier_ledger.view|reports.ledger_print');
+    Route::get('/supplier-ledger-show', [SupplierController::class, 'ledgerShow'])->middleware('permission:supplier_ledger.view');
+    Route::get('ledgerSupplier', [SupplierController::class, 'ledgerSupplier'])->middleware('permission:supplier_ledger.view');
     Route::get('/supplier-balance', [SupplierController::class, 'getBalance'])->middleware('permission:supplier_payment.create|supplier_adjustment.create|supplier_ledger.view|supplier_ledger.edit|purchase.create|purchase_return.create');
     Route::get('/supplier-payment-details/{id}', [SupplierController::class, 'getPaymentDetails'])->middleware('permission:supplier_ledger.edit|supplier_ledger.view');
     Route::post('/supplier-payment-update/{id}', [SupplierController::class, 'updatePayment'])->middleware('permission:supplier_ledger.edit');
@@ -124,16 +124,16 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::delete('/supplier-ledger-delete/{id}', [SupplierController::class, 'destroyLedger'])->middleware('permission:supplier_ledger.delete');
 
     // Customer Routes
-    Route::get('/customer-list', [CustomerController::class, 'index'])->middleware('permission:customers.view|customer_collection.create|customer_adjustment.create|customer_ledger.view|sales.create|sales.view|sales_return.create|sales_return.view|reports.customer_product|reports.supplier_customer|reports.ledger_print|reports.customer_profit');
+    Route::get('/customer-list', [CustomerController::class, 'index'])->middleware('permission:customers.view|customer_collection.create|customer_adjustment.create|customer_ledger.view|sales.create|sales.view|sales_return.create|sales_return.view|reports.customer_product|reports.supplier_customer|reports.customer_profit');
     Route::post('/customer-store', [CustomerController::class, 'store'])->middleware('permission:customers.create');
     Route::get('/customer-show/{id}', [CustomerController::class, 'show'])->middleware('permission:customers.view|customers.edit');
     Route::put('/customer-update/{id}', [CustomerController::class, 'update'])->middleware('permission:customers.edit');
     Route::delete('/customer-delete/{id}', [CustomerController::class, 'destroy'])->middleware('permission:customers.delete');
     Route::post('/customer-ledger-collection', [CustomerController::class, 'collection'])->middleware('permission:customer_collection.create');
     Route::post('/customer-ledger-adjustment', [CustomerController::class, 'adjustment'])->middleware('permission:customer_adjustment.create');
-    Route::get('/customer-ledger', [CustomerController::class, 'ledger'])->middleware('permission:customer_ledger.view|reports.ledger_print');
-    Route::get('/customer-ledger-show', [CustomerController::class, 'ledgerShow'])->middleware('permission:customer_ledger.view|reports.ledger_print');
-    Route::get('ledgerCustomer', [CustomerController::class, 'ledgerCustomer'])->middleware('permission:customer_ledger.view|reports.ledger_print');
+    Route::get('/customer-ledger', [CustomerController::class, 'ledger'])->middleware('permission:customer_ledger.view');
+    Route::get('/customer-ledger-show', [CustomerController::class, 'ledgerShow'])->middleware('permission:customer_ledger.view');
+    Route::get('ledgerCustomer', [CustomerController::class, 'ledgerCustomer'])->middleware('permission:customer_ledger.view');
     Route::get('/customer-balance', [CustomerController::class, 'getBalance'])->middleware('permission:customer_collection.create|customer_adjustment.create|customer_ledger.view|customer_ledger.edit|sales.create|sales_return.create');
     Route::get('/customer-collection-details/{id}', [CustomerController::class, 'getCollectionDetails'])->middleware('permission:customer_ledger.edit|customer_ledger.view');
     Route::post('/customer-collection-update/{id}', [CustomerController::class, 'updateCollection'])->middleware('permission:customer_ledger.edit');
@@ -186,12 +186,12 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
 
     // Ledger and Reports
     Route::get('/monthly-yearly-profit-report', [LedgerController::class, 'monthlyYearlyProfitReport'])->middleware('permission:reports.monthly_profit');
-    Route::get('/due-report/{type}', [LedgerController::class, 'dueReport'])->middleware('permission:reports.due_report|customer_ledger.view|supplier_ledger.view|employee_ledger.view|loans.view');
-    Route::get('/ledger-print', [LedgerController::class, 'print'])->middleware('permission:reports.ledger_print|customer_ledger.view|supplier_ledger.view|employee_ledger.view|loans.view');
+    Route::get('/due-report/{type}', [LedgerController::class, 'dueReport'])->middleware('permission:reports.due_report');
+    Route::get('/ledger-print', [LedgerController::class, 'print'])->middleware('permission:customer_ledger.view|supplier_ledger.view|employee_ledger.view|loans.view');
     Route::get('/customer-product-performance-report', [SalePurchaseReportController::class, 'customerProductPerformanceReport'])->middleware('permission:reports.customer_product');
     Route::get('/supplier-customer-performance-report', [SalePurchaseReportController::class, 'supplierCustomerPerformanceReport'])->middleware('permission:reports.supplier_customer');
     Route::get('/date-wise-product-sales-report', [SalePurchaseReportController::class, 'dateWiseSalesReport'])->middleware('permission:reports.date_wise_sales');
-    Route::get('/date-invoice-wise-sales-report', [SalePurchaseReportController::class, 'dateInvoiceWiseSalesReport'])->middleware('permission:reports.invoice_wise_sales|reports.date_wise_sales');
+    Route::get('/date-invoice-wise-sales-report', [SalePurchaseReportController::class, 'dateInvoiceWiseSalesReport'])->middleware('permission:reports.invoice_wise_sales');
     Route::get('/customer-profit-report', [SalePurchaseReportController::class, 'customerProfitReport'])->middleware('permission:reports.customer_profit');
 
     // daily transactions flow

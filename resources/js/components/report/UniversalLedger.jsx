@@ -5,6 +5,7 @@ import { Printer, ArrowLeft, EditIcon, Trash } from 'lucide-react';
 import { BeatLoader } from 'react-spinners';
 import SweetAlert from '../form/SweetAlert';
 import { useLanguage } from '../../context/LanguageContext';
+import { usePermissions, AccessDenied } from '../permission/PermissionContext';
 
 const DEPOT_COLORS = [
     '#019185', '#92400E', '#9D174D', '#C2410C', '#6D28D9', '#1D4ED8', '#166534', '#52525B',
@@ -148,12 +149,22 @@ const translateToken = (raw, isBn) => {
 
 const UniversalLedger = () => {
     const { t, lang, isBangla } = useLanguage();
+    const { hasPermission, loaded: permissionsLoaded } = usePermissions();
     const isBn = Boolean(isBangla || lang === 'bn');
     const location = useLocation();
     const navigate = useNavigate();
     const queryParams = new URLSearchParams(location.search);
 
     const type = queryParams.get('type') || 'customer';
+    const requiredLedgerPerm =
+        type === 'supplier'
+            ? 'supplier_ledger.view'
+            : type === 'employee'
+                ? 'employee_ledger.view'
+                : type === 'loan'
+                    ? 'loans.view'
+                    : 'customer_ledger.view';
+    const canViewThisLedger = permissionsLoaded && hasPermission(requiredLedgerPerm);
     const entityId = queryParams.get('id');
     const startDate = queryParams.get('start_date');
     const endDate = queryParams.get('end_date');
@@ -283,8 +294,13 @@ const UniversalLedger = () => {
     };
 
     useEffect(() => {
+        if (!permissionsLoaded) return;
+        if (!canViewThisLedger) {
+            setLoading(false);
+            return;
+        }
         fetchLedgerData();
-    }, [entityId, type, startDate, endDate, depotId]);
+    }, [entityId, type, startDate, endDate, depotId, permissionsLoaded, canViewThisLedger]);
 
     const rows = useMemo(() => {
         let running = openingBalance;
@@ -412,11 +428,23 @@ const UniversalLedger = () => {
         return <div className="ledger-muted">{isBn ? 'কোনো তথ্য নেই' : 'No entity selected'}</div>;
     };
 
-    if (loading) {
+    if (!permissionsLoaded || loading) {
         return (
             <div className="flex justify-center items-center h-96">
                 <BeatLoader color={accentColor} />
             </div>
+        );
+    }
+
+    if (!canViewThisLedger) {
+        return (
+            <AccessDenied
+                message={
+                    isBn
+                        ? 'আপনার ডিপো প্যাকেজে এই লেজারটি দেখার অনুমতি নেই।'
+                        : 'This ledger is disabled for your depot package or role.'
+                }
+            />
         );
     }
 

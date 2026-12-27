@@ -75,6 +75,19 @@ const FLOW_ITEMS = [
         permissions: ALL_PERMISSION_NAMES.filter((p) => p.startsWith("purchase_return.")),
     },
     {
+        key: "sales_purchase_reports",
+        name: "Sales & Purchase Reports Flow",
+        bn: "সেলস ও পারচেজ রিপোর্ট ফ্লো",
+        desc: "Customer-Product, Supplier-Customer, Date & Invoice Wise Sales",
+        descBn: "কাস্টমার-প্রোডাক্ট, সাপ্লায়ার-কাস্টমার, তারিখ ও ইনভয়েস ভিত্তিক বিক্রয়",
+        permissions: [
+            "reports.customer_product",
+            "reports.supplier_customer",
+            "reports.date_wise_sales",
+            "reports.invoice_wise_sales",
+        ],
+    },
+    {
         key: "employees",
         name: "Employee, Attendance & Payroll Flow",
         bn: "কর্মচারী, হাজিরা ও বেতন ফ্লো",
@@ -121,9 +134,15 @@ const FLOW_ITEMS = [
         key: "reports",
         name: "Reports & Profit Analysis Flow",
         bn: "রিপোর্ট ও লাভ-ক্ষতি বিশ্লেষণ ফ্লো",
-        desc: "Performance, Sales, Ledger, Due & Profit Reports",
-        descBn: "পারফরম্যান্স, সেলস, লেজার, বাকি ও প্রফিট রিপোর্ট",
-        permissions: ALL_PERMISSION_NAMES.filter((p) => p.startsWith("reports.")),
+        desc: "Due Summary, Monthly/Customer Profit & Master Pricing",
+        descBn: "বাকি সামারি, মাসিক/কাস্টমার লাভ ও মাস্টার প্রাইসিং",
+        permissions: [
+            "reports.ledger_print",
+            "reports.due_report",
+            "reports.monthly_profit",
+            "reports.customer_profit",
+            "reports.pricing",
+        ],
     },
     {
         key: "settings_data",
@@ -142,8 +161,8 @@ const PACKAGES = [
         key: "half_inventory",
         name: "Half Inventory",
         price: 1000,
-        subtitle: "1st–7th Flow (Customer, Supplier, Product, Sales, Return, Purchase, Return)",
-        subtitleBn: "১ম–৭ম ফ্লো (কাস্টমার, সাপ্লায়ার, প্রোডাক্ট, সেলস, সেলস রিটার্ন, পারচেজ ও রিটার্ন)",
+        subtitle: "Supplier, Customer, Product & Stock, Sales/Purchase (+Returns), Product Reports, Sales & Purchase Reports",
+        subtitleBn: "সাপ্লায়ার, কাস্টমার, প্রোডাক্ট ও স্টক, ক্রয়-বিক্রয় (+রিটার্ন), প্রোডাক্ট রিপোর্ট ও সেলস-পারচেজ রিপোর্ট",
         flowKeys: [
             "customers",
             "suppliers",
@@ -152,14 +171,15 @@ const PACKAGES = [
             "sales_return",
             "purchase",
             "purchase_return",
+            "sales_purchase_reports",
         ],
     },
     {
         key: "full",
         name: "Full ERP",
         price: 1250,
-        subtitle: "All 13 Flows Included",
-        subtitleBn: "সকল ১৩টি ফ্লো অন্তর্ভুক্ত",
+        subtitle: "All 14 Flows Included",
+        subtitleBn: "সকল ১৪টি ফ্লো অন্তর্ভুক্ত",
         flowKeys: FLOW_ITEMS.map((f) => f.key),
     },
 ];
@@ -368,8 +388,8 @@ const DepotPermissionsPage = () => {
                     </h2>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                         {isBn
-                            ? "প্রতিটি ডিপোর জন্য প্যাকেজ নির্বাচন করুন অথবা ১৩টি ফ্লো আলাদাভাবে চালু/বন্ধ করুন।"
-                            : "Select a package or toggle any of the 13 flows on/off for this depot."}
+                            ? "প্রতিটি ডিপোর জন্য প্যাকেজ নির্বাচন করুন অথবা ১৪টি ফ্লো আলাদাভাবে চালু/বন্ধ করুন।"
+                            : "Select a package or toggle any of the 14 flows on/off for this depot."}
                     </p>
                 </div>
                 <button
@@ -473,7 +493,7 @@ const DepotPermissionsPage = () => {
                 <div className="tvx-card overflow-hidden">
                     <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between">
                         <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                            {isBn ? "সিস্টেম ফ্লোসমূহ (১৩টি)" : "System Flows (13)"}
+                            {isBn ? "সিস্টেম ফ্লোসমূহ (১৪টি)" : "System Flows (14)"}
                         </span>
                         <span className="text-[11px] text-[var(--text-muted)]">
                             {isBn ? "বিস্তারিত পারমিশন Role Permissions থেকে নিয়ন্ত্রণ করুন" : "Detailed permissions are managed in Role Permissions"}

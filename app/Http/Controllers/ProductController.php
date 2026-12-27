@@ -93,7 +93,7 @@ class ProductController extends Controller
         }
         $this->validateDepotAccess($targetDepotId);
 
-        $supplier = Supplier::findOrFail($request->supplier_id);
+        $supplier = Supplier::where('depot_id', $targetDepotId)->findOrFail($request->supplier_id);
         $productCode = $this->generateProductCode($supplier, $targetDepotId);
 
         $exists = Product::where('name', $request->name)
@@ -173,8 +173,8 @@ class ProductController extends Controller
         $targetDepotId = $product->depot_id;
         $productCode = $product->code;
 
+        $supplier = Supplier::where('depot_id', $targetDepotId)->findOrFail($request->supplier_id);
         if ($product->supplier_id != $request->supplier_id) {
-            $supplier = Supplier::findOrFail($request->supplier_id);
             $productCode = $this->generateProductCode($supplier, $targetDepotId);
         }
 
@@ -266,13 +266,21 @@ class ProductController extends Controller
 
         if ($request->filled('depotId')) {
             $this->validateDepotAccess($request->depotId);
-            $query->where('depot_id', $request->depotId);
+            $resolvedDepotId = (int) $request->depotId;
+            $query->where('depot_id', $resolvedDepotId);
         } else {
+            $resolvedDepotId = $user->role_id == 1 ? null : (int) $user->depot_id;
             $this->filterByDepot($query);
         }
 
+        $supplierModel = null;
         if ($request->filled('supplierId')) {
-            $query->where('supplier_id', $request->supplierId);
+            $supplierQuery = Supplier::where('id', $request->supplierId);
+            if ($resolvedDepotId) {
+                $supplierQuery->where('depot_id', $resolvedDepotId);
+            }
+            $supplierModel = $supplierQuery->firstOrFail();
+            $query->where('supplier_id', $supplierModel->id);
         }
 
         $products = $query->get()->map(function ($product) {
@@ -293,8 +301,8 @@ class ProductController extends Controller
 
         return response()->json([
             'products' => $products,
-            'depot' => Depot::find($request->depotId),
-            'supplier' => Supplier::find($request->supplierId),
+            'depot' => $resolvedDepotId ? Depot::find($resolvedDepotId) : null,
+            'supplier' => $supplierModel,
         ]);
     }
 
@@ -1221,11 +1229,11 @@ class ProductController extends Controller
         // ============================================================
         // PRODUCT-WISE REPORT
         // ============================================================
-        $product = Product::with('supplier.depot')->findOrFail($request->product_id);
-        $depot = $product->supplier->depot;
-        if (!$depot) abort(400, 'Product\'s supplier does not belong to any depot.');
+        $product = Product::with(['depot', 'supplier'])->findOrFail($request->product_id);
+        $depot = $product->depot ?? optional($product->supplier)->depot;
+        if (!$depot) abort(400, 'Product does not belong to any depot.');
 
-        $depotId = $depot->id;
+        $depotId = $product->depot_id ?: $depot->id;
 
         $this->validateDepotAccess($depotId);
 

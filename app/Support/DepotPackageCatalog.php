@@ -68,7 +68,23 @@ class DepotPackageCatalog
         'reports' => [
             'name' => 'Reports & Profit Analysis Flow',
             'bn' => 'রিপোর্ট ও লাভ-ক্ষতি বিশ্লেষণ ফ্লো',
-            'prefixes' => ['reports.'],
+            'permissions' => [
+                'reports.ledger_print',
+                'reports.due_report',
+                'reports.monthly_profit',
+                'reports.customer_profit',
+                'reports.pricing',
+            ],
+        ],
+        'sales_purchase_reports' => [
+            'name' => 'Sales & Purchase Reports Flow',
+            'bn' => 'সেলস ও পারচেজ রিপোর্ট ফ্লো',
+            'permissions' => [
+                'reports.customer_product',
+                'reports.supplier_customer',
+                'reports.date_wise_sales',
+                'reports.invoice_wise_sales',
+            ],
         ],
         'settings_data' => [
             'name' => 'Settings & Excel Data Flow',
@@ -92,6 +108,7 @@ class DepotPackageCatalog
                 'sales_return',
                 'purchase',
                 'purchase_return',
+                'sales_purchase_reports',
             ],
         ],
         'full' => [
@@ -108,6 +125,7 @@ class DepotPackageCatalog
                 'sales_return',
                 'purchase',
                 'purchase_return',
+                'sales_purchase_reports',
                 'employees',
                 'loans',
                 'daily_transaction',
@@ -153,8 +171,14 @@ class DepotPackageCatalog
 
     public static function permissionMatchesFlow(string $permissionName, string $flowKey): bool
     {
-        $prefixes = self::FLOWS[$flowKey]['prefixes'] ?? [];
-        foreach ($prefixes as $prefix) {
+        $flow = self::FLOWS[$flowKey] ?? null;
+        if (!$flow) {
+            return false;
+        }
+        if (isset($flow['permissions'])) {
+            return in_array($permissionName, $flow['permissions'], true);
+        }
+        foreach ($flow['prefixes'] ?? [] as $prefix) {
             if (str_starts_with($permissionName, $prefix)) {
                 return true;
             }
@@ -358,29 +382,23 @@ class DepotPackageCatalog
         $allPermissions = DB::table('permissions')->select('id', 'name')->get();
         $now = now();
 
+        $rows = [];
         foreach ($allPermissions as $perm) {
-            $existing = DB::table('depot_permissions')
-                ->where('depot_id', $depotId)
-                ->where('permission_id', $perm->id)
-                ->exists();
+            $rows[] = [
+                'depot_id' => $depotId,
+                'permission_id' => $perm->id,
+                'is_enabled' => isset($enabledSet[$perm->name]),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
 
-            if ($existing) {
-                DB::table('depot_permissions')
-                    ->where('depot_id', $depotId)
-                    ->where('permission_id', $perm->id)
-                    ->update([
-                        'is_enabled' => isset($enabledSet[$perm->name]),
-                        'updated_at' => $now,
-                    ]);
-            } else {
-                DB::table('depot_permissions')->insert([
-                    'depot_id' => $depotId,
-                    'permission_id' => $perm->id,
-                    'is_enabled' => isset($enabledSet[$perm->name]),
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-            }
+        if (!empty($rows)) {
+            DB::table('depot_permissions')->upsert(
+                $rows,
+                ['depot_id', 'permission_id'],
+                ['is_enabled', 'updated_at']
+            );
         }
     }
 }

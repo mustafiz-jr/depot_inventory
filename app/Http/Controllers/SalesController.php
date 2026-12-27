@@ -44,6 +44,7 @@ class SalesController extends Controller
         $this->filterByDepot($query);
 
         if ($request->has('depot_id') && $request->depot_id != 'all') {
+            $this->validateDepotAccess($request->depot_id);
             $query->where('depot_id', $request->depot_id);
         }
 
@@ -61,6 +62,7 @@ class SalesController extends Controller
         $this->filterByDepot($query);
 
         if ($request->has('depot_id') && $request->depot_id != 'all') {
+            $this->validateDepotAccess($request->depot_id);
             $query->where('depot_id', $request->depot_id);
         }
 
@@ -77,6 +79,7 @@ class SalesController extends Controller
         $customer = Customer::where('depot_id', $depotId)->findOrFail($customerId);
 
         $currentBalance = CustomerLedger::where('customer_id', $customerId)
+            ->where('depot_id', $depotId)
             ->selectRaw('SUM(credit - debit) as balance')
             ->first()->balance ?? 0;
 
@@ -159,18 +162,27 @@ class SalesController extends Controller
             'customer_id' => 'required|exists:customers,id',
             'date' => 'required|date',
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
+            'items.*.product_id' => 'required|integer|exists:products,id',
             'items.*.piece_qty' => 'required|numeric|min:0.01',
+            'items.*.bonus_piece' => 'nullable|numeric|min:0',
             'items.*.piece_price' => 'required|numeric|min:0',
             'total_amount' => 'required|numeric|min:0',
         ]);
 
         $user = Auth::user();
-        $depotId = $request->depot_id;
+        $depotId = (int) $request->depot_id;
 
         $this->validateDepotAccess($depotId);
 
         $customer = Customer::where('depot_id', $depotId)->findOrFail($request->customer_id);
+        $requestedProductIds = collect($request->items)->pluck('product_id')->unique()->values()->all();
+        $validProductCount = Product::where('depot_id', $depotId)->whereIn('id', $requestedProductIds)->count();
+        if ($validProductCount !== count($requestedProductIds)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'One or more products do not belong to the selected depot.',
+            ], 403);
+        }
 
         try {
             return DB::transaction(function () use ($request, $depotId, $customer) {
@@ -215,19 +227,17 @@ class SalesController extends Controller
 
                 SalesItem::insert($salesItemsData);
 
-                $cases = [];
-                $ids = [];
+                $stockDeductions = [];
                 foreach ($request->items as $item) {
-                    $productId = $item['product_id'];
-                    $pieceQty = $item['piece_qty'];
-                    $bonus = $item['bonus_piece'] ?? 0;
-                    $totalQty = $pieceQty + $bonus;
-                    $cases[] = "WHEN id = {$productId} THEN stock_in_pcs - {$totalQty}";
-                    $ids[] = $productId;
+                    $productId = (int) $item['product_id'];
+                    $totalQty = (float) $item['piece_qty'] + (float) ($item['bonus_piece'] ?? 0);
+                    $stockDeductions[$productId] = ($stockDeductions[$productId] ?? 0) + $totalQty;
                 }
-                $idsString = implode(',', $ids);
-                $casesString = implode(' ', $cases);
-                DB::statement("UPDATE products SET stock_in_pcs = CASE {$casesString} ELSE stock_in_pcs END WHERE id IN ({$idsString}) AND depot_id = ?", [$depotId]);
+                foreach ($stockDeductions as $productId => $qty) {
+                    Product::where('id', $productId)
+                        ->where('depot_id', $depotId)
+                        ->decrement('stock_in_pcs', $qty);
+                }
 
                 CustomerLedger::create([
                     'depot_id' => $depotId,
@@ -258,6 +268,7 @@ class SalesController extends Controller
 
         $depotId = $sale->depot_id;
         $currentBalance = CustomerLedger::where('customer_id', $sale->customer_id)
+            ->where('depot_id', $depotId)
             ->selectRaw('SUM(credit - debit) as balance')
             ->first()->balance ?? 0;
 
@@ -309,6 +320,14 @@ class SalesController extends Controller
 
         $depotId = $sale->depot_id;
         $customer = Customer::where('depot_id', $depotId)->findOrFail($request->customer_id);
+        $requestedProductIds = collect($request->items)->pluck('product_id')->unique()->values()->all();
+        $validProductCount = Product::where('depot_id', $depotId)->whereIn('id', $requestedProductIds)->count();
+        if ($validProductCount !== count($requestedProductIds)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'One or more products do not belong to the selected depot.',
+            ], 403);
+        }
 
         try {
             return DB::transaction(function () use ($request, $sale, $depotId, $customer) {
@@ -741,7 +760,10 @@ class SalesController extends Controller
 
             // 3. Validate & compute new items
             $saleItemIds = collect($request->items)->pluck('sale_item_id')->unique()->toArray();
-            $saleItems = SalesItem::whereIn('id', $saleItemIds)->get()->keyBy('id');
+            $saleItems = SalesItem::whereIn('id', $saleItemIds)
+                ->whereHas('sale', fn($q) => $q->where('depot_id', $depotId))
+                ->get()
+                ->keyBy('id');
             $otherReturnedMap = SalesReturnItem::whereIn('sale_item_id', $saleItemIds)
                 ->select('sale_item_id', DB::raw('SUM(quantity) as total_returned'))
                 ->groupBy('sale_item_id')
@@ -879,6 +901,7 @@ class SalesController extends Controller
         $this->validateDepotAccess($salesReturn->depot_id);
 
         $ledger = CustomerLedger::where('customer_id', $salesReturn->customer_id)
+            ->where('depot_id', $salesReturn->depot_id)
             ->where('type', 'Sales Return')
             ->where('reference_no', $invoice_no)
             ->first();
@@ -886,6 +909,7 @@ class SalesController extends Controller
         $ledgerId = $ledger ? $ledger->id : 0;
 
         $previousBalance = CustomerLedger::where('customer_id', $salesReturn->customer_id)
+            ->where('depot_id', $salesReturn->depot_id)
             ->where('id', '<', $ledgerId)
             ->selectRaw('SUM(credit - debit) as balance')
             ->first()->balance ?? 0;

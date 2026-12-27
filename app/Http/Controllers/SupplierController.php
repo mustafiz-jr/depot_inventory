@@ -26,9 +26,14 @@ class SupplierController extends Controller
         $user = auth()->user();
         $query = Supplier::query();
 
-        if ($request->has('depot_id') && !empty($request->depot_id)) {
-            $query->where('depot_id', $request->depot_id);
-        } elseif (!$this->isSuperAdmin($user)) {
+        if ($this->isSuperAdmin($user)) {
+            if ($request->filled('depot_id')) {
+                $query->where('depot_id', (int) $request->depot_id);
+            }
+        } else {
+            if ($request->filled('depot_id')) {
+                $this->validateDepotAccess($request->depot_id);
+            }
             $query->where('depot_id', $user->depot_id);
         }
 
@@ -177,6 +182,14 @@ class SupplierController extends Controller
             'depot_id'       => 'required|exists:depots,id',
         ]);
 
+        $supplier = Supplier::where('depot_id', $validated['depot_id'])->find($validated['supplier_id']);
+        if (!$supplier) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Supplier does not belong to the selected depot.',
+            ], 403);
+        }
+
         return DB::transaction(function () use ($validated, $request) {
             $user = auth()->user();
             $depotId = $request->depot_id ?? $user->depot_id;
@@ -230,6 +243,14 @@ class SupplierController extends Controller
             'note'         => 'nullable|string',
             'depot_id'     => 'required|exists:depots,id',
         ]);
+
+        $supplier = Supplier::where('depot_id', $validated['depot_id'])->find($validated['supplier_id']);
+        if (!$supplier) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Supplier does not belong to the selected depot.',
+            ], 403);
+        }
 
         return DB::transaction(function () use ($validated, $request) {
             $user = auth()->user();
@@ -302,6 +323,12 @@ class SupplierController extends Controller
                 if (!$this->isSuperAdmin($user) && $payment->depot_id != $user->depot_id) {
                     throw new \Exception('You cannot update payment from another depot.');
                 }
+                if ($payment->transaction_type !== 'payment') {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => 'Invalid operation. This entry is not a payment.',
+                    ], 400);
+                }
 
                 $ledger = SupplierLedger::where('payment_id', $id)->first();
                 $oldRef = $ledger ? $ledger->reference_no : null;
@@ -342,6 +369,12 @@ class SupplierController extends Controller
 
                 if (!$this->isSuperAdmin($user) && $payment->depot_id != $user->depot_id) {
                     throw new \Exception('You cannot update adjustment from another depot.');
+                }
+                if ($payment->transaction_type !== 'adjustment') {
+                    return response()->json([
+                        'status'  => 'error',
+                        'message' => 'Invalid operation. This entry is not an adjustment.',
+                    ], 400);
                 }
 
                 $ledger = SupplierLedger::where('payment_id', $id)->first();

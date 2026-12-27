@@ -289,7 +289,8 @@ class SalePurchaseReportController extends Controller
         $salesData = SalesItem::join('sales', 'sales_items.sale_id', '=', 'sales.id')
             ->join('products', 'sales_items.product_id', '=', 'products.id')
             ->whereBetween('sales.date', [$startDate, $endDate])
-            ->when($depotId, fn($q) => $q->where('sales.depot_id', $depotId))
+            ->where('sales.depot_id', $depotId)
+            ->where('products.depot_id', $depotId)
             ->when($productId, fn($q) => $q->where('sales_items.product_id', $productId))
             ->select(
                 'products.id as product_id',
@@ -337,12 +338,6 @@ class SalePurchaseReportController extends Controller
         $startDate = $request->start_date;
         $endDate   = $request->end_date;
         $depotId   = $this->getDepotId($request);
-        $productId = $request->product_id;
-
-        $user = auth()->user();
-        if ($user && $user->role_id != 1 && $user->depot_id != $depotId) {
-            abort(403, 'Access denied to this depot.');
-        }
 
         $depot = Depot::find($depotId);
 

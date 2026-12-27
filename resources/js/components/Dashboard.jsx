@@ -248,11 +248,10 @@ const Dashboard = () => {
                     className="xl:col-span-3 tvx-card p-4 flex flex-col justify-between"
                     style={{
                         borderColor: 'var(--primary)',
-                        backgroundColor: 'var(--primary-soft)',
                     }}
                 >
                     <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-[var(--primary)]">
+                        <span className="text-base font-bold text-[var(--primary)]">
                             {t("present_stock_value", "Present Stock Value")}
                         </span>
                         <span className="w-8 h-8 rounded-lg bg-[var(--bg-card)] text-[var(--primary)] flex items-center justify-center border border-[var(--border)]">
@@ -260,7 +259,7 @@ const Dashboard = () => {
                         </span>
                     </div>
                     <div className="mt-3">
-                        <div className="text-2xl font-bold text-[var(--primary)] tabular-nums truncate">
+                        <div className="text-3xl font-bold text-[var(--primary)] tabular-nums truncate">
                             {formatCurrency(stats.total_stock_value)}
                         </div>
                         <div className="flex items-center gap-4 mt-2 pt-2 border-t border-[var(--border)] text-[11px] text-[var(--text-secondary)] tabular-nums">

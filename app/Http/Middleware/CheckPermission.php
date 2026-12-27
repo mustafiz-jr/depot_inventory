@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\DepotSubscription;
+use App\Support\DepotPackageCatalog;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +25,13 @@ class CheckPermission
             return $next($request);
         }
 
+        if (!$user->depot_id) {
+            return response()->json([
+                'message' => 'No depot assigned to this account.',
+                'code' => 'DEPOT_MISSING',
+            ], 403);
+        }
+
         // Support pipe-separated OR permissions (e.g. permission:customers.view|sales.create)
         $candidates = array_values(array_filter(array_map('trim', explode('|', $permission))));
         if (empty($candidates)) {
@@ -41,14 +50,28 @@ class CheckPermission
 
         $permIds = array_values($permIdsByName);
 
-        // Fetch depot-level disabled flags for this depot
+        // Fetch depot-level flags; if no explicit rows exist for this depot yet, derive from subscription package
+        $hasDepotRows = DB::table('depot_permissions')
+            ->where('depot_id', $user->depot_id)
+            ->exists();
+
         $depotFlags = [];
-        if ($user->depot_id) {
+        $fallbackAllowedSet = null;
+
+        if ($hasDepotRows) {
             $depotFlags = DB::table('depot_permissions')
                 ->where('depot_id', $user->depot_id)
                 ->whereIn('permission_id', $permIds)
                 ->pluck('is_enabled', 'permission_id')
                 ->all();
+        } else {
+            $subscription = DepotSubscription::where('depot_id', $user->depot_id)->first();
+            $pkgKey = DepotPackageCatalog::normalizePackageKey($subscription?->package_key);
+            if ($pkgKey === 'half_inventory') {
+                $allPermNames = DB::table('permissions')->pluck('name')->all();
+                $allowedNames = DepotPackageCatalog::permissionNamesForPackage('half_inventory', $allPermNames);
+                $fallbackAllowedSet = array_flip($allowedNames);
+            }
         }
 
         // Fetch role-level permissions granted to this user's role
@@ -61,8 +84,15 @@ class CheckPermission
 
         $anyEnabledForDepot = false;
 
-        foreach ($permIds as $permId) {
-            $isDepotEnabled = !array_key_exists($permId, $depotFlags) || (bool) $depotFlags[$permId];
+        foreach ($permIdsByName as $permName => $permId) {
+            if ($hasDepotRows) {
+                $isDepotEnabled = !array_key_exists($permId, $depotFlags) || (bool) $depotFlags[$permId];
+            } elseif ($fallbackAllowedSet !== null) {
+                $isDepotEnabled = isset($fallbackAllowedSet[$permName]);
+            } else {
+                $isDepotEnabled = true;
+            }
+
             if ($isDepotEnabled) {
                 $anyEnabledForDepot = true;
                 if (isset($rolePermSet[$permId])) {

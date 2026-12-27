@@ -237,9 +237,26 @@ const ROUTE_PERMISSIONS = {
     'employee-portal': 'employees.view',
     'product-inventory': 'products.view',
     'loan-list': 'loans.view',
-    'product-report': 'products.report_stock',
-    'sales-purchase-analysis': 'reports.date_wise_sales',
-    'ledger-report': 'reports.ledger_print',
+    'product-report': [
+        'products.report_stock',
+        'products.report_price',
+        'products.report_movement',
+        'products.report_bonus',
+        'products.report_damage',
+        'products.report_performance',
+    ],
+    'sales-purchase-analysis': [
+        'reports.customer_product',
+        'reports.supplier_customer',
+        'reports.date_wise_sales',
+        'reports.invoice_wise_sales',
+    ],
+    'ledger-report': [
+        'customer_ledger.view',
+        'supplier_ledger.view',
+        'employee_ledger.view',
+        'loans.view',
+    ],
 };
 
 const PAGE_TRANSITIONS = [
@@ -565,9 +582,11 @@ const App = () => {
                                     {isDark ? <Sun size={15} /> : <Moon size={15} />}
                                 </button>
                             </div>
-                            <div className="flex items-center sm:border-l sm:pl-3 sm:border-[var(--border)]">
-                                <NotificationButton />
-                            </div>
+                            {(userRole === 'super-admin' || hasPermission('notifications.view')) && (
+                                <div className="flex items-center sm:border-l sm:pl-3 sm:border-[var(--border)]">
+                                    <NotificationButton />
+                                </div>
+                            )}
                         </div>
                     </header>
 
