@@ -47,7 +47,7 @@
         body {
             margin: 0;
             padding: 0;
-            font-size: 9.2pt;
+            font-size: 12px;
             line-height: 1.4;
             color: #1f2937;
         }
@@ -61,14 +61,14 @@
         /* Header */
         .hdr-table { width: 100%; }
         .company-name {
-            font-size: 17.5pt;
+            font-size: 24px;
             font-weight: bold;
             color: {{ $selectedColor }};
             line-height: 1.15;
             margin: 0;
         }
         .company-address {
-            font-size: 8.6pt;
+            font-size: 14px;
             color: #475569;
             margin-top: 3px;
         }
@@ -82,12 +82,12 @@
         .inv-badge-title {
             @if(!$isBn)
                 font-family: segoesc, cursive;
-                font-size: 15.5pt;
+                font-size: 16px;
                 font-weight: bold;
                 letter-spacing: 0.2px;
             @else
                 font-style: italic;
-                font-size: 16pt;
+                font-size: 16px;
                 font-weight: bold;
                 letter-spacing: 0.2px;
             @endif
@@ -95,7 +95,7 @@
             line-height: 1.1;
         }
         .inv-badge-no {
-            font-size: 9pt;
+            font-size: 14px;
             font-weight: bold;
             color: #0f172a;
             margin-top: 2px;
@@ -278,7 +278,7 @@
                         <tr>
                             <td class="inv-badge-cell">
                                 @if(!empty($logoDataUri))
-                                    <img src="{{ $logoDataUri }}" alt="Torvexpos" style="width:50px; height:50px;" />
+                                    <img src="{{ $logoDataUri }}" alt="Torvexpos" style="width:65px; height:65px;" />
                                 @endif
                             </td>
                         </tr>

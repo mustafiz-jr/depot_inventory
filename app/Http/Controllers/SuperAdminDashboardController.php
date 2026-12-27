@@ -363,6 +363,8 @@ class SuperAdminDashboardController extends Controller
 
         $filename = ($payment->invoice_no ?? ('SUB-' . $payment->id)) . '.pdf';
 
+        $watermarkLogo = public_path('favicon/android-chrome-192x192.png');
+
         return PdfGenerator::stream(
             'pdf.subscription_memo',
             $viewData,
@@ -370,9 +372,10 @@ class SuperAdminDashboardController extends Controller
             'A4',
             'P',
             ['top' => 14, 'right' => 16, 'bottom' => 14, 'left' => 16, 'header' => 0, 'footer' => 0],
-            'mustafiz',
-            0.055,
-            $lang
+            null,
+            0.07,
+            $lang,
+            is_file($watermarkLogo) ? $watermarkLogo : null
         );
     }
 }

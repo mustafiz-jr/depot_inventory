@@ -321,7 +321,7 @@ class SupplierController extends Controller
                 $payment = SupplierPayment::findOrFail($id);
 
                 if (!$this->isSuperAdmin($user) && $payment->depot_id != $user->depot_id) {
-                    throw new \Exception('You cannot update payment from another depot.');
+                    return response()->json(['status' => 'error', 'message' => 'You cannot update payment from another depot.'], 403);
                 }
                 if ($payment->transaction_type !== 'payment') {
                     return response()->json([
@@ -368,7 +368,7 @@ class SupplierController extends Controller
                 $payment = SupplierPayment::findOrFail($id);
 
                 if (!$this->isSuperAdmin($user) && $payment->depot_id != $user->depot_id) {
-                    throw new \Exception('You cannot update adjustment from another depot.');
+                    return response()->json(['status' => 'error', 'message' => 'You cannot update adjustment from another depot.'], 403);
                 }
                 if ($payment->transaction_type !== 'adjustment') {
                     return response()->json([

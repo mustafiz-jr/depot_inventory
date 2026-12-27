@@ -282,85 +282,127 @@ html, body {
 }
 
 /* =========================================================
-   PowerPoint-Style Route Page Transitions (No extra package)
+   Smooth GPU-Composited Route Transitions (Zero Glitch)
+   Only animates transform (translate3d/scale) and opacity
    ========================================================= */
 @keyframes ptZoomFade {
-    from { opacity: 0; transform: scale(0.96); }
-    to { opacity: 1; transform: scale(1); }
+    from { opacity: 0; transform: translate3d(0, 0, 0) scale(0.975); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 @keyframes ptSlideRight {
-    from { opacity: 0; transform: translateX(36px); }
-    to { opacity: 1; transform: translateX(0); }
+    from { opacity: 0; transform: translate3d(26px, 0, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes ptSlideLeft {
-    from { opacity: 0; transform: translateX(-36px); }
-    to { opacity: 1; transform: translateX(0); }
+    from { opacity: 0; transform: translate3d(-26px, 0, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes ptSlideUp {
-    from { opacity: 0; transform: translateY(28px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; transform: translate3d(0, 20px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes ptSlideDown {
-    from { opacity: 0; transform: translateY(-24px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; transform: translate3d(0, -18px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes ptWipeReveal {
-    from { opacity: 0; clip-path: inset(0 18% 0 0); transform: translateX(-10px); }
-    to { opacity: 1; clip-path: inset(0 0 0 0); transform: translateX(0); }
+    from { opacity: 0; transform: translate3d(-14px, 0, 0) scale(0.985); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 @keyframes ptScaleRise {
-    from { opacity: 0; transform: translateY(20px) scale(0.975); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+    from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.982); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 @keyframes ptFlipSoft {
-    from { opacity: 0; transform: perspective(900px) rotateY(8deg) translateX(14px); }
-    to { opacity: 1; transform: perspective(900px) rotateY(0deg) translateX(0); }
+    from { opacity: 0; transform: perspective(900px) rotateY(4deg) translate3d(14px, 0, 0); }
+    to   { opacity: 1; transform: perspective(900px) rotateY(0deg) translate3d(0, 0, 0); }
 }
 
-.pt-zoom-fade   { animation: ptZoomFade   0.58s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.pt-slide-right { animation: ptSlideRight 0.56s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.pt-slide-left  { animation: ptSlideLeft  0.56s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.pt-slide-up    { animation: ptSlideUp    0.56s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.pt-slide-down  { animation: ptSlideDown  0.54s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.pt-wipe-reveal { animation: ptWipeReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.pt-scale-rise  { animation: ptScaleRise  0.58s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.pt-flip-soft   { animation: ptFlipSoft   0.65s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes ptDiagonalDrift {
+    from { opacity: 0; transform: translate3d(16px, 14px, 0) scale(0.988); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes ptPopIn {
+    from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.97); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes ptFocusSettle {
+    from { opacity: 0; transform: translate3d(0, 0, 0) scale(1.018); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes ptCurtainUp {
+    from { opacity: 0; transform: translate3d(0, 24px, 0); }
+    to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.pt-zoom-fade,
+.pt-slide-right,
+.pt-slide-left,
+.pt-slide-up,
+.pt-slide-down,
+.pt-wipe-reveal,
+.pt-scale-rise,
+.pt-flip-soft,
+.pt-drift-diagonal,
+.pt-pop-in,
+.pt-focus-settle,
+.pt-curtain-up {
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform-origin: center top;
+}
+
+.pt-zoom-fade      { animation: ptZoomFade      0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-slide-right    { animation: ptSlideRight    0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-slide-left     { animation: ptSlideLeft     0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-slide-up       { animation: ptSlideUp       0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-slide-down     { animation: ptSlideDown     0.36s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-wipe-reveal    { animation: ptWipeReveal    0.40s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-scale-rise     { animation: ptScaleRise     0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-flip-soft      { animation: ptFlipSoft      0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-drift-diagonal { animation: ptDiagonalDrift 0.40s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-pop-in         { animation: ptPopIn         0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-focus-settle   { animation: ptFocusSettle   0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.pt-curtain-up     { animation: ptCurtainUp     0.40s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 /* =========================================================
-   Auth Transitions: Login Sweep & Logout Collapse
+   Auth Transitions: GPU-Only, Glitch-Free Login & Logout
+   (Zero clip-path, zero blur, zero frame-0 flash)
    ========================================================= */
 @keyframes authSweepIn {
-    0%   { clip-path: circle(0% at 50% 50%); opacity: 0.7; }
-    100% { clip-path: circle(150% at 50% 50%); opacity: 1; }
+    0%   { opacity: 0; transform: translate3d(0, 0, 0) scale(1.045); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 @keyframes authCurtainLift {
-    0%   { clip-path: inset(0 0 0 0); opacity: 1; }
-    100% { clip-path: inset(0 0 100% 0); opacity: 0.2; }
+    0%   { transform: translate3d(0, 0, 0); opacity: 1; }
+    100% { transform: translate3d(0, -100%, 0); opacity: 1; }
 }
 
 @keyframes authLogoutBreak {
-    0%   { transform: perspective(1100px) translateY(0) rotateX(0deg) rotateZ(0deg) scale(1); opacity: 1; filter: blur(0); }
-    35%  { transform: perspective(1100px) translateY(10px) rotateX(4deg) rotateZ(-0.6deg) scale(0.985); opacity: 0.92; filter: blur(0.4px); }
-    100% { transform: perspective(1100px) translateY(112vh) rotateX(22deg) rotateZ(-4deg) scale(0.84); opacity: 0; filter: blur(3px); }
+    0%   { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+    100% { transform: translate3d(0, 26px, 0) scale(0.965); opacity: 0; }
 }
 
 @keyframes authLoginDropIn {
-    0%   { transform: translateY(-100vh) scale(0.96); opacity: 0; }
-    72%  { transform: translateY(10px) scale(1.01); opacity: 1; }
-    100% { transform: translateY(0) scale(1); opacity: 1; }
+    0%   { transform: translate3d(0, -18px, 0) scale(0.985); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
 }
 
 @keyframes authWelcomeStep {
-    0%   { opacity: 0; transform: translateY(16px); }
-    100% { opacity: 1; transform: translateY(0); }
+    0%   { opacity: 0; transform: translate3d(0, 12px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 .auth-sweep-overlay {
@@ -378,10 +420,11 @@ html, body {
     background:
         radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.24), transparent 44%),
         radial-gradient(circle at 82% 78%, rgba(59, 110, 140, 0.26), transparent 46%),
-        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.85), transparent 70%),
         linear-gradient(135deg, #f8fbfd 0%, #e4eff5 52%, #d8e9e7 100%);
-    will-change: clip-path, opacity;
-    animation: authSweepIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    animation: authSweepIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 :root[data-theme="dark"] .auth-sweep-overlay {
@@ -392,10 +435,10 @@ html, body {
         linear-gradient(135deg, #081217 0%, #0f242e 52%, #113236 100%);
 }
 
-.auth-welcome-step-1 { animation: authWelcomeStep 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both; }
-.auth-welcome-step-2 { animation: authWelcomeStep 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both; }
-.auth-welcome-step-3 { animation: authWelcomeStep 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.7s both; }
-.auth-welcome-step-4 { animation: authWelcomeStep 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.95s both; }
+.auth-welcome-step-1 { will-change: transform, opacity; animation: authWelcomeStep 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both; }
+.auth-welcome-step-2 { will-change: transform, opacity; animation: authWelcomeStep 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.30s both; }
+.auth-welcome-step-3 { will-change: transform, opacity; animation: authWelcomeStep 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both; }
+.auth-welcome-step-4 { will-change: transform, opacity; animation: authWelcomeStep 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.62s both; }
 
 .auth-curtain-reveal {
     position: fixed;
@@ -406,8 +449,11 @@ html, body {
         radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.24), transparent 44%),
         radial-gradient(circle at 82% 78%, rgba(59, 110, 140, 0.26), transparent 46%),
         linear-gradient(135deg, #f8fbfd 0%, #e4eff5 52%, #d8e9e7 100%);
-    will-change: clip-path, opacity;
-    animation: authCurtainLift 0.8s cubic-bezier(0.65, 0, 0.35, 1) 0.08s both;
+    will-change: transform;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: translate3d(0, 0, 0);
+    animation: authCurtainLift 0.58s cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
 :root[data-theme="dark"] .auth-curtain-reveal {
@@ -418,29 +464,30 @@ html, body {
 }
 
 .auth-logout-break {
-    animation: authLogoutBreak 0.65s cubic-bezier(0.55, 0.06, 0.68, 0.19) forwards !important;
+    will-change: transform, opacity;
+    animation: authLogoutBreak 0.42s cubic-bezier(0.4, 0, 0.2, 1) forwards !important;
     transform-origin: center top;
     pointer-events: none;
 }
 
 .auth-login-drop-in {
-    animation: authLoginDropIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform, opacity;
+    animation: authLoginDropIn 0.50s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes authGoodbyeSlideDown {
-    0%   { transform: translateY(-100%); opacity: 0.92; }
-    100% { transform: translateY(0); opacity: 1; }
+    0%   { transform: translate3d(0, -100%, 0); opacity: 1; }
+    100% { transform: translate3d(0, 0, 0); opacity: 1; }
 }
 
 @keyframes authGoodbyeSlideUp {
-    0%   { transform: translateY(0); opacity: 1; }
-    100% { transform: translateY(-100%); opacity: 0.92; }
+    0%   { transform: translate3d(0, 0, 0); opacity: 1; }
+    100% { transform: translate3d(0, -100%, 0); opacity: 1; }
 }
 
 @keyframes authLoginRiseIn {
-    0%   { transform: translateY(100vh) scale(0.96); opacity: 0; }
-    72%  { transform: translateY(-10px) scale(1.01); opacity: 1; }
-    100% { transform: translateY(0) scale(1); opacity: 1; }
+    0%   { transform: translate3d(0, 18px, 0) scale(0.985); opacity: 0; }
+    100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
 }
 
 .auth-goodbye-overlay {
@@ -458,10 +505,12 @@ html, body {
     background:
         radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.24), transparent 44%),
         radial-gradient(circle at 82% 78%, rgba(59, 110, 140, 0.26), transparent 46%),
-        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.85), transparent 70%),
         linear-gradient(135deg, #f8fbfd 0%, #e4eff5 52%, #d8e9e7 100%);
-    will-change: transform, opacity;
-    animation: authGoodbyeSlideDown 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: translate3d(0, -100%, 0);
+    animation: authGoodbyeSlideDown 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 :root[data-theme="dark"] .auth-goodbye-overlay {
@@ -481,8 +530,11 @@ html, body {
         radial-gradient(circle at 18% 22%, rgba(58, 154, 138, 0.24), transparent 44%),
         radial-gradient(circle at 82% 78%, rgba(59, 110, 140, 0.26), transparent 46%),
         linear-gradient(135deg, #f8fbfd 0%, #e4eff5 52%, #d8e9e7 100%);
-    will-change: transform, opacity;
-    animation: authGoodbyeSlideUp 0.72s cubic-bezier(0.65, 0, 0.35, 1) 0.08s both;
+    will-change: transform;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: translate3d(0, 0, 0);
+    animation: authGoodbyeSlideUp 0.56s cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
 :root[data-theme="dark"] .auth-goodbye-exit-up {
@@ -493,7 +545,20 @@ html, body {
 }
 
 .auth-login-rise-in {
-    animation: authLoginRiseIn 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+    will-change: transform, opacity;
+    animation: authLoginRiseIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pt-zoom-fade, .pt-slide-right, .pt-slide-left, .pt-slide-up, .pt-slide-down,
+    .pt-wipe-reveal, .pt-scale-rise, .pt-flip-soft, .pt-drift-diagonal, .pt-pop-in,
+    .pt-focus-settle, .pt-curtain-up, .auth-sweep-overlay, .auth-curtain-reveal,
+    .auth-logout-break, .auth-login-drop-in, .auth-welcome-step-1, .auth-welcome-step-2,
+    .auth-welcome-step-3, .auth-welcome-step-4, .auth-goodbye-overlay,
+    .auth-goodbye-exit-up, .auth-login-rise-in {
+        animation-duration: 0.01ms !important;
+        animation-delay: 0ms !important;
+    }
 }
 
 @keyframes tvxMarqueeScroll {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import ReactDOM from "react-dom/client";
 import axios from "axios";
 import { BrowserRouter, Routes, Route, Link, useLocation, Navigate, useNavigate } from "react-router-dom";
@@ -72,9 +72,11 @@ import { LanguageProvider, useLanguage } from "./context/LanguageContext";
 const CLIENT_AUTH_KEYS = [
     'user_name',
     'user_role',
+    'role_name',
     'user_email',
     'depot_name',
     'depot_username',
+    'owner_name',
     'depot_id',
     'role_id',
     'token',
@@ -128,13 +130,24 @@ const handleLogout = async () => {
 
 axios.interceptors.response.use(
     (response) => response,
-    (error) => {
+    async (error) => {
         const status = error.response?.status;
         const code = error.response?.data?.code;
-        const reqUrl = error.config?.url || '';
+        const originalConfig = error.config || {};
+        const reqUrl = originalConfig.url || '';
         const onLogin = window.location.pathname.startsWith('/login');
         const isLogoutReq = reqUrl.includes('/api/logout');
         const isCheckPassReq = reqUrl.includes('/api/checkPass');
+
+        // Auto-recover once on CSRF token mismatch (HTTP 419) without breaking session
+        if (status === 419 && !originalConfig._csrfRetried && !reqUrl.includes('/sanctum/csrf-cookie')) {
+            originalConfig._csrfRetried = true;
+            try {
+                await axios.get('/sanctum/csrf-cookie');
+                return axios.request(originalConfig);
+            } catch (_) { /* fall through */ }
+        }
+
         const isSessionInvalid =
             code === 'SESSION_INVALID' ||
             code === 'CONTRACT_EXPIRED' ||
@@ -168,7 +181,7 @@ const buildSidebarGroups = (userRole, t) => [
             { id: 'loan-payment', name: t('nav_loan_payment', 'Loan payment'), icon: Wallet, component: <LoanPayment /> },
         ],
     },
-    ...(userRole !== 'super-admin' ? [{
+    {
         title: t('group_sales_purchase', 'Sales & Purchase'),
         icon: LucideShoppingBag,
         items: [
@@ -177,7 +190,7 @@ const buildSidebarGroups = (userRole, t) => [
             { id: 'sales-return', name: t('nav_sales_return_create', 'Sales Return Create'), icon: Undo2, component: <SalesReturn /> },
             { id: 'purchase-return', name: t('nav_purchase_return_create', 'Purchase Return Create'), icon: RotateCcw, component: <PurchaseReturn /> },
         ],
-    }] : []),
+    },
     {
         title: t('group_setup', 'Setup'),
         icon: SettingsIcon,
@@ -260,69 +273,71 @@ const ROUTE_PERMISSIONS = {
 };
 
 const PAGE_TRANSITIONS = [
-    // Dashboard — centered entrance
+    // Dashboard — centered zoom fade
     { prefixes: ['/dashboard'], cls: 'pt-zoom-fade' },
 
-    // Sales & Invoicing — slide in from right (forward / revenue motion)
-    { prefixes: ['/sale-create', '/sale-edit/', '/sale-list', '/sales-return-create', '/sales-return-edit/', '/sales-return-list'], cls: 'pt-slide-right' },
-    { prefixes: ['/sale'], cls: 'pt-slide-right' },
-
-    // Purchases & Incoming Stock — slide in from left (incoming / vendor motion)
-    { prefixes: ['/purchase-create', '/purchase-edit/', '/purchase-list', '/purchase-return-create', '/purchase-return-edit/', '/purchase-return-list'], cls: 'pt-slide-left' },
-    { prefixes: ['/purchase'], cls: 'pt-slide-left' },
-
-    // Returns — vertical reversal (opposite of original direction)
+    // Returns MUST come before /sale and /purchase so each gets its own unique transition
+    { prefixes: ['/sales-return-create', '/sales-return-edit/'], cls: 'pt-pop-in' },
     { prefixes: ['/sales-return'], cls: 'pt-slide-down' },
+    { prefixes: ['/purchase-return-create', '/purchase-return-edit/'], cls: 'pt-pop-in' },
     { prefixes: ['/purchase-return'], cls: 'pt-slide-up' },
 
-    // Customer Accounts & Lists — slide in from right (receivable / outgoing)
-    { prefixes: ['/customer-accounts', '/dashboard/customer-payment/edit/'], cls: 'pt-slide-right' },
-    { prefixes: ['/customer-list', '/customer-create', '/customer-update/'], cls: 'pt-slide-right' },
+    // Sales & Invoicing — slide from right (forward / revenue)
+    { prefixes: ['/sale-create', '/sale-edit/'], cls: 'pt-pop-in' },
+    { prefixes: ['/sale-list', '/sale'], cls: 'pt-slide-right' },
+
+    // Purchases & Incoming Stock — slide from left (incoming)
+    { prefixes: ['/purchase-create', '/purchase-edit/'], cls: 'pt-pop-in' },
+    { prefixes: ['/purchase-list', '/purchase'], cls: 'pt-slide-left' },
+
+    // Customer Accounts & Lists
+    { prefixes: ['/customer-accounts', '/dashboard/customer-payment/edit/'], cls: 'pt-flip-soft' },
+    { prefixes: ['/customer-create', '/customer-update/'], cls: 'pt-pop-in' },
     { prefixes: ['/customer-'], cls: 'pt-slide-right' },
 
-    // Supplier Accounts & Lists — slide in from left (payable / incoming)
-    { prefixes: ['/supplier-accounts', '/dashboard/supplier-payment/edit/'], cls: 'pt-slide-left' },
-    { prefixes: ['/supplier-list', '/supplier-create', '/supplier-edit/'], cls: 'pt-slide-left' },
+    // Supplier Accounts & Lists
+    { prefixes: ['/supplier-accounts', '/dashboard/supplier-payment/edit/'], cls: 'pt-flip-soft' },
+    { prefixes: ['/supplier-create', '/supplier-edit/'], cls: 'pt-pop-in' },
     { prefixes: ['/supplier-'], cls: 'pt-slide-left' },
 
-    // Employee Payment & Portal — slide down (payroll / personnel)
+    // Employee Payment & Portal
     { prefixes: ['/employee-payment', '/dashboard/employee-salary/edit/'], cls: 'pt-slide-down' },
-    { prefixes: ['/employee-portal', '/employee-create', '/employee-update/', '/employee-attendance'], cls: 'pt-slide-up' },
+    { prefixes: ['/employee-attendance'], cls: 'pt-curtain-up' },
+    { prefixes: ['/employee-create', '/employee-update/'], cls: 'pt-pop-in' },
     { prefixes: ['/employee-'], cls: 'pt-slide-up' },
 
-    // Product Inventory & Reports — scale rise (stock / catalog)
-    { prefixes: ['/product-inventory', '/products/create', '/products/edit/'], cls: 'pt-scale-rise' },
-    { prefixes: ['/product-report'], cls: 'pt-wipe-reveal' },
+    // Product Inventory & Reports
+    { prefixes: ['/products/create', '/products/edit/'], cls: 'pt-pop-in' },
+    { prefixes: ['/product-inventory'], cls: 'pt-scale-rise' },
+    { prefixes: ['/product-report'], cls: 'pt-focus-settle' },
 
-    // Loans & Payments — flip soft (financial obligation)
+    // Loans & Payments
+    { prefixes: ['/loan-create', '/loan-update/'], cls: 'pt-pop-in' },
     { prefixes: ['/loan-payment', '/dashboard/loan-payment/edit/'], cls: 'pt-flip-soft' },
-    { prefixes: ['/loan-list', '/loan-create', '/loan-update/'], cls: 'pt-flip-soft' },
     { prefixes: ['/loan-'], cls: 'pt-flip-soft' },
 
-    // Daily Transactions — scale rise (cash movement)
-    { prefixes: ['/daily-transaction/create', '/daily-transactions', '/daily-transaction/'], cls: 'pt-scale-rise' },
+    // Daily Transactions
+    { prefixes: ['/daily-transaction/create'], cls: 'pt-pop-in' },
     { prefixes: ['/daily-transaction'], cls: 'pt-scale-rise' },
 
-    // Sales & Purchase Analysis — zoom fade (analytics)
-    { prefixes: ['/sales-purchase-analysis'], cls: 'pt-zoom-fade' },
-
-    // Ledger Reports — wipe reveal (statement / ledger)
+    // Analysis & Ledger Reports
+    { prefixes: ['/sales-purchase-analysis'], cls: 'pt-focus-settle' },
     { prefixes: ['/ledger', '/ledger-report'], cls: 'pt-wipe-reveal' },
 
-    // Settings — zoom fade (configuration)
-    { prefixes: ['/settings'], cls: 'pt-zoom-fade' },
+    // Settings
+    { prefixes: ['/settings'], cls: 'pt-drift-diagonal' },
 
-    // User Management — flip soft (admin access)
-    { prefixes: ['/user-management', '/user-create', '/user-update/'], cls: 'pt-flip-soft' },
+    // User Management
+    { prefixes: ['/user-create', '/user-update/'], cls: 'pt-pop-in' },
     { prefixes: ['/user-'], cls: 'pt-flip-soft' },
 
-    // Roles & Permissions — scale rise (access control)
-    { prefixes: ['/role-permissions', '/role-create', '/role-update/', '/permissions/'], cls: 'pt-scale-rise' },
-    { prefixes: ['/role-'], cls: 'pt-scale-rise' },
+    // Roles & Permissions
+    { prefixes: ['/role-create', '/role-update/'], cls: 'pt-pop-in' },
+    { prefixes: ['/role-permissions', '/permissions/', '/role-'], cls: 'pt-curtain-up' },
 
-    // Depot Management — zoom fade (multi-tenant setup)
-    { prefixes: ['/depot-management', '/depot-create', '/depot-update/'], cls: 'pt-zoom-fade' },
-    { prefixes: ['/depot-'], cls: 'pt-zoom-fade' },
+    // Depot Management
+    { prefixes: ['/depot-create', '/depot-update/'], cls: 'pt-pop-in' },
+    { prefixes: ['/depot-'], cls: 'pt-drift-diagonal' },
 ];
 
 const getPageTransition = (pathname) => {
@@ -361,7 +376,7 @@ const App = () => {
 
     useEffect(() => {
         if (!showLoginReveal) return;
-        const timer = setTimeout(() => setShowLoginReveal(false), 900);
+        const timer = setTimeout(() => setShowLoginReveal(false), 680);
         return () => clearTimeout(timer);
     }, [showLoginReveal]);
 
@@ -437,28 +452,45 @@ const App = () => {
     }, []);
 
   
+    const lastUserActiveRef = useRef(Date.now());
+
     useIdleTimer({
         onIdle: handleLogout,
+        onAction: () => {
+            lastUserActiveRef.current = Date.now();
+        },
         timeout: 1000 * 60 * 30,
         throttle: 500,
         crossTab: true,
         name: 'app-idle',
     });
 
-  
     useEffect(() => {
         const checkUserStatus = async () => {
+            if (logoutInProgress) return;
             try {
-                const { data } = await axios.get('/api/checkStatus');
+                const isRecentlyActive = (Date.now() - lastUserActiveRef.current) < 120000;
+                const { data } = await axios.get('/api/checkStatus', {
+                    params: isRecentlyActive ? { active: 1 } : undefined,
+                });
                 if (data?.active === false) {
                     handleLogout();
                 }
             } catch (err) {
-               
+                /* ignore transient network errors; interceptor handles 401/CONTRACT_EXPIRED */
             }
         };
         const statusInterval = setInterval(checkUserStatus, 60000);
-        return () => clearInterval(statusInterval);
+        const onVisibility = () => {
+            if (document.visibilityState === 'visible') {
+                checkUserStatus();
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            clearInterval(statusInterval);
+            document.removeEventListener('visibilitychange', onVisibility);
+        };
     }, []);
 
    
@@ -476,9 +508,9 @@ const App = () => {
         try {
             sessionStorage.setItem('auth_just_logged_out', '1');
         } catch (_) { /* ignore */ }
-        // Let dashboard break & fall downward, then slide Goodbye overlay down from top
-        setTimeout(() => setShowGoodbye(true), 260);
-        await new Promise((resolve) => setTimeout(resolve, 2350));
+        // Fade dashboard down cleanly, slide solid Goodbye curtain down with zero flash
+        setTimeout(() => setShowGoodbye(true), 160);
+        await new Promise((resolve) => setTimeout(resolve, 1650));
         try {
             await handleLogout();
         } finally {
@@ -491,7 +523,7 @@ const App = () => {
             {showGoodbye && (
                 <div className="auth-goodbye-overlay">
                     <span
-                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center backdrop-blur-sm mb-1 overflow-hidden"
+                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center mb-1 overflow-hidden"
                         style={{
                             backgroundColor: isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(59, 110, 140, 0.1)",
                             borderColor: isDark ? "rgba(255, 255, 255, 0.2)" : "rgba(59, 110, 140, 0.22)",
@@ -590,7 +622,7 @@ const App = () => {
                         </div>
                     </header>
 
-                    <main className="flex-1 overflow-y-auto p-2 relative" style={{ background: "var(--bg-main)" }}>
+                    <main className="flex-1 overflow-y-auto overflow-x-hidden p-2 relative" style={{ background: "var(--bg-main)" }}>
                         {showExpiryMarquee && (
                             <div
                                 className="mb-2 rounded border px-3 py-1.5 text-xs font-semibold flex items-center gap-2 print:hidden"
@@ -612,11 +644,6 @@ const App = () => {
                                                 : `Reminder: Only ${contract.days_left} day(s) remaining before your depot contract expires (${contract.expiry_date}). Please pay the subscription fee to renew before midnight lock.`}
                                     </span>
                                 </div>
-                            </div>
-                        )}
-                        {loading && (
-                            <div className="pointer-events-none absolute inset-0 z-9999 flex items-center justify-center bg-[var(--bg-main)]/20 backdrop-blur-[1px] transition-opacity">
-                                <BeatLoader color="var(--primary)" size={12} margin={2} />
                             </div>
                         )}
                         <div
@@ -689,13 +716,13 @@ const App = () => {
                                 <Route path="/dashboard/employee-salary/edit/:id" element={<ProtectedRoute permission="employee_ledger.edit"><EmployeePayment /></ProtectedRoute>} />
                                 <Route path="/dashboard/loan-payment/edit/:id" element={<ProtectedRoute permission="loan_ledger.edit"><LoanPayment /></ProtectedRoute>} />
                                 <Route path="/purchase-create" element={<ProtectedRoute permission="purchase.create"><PurchaseCreate /></ProtectedRoute>} />
-                                <Route path="/purchase-edit/:id" element={<ProtectedRoute permission="purchase.create"><PurchaseCreate /></ProtectedRoute>} />
+                                <Route path="/purchase-edit/:id" element={<ProtectedRoute permission="purchase.edit"><PurchaseCreate /></ProtectedRoute>} />
                                 <Route path="/purchase-return-create" element={<ProtectedRoute permission="purchase_return.create"><PurchaseReturnCreate /></ProtectedRoute>} />
-                                <Route path="/purchase-return-edit/:id" element={<ProtectedRoute permission="purchase_return.create"><PurchaseReturnCreate /></ProtectedRoute>} />
+                                <Route path="/purchase-return-edit/:id" element={<ProtectedRoute permission="purchase_return.edit"><PurchaseReturnCreate /></ProtectedRoute>} />
                                 <Route path="/sale-create" element={<ProtectedRoute permission="sales.create"><SalesCreate /></ProtectedRoute>} />
-                                <Route path="/sale-edit/:id" element={<ProtectedRoute permission="sales.create"><SalesCreate /></ProtectedRoute>} />
+                                <Route path="/sale-edit/:id" element={<ProtectedRoute permission="sales.edit"><SalesCreate /></ProtectedRoute>} />
                                 <Route path="/sales-return-create" element={<ProtectedRoute permission="sales_return.create"><SalesReturnCreate /></ProtectedRoute>} />
-                                <Route path="/sales-return-edit/:id" element={<ProtectedRoute permission="sales_return.create"><SalesReturnCreate /></ProtectedRoute>} />
+                                <Route path="/sales-return-edit/:id" element={<ProtectedRoute permission="sales_return.edit"><SalesReturnCreate /></ProtectedRoute>} />
                                 <Route path="/purchase-list" element={<ProtectedRoute permission="purchase.view"><PurchaseList /></ProtectedRoute>} />
                                 <Route path="/purchase-return-list" element={<ProtectedRoute permission="purchase_return.view"><PurchaseReturnList /></ProtectedRoute>} />
                                 <Route path="/sale-list" element={<ProtectedRoute permission="sales.view"><SaleList /></ProtectedRoute>} />

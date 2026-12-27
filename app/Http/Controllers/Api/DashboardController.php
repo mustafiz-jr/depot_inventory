@@ -70,14 +70,52 @@ class DashboardController extends Controller
             $chartData[] = ['date' => $date, 'income' => $vals['income'], 'expense' => $vals['expense']];
         }
 
+        $isSuperAdmin = ((int) $user->role_id === 1)
+            || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+
+        $rolePermNames = $isSuperAdmin
+            ? ['dashboard.charts', 'notifications.view', 'employees.view', 'loans.view']
+            : DB::table('role_permissions')
+                ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
+                ->where('role_permissions.role_id', $user->role_id)
+                ->whereIn('permissions.name', ['dashboard.charts', 'notifications.view', 'employees.view', 'loans.view'])
+                ->pluck('permissions.name')
+                ->all();
+
+        $depotHasRows = !$isSuperAdmin && DB::table('depot_permissions')
+            ->where('depot_id', $depotId)
+            ->exists();
+        $depotDisabled = ($depotHasRows)
+            ? DB::table('depot_permissions')
+                ->join('permissions', 'depot_permissions.permission_id', '=', 'permissions.id')
+                ->where('depot_permissions.depot_id', $depotId)
+                ->where('depot_permissions.is_enabled', false)
+                ->pluck('permissions.name')
+                ->all()
+            : [];
+
+        $canViewCharts = $isSuperAdmin || (in_array('dashboard.charts', $rolePermNames, true) && !in_array('dashboard.charts', $depotDisabled, true));
+        $canViewNotifications = $isSuperAdmin || (in_array('notifications.view', $rolePermNames, true) && !in_array('notifications.view', $depotDisabled, true));
+        $canViewEmployees = $isSuperAdmin || (in_array('employees.view', $rolePermNames, true) && !in_array('employees.view', $depotDisabled, true));
+        $canViewLoans = $isSuperAdmin || (in_array('loans.view', $rolePermNames, true) && !in_array('loans.view', $depotDisabled, true));
+
         $todayIncomeEntries = $this->getTodayIncomeEntries($depotId, $today);
         $todayExpenseEntries = $this->getTodayExpenseEntries($depotId, $today);
 
-        $this->generateAllNotifications($depotId, $user->id);
-        $notifications = Notification::where('user_id', $user->id)
-            ->where('is_read', false)
-            ->orderBy('created_at', 'desc')
-            ->get(['id', 'title', 'message', 'type', 'trigger_type', 'created_at']);
+        $notifications = collect();
+        if ($canViewNotifications) {
+            $this->generateAllNotifications($depotId, $user->id, $canViewEmployees, $canViewLoans);
+            $notifQuery = Notification::where('user_id', $user->id)
+                ->where('is_read', false)
+                ->orderBy('created_at', 'desc');
+            if (!$canViewEmployees) {
+                $notifQuery->where('trigger_type', '!=', 'employee_salary');
+            }
+            if (!$canViewLoans) {
+                $notifQuery->where('trigger_type', '!=', 'loan_payable');
+            }
+            $notifications = $notifQuery->get(['id', 'title', 'message', 'type', 'trigger_type', 'created_at']);
+        }
 
         return response()->json([
             'stats' => [
@@ -89,28 +127,32 @@ class DashboardController extends Controller
                 'this_year_expense'   => $yearExpense,
                 'total_stock_value'   => (float) $stockValue,
             ],
-            'chartData'          => $chartData,
+            'chartData'          => $canViewCharts ? $chartData : [],
             'todayIncomeEntries' => $todayIncomeEntries,
             'todayExpenseEntries' => $todayExpenseEntries,
             'notifications'      => $notifications,
-            'topProducts'        => $advancedData['top_products'],
-            'topCustomers'       => $advancedData['top_customers'],
-            'customerAging'      => $advancedData['customer_aging'],
-            'supplierAging'      => $advancedData['supplier_aging'],
-            'inventoryTurnover'  => $advancedData['inventory_turnover'],
-            'salesVsPurchase'    => $advancedData['sales_vs_purchase'],
-            'paymentMethods'     => $advancedData['payment_method_breakdown'],
-            'forecast'           => $advancedData['forecast'],
+            'topProducts'        => $canViewCharts ? $advancedData['top_products'] : [],
+            'topCustomers'       => $canViewCharts ? $advancedData['top_customers'] : [],
+            'customerAging'      => $canViewCharts ? $advancedData['customer_aging'] : [],
+            'supplierAging'      => $canViewCharts ? $advancedData['supplier_aging'] : [],
+            'inventoryTurnover'  => $canViewCharts ? $advancedData['inventory_turnover'] : ['turnover' => 0, 'dio' => 0],
+            'salesVsPurchase'    => $canViewCharts ? $advancedData['sales_vs_purchase'] : [],
+            'paymentMethods'     => $canViewCharts ? $advancedData['payment_method_breakdown'] : [],
+            'forecast'           => $canViewCharts ? $advancedData['forecast'] : [],
         ]);
     }
 
-    private function generateAllNotifications($depotId, $userId)
+    private function generateAllNotifications($depotId, $userId, bool $includeEmployees = true, bool $includeLoans = true)
     {
         $this->generateLowStockNotifications($depotId, $userId);
         $this->generateSupplierPayableNotifications($depotId, $userId);
         $this->generateCustomerDueNotifications($depotId, $userId);
-        $this->generateEmployeeSalaryNotifications($depotId, $userId);
-        $this->generateLoanPayableNotifications($depotId, $userId);
+        if ($includeEmployees) {
+            $this->generateEmployeeSalaryNotifications($depotId, $userId);
+        }
+        if ($includeLoans) {
+            $this->generateLoanPayableNotifications($depotId, $userId);
+        }
         $this->generateUserDeactivationNotifications($depotId, $userId);
     }
 

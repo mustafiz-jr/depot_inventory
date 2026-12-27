@@ -152,7 +152,7 @@ const Login = () => {
         };
     }, []);
     const [welcomeInfo, setWelcomeInfo] = useState({ depot: "", owner: "", email: "" });
-    const [dropFromTop] = useState(() => {
+    const [dropFromTop, setDropFromTop] = useState(() => {
         try {
             if (sessionStorage.getItem('auth_just_logged_out') === '1') {
                 sessionStorage.removeItem('auth_just_logged_out');
@@ -161,6 +161,12 @@ const Login = () => {
         } catch (_) { /* ignore */ }
         return false;
     });
+
+    useEffect(() => {
+        if (!dropFromTop) return;
+        const timer = setTimeout(() => setDropFromTop(false), 680);
+        return () => clearTimeout(timer);
+    }, [dropFromTop]);
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -194,6 +200,9 @@ const Login = () => {
                     localStorage.setItem('owner_name', user.depot.owner_name);
                     localStorage.setItem('depot_username', user.depot.username);
                 } else {
+                    localStorage.removeItem('depot_id');
+                    localStorage.removeItem('depot_name');
+                    localStorage.removeItem('owner_name');
                     localStorage.removeItem('depot_username');
                 }
 
@@ -215,7 +224,7 @@ const Login = () => {
 
                 setTimeout(() => {
                     window.location.replace(redirectPath);
-                }, 2750);
+                }, 1850);
             }
         } catch (error) {
             SweetAlert.error(
@@ -240,7 +249,7 @@ const Login = () => {
             {enteringApp && (
                 <div className="auth-sweep-overlay">
                     <span
-                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center backdrop-blur-sm mb-1 overflow-hidden"
+                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center mb-1 overflow-hidden"
                         style={{
                             backgroundColor: isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(59, 110, 140, 0.1)",
                             borderColor: isDark ? "rgba(255, 255, 255, 0.2)" : "rgba(59, 110, 140, 0.22)",
@@ -274,7 +283,7 @@ const Login = () => {
                     )}
                     {welcomeInfo.email && (
                         <div
-                            className="auth-welcome-step-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs sm:text-sm backdrop-blur-sm mt-1"
+                            className="auth-welcome-step-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs sm:text-sm mt-1"
                             style={{
                                 backgroundColor: isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(59, 110, 140, 0.08)",
                                 borderColor: isDark ? "rgba(255, 255, 255, 0.18)" : "rgba(59, 110, 140, 0.2)",

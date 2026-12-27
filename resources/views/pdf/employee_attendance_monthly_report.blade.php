@@ -50,7 +50,7 @@
         body {
             margin: 0;
             padding: 0;
-            font-size: 9pt;
+            font-size: 12px;
             line-height: 1.35;
             color: #1f2937;
         }
@@ -60,7 +60,7 @@
 
         .hdr-table { width: 100%; }
         .company-name {
-            font-size: 17pt;
+            font-size: 24px;
             font-weight: bold;
             color: {{ $selectedColor }};
             line-height: 1.15;
@@ -70,12 +70,12 @@
         .report-title {
             @if(!$isBn)
                 font-family: segoesc, cursive;
-                font-size: 12.5pt;
+                font-size: 16px;
                 font-weight: bold;
                 letter-spacing: 0.2px;
             @else
                 font-style: italic;
-                font-size: 13pt;
+                font-size: 16px;
                 font-weight: bold;
                 letter-spacing: 0.2px;
             @endif
@@ -90,7 +90,7 @@
             line-height: 1pt;
         }
 
-        .info-table { width: 100%; margin-bottom: 10px; font-size: 8.6pt; }
+        .info-table { width: 100%; margin-bottom: 10px; font-size: 14px; }
         .info-table td { border: none; padding: 2px 0; vertical-align: top; color: #334155; }
 
         table.data-table { width: 100%; border-collapse: collapse; font-size: 7.2pt; }
@@ -127,7 +127,7 @@
             border-top: 0.9px solid #475569;
             padding-top: 4px;
             font-weight: bold;
-            font-size: 8.4pt;
+            font-size: 12px;
             color: #1e293b;
             text-align: center;
         }
@@ -150,7 +150,7 @@
                 </td>
                 <td style="width:12%; vertical-align:middle; text-align:right; border:none;">
                     @if(!empty($logoDataUri))
-                        <img src="{{ $logoDataUri }}" alt="Torvexpos" style="width:44px; height:44px;" />
+                        <img src="{{ $logoDataUri }}" alt="Torvexpos" style="width:65px; height:65px;" />
                     @endif
                 </td>
             </tr>
@@ -159,19 +159,14 @@
     </htmlpageheader>
 
     <htmlpagefooter name="pageFooter">
-        <table class="sig-table">
+        <table class="sig-table" width="100%" style="width:100%; border-collapse:collapse;">
             <tr>
-                <td style="width:75%; border:none; font-size:7.6pt; color:#475569; vertical-align:bottom;">
-                    <strong>{{ $t('Legend:', 'সংকেত:') }}</strong>
-                    <span class="status-P">P</span> = {{ $t('Present', 'উপস্থিত') }} &nbsp;|&nbsp;
-                    <span class="status-A">A</span> = {{ $t('Absent', 'অনুপস্থিত') }} &nbsp;|&nbsp;
-                    <span class="status-H">H</span> = {{ $t('Half Duty', 'অর্ধ দিবস') }} &nbsp;|&nbsp;
-                    <span class="status-L">L</span> = {{ $t('Leave', 'ছুটি') }} &nbsp;|&nbsp;
-                    <span style="color:#166534; font-weight:bold;">{{ $t('Green Column', 'সবুজ কলাম') }}</span> = {{ $t('Friday', 'শুক্রবার') }}
-                    &nbsp;&nbsp;&bull;&nbsp;&nbsp; {{ $t('Page', 'পৃষ্ঠা') }} {PAGENO} / {nbpg}
+                <td style="width:70%; border:none; padding:0; text-align:left; font-size:10px; color:#64748b; vertical-align:bottom;">
+                    {{ $t('Page', 'পৃষ্ঠা') }} {PAGENO} / {nbpg}
                 </td>
-                <td style="width:25%; border:none; vertical-align:bottom;">
-                    <div class="sig-line">{{ $t('Authorized Signature', 'অনুমোদিত স্বাক্ষর') }}</div>
+                <td style="width:5%; border:none; padding:0;">&nbsp;</td>
+                <td style="width:25%; border:none; border-top:0.8px solid #475569; padding:4px 0 0 0; text-align:right; vertical-align:top; font-weight:bold; font-size:12px; color:#1e293b;">
+                    {{ $t('Authorized Signature', 'অনুমোদিত স্বাক্ষর') }}
                 </td>
             </tr>
         </table>

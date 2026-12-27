@@ -70,10 +70,12 @@ class DepotPackageCatalog
             'bn' => 'রিপোর্ট ও লাভ-ক্ষতি বিশ্লেষণ ফ্লো',
             'permissions' => [
                 'reports.ledger_print',
-                'reports.due_report',
+                'reports.due_customer_supplier',
+                'reports.due_loan_employee',
                 'reports.monthly_profit',
                 'reports.customer_profit',
                 'reports.pricing',
+                'reports.profit_margin',
             ],
         ],
         'sales_purchase_reports' => [
@@ -101,6 +103,7 @@ class DepotPackageCatalog
             'monthly_price' => 1000.00,
             'yearly_price' => 12000.00,
             'flows' => [
+                'dashboard',
                 'customers',
                 'suppliers',
                 'products',

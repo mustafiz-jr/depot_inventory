@@ -9,10 +9,12 @@ import Select from "react-select";
 import Table from "../table/Table";
 import SweetAlert from "../form/SweetAlert";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePermissions } from "../permission/PermissionContext";
 
 const PurchaseReturnList = () => {
     const navigate = useNavigate();
     const { t } = useLanguage();
+    const { hasPermission } = usePermissions();
     const [returns, setReturns] = useState([]);
     const [depots, setDepots] = useState([]);
     const [suppliers, setSuppliers] = useState([]);
@@ -204,22 +206,26 @@ const PurchaseReturnList = () => {
             width: "10%",
             render: (row) => (
                 <div className="flex items-center gap-1.5">
-                    <button
-                        type="button"
-                        onClick={() => handleDownloadPdf(row.return_invoice_no)}
-                        className="btn btn-edit flex items-center gap-1"
-                        title="Print"
-                    >
-                        <PrinterIcon size={15} />
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => handleEditReturn(row)}
-                        className="btn btn-edit flex items-center gap-1"
-                        title="Edit Purchase Return"
-                    >
-                        <Edit size={15} />
-                    </button>
+                    {hasPermission("purchase_return.invoice_pdf") && (
+                        <button
+                            type="button"
+                            onClick={() => handleDownloadPdf(row.return_invoice_no)}
+                            className="btn btn-edit flex items-center gap-1"
+                            title="Print"
+                        >
+                            <PrinterIcon size={15} />
+                        </button>
+                    )}
+                    {hasPermission("purchase_return.edit") && (
+                        <button
+                            type="button"
+                            onClick={() => handleEditReturn(row)}
+                            className="btn btn-edit flex items-center gap-1"
+                            title="Edit Purchase Return"
+                        >
+                            <Edit size={15} />
+                        </button>
+                    )}
                 </div>
             ),
         },

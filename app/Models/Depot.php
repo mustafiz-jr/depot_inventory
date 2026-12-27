@@ -9,6 +9,11 @@ class Depot extends Model
 {
     protected $guarded = [];
 
+    protected $casts = [
+        'opening_bank_balance' => 'decimal:2',
+        'opening_mobile_bank_balance' => 'decimal:2',
+    ];
+
     public function scopeActive($query)
     {
         return $query->where('status', 1);

@@ -375,7 +375,8 @@ class PdfGenerator
         array $margins = [],
         ?string $watermarkText = null,
         float $watermarkAlpha = 0.08,
-        ?string $langOverride = null
+        ?string $langOverride = null,
+        ?string $watermarkImage = null
     ): Response {
         $lang = $langOverride ? (strtolower($langOverride) === 'bn' ? 'bn' : 'en') : self::resolveLang();
         $isBn = $lang === 'bn';
@@ -395,7 +396,10 @@ class PdfGenerator
 
         $mpdf = self::makeMpdf($format, $orientation, $lang, $margins);
 
-        if ($watermarkText !== null && trim($watermarkText) !== '') {
+        if ($watermarkImage !== null && is_file($watermarkImage)) {
+            $mpdf->SetWatermarkImage($watermarkImage, $watermarkAlpha, [110, 110], 'P');
+            $mpdf->showWatermarkImage = true;
+        } elseif ($watermarkText !== null && trim($watermarkText) !== '') {
             $mpdf->SetWatermarkText($watermarkText, $watermarkAlpha);
             $mpdf->showWatermarkText = true;
             $mpdf->watermarkTextAlpha = $watermarkAlpha;

@@ -18,10 +18,12 @@ import Table from '../table/Table';
 import Select from 'react-select';
 import ListImportExport from '../ListImportExport';
 import { useLanguage } from '../../context/LanguageContext';
+import { usePermissions } from '../permission/PermissionContext';
 
 const CustomerList = () => {
     const navigate = useNavigate();
     const { t, lang } = useLanguage();
+    const { hasPermission } = usePermissions();
     const isBn = lang === 'bn';
     const [searchTerm, setSearchTerm] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
@@ -291,8 +293,8 @@ const CustomerList = () => {
             <Table
                 columns={columns}
                 data={paginatedData}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
+                onEdit={hasPermission('customers.edit') ? handleEdit : null}
+                onDelete={hasPermission('customers.delete') ? handleDelete : null}
                 currentPage={currentPage}
                 itemsPerPage={effectiveItemsPerPage}
                 itemsPerPageValue={itemsPerPage}

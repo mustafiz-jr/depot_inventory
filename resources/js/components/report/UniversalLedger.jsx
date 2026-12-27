@@ -164,7 +164,25 @@ const UniversalLedger = () => {
                 : type === 'loan'
                     ? 'loans.view'
                     : 'customer_ledger.view';
+    const ledgerEditPerm =
+        type === 'supplier'
+            ? 'supplier_ledger.edit'
+            : type === 'employee'
+                ? 'employee_ledger.edit'
+                : type === 'loan'
+                    ? 'loan_ledger.edit'
+                    : 'customer_ledger.edit';
+    const ledgerDeletePerm =
+        type === 'supplier'
+            ? 'supplier_ledger.delete'
+            : type === 'employee'
+                ? 'employee_ledger.delete'
+                : type === 'loan'
+                    ? 'loan_ledger.delete'
+                    : 'customer_ledger.delete';
     const canViewThisLedger = permissionsLoaded && hasPermission(requiredLedgerPerm);
+    const canEditLedger = permissionsLoaded && hasPermission(ledgerEditPerm);
+    const canDeleteLedger = permissionsLoaded && hasPermission(ledgerDeletePerm);
     const entityId = queryParams.get('id');
     const startDate = queryParams.get('start_date');
     const endDate = queryParams.get('end_date');
@@ -373,7 +391,7 @@ const UniversalLedger = () => {
         navigate(`${config.editPath}/${targetId}`);
     };
 
-    const showActions = userRole === 'super-admin' && rows.some((r) => r.payment_id || r.salary_id);
+    const showActions = (canEditLedger || canDeleteLedger) && rows.some((r) => r.payment_id || r.salary_id);
     const totalDebit = rows.reduce((sum, r) => sum + r.debit, 0);
     const totalCredit = rows.reduce((sum, r) => sum + r.credit, 0);
     const finalBalance = rows.length > 0 ? rows[rows.length - 1].balance : openingBalance;
@@ -457,24 +475,26 @@ const UniversalLedger = () => {
                 <button className="back-btn" onClick={() => navigate(-1)}>
                     <ArrowLeft size={18} /> {t('back', isBn ? 'ফিরে যান' : 'Back')}
                 </button>
-                <button
-                    onClick={() => {
-                        const params = new URLSearchParams({
-                            type,
-                            id: entityId,
-                            start_date: startDate,
-                            end_date: endDate,
-                            lang,
-                        });
-                        if (depotId && depotId !== 'null') {
-                            params.append('depot_id', depotId);
-                        }
-                        window.open(`/api/ledger-print?${params.toString()}`, '_blank');
-                    }}
-                    className="btn btn-primary flex items-center gap-2"
-                >
-                    <Printer size={16} /> {t('print_report', isBn ? 'প্রিন্ট রিপোর্ট' : 'Print Report')}
-                </button>
+                {hasPermission('reports.ledger_print') && (
+                    <button
+                        onClick={() => {
+                            const params = new URLSearchParams({
+                                type,
+                                id: entityId,
+                                start_date: startDate,
+                                end_date: endDate,
+                                lang,
+                            });
+                            if (depotId && depotId !== 'null') {
+                                params.append('depot_id', depotId);
+                            }
+                            window.open(`/api/ledger-print?${params.toString()}`, '_blank');
+                        }}
+                        className="btn btn-primary flex items-center gap-2"
+                    >
+                        <Printer size={16} /> {t('print_report', isBn ? 'প্রিন্ট রিপোর্ট' : 'Print Report')}
+                    </button>
+                )}
             </div>
 
             {/* Unified blade-style ledger sheet */}
@@ -575,20 +595,24 @@ const UniversalLedger = () => {
                                                     <td className="text-center print:hidden">
                                                         {hasId ? (
                                                             <div className="flex justify-center gap-1.5">
-                                                                <button
-                                                                    onClick={() => handleEdit(row)}
-                                                                    className="btn btn-edit btn-tiny"
-                                                                    title={isBn ? 'সম্পাদনা' : 'Edit'}
-                                                                >
-                                                                    <EditIcon size={15} />
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => handleDelete(row)}
-                                                                    className="btn btn-delete btn-tiny"
-                                                                    title={isBn ? 'মুছুন' : 'Delete'}
-                                                                >
-                                                                    <Trash size={15} />
-                                                                </button>
+                                                                {canEditLedger && (
+                                                                    <button
+                                                                        onClick={() => handleEdit(row)}
+                                                                        className="btn btn-edit btn-tiny"
+                                                                        title={isBn ? 'সম্পাদনা' : 'Edit'}
+                                                                    >
+                                                                        <EditIcon size={15} />
+                                                                    </button>
+                                                                )}
+                                                                {canDeleteLedger && (
+                                                                    <button
+                                                                        onClick={() => handleDelete(row)}
+                                                                        className="btn btn-delete btn-tiny"
+                                                                        title={isBn ? 'মুছুন' : 'Delete'}
+                                                                    >
+                                                                        <Trash size={15} />
+                                                                    </button>
+                                                                )}
                                                             </div>
                                                         ) : (
                                                             <span className="ledger-muted">—</span>

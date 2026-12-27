@@ -43,9 +43,6 @@ class LoanController extends Controller
     public function loanStore(Request $request)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $request->validate([
             'depot_id' => 'required|exists:depots,id',
@@ -120,9 +117,6 @@ class LoanController extends Controller
     public function loanUpdate(Request $request, $id)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $loan = Loan::findOrFail($id);
         $this->validateDepotAccess($loan->depot_id);
@@ -204,9 +198,6 @@ class LoanController extends Controller
     public function loanDestroy($id)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $loan = Loan::findOrFail($id);
         $this->validateDepotAccess($loan->depot_id);
@@ -239,9 +230,6 @@ class LoanController extends Controller
     public function storePayment(Request $request)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $request->validate([
             'loan_id'        => 'required|exists:loans,id',
@@ -318,9 +306,6 @@ class LoanController extends Controller
     public function updatePayment(Request $request, $id)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $payment = LoanPayment::findOrFail($id);
         $this->validateDepotAccess($payment->depot_id);
@@ -412,9 +397,6 @@ class LoanController extends Controller
     public function destroyLedger($id, Request $request)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $ledger = LoanLedger::findOrFail($id);
         $this->validateDepotAccess($ledger->depot_id);
@@ -538,9 +520,6 @@ class LoanController extends Controller
     public function generatePrivateInvestorLoanInterest($loanId)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $loan = Loan::findOrFail($loanId);
         $this->validateDepotAccess($loan->depot_id);
@@ -601,9 +580,6 @@ class LoanController extends Controller
     public function generateAllPrivateInvestorLoanInterest(Request $request)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $depotId = $request->input('depot_id');
 

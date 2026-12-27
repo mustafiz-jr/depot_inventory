@@ -42,12 +42,12 @@ const LedgerSelect = () => {
 
     const dueTypes = useMemo(() => {
         const all = [
-            { key: 'customer', label: lang === 'bn' ? 'কাস্টমার বাকি' : 'Customer Due', permission: 'customer_ledger.view' },
-            { key: 'supplier', label: lang === 'bn' ? 'সাপ্লায়ার বাকি' : 'Supplier Due', permission: 'supplier_ledger.view' },
-            { key: 'employee', label: lang === 'bn' ? 'কর্মচারী বাকি' : 'Employee Due', permission: 'employee_ledger.view' },
-            { key: 'loan', label: lang === 'bn' ? 'প্রদেয় লোন' : 'Payable Loan', permission: 'loans.view' },
+            { key: 'customer', label: lang === 'bn' ? 'কাস্টমার বাকি' : 'Customer Due', permission: 'customer_ledger.view', reportPerm: 'reports.due_customer_supplier' },
+            { key: 'supplier', label: lang === 'bn' ? 'সাপ্লায়ার বাকি' : 'Supplier Due', permission: 'supplier_ledger.view', reportPerm: 'reports.due_customer_supplier' },
+            { key: 'employee', label: lang === 'bn' ? 'কর্মচারী বাকি' : 'Employee Due', permission: 'employee_ledger.view', reportPerm: 'reports.due_loan_employee' },
+            { key: 'loan', label: lang === 'bn' ? 'প্রদেয় লোন' : 'Payable Loan', permission: 'loans.view', reportPerm: 'reports.due_loan_employee' },
         ];
-        return all.filter((item) => hasPermission(item.permission));
+        return all.filter((item) => hasPermission(item.permission) && hasPermission(item.reportPerm));
     }, [hasPermission, lang]);
 
     const [ledgerType, setLedgerType] = useState('');
@@ -279,7 +279,7 @@ const LedgerSelect = () => {
                     <form
                         onSubmit={handleViewLedger}
                         className={`${
-                            hasPermission('reports.due_report') && dueTypes.length > 0
+                            dueTypes.length > 0
                                 ? 'lg:col-span-7'
                                 : 'lg:col-span-12'
                         } tvx-card !rounded-md !shadow-none overflow-hidden`}
@@ -397,7 +397,7 @@ const LedgerSelect = () => {
                 )}
 
                 {/* RIGHT: DUE REPORTS */}
-                {hasPermission('reports.due_report') && dueTypes.length > 0 && (
+                {dueTypes.length > 0 && (
                     <div
                         className={`${
                             ledgerTypes.length > 0 ? 'lg:col-span-5' : 'lg:col-span-12'

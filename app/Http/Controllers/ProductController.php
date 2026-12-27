@@ -20,16 +20,48 @@ class ProductController extends Controller
 {
     use DepotAccessTrait;
     // ==================== LIST ====================
-    public function index()
+    public function index(Request $request)
     {
         $user = auth()->user();
         $query = Product::with(['depot', 'supplier']);
 
-        if ($user->role_id != 1) {
+        $isSuperAdmin = ((int) $user->role_id === 1)
+            || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+
+        if (!$isSuperAdmin) {
             $query->where('depot_id', $user->depot_id);
         }
 
-        return response()->json($query->latest()->get());
+        $products = $query->latest()->get();
+
+        // Enforce buy/sale price visibility in the Product List screen without breaking Sale/Purchase dropdowns
+        if (!$isSuperAdmin && $request->query('context') === 'list') {
+            $rolePermNames = DB::table('role_permissions')
+                ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
+                ->where('role_permissions.role_id', $user->role_id)
+                ->whereIn('permissions.name', ['products.view_buy_price', 'products.view_sale_price'])
+                ->pluck('permissions.name')
+                ->all();
+
+            $canViewBuyPrice = in_array('products.view_buy_price', $rolePermNames, true);
+            $canViewSalePrice = in_array('products.view_sale_price', $rolePermNames, true);
+
+            if (!$canViewBuyPrice || !$canViewSalePrice) {
+                $products->transform(function ($product) use ($canViewBuyPrice, $canViewSalePrice) {
+                    if (!$canViewBuyPrice) {
+                        $product->buy_price_big_unit = null;
+                        $product->buy_price_small_unit = null;
+                    }
+                    if (!$canViewSalePrice) {
+                        $product->sale_price_big_unit = null;
+                        $product->sale_price_small_unit = null;
+                    }
+                    return $product;
+                });
+            }
+        }
+
+        return response()->json($products);
     }
 
     // ==================== SUPPLIERS ====================
@@ -67,10 +99,6 @@ class ProductController extends Controller
     public function store(Request $request)
     {
         $user = auth()->user();
-
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $validated = $request->validate([
             'depot_id'              => 'nullable|exists:depots,id',
@@ -136,10 +164,6 @@ class ProductController extends Controller
     public function update(Request $request, $id)
     {
         $user = auth()->user();
-
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $product = Product::findOrFail($id);
         $this->validateDepotAccess($product->depot_id);
@@ -213,16 +237,8 @@ class ProductController extends Controller
     {
         $user = auth()->user();
 
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized deletion'], 403);
-        }
-
         $product = Product::findOrFail($id);
         $this->validateDepotAccess($product->depot_id);
-
-        if ($user->role_id == 2 && $product->depot_id != $user->depot_id) {
-            return response()->json(['message' => 'Unauthorized depot access'], 403);
-        }
 
         if ($product->stock_in_pcs > 0) {
             return response()->json([
@@ -506,7 +522,7 @@ class ProductController extends Controller
         $data = [
             'product'                 => $product,
             'depot'                   => $product->depot,
-            'supplier'                => $supplierId ? Supplier::find($supplierId) : null,
+            'supplier'                => $supplierId ? Supplier::where('depot_id', $product->depot_id)->find($supplierId) : null,
             'start_date'              => $startDate,
             'end_date'                => $endDate,
             'pcs_per_carton'          => $pcsPerCarton,
@@ -614,6 +630,35 @@ class ProductController extends Controller
         }
 
         $this->validateDepotAccess($depotId);
+
+        $isSuperAdmin = ((int) $user->role_id === 1)
+            || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+
+        if (!$isSuperAdmin) {
+            $neededPerms = null;
+            if ($reportType === 'profit-margin') {
+                $neededPerms = ['reports.profit_margin'];
+            } elseif ($reportType === 'master-price-list') {
+                $neededPerms = ['reports.pricing'];
+            } elseif (in_array($reportType, ['buy-price', 'sale-price'], true)) {
+                $neededPerms = ['reports.pricing', 'products.report_price'];
+            }
+
+            if ($neededPerms !== null) {
+                $hasAny = DB::table('role_permissions')
+                    ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
+                    ->where('role_permissions.role_id', $user->role_id)
+                    ->whereIn('permissions.name', $neededPerms)
+                    ->exists();
+
+                if (!$hasAny) {
+                    return response()->json([
+                        'message' => 'You do not have permission to view this report.',
+                        'code' => 'PERMISSION_DENIED',
+                    ], 403);
+                }
+            }
+        }
 
         $depot = Depot::find($depotId);
         $user->setRelation('depot', $depot);

@@ -138,10 +138,12 @@ const FLOW_ITEMS = [
         descBn: "বাকি সামারি, মাসিক/কাস্টমার লাভ ও মাস্টার প্রাইসিং",
         permissions: [
             "reports.ledger_print",
-            "reports.due_report",
+            "reports.due_customer_supplier",
+            "reports.due_loan_employee",
             "reports.monthly_profit",
             "reports.customer_profit",
             "reports.pricing",
+            "reports.profit_margin",
         ],
     },
     {
@@ -161,9 +163,10 @@ const PACKAGES = [
         key: "half_inventory",
         name: "Half Inventory",
         price: 1000,
-        subtitle: "Supplier, Customer, Product & Stock, Sales/Purchase (+Returns), Product Reports, Sales & Purchase Reports",
-        subtitleBn: "সাপ্লায়ার, কাস্টমার, প্রোডাক্ট ও স্টক, ক্রয়-বিক্রয় (+রিটার্ন), প্রোডাক্ট রিপোর্ট ও সেলস-পারচেজ রিপোর্ট",
+        subtitle: "Dashboard, Supplier, Customer, Product & Stock, Sales/Purchase (+Returns), Product Reports, Sales & Purchase Reports",
+        subtitleBn: "ড্যাশবোর্ড, সাপ্লায়ার, কাস্টমার, প্রোডাক্ট ও স্টক, ক্রয়-বিক্রয় (+রিটার্ন), প্রোডাক্ট রিপোর্ট ও সেলস-পারচেজ রিপোর্ট",
         flowKeys: [
+            "dashboard",
             "customers",
             "suppliers",
             "products",

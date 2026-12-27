@@ -37,6 +37,7 @@ const EXPENSE_CATEGORIES = [
     "Food Expenses",
     "House Rent",
     "Electricity Bill",
+    "Internet Bill",
     "Others Expense",
 ];
 
@@ -102,8 +103,8 @@ const MOBILE_BANKS = [
 
 const PAYMENT_METHOD_OPTIONS = [
     { value: "cash", label: "Hand Cash", bn: "হ্যান্ড ক্যাশ" },
-    { value: "bank", label: "Online Bank", bn: "অনলাইন ব্যাংক" },
-    { value: "online", label: "Mobile Bank", bn: "মোবাইল ব্যাংক" },
+    { value: "bank", label: "Corporate Bank", bn: "কর্পোরেট ব্যাংক" },
+    { value: "mobile_bank", label: "Mobile Banking", bn: "মোবাইল ব্যাংকিং" },
 ];
 
 const CATEGORY_BN = {
@@ -122,6 +123,7 @@ const CATEGORY_BN = {
     "Food Expenses": "খাবার খরচ",
     "House Rent": "বাসা/দোকান ভাড়া",
     "Electricity Bill": "বিদ্যুৎ বিল",
+    "Internet Bill": "ইন্টারনেট বিল",
     "Others Expense": "অন্যান্য খরচ",
 };
 
@@ -277,7 +279,10 @@ const DailyTransactionForm = () => {
                         depot_id: data.depot_id,
                         date: data.date || new Date().toISOString().split("T")[0],
                         type: data.type || "income",
-                        payment_method: data.payment_method || "cash",
+                        payment_method:
+                            data.payment_method === "online"
+                                ? "mobile_bank"
+                                : (data.payment_method || "cash"),
                         amount: data.amount.toString(),
                         category: data.category || "",
                         reference_no: data.reference_no || "",
@@ -329,7 +334,7 @@ const DailyTransactionForm = () => {
     const handleMethodSelect = (method) => {
         setFormData((prev) => ({ ...prev, payment_method: method }));
         if (method !== "bank") setSelectedBank("");
-        if (method !== "online") setSelectedMobileBank("");
+        if (method !== "mobile_bank") setSelectedMobileBank("");
         if (method !== "cash") setSelectedHandUser("");
     };
 
@@ -400,13 +405,16 @@ const DailyTransactionForm = () => {
             return SweetAlert.error("Invalid Amount", "Please enter a valid positive amount.");
         }
 
-        const typeLabel = isIncome ? "Income" : "Expense";
-        const methodLabel =
-            formData.payment_method.charAt(0).toUpperCase() +
-            formData.payment_method.slice(1);
+        const typeLabel = isIncome ? (isBn ? "আয়" : "Income") : (isBn ? "ব্যয়" : "Expense");
+        const methodObj = PAYMENT_METHOD_OPTIONS.find((m) => m.value === formData.payment_method);
+        const methodLabel = methodObj ? (isBn ? methodObj.bn : methodObj.label) : formData.payment_method;
         const result = await SweetAlert.confirm(
-            isEditMode ? "Update Entry?" : "Confirm Entry?",
-            `Confirming ${typeLabel} (${methodLabel}) of BDT ${formData.amount}`
+            isEditMode
+                ? (isBn ? "এন্ট্রি আপডেট করবেন?" : "Update Entry?")
+                : (isBn ? "এন্ট্রি নিশ্চিত করবেন?" : "Confirm Entry?"),
+            isBn
+                ? `${typeLabel} (${methodLabel}) — ৳ ${formData.amount} সংরক্ষণ নিশ্চিত করুন`
+                : `Confirming ${typeLabel} (${methodLabel}) of BDT ${formData.amount}`
         );
 
         if (!result.isConfirmed) return;
@@ -420,7 +428,7 @@ const DailyTransactionForm = () => {
             finalNote = finalNote
                 ? `[Bank: ${selectedBank}] ${finalNote}`
                 : `[Bank: ${selectedBank}]`;
-        } else if (formData.payment_method === "online" && selectedMobileBank) {
+        } else if (formData.payment_method === "mobile_bank" && selectedMobileBank) {
             finalNote = finalNote
                 ? `[Mobile Bank: ${selectedMobileBank}] ${finalNote}`
                 : `[Mobile Bank: ${selectedMobileBank}]`;
@@ -474,8 +482,8 @@ const DailyTransactionForm = () => {
         formData.payment_method === "cash"
             ? (isBn ? "হ্যান্ড ক্যাশ" : "Hand Cash")
             : formData.payment_method === "bank"
-                ? (isBn ? "অনলাইন ব্যাংক" : "Online Bank")
-                : (isBn ? "মোবাইল ব্যাংক" : "Mobile Bank");
+                ? (isBn ? "কর্পোরেট ব্যাংক" : "Corporate Bank")
+                : (isBn ? "মোবাইল ব্যাংকিং" : "Mobile Banking");
 
     return (
         <div className="w-full p-3 sm:p-5 space-y-2.5">
@@ -738,7 +746,7 @@ const DailyTransactionForm = () => {
                                 </>
                             )}
 
-                            {formData.payment_method === "online" && (
+                            {formData.payment_method === "mobile_bank" && (
                                 <>
                                     <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
                                         {isBn ? "মোবাইল ব্যাংক নির্ধারণ করুন" : "Select Mobile Bank"}

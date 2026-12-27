@@ -74,14 +74,14 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
 
 
     // Product Routes
-    Route::get('/product-list', [ProductController::class, 'index'])->middleware('permission:products.view|products.report_stock|products.report_price|products.report_movement|products.report_bonus|products.report_damage|products.report_performance|sales.create|sales_return.create|purchase.create|purchase_return.create|reports.date_wise_sales|reports.invoice_wise_sales|reports.customer_product|reports.supplier_customer|reports.pricing');
+    Route::get('/product-list', [ProductController::class, 'index'])->middleware('permission:products.view|products.report_stock|products.report_price|products.report_movement|products.report_bonus|products.report_damage|products.report_performance|sales.create|sales_return.create|purchase.create|purchase_return.create|reports.date_wise_sales|reports.invoice_wise_sales|reports.customer_product|reports.supplier_customer|reports.pricing|reports.profit_margin');
     Route::get('/product-show/{id}', [ProductController::class, 'show'])->middleware('permission:products.view|products.edit');
     Route::post('/product-store', [ProductController::class, 'store'])->middleware('permission:products.create');
     Route::post('/product-update/{id}', [ProductController::class, 'update'])->middleware('permission:products.edit');
     Route::delete('/product-delete/{id}', [ProductController::class, 'destroy'])->middleware('permission:products.delete');
-    Route::get('/reports/product-price', [ProductController::class, 'getProductPriceReport'])->middleware('permission:products.report_price|reports.pricing');
+    Route::get('/reports/product-price', [ProductController::class, 'getProductPriceReport'])->middleware('permission:products.report_price|reports.pricing|reports.profit_margin');
     Route::get('/reports/product-movement', [ProductController::class, 'getProductMovementReport'])->middleware('permission:products.report_movement');
-    Route::get('/reports/product-stock', [ProductController::class, 'productStockReport'])->middleware('permission:products.report_stock');
+    Route::get('/reports/product-stock', [ProductController::class, 'productStockReport'])->middleware('permission:products.report_stock|reports.pricing|reports.profit_margin');
     Route::get('/reports/bonus-tracking', [ProductController::class, 'getBonusTrackingReport'])->middleware('permission:products.report_bonus');
     Route::get('/reports/damage-tracking', [ProductController::class, 'getDamageTrackingReport'])->middleware('permission:products.report_damage');
     Route::get('/reports/product-performance', [ProductController::class, 'getPerformanceReport'])->middleware('permission:products.report_performance');
@@ -105,7 +105,7 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     // Employee Attendance Routes
     Route::get('/employee-attendance', [EmployeeAttendanceController::class, 'index'])->middleware('permission:attendance.manage|attendance.report');
     Route::post('/employee-attendance-store', [EmployeeAttendanceController::class, 'store'])->middleware('permission:attendance.manage');
-    Route::get('/employee-attendance-monthly-report', [EmployeeAttendanceController::class, 'monthlyReport'])->middleware('permission:attendance.report|attendance.manage');
+    Route::get('/employee-attendance-monthly-report', [EmployeeAttendanceController::class, 'monthlyReport'])->middleware('permission:attendance.report');
 
     // Supplier Routes
     Route::get('/supplier-list', [SupplierController::class, 'index'])->middleware('permission:suppliers.view|supplier_payment.create|supplier_adjustment.create|supplier_ledger.view|products.create|products.edit|products.report_performance|purchase.create|purchase.view|purchase_return.create|purchase_return.view|reports.supplier_customer');
@@ -151,42 +151,42 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/purchase-list', [PurchaseController::class, 'index'])->middleware('permission:purchase.view');
     Route::get('/purchase-create', [PurchaseController::class, 'purchaseCreate'])->middleware('permission:purchase.create');
     Route::post('/purchase-store', [PurchaseController::class, 'store'])->middleware('permission:purchase.create');
-    Route::get('/purchase-edit-data/{id}', [PurchaseController::class, 'editData'])->middleware('permission:purchase.create|purchase.view');
-    Route::put('/purchase-update/{id}', [PurchaseController::class, 'update'])->middleware('permission:purchase.create');
+    Route::get('/purchase-edit-data/{id}', [PurchaseController::class, 'editData'])->middleware('permission:purchase.edit');
+    Route::put('/purchase-update/{id}', [PurchaseController::class, 'update'])->middleware('permission:purchase.edit');
     Route::get('/purchase-invoice-data/{id}', [PurchaseController::class, 'invoiceData'])->middleware('permission:purchase.view|purchase.create|purchase.invoice_pdf');
-    Route::get('/purchase-invoice-pdf/{invoice_no}', [PurchaseController::class, 'downloadPdf'])->middleware('permission:purchase.invoice_pdf|purchase.view|purchase.create');
+    Route::get('/purchase-invoice-pdf/{invoice_no}', [PurchaseController::class, 'downloadPdf'])->middleware('permission:purchase.invoice_pdf');
     Route::get('/purchase-invoice-view/{id}', [PurchaseController::class, 'invoice'])->middleware('permission:purchase.view|purchase.create|purchase.invoice_pdf');
 
     // Purchase Return flow
     Route::get('/purchase-return-list', [PurchaseController::class, 'returnIndex'])->middleware('permission:purchase_return.view');
     Route::get('/purchase-return-create', [PurchaseController::class, 'purchaseReturnCreate'])->middleware('permission:purchase_return.create');
     Route::post('/purchase-return-store', [PurchaseController::class, 'returnStore'])->middleware('permission:purchase_return.create');
-    Route::get('/purchase-return-edit-data/{id}', [PurchaseController::class, 'returnEditData'])->middleware('permission:purchase_return.create|purchase_return.view');
-    Route::put('/purchase-return-update/{id}', [PurchaseController::class, 'returnUpdate'])->middleware('permission:purchase_return.create');
+    Route::get('/purchase-return-edit-data/{id}', [PurchaseController::class, 'returnEditData'])->middleware('permission:purchase_return.edit');
+    Route::put('/purchase-return-update/{id}', [PurchaseController::class, 'returnUpdate'])->middleware('permission:purchase_return.edit');
     Route::get('/purchase-return-invoice-data/{id}', [PurchaseController::class, 'returnInvoiceData'])->middleware('permission:purchase_return.view|purchase_return.create|purchase_return.invoice_pdf');
-    Route::get('/purchase-return-invoice-pdf/{invoice_no}', [PurchaseController::class, 'returnDownloadPdf'])->middleware('permission:purchase_return.invoice_pdf|purchase_return.view|purchase_return.create');
+    Route::get('/purchase-return-invoice-pdf/{invoice_no}', [PurchaseController::class, 'returnDownloadPdf'])->middleware('permission:purchase_return.invoice_pdf');
 
     // Sale flow
     Route::get('/sale-list', [SalesController::class, 'index'])->middleware('permission:sales.view');
     Route::get('/sale-create', [SalesController::class, 'salesCreate'])->middleware('permission:sales.create');
     Route::post('/sale-store', [SalesController::class, 'store'])->middleware('permission:sales.create');
-    Route::get('/sale-edit-data/{id}', [SalesController::class, 'editData'])->middleware('permission:sales.create|sales.view');
-    Route::put('/sale-update/{id}', [SalesController::class, 'update'])->middleware('permission:sales.create');
+    Route::get('/sale-edit-data/{id}', [SalesController::class, 'editData'])->middleware('permission:sales.edit');
+    Route::put('/sale-update/{id}', [SalesController::class, 'update'])->middleware('permission:sales.edit');
     Route::get('/sale-invoice-data/{id}', [SalesController::class, 'invoiceData'])->middleware('permission:sales.view|sales.create|sales.invoice_pdf');
-    Route::get('/sale-invoice-pdf/{invoice_no}', [SalesController::class, 'downloadPdf'])->middleware('permission:sales.invoice_pdf|sales.view|sales.create');
+    Route::get('/sale-invoice-pdf/{invoice_no}', [SalesController::class, 'downloadPdf'])->middleware('permission:sales.invoice_pdf');
 
     // sales return
     Route::get('/sales-return-list', [SalesController::class, 'returnIndex'])->middleware('permission:sales_return.view');
     Route::get('/sales-return-create', [SalesController::class, 'returnCreate'])->middleware('permission:sales_return.create');
     Route::post('/sales-return-store', [SalesController::class, 'returnStore'])->middleware('permission:sales_return.create');
-    Route::get('/sales-return-edit-data/{id}', [SalesController::class, 'returnEditData'])->middleware('permission:sales_return.create|sales_return.view');
-    Route::put('/sales-return-update/{id}', [SalesController::class, 'returnUpdate'])->middleware('permission:sales_return.create');
+    Route::get('/sales-return-edit-data/{id}', [SalesController::class, 'returnEditData'])->middleware('permission:sales_return.edit');
+    Route::put('/sales-return-update/{id}', [SalesController::class, 'returnUpdate'])->middleware('permission:sales_return.edit');
     Route::get('/sales-return-invoice-data/{id}', [SalesController::class, 'returnInvoiceData'])->middleware('permission:sales_return.view|sales_return.create|sales_return.invoice_pdf');
-    Route::get('/sales-return-invoice-pdf/{invoice_no}', [SalesController::class, 'returnDownloadPdf'])->middleware('permission:sales_return.invoice_pdf|sales_return.view|sales_return.create');
+    Route::get('/sales-return-invoice-pdf/{invoice_no}', [SalesController::class, 'returnDownloadPdf'])->middleware('permission:sales_return.invoice_pdf');
 
     // Ledger and Reports
     Route::get('/monthly-yearly-profit-report', [LedgerController::class, 'monthlyYearlyProfitReport'])->middleware('permission:reports.monthly_profit');
-    Route::get('/due-report/{type}', [LedgerController::class, 'dueReport'])->middleware('permission:reports.due_report');
+    Route::get('/due-report/{type}', [LedgerController::class, 'dueReport'])->middleware('permission:reports.due_customer_supplier|reports.due_loan_employee');
     Route::get('/ledger-print', [LedgerController::class, 'print'])->middleware('permission:customer_ledger.view|supplier_ledger.view|employee_ledger.view|loans.view');
     Route::get('/customer-product-performance-report', [SalePurchaseReportController::class, 'customerProductPerformanceReport'])->middleware('permission:reports.customer_product');
     Route::get('/supplier-customer-performance-report', [SalePurchaseReportController::class, 'supplierCustomerPerformanceReport'])->middleware('permission:reports.supplier_customer');
@@ -201,7 +201,9 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/daily-transaction/{id}', [DailyTransactionController::class, 'show'])->middleware('permission:daily_transaction.view|daily_transaction.edit');
     Route::put('/daily-transaction/{id}', [DailyTransactionController::class, 'update'])->middleware('permission:daily_transaction.edit');
     Route::delete('/daily-transaction/{id}', [DailyTransactionController::class, 'destroy'])->middleware('permission:daily_transaction.delete');
-    Route::get('daily-transaction-report', [DailyTransactionController::class, 'report'])->middleware('permission:daily_transaction.report|daily_transaction.view');
+    Route::get('daily-transaction-report', [DailyTransactionController::class, 'report'])->middleware('permission:daily_transaction.report');
+    Route::get('/daily-transaction-opening-balances', [DailyTransactionController::class, 'getOpeningBalances'])->middleware('permission:daily_transaction.view|daily_transaction.opening_bank_balance');
+    Route::put('/daily-transaction-opening-balances', [DailyTransactionController::class, 'updateOpeningBalances'])->middleware('permission:daily_transaction.opening_bank_balance');
 
     // Dynamic RBAC Permissions
     Route::get('/permissions', [PermissionController::class, 'index']);

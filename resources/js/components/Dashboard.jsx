@@ -10,11 +10,15 @@ import {
 } from 'lucide-react';
 import Table from './table/Table';
 import { useLanguage } from '../context/LanguageContext';
+import { usePermissions } from './permission/PermissionContext';
 
 const CHART_COLORS = ['#3A9A8A', '#689FBE', '#5CB88A', '#D9A754', '#7F98A2'];
 
 const Dashboard = () => {
     const { t, lang } = useLanguage();
+    const { hasPermission } = usePermissions();
+    const canViewCharts = hasPermission('dashboard.charts');
+    const canViewNotifications = hasPermission('notifications.view');
     const isBn = lang === 'bn';
     const [stats, setStats] = useState({
         today_income: 0, this_month_income: 0, this_year_income: 0,
@@ -165,6 +169,7 @@ const Dashboard = () => {
                         className="h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs focus:outline-none"
                     />
 
+                    {canViewNotifications && (
                     <div className="relative" ref={notificationRef}>
                         <button
                             type="button"
@@ -239,6 +244,7 @@ const Dashboard = () => {
                             </div>
                         )}
                     </div>
+                    )}
                 </div>
             </div>
 
@@ -305,6 +311,8 @@ const Dashboard = () => {
             </div>
 
             {/* Row 2: Tabbed Chart Panel (8) + Payment Method Donut (4) */}
+            {canViewCharts && (
+            <>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
                 <div className="lg:col-span-8 tvx-card p-4 flex flex-col">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
@@ -494,6 +502,9 @@ const Dashboard = () => {
                     )}
                 </div>
             </div>
+
+            </>
+            )}
 
             {/* Row 4: Today's Cashbook Tables */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">

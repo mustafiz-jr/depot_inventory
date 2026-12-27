@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Auth;
 
 class CheckDashboardAccess
 {
-    private const IDLE_TIMEOUT_MINUTES = 30;
+    private const IDLE_TIMEOUT_MINUTES = 32;
     private const CONTRACT_EXPIRED_MESSAGE = 'Your contract is expired. Please pay the subscription fee to the software owner to renew your contract.';
 
     public function handle(Request $request, Closure $next): Response
@@ -40,7 +40,7 @@ class CheckDashboardAccess
 
       
         $allowedRoles = ['super-admin', 'admin', 'manager'];
-        $userRole = $user->role?->slug ?? $user->role?->name ?? '';
+        $userRole = strtolower(trim($user->role?->slug ?? $user->role?->name ?? ''));
 
         if (!in_array($userRole, $allowedRoles)) {
             return $this->sessionInvalid($request, 'Access Denied! Unauthorized role.');
@@ -73,8 +73,10 @@ class CheckDashboardAccess
                 return $this->sessionInvalid($request, 'Session expired due to 30 minutes of inactivity.');
             }
 
-            // Do not reset idle timer on background status polling
-            if (!$request->is('api/checkStatus')) {
+            // Refresh idle timer on normal requests, or on checkStatus when client reports active user input
+            $isStatusPoll = $request->is('api/checkStatus');
+            $isClientActive = $request->query('active') === '1';
+            if (!$isStatusPoll || $isClientActive || $lastActivity === 0) {
                 $request->session()->put('last_activity_at_ts', $now);
             }
         }

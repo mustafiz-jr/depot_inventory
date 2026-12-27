@@ -126,9 +126,6 @@ class PurchaseController extends Controller
     public function store(Request $request)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
-        }
         $this->validateDepotAccess($request->depot_id);
 
         $request->validate([
@@ -292,9 +289,6 @@ class PurchaseController extends Controller
     public function update(Request $request, $id)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
-        }
 
         $purchase = Purchase::with('items')->findOrFail($id);
         $this->validateDepotAccess($purchase->depot_id);
@@ -564,9 +558,6 @@ class PurchaseController extends Controller
     public function returnStore(Request $request)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
-        }
 
         $depotId = ($user->role_id == 1 && $request->filled('depot_id'))
             ? (int) $request->depot_id
@@ -721,9 +712,6 @@ class PurchaseController extends Controller
     public function returnUpdate(Request $request, $id)
     {
         $user = auth()->user();
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
-        }
 
         $purchaseReturn = PurchaseReturn::with('items')->findOrFail($id);
         $this->validateDepotAccess($purchaseReturn->depot_id);

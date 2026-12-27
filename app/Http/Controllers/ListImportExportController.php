@@ -37,10 +37,6 @@ class ListImportExportController extends Controller
         try {
             $user = Auth::user();
 
-            if (!in_array($user->role_id, [1, 2])) {
-                return response()->json(['message' => 'Unauthorized.'], 403);
-            }
-
             $modelClass = $this->getModelClass($listType);
             if ($user->role_id != 1 && in_array($listType, ['depots', 'roles', 'users'], true)) {
                 return response()->json(['message' => 'Unauthorized.'], 403);
@@ -70,10 +66,6 @@ class ListImportExportController extends Controller
     public function import(Request $request, string $listType)
     {
         $user = Auth::user();
-
-        if (!in_array($user->role_id, [1, 2])) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
-        }
 
         $validator = Validator::make($request->all(), [
             'file' => 'required|file|mimes:xlsx,xls|max:5120',

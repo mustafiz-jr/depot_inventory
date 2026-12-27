@@ -3,9 +3,13 @@ import axios from "axios";
 import Select from "react-select";
 import { ArrowRight, DollarSign, TrendingUp } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePermissions } from "../permission/PermissionContext";
 
 const PricingReport = () => {
     const { t, lang } = useLanguage();
+    const { hasPermission } = usePermissions();
+    const canViewPricing = hasPermission("reports.pricing");
+    const canViewProfitMargin = hasPermission("reports.profit_margin");
     const isBn = lang === "bn";
     const roleId = parseInt(localStorage.getItem("role_id"));
     const authDepotId = localStorage.getItem("depot_id");
@@ -112,12 +116,26 @@ const PricingReport = () => {
         }));
     }, [suppliers]);
 
-    const reportOptions = [
-        { value: "buy-price", label: isBn ? "ক্রয় মূল্যের তালিকা" : "Purchase Price List" },
-        { value: "sale-price", label: isBn ? "বিক্রয় মূল্যের তালিকা" : "Selling Price List" },
-        { value: "master-price-list", label: isBn ? "মাস্টার মূল্যের তালিকা" : "Master Price List" },
-        { value: "profit-margin", label: isBn ? "লাভের মার্জিন" : "Profit Margin" },
-    ];
+    const reportOptions = useMemo(() => {
+        const opts = [];
+        if (canViewPricing) {
+            opts.push(
+                { value: "buy-price", label: isBn ? "ক্রয় মূল্যের তালিকা" : "Purchase Price List" },
+                { value: "sale-price", label: isBn ? "বিক্রয় মূল্যের তালিকা" : "Selling Price List" },
+                { value: "master-price-list", label: isBn ? "মাস্টার মূল্যের তালিকা" : "Master Price List" }
+            );
+        }
+        if (canViewProfitMargin) {
+            opts.push({ value: "profit-margin", label: isBn ? "লাভের মার্জিন" : "Profit Margin" });
+        }
+        return opts;
+    }, [canViewPricing, canViewProfitMargin, isBn]);
+
+    useEffect(() => {
+        if (reportType && !reportOptions.some((o) => o.value === reportType)) {
+            setReportType("");
+        }
+    }, [reportOptions, reportType]);
 
     const handleViewReport = async () => {
         if (!selectedDepot) {

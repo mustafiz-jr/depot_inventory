@@ -7,9 +7,12 @@ import PricingReport from './PricingReport';
 import CustomerProfitReport from './CustomerProfitReport';
 import SweetAlert from '../form/SweetAlert';
 import { useLanguage } from '../../context/LanguageContext';
+import { usePermissions } from '../permission/PermissionContext';
 
 const Settings = () => {
     const { t, lang } = useLanguage();
+    const { hasAnyPermission } = usePermissions();
+    const canViewAnyPricingReport = hasAnyPermission(['reports.pricing', 'reports.profit_margin']);
     const isBn = lang === 'bn';
     const selectedDepot = localStorage.getItem('depot_id') || '';
     const [showReports, setShowReports] = useState(false);
@@ -111,9 +114,11 @@ const Settings = () => {
                         <div className="tvx-card p-3.5 h-full">
                             <MonthlyYearlyProfit />
                         </div>
-                        <div className="tvx-card p-3.5 h-full">
-                            <PricingReport />
-                        </div>
+                        {canViewAnyPricingReport && (
+                            <div className="tvx-card p-3.5 h-full">
+                                <PricingReport />
+                            </div>
+                        )}
                         <div className="tvx-card p-3.5 h-full md:col-span-2 xl:col-span-1">
                             <CustomerProfitReport selectedDepot={selectedDepot} />
                         </div>

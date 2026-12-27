@@ -1,4 +1,12 @@
 @php
+    $brandColor = '#2E4352';
+    $brandDark = '#1F303C';
+    $hex = ltrim($brandColor, '#');
+    $r = (int) round(hexdec(substr($hex, 0, 2)) * 0.06 + 255 * 0.94);
+    $g = (int) round(hexdec(substr($hex, 2, 2)) * 0.06 + 255 * 0.94);
+    $b = (int) round(hexdec(substr($hex, 4, 2)) * 0.06 + 255 * 0.94);
+    $headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
+
     $isInitial = ($payment->type === 'initial');
     $invoiceHeading = $t('INVOICE', 'ইনভয়েস');
     $contractSubtitle = $isInitial
@@ -33,39 +41,43 @@
         .invoice-title {
             font-size: 32pt;
             font-weight: bold;
-            color: #2D5770;
+            color: #0F2933;
             letter-spacing: {{ $isBn ? '0.5px' : '2.5px' }};
             line-height: 1.05;
             margin: 0;
         }
         .contract-tag {
-            font-style: {{ $isBn ? 'normal' : 'italic' }};
+            @if(!$isBn)
+                font-family: segoesc, cursive;
+                font-size: 16pt;
+            @else
+                font-style: italic;
+                font-size: 15.5pt;
+            @endif
             font-weight: bold;
-            font-size: 15pt;
-            color: #15803D;
             margin-top: 4px;
         }
         .logo-box { text-align: right; vertical-align: top; }
-        .logo-img { width: 68px; height: 68px; }
-        .logo-brand { font-size: 9pt; font-weight: bold; color: #3B6E8C; margin-top: 3px; letter-spacing: 0.4px; }
+        .logo-img { width: 65px; height: 65px; }
+        .logo-brand { font-size: 9pt; font-weight: bold; color: {{ $brandColor }}; margin-top: 3px; letter-spacing: 0.4px; }
         .meta-section { width: 100%; margin-bottom: 22px; }
-        .section-heading { font-size: 9.5pt; font-weight: bold; color: #2D5770; margin-bottom: 5px; }
+        .section-heading { font-size: 9.5pt; font-weight: bold; color: {{ $brandDark }}; margin-bottom: 5px; }
         .client-name { font-size: 11.5pt; font-weight: bold; color: #10202C; margin-bottom: 2px; }
         .client-line { font-size: 9.8pt; color: #10202C; margin-bottom: 2px; }
         .invoice-meta { text-align: right; vertical-align: middle; font-size: 10pt; color: #10202C; }
-        .invoice-meta-no { font-weight: bold; color: #2D5770; font-size: 10.5pt; margin-bottom: 3px; }
-        .items-table { width: 100%; margin-bottom: 22px; border: 1px solid #3B6E8C; }
+        .invoice-meta-no { font-weight: bold; color: {{ $brandDark }}; font-size: 10.5pt; margin-bottom: 3px; }
+        .items-table { width: 100%; margin-bottom: 22px; border: 1px solid {{ $brandColor }}; }
         .items-table th {
-            background-color: #3B6E8C;
-            color: #ffffff;
+            background-color: {{ $headerBgTint }};
+            color: {{ $brandColor }};
             font-size: 9.5pt;
             font-weight: bold;
             padding: 9px 8px;
             text-align: center;
-            border: 1px solid #3B6E8C;
+            border: 1px solid {{ $brandColor }};
         }
         .items-table td {
-            border: 1px solid #3B6E8C;
+            border: 1px solid {{ $brandColor }};
             padding: 9px 8px;
             font-size: 9.5pt;
             color: #10202C;
@@ -80,31 +92,36 @@
         .note-line {
             margin-top: 8px;
             padding-left: 8px;
-            border-left: 2.5px solid #3B6E8C;
+            border-left: 2.5px solid {{ $brandColor }};
             font-size: 9.2pt;
             color: #526A7B;
         }
         .totals-table { width: 100%; }
         .totals-table td { padding: 4px 0; font-size: 10pt; color: #526A7B; }
         .grand-total td {
-            border-top: 1.5px solid #3B6E8C;
+            border-top: 1.5px solid {{ $brandColor }};
             padding-top: 8px;
             font-size: 12pt;
             font-weight: bold;
-            color: #2D5770;
+            color: {{ $brandDark }};
         }
         .thank-you {
-            font-style: {{ $isBn ? 'normal' : 'italic' }};
+            @if(!$isBn)
+                font-family: segoesc, cursive;
+                font-size: 22pt;
+            @else
+                font-style: italic;
+                font-size: 21pt;
+            @endif
             font-weight: bold;
-            font-size: 22pt;
-            color: #3B6E8C;
+            color: {{ $brandColor }};
             text-align: right;
             margin-top: 18px;
         }
         .sig-table { width: 100%; }
         .sig-box {
             width: 36%;
-            border-top: 1px solid #3B6E8C;
+            border-top: 1px solid {{ $brandColor }};
             padding-top: 5px;
             text-align: center;
             font-size: 9pt;
@@ -138,13 +155,21 @@
         <tr>
             <td style="vertical-align:top; border:none;">
                 <div class="invoice-title">{{ $invoiceHeading }}</div>
-                <div class="contract-tag">{{ $contractSubtitle }}</div>
+                @php
+                    $subtitleWords = preg_split('/\s+/', trim($contractSubtitle));
+                    $gradPalette = ['#1F303C', '#2E4352', '#3C6B79', '#459A8B'];
+                @endphp
+                <div class="contract-tag">
+                    @foreach($subtitleWords as $wIdx => $word)
+                        <span style="color: {{ $gradPalette[$wIdx % count($gradPalette)] }};">{{ $word }}</span>@if(!$loop->last) @endif
+                    @endforeach
+                </div>
             </td>
             <td class="logo-box" style="border:none;">
                 @if(!empty($logoDataUri))
                     <img src="{{ $logoDataUri }}" alt="Torvexpos" class="logo-img" />
                 @endif
-                <div class="logo-brand">Torvexpos</div>
+               
             </td>
         </tr>
     </table>
@@ -211,9 +236,7 @@
                     </span>
                 </td>
             </tr>
-            <tr class="spacer-row"><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-            <tr class="spacer-row"><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
-            <tr class="spacer-row"><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+       
         </tbody>
     </table>
 

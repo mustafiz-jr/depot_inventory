@@ -12,10 +12,15 @@ import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
 import ListImportExport from "../ListImportExport";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePermissions } from "../permission/PermissionContext";
 
 const ProductList = () => {
     const navigate = useNavigate();
     const { t, lang } = useLanguage();
+    const { hasPermission } = usePermissions();
+    const canViewBuyPrice = hasPermission("products.view_buy_price");
+    const canViewSalePrice = hasPermission("products.view_sale_price");
+    const canViewAnyPrice = canViewBuyPrice || canViewSalePrice;
     const isBn = lang === "bn";
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -67,7 +72,7 @@ const ProductList = () => {
     const fetchProducts = async () => {
         setLoading(true);
         try {
-            const res = await axios.get("/api/product-list");
+            const res = await axios.get("/api/product-list", { params: { context: "list" } });
             setProducts(Array.isArray(res.data) ? res.data : []);
         } catch (err) {
             console.error("Error fetching products:", err);
@@ -207,21 +212,25 @@ const ProductList = () => {
                 </div>
             ),
         }] : []),
-        {
+        ...(canViewAnyPrice ? [{
             header: (<div className="flex items-center justify-end gap-1.5"><DollarSign size={14} className="text-primary" /><span>{isBn ? "মূল্য (টাকা)" : "Pricing (BDT)"}</span></div>),
             width: "",
             align: "text-right",
             render: (p) => (
                 <div className="flex flex-col items-end">
-                    <div className="flex items-center gap-1 text-sm text-[var(--primary-dark)] font-bold">
-                        <DollarSign size={12} /> {isBn ? "বিক্রয়" : "Sale"}: {p.sale_price_big_unit} / {p.sale_price_small_unit}
-                    </div>
-                    <div className="flex items-center gap-1 text-xs opacity-80">
-                        <DollarSign size={10} /> {isBn ? "ক্রয়" : "Buy"}: {p.buy_price_big_unit} / {p.buy_price_small_unit}
-                    </div>
+                    {canViewSalePrice && (
+                        <div className="flex items-center gap-1 text-sm text-[var(--primary-dark)] font-bold">
+                            <DollarSign size={12} /> {isBn ? "বিক্রয়" : "Sale"}: {p.sale_price_big_unit} / {p.sale_price_small_unit}
+                        </div>
+                    )}
+                    {canViewBuyPrice && (
+                        <div className="flex items-center gap-1 text-xs opacity-80">
+                            <DollarSign size={10} /> {isBn ? "ক্রয়" : "Buy"}: {p.buy_price_big_unit} / {p.buy_price_small_unit}
+                        </div>
+                    )}
                 </div>
             ),
-        },
+        }] : []),
         {
             header: (<div className="flex items-center justify-center gap-1.5"><TrendingUp size={14} className="text-primary" /><span>{isBn ? "স্টকের অবস্থা" : "Stock Status"}</span></div>),
             width: "",
@@ -359,8 +368,8 @@ const ProductList = () => {
                 onItemsPerPageChange={setItemsPerPage}
                 currentPage={currentPage}
                 setCurrentPage={setCurrentPage}
-                onEdit={(p) => navigate(`/products/edit/${p.id}`)}
-                onDelete={handleDelete}
+                onEdit={hasPermission("products.edit") ? (p) => navigate(`/products/edit/${p.id}`) : null}
+                onDelete={hasPermission("products.delete") ? handleDelete : null}
             />
         </div>
     );

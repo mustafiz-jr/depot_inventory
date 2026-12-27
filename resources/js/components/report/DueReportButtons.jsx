@@ -12,11 +12,11 @@ const DueReportButtons = () => {
     };
 
     const buttons = [
-        { type: 'customer', label: 'Customer Due', permission: 'customer_ledger.view' },
-        { type: 'employee', label: 'Employee Due', permission: 'employee_ledger.view' },
-        { type: 'supplier', label: 'Supplier Due', permission: 'supplier_ledger.view' },
-        { type: 'loan', label: 'Payable Loan', permission: 'loans.view' },
-    ].filter((btn) => hasPermission(btn.permission));
+        { type: 'customer', label: 'Customer Due', permission: 'customer_ledger.view', reportPerm: 'reports.due_customer_supplier' },
+        { type: 'supplier', label: 'Supplier Due', permission: 'supplier_ledger.view', reportPerm: 'reports.due_customer_supplier' },
+        { type: 'employee', label: 'Employee Due', permission: 'employee_ledger.view', reportPerm: 'reports.due_loan_employee' },
+        { type: 'loan', label: 'Payable Loan', permission: 'loans.view', reportPerm: 'reports.due_loan_employee' },
+    ].filter((btn) => hasPermission(btn.permission) && hasPermission(btn.reportPerm));
 
     if (buttons.length === 0) return null;
 

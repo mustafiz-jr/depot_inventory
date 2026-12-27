@@ -19,10 +19,12 @@ import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
 import ListImportExport from "../ListImportExport";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePermissions } from "../permission/PermissionContext";
 
 const EmployeeList = () => {
     const navigate = useNavigate();
     const { t, lang } = useLanguage();
+    const { hasPermission } = usePermissions();
     const isBn = lang === "bn";
     const [employees, setEmployees] = useState([]);
     const [depotOptions, setDepotOptions] = useState([]);
@@ -352,7 +354,7 @@ const EmployeeList = () => {
                                 ? (isBn ? "চালু" : "active")
                                 : (isBn ? "বন্ধ" : emp.status)}
                         </span>
-                        {isActive && (
+                        {isActive && hasPermission("salary.generate") && (
                             <button
                                 type="button"
                                 onClick={() => handleGenerateSingleSalary(emp)}
@@ -476,24 +478,26 @@ const EmployeeList = () => {
                         </div>
                     )}
 
-                    <button
-                        type="button"
-                        onClick={handleGenerateAllSalary}
-                        disabled={generating}
-                        className="h-[36px] px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 transition cursor-pointer shadow-none"
-                    >
-                        {generating ? (
-                            <>
-                                <RefreshCw size={14} className="animate-spin" />
-                                {isBn ? "প্রসেসিং..." : "Processing..."}
-                            </>
-                        ) : (
-                            <>
-                                <FileText size={14} />
-                                {t("generate_all_salaries", "Generate All Salaries")}
-                            </>
-                        )}
-                    </button>
+                    {hasPermission("salary.generate") && (
+                        <button
+                            type="button"
+                            onClick={handleGenerateAllSalary}
+                            disabled={generating}
+                            className="h-[36px] px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 transition cursor-pointer shadow-none"
+                        >
+                            {generating ? (
+                                <>
+                                    <RefreshCw size={14} className="animate-spin" />
+                                    {isBn ? "প্রসেসিং..." : "Processing..."}
+                                </>
+                            ) : (
+                                <>
+                                    <FileText size={14} />
+                                    {t("generate_all_salaries", "Generate All Salaries")}
+                                </>
+                            )}
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={() => navigate("/employee-attendance")}
@@ -523,8 +527,8 @@ const EmployeeList = () => {
                 columns={columns}
                 data={currentItems}
                 loading={loading}
-                onEdit={(emp) => navigate(`/employee-update/${emp.id}`)}
-                onDelete={handleDelete}
+                onEdit={hasPermission("employees.edit") ? (emp) => navigate(`/employee-update/${emp.id}`) : null}
+                onDelete={hasPermission("employees.delete") ? handleDelete : null}
                 currentPage={currentPage}
                 itemsPerPage={effectiveItemsPerPage}
                 itemsPerPageValue={itemsPerPage}

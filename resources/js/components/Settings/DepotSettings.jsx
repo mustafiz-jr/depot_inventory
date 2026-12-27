@@ -4,10 +4,13 @@ import { Save, Building2, User, Phone, MapPin, AtSign, ShieldCheck, CalendarCloc
 import SweetAlert from '../form/SweetAlert';
 import Input from '../form/Input';
 import { useLanguage } from '../../context/LanguageContext';
+import { usePermissions } from '../permission/PermissionContext';
 import { formatRemainingText } from '../../utils/subscriptionDate';
 
 const DepotSettings = () => {
     const { t, lang } = useLanguage();
+    const { hasPermission } = usePermissions();
+    const canEditDepotProfile = hasPermission('settings.depot_profile');
     const isBn = lang === 'bn';
     const [loading, setLoading] = useState(false);
     const [subscription, setSubscription] = useState(null);
@@ -276,21 +279,23 @@ const DepotSettings = () => {
                     </div>
                 </div>
 
-                <div className="pt-3 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                    <span className="text-[11px] text-[var(--text-muted)]">
-                        {isBn
-                            ? 'পরিবর্তন সংরক্ষণের আগে পাসওয়ার্ড যাচাই করা আবশ্যক।'
-                            : 'Password verification is required before saving changes.'}
-                    </span>
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="h-10 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 w-full sm:w-auto"
-                    >
-                        <Save size={15} />
-                        {loading ? t('processing', 'Updating...') : t('update_depot_info', 'Update Depot Info')}
-                    </button>
-                </div>
+                {canEditDepotProfile && (
+                    <div className="pt-3 border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <span className="text-[11px] text-[var(--text-muted)]">
+                            {isBn
+                                ? 'পরিবর্তন সংরক্ষণের আগে পাসওয়ার্ড যাচাই করা আবশ্যক।'
+                                : 'Password verification is required before saving changes.'}
+                        </span>
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="h-10 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 w-full sm:w-auto"
+                        >
+                            <Save size={15} />
+                            {loading ? t('processing', 'Updating...') : t('update_depot_info', 'Update Depot Info')}
+                        </button>
+                    </div>
+                )}
             </form>
         </div>
     );

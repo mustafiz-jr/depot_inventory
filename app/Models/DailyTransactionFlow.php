@@ -14,7 +14,7 @@ class DailyTransactionFlow extends Model
     public const PAYMENT_METHODS = [
         'cash',
         'bank',
-        'online',
+        'mobile_bank',
     ];
 
     public const INCOME_CATEGORIES = [
@@ -36,6 +36,7 @@ class DailyTransactionFlow extends Model
         'Food Expenses',
         'House Rent',
         'Electricity Bill',
+        'Internet Bill',
         'Others Expense',
     ];
 

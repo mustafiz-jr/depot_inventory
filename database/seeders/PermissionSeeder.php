@@ -23,21 +23,27 @@ class PermissionSeeder extends Seeder
             // Sales & Sales Return
             ['module' => 'sales', 'name' => 'sales.create', 'label' => 'Create New Sale'],
             ['module' => 'sales', 'name' => 'sales.view', 'label' => 'View Sale List'],
+            ['module' => 'sales', 'name' => 'sales.edit', 'label' => 'Edit Sale Invoice'],
             ['module' => 'sales', 'name' => 'sales.invoice_pdf', 'label' => 'Print Sale Invoice PDF'],
             ['module' => 'sales', 'name' => 'sales_return.create', 'label' => 'Create Sales Return'],
             ['module' => 'sales', 'name' => 'sales_return.view', 'label' => 'View Sales Return List'],
+            ['module' => 'sales', 'name' => 'sales_return.edit', 'label' => 'Edit Sales Return Invoice'],
             ['module' => 'sales', 'name' => 'sales_return.invoice_pdf', 'label' => 'Print Sales Return Invoice PDF'],
 
             // Purchase & Purchase Return
             ['module' => 'purchase', 'name' => 'purchase.create', 'label' => 'Create New Purchase'],
             ['module' => 'purchase', 'name' => 'purchase.view', 'label' => 'View Purchase List'],
+            ['module' => 'purchase', 'name' => 'purchase.edit', 'label' => 'Edit Purchase Invoice'],
             ['module' => 'purchase', 'name' => 'purchase.invoice_pdf', 'label' => 'Print Purchase Invoice PDF'],
             ['module' => 'purchase', 'name' => 'purchase_return.create', 'label' => 'Create Purchase Return'],
             ['module' => 'purchase', 'name' => 'purchase_return.view', 'label' => 'View Purchase Return List'],
+            ['module' => 'purchase', 'name' => 'purchase_return.edit', 'label' => 'Edit Purchase Return Invoice'],
             ['module' => 'purchase', 'name' => 'purchase_return.invoice_pdf', 'label' => 'Print Purchase Return Invoice PDF'],
 
             // Products & Stock
             ['module' => 'products', 'name' => 'products.view', 'label' => 'View Product List & Stock'],
+            ['module' => 'products', 'name' => 'products.view_buy_price', 'label' => 'View Buy Price in Product List'],
+            ['module' => 'products', 'name' => 'products.view_sale_price', 'label' => 'View Sale Price in Product List'],
             ['module' => 'products', 'name' => 'products.create', 'label' => 'Create New Product'],
             ['module' => 'products', 'name' => 'products.edit', 'label' => 'Edit Product Details & Price'],
             ['module' => 'products', 'name' => 'products.delete', 'label' => 'Delete Product'],
@@ -99,6 +105,7 @@ class PermissionSeeder extends Seeder
             ['module' => 'daily_transaction', 'name' => 'daily_transaction.edit', 'label' => 'Edit Transaction Entry'],
             ['module' => 'daily_transaction', 'name' => 'daily_transaction.delete', 'label' => 'Delete Transaction Entry'],
             ['module' => 'daily_transaction', 'name' => 'daily_transaction.report', 'label' => 'Print Daily Cash & Bank PDF Report'],
+            ['module' => 'daily_transaction', 'name' => 'daily_transaction.opening_bank_balance', 'label' => 'Manage Opening Bank Balances'],
 
             // Reports & Profit Analysis
             ['module' => 'reports', 'name' => 'reports.customer_product', 'label' => 'Customer-Product Performance Report'],
@@ -106,10 +113,12 @@ class PermissionSeeder extends Seeder
             ['module' => 'reports', 'name' => 'reports.date_wise_sales', 'label' => 'Date-Wise Product Sales Report'],
             ['module' => 'reports', 'name' => 'reports.invoice_wise_sales', 'label' => 'Invoice-Wise Sales Report'],
             ['module' => 'reports', 'name' => 'reports.ledger_print', 'label' => 'Universal Ledger Print PDF'],
-            ['module' => 'reports', 'name' => 'reports.due_report', 'label' => 'Due / Payable Summary Report'],
+            ['module' => 'reports', 'name' => 'reports.due_customer_supplier', 'label' => 'Customer & Supplier Due Summary Report'],
+            ['module' => 'reports', 'name' => 'reports.due_loan_employee', 'label' => 'Loan & Employee Due Summary Report'],
             ['module' => 'reports', 'name' => 'reports.monthly_profit', 'label' => 'Monthly / Yearly Profit Report'],
             ['module' => 'reports', 'name' => 'reports.customer_profit', 'label' => 'Customer Profit Report'],
-            ['module' => 'reports', 'name' => 'reports.pricing', 'label' => 'Master Pricing / Profit Margin Report'],
+            ['module' => 'reports', 'name' => 'reports.pricing', 'label' => 'Master Pricing Report'],
+            ['module' => 'reports', 'name' => 'reports.profit_margin', 'label' => 'Profit Margin Report'],
 
             // Settings & Excel Data
             ['module' => 'settings_data', 'name' => 'settings.view', 'label' => 'Access Settings Page'],
@@ -137,10 +146,15 @@ class PermissionSeeder extends Seeder
                 fn($n) => !str_ends_with($n, '.delete')
                     && !in_array($n, [
                         'daily_transaction.edit',
+                        'daily_transaction.opening_bank_balance',
                         'customer_ledger.edit',
                         'supplier_ledger.edit',
                         'employee_ledger.edit',
                         'loan_ledger.edit',
+                        'sales.edit',
+                        'sales_return.edit',
+                        'purchase.edit',
+                        'purchase_return.edit',
                     ], true)
             )),
             'manager' => [
@@ -155,7 +169,7 @@ class PermissionSeeder extends Seeder
                 'employees.view',
                 'attendance.manage',
                 'attendance.report',
-                'reports.due_report',
+                'reports.due_customer_supplier',
             ],
         ];
 
@@ -175,15 +189,25 @@ class PermissionSeeder extends Seeder
         }
 
         // Default all existing depots without a subscription to 'full' (1,250/mo = 15,000/yr)
+        // and keep half_inventory / full depot_permissions synced when new permissions are added
         $defaults = DepotPackageCatalog::defaultPrices(DepotPackageCatalog::DEFAULT_PACKAGE);
         foreach (Depot::all() as $depot) {
-            DepotSubscription::firstOrCreate(
+            $sub = DepotSubscription::firstOrCreate(
                 ['depot_id' => $depot->id],
                 [
                     'package_key' => DepotPackageCatalog::DEFAULT_PACKAGE,
                     'yearly_price' => $defaults['yearly_price'],
                 ]
             );
+            $pkgKey = DepotPackageCatalog::normalizePackageKey($sub->package_key);
+            if ($pkgKey === 'half_inventory') {
+                DepotPackageCatalog::syncDepotPermissions(
+                    $depot->id,
+                    DepotPackageCatalog::permissionNamesForPackage('half_inventory', $allNames)
+                );
+            } elseif ($pkgKey === 'full') {
+                DepotPackageCatalog::syncDepotPermissions($depot->id, $allNames);
+            }
         }
     }
 }

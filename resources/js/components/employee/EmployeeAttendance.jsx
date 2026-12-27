@@ -18,6 +18,7 @@ import SweetAlert from "../form/SweetAlert";
 import Input from "../form/Input";
 import Table from "../table/Table";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePermissions } from "../permission/PermissionContext";
 
 const STATUS_OPTIONS = [
     { value: "full_day", label: "Present", color: "text-green-700" },
@@ -43,6 +44,7 @@ const calculateImpact = (dailyRate, status, isFriday) => {
 
 const EmployeeAttendance = () => {
     const { t } = useLanguage();
+    const { hasPermission } = usePermissions();
     const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
     const isSuperAdmin = userRole === "super-admin" || localStorage.getItem("role_id") === "1";
 
@@ -466,26 +468,28 @@ const EmployeeAttendance = () => {
                         </div>
                     </div>
 
-                    <div className="flex items-end gap-2">
-                        <div className="flex-1">
-                            <Input
-                                label="Report Month"
-                                name="report_month"
-                                type="month"
-                                value={reportMonth}
-                                onChange={(e) => setReportMonth(e.target.value)}
-                                icon={Calendar}
-                            />
+                    {hasPermission("attendance.report") && (
+                        <div className="flex items-end gap-2">
+                            <div className="flex-1">
+                                <Input
+                                    label="Report Month"
+                                    name="report_month"
+                                    type="month"
+                                    value={reportMonth}
+                                    onChange={(e) => setReportMonth(e.target.value)}
+                                    icon={Calendar}
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                onClick={handleViewMonthlyReport}
+                                className="btn btn-primary mb-[1rem] whitespace-nowrap flex items-center gap-1.5"
+                            >
+                                <FileText size={16} />
+                                View Report
+                            </button>
                         </div>
-                        <button
-                            type="button"
-                            onClick={handleViewMonthlyReport}
-                            className="btn btn-primary mb-[1rem] whitespace-nowrap flex items-center gap-1.5"
-                        >
-                            <FileText size={16} />
-                            View Report
-                        </button>
-                    </div>
+                    )}
                 </div>
 
                 {/* TABLE */}

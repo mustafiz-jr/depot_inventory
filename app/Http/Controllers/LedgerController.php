@@ -104,13 +104,36 @@ class LedgerController extends Controller
 
             $type = $request->type;
             $this->ensureTypePermission($type);
+            $user = auth()->user();
+            $isSuperAdmin = ((int) $user->role_id === 1)
+                || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+
+            if (!$isSuperAdmin) {
+                $canPrintLedger = DB::table('role_permissions')
+                    ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
+                    ->where('role_permissions.role_id', $user->role_id)
+                    ->where('permissions.name', 'reports.ledger_print')
+                    ->exists();
+                if (!$canPrintLedger) {
+                    return response()->json([
+                        'message' => 'You do not have permission to print ledger reports.',
+                        'code' => 'PERMISSION_DENIED',
+                    ], 403);
+                }
+            }
+
             $entityId = $request->id;
             $startDate = $request->start_date;
             $endDate = $request->end_date;
 
-            $depotId = $request->depot_id ?? $this->getDepotIdFromEntity($type, $entityId);
+            $entityDepotId = $this->getDepotIdFromEntity($type, $entityId);
+            $depotId = $request->depot_id ? (int) $request->depot_id : $entityDepotId;
 
-            $this->validateDepotAccess($depotId);
+            if ($entityDepotId !== $depotId) {
+                return response()->json(['error' => 'Entity does not belong to the selected depot.'], 403);
+            }
+
+            $this->validateDepotAccess($entityDepotId);
 
             $data = $this->fetchLedgerData($type, $entityId, $startDate, $endDate, $depotId);
 
@@ -405,6 +428,30 @@ class LedgerController extends Controller
 
             $this->ensureTypePermission($type);
             $this->validateDepotAccess($depotId);
+
+            $isSuperAdmin = ((int) $user->role_id === 1)
+                || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+
+            if (!$isSuperAdmin) {
+                $neededDuePerm = in_array($type, ['customer', 'supplier'], true)
+                    ? 'reports.due_customer_supplier'
+                    : (in_array($type, ['loan', 'employee'], true) ? 'reports.due_loan_employee' : null);
+
+                if ($neededDuePerm !== null) {
+                    $hasDuePerm = DB::table('role_permissions')
+                        ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
+                        ->where('role_permissions.role_id', $user->role_id)
+                        ->where('permissions.name', $neededDuePerm)
+                        ->exists();
+
+                    if (!$hasDuePerm) {
+                        return response()->json([
+                            'message' => 'You do not have permission to view this due summary report.',
+                            'code' => 'PERMISSION_DENIED',
+                        ], 403);
+                    }
+                }
+            }
 
             $data = $this->prepareDueData($type, $depotId);
 

@@ -77,6 +77,8 @@ class AuthController extends Controller
         $contract = $this->checkDepotContract($user);
         if ($contract && $contract['is_expired']) {
             Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
             throw ValidationException::withMessages([
                 'email' => [self::CONTRACT_EXPIRED_MESSAGE],
             ]);
@@ -84,6 +86,8 @@ class AuthController extends Controller
 
         if ($user->depot && (int) $user->depot->status !== 1) {
             Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
             throw ValidationException::withMessages([
                 'email' => ['Your depot is currently deactivated. Please contact administrator.'],
             ]);
@@ -92,7 +96,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         $allowedRoles = ['super-admin', 'admin', 'manager'];
-        $userRole = $user->role->slug ?? $user->role->name ?? '';
+        $userRole = strtolower(trim($user->role->slug ?? $user->role->name ?? ''));
 
         if (!in_array($userRole, $allowedRoles)) {
             Auth::logout();

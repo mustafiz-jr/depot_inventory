@@ -14,9 +14,11 @@ export const PERMISSION_MODULES = [
         permissions: [
             { name: "sales.create", label: "Create New Sale" },
             { name: "sales.view", label: "View Sale List" },
+            { name: "sales.edit", label: "Edit Sale Invoice" },
             { name: "sales.invoice_pdf", label: "Print Sale Invoice PDF" },
             { name: "sales_return.create", label: "Create Sales Return" },
             { name: "sales_return.view", label: "View Sales Return List" },
+            { name: "sales_return.edit", label: "Edit Sales Return Invoice" },
             { name: "sales_return.invoice_pdf", label: "Print Sales Return Invoice PDF" },
         ],
     },
@@ -26,9 +28,11 @@ export const PERMISSION_MODULES = [
         permissions: [
             { name: "purchase.create", label: "Create New Purchase" },
             { name: "purchase.view", label: "View Purchase List" },
+            { name: "purchase.edit", label: "Edit Purchase Invoice" },
             { name: "purchase.invoice_pdf", label: "Print Purchase Invoice PDF" },
             { name: "purchase_return.create", label: "Create Purchase Return" },
             { name: "purchase_return.view", label: "View Purchase Return List" },
+            { name: "purchase_return.edit", label: "Edit Purchase Return Invoice" },
             { name: "purchase_return.invoice_pdf", label: "Print Purchase Return Invoice PDF" },
         ],
     },
@@ -37,6 +41,8 @@ export const PERMISSION_MODULES = [
         title: "Products & Stock",
         permissions: [
             { name: "products.view", label: "View Product List & Stock" },
+            { name: "products.view_buy_price", label: "View Buy Price in Product List" },
+            { name: "products.view_sale_price", label: "View Sale Price in Product List" },
             { name: "products.create", label: "Create New Product" },
             { name: "products.edit", label: "Edit Product Details & Price" },
             { name: "products.delete", label: "Delete Product" },
@@ -118,6 +124,7 @@ export const PERMISSION_MODULES = [
             { name: "daily_transaction.edit", label: "Edit Transaction Entry" },
             { name: "daily_transaction.delete", label: "Delete Transaction Entry" },
             { name: "daily_transaction.report", label: "Print Daily Cash & Bank PDF Report" },
+            { name: "daily_transaction.opening_bank_balance", label: "Manage Opening Bank Balances" },
         ],
     },
     {
@@ -129,10 +136,12 @@ export const PERMISSION_MODULES = [
             { name: "reports.date_wise_sales", label: "Date-Wise Product Sales Report" },
             { name: "reports.invoice_wise_sales", label: "Invoice-Wise Sales Report" },
             { name: "reports.ledger_print", label: "Universal Ledger Print PDF" },
-            { name: "reports.due_report", label: "Due / Payable Summary Report" },
+            { name: "reports.due_customer_supplier", label: "Customer & Supplier Due Summary Report" },
+            { name: "reports.due_loan_employee", label: "Loan & Employee Due Summary Report" },
             { name: "reports.monthly_profit", label: "Monthly / Yearly Profit Report" },
             { name: "reports.customer_profit", label: "Customer Profit Report" },
-            { name: "reports.pricing", label: "Master Pricing / Profit Margin Report" },
+            { name: "reports.pricing", label: "Master Pricing Report" },
+            { name: "reports.profit_margin", label: "Profit Margin Report" },
         ],
     },
     {
@@ -157,10 +166,15 @@ export const DEFAULT_ROLE_PERMISSIONS = {
         (name) =>
             !name.endsWith(".delete") &&
             name !== "daily_transaction.edit" &&
+            name !== "daily_transaction.opening_bank_balance" &&
             name !== "customer_ledger.edit" &&
             name !== "supplier_ledger.edit" &&
             name !== "employee_ledger.edit" &&
-            name !== "loan_ledger.edit"
+            name !== "loan_ledger.edit" &&
+            name !== "sales.edit" &&
+            name !== "sales_return.edit" &&
+            name !== "purchase.edit" &&
+            name !== "purchase_return.edit"
     ),
     manager: [
         "dashboard.view",
@@ -174,6 +188,6 @@ export const DEFAULT_ROLE_PERMISSIONS = {
         "employees.view",
         "attendance.manage",
         "attendance.report",
-        "reports.due_report",
+        "reports.due_customer_supplier",
     ],
 };

@@ -7,11 +7,13 @@ import Table from '../table/Table';
 import Select from 'react-select';
 import ListImportExport from '../ListImportExport';
 import { useLanguage } from '../../context/LanguageContext';
+import { usePermissions } from '../permission/PermissionContext';
 
 
 const SupplierList = () => {
     const navigate = useNavigate();
     const { t, lang } = useLanguage();
+    const { hasPermission } = usePermissions();
     const isBn = lang === 'bn';
     const [suppliers, setSuppliers] = useState([]);
     const [depotOptions, setDepotOptions] = useState([]);
@@ -297,8 +299,8 @@ const SupplierList = () => {
                 onItemsPerPageChange={setItemsPerPage}
                 currentPage={currentPage}
                 setCurrentPage={setCurrentPage}
-                onEdit={(row) => navigate(`/supplier-edit/${row.id}`)}
-                onDelete={handleDelete}
+                onEdit={hasPermission('suppliers.edit') ? (row) => navigate(`/supplier-edit/${row.id}`) : null}
+                onDelete={hasPermission('suppliers.delete') ? handleDelete : null}
             />
         </div>
     );

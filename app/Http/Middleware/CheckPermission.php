@@ -64,14 +64,15 @@ class CheckPermission
                 ->whereIn('permission_id', $permIds)
                 ->pluck('is_enabled', 'permission_id')
                 ->all();
-        } else {
-            $subscription = DepotSubscription::where('depot_id', $user->depot_id)->first();
-            $pkgKey = DepotPackageCatalog::normalizePackageKey($subscription?->package_key);
-            if ($pkgKey === 'half_inventory') {
-                $allPermNames = DB::table('permissions')->pluck('name')->all();
-                $allowedNames = DepotPackageCatalog::permissionNamesForPackage('half_inventory', $allPermNames);
-                $fallbackAllowedSet = array_flip($allowedNames);
-            }
+        }
+
+        // Also prepare package fallback so newly-added permissions never fail open on disabled flows
+        $subscription = DepotSubscription::where('depot_id', $user->depot_id)->first();
+        $pkgKey = DepotPackageCatalog::normalizePackageKey($subscription?->package_key);
+        if ($pkgKey === 'half_inventory') {
+            $allPermNames = DB::table('permissions')->pluck('name')->all();
+            $allowedNames = DepotPackageCatalog::permissionNamesForPackage('half_inventory', $allPermNames);
+            $fallbackAllowedSet = array_flip($allowedNames);
         }
 
         // Fetch role-level permissions granted to this user's role
@@ -85,8 +86,8 @@ class CheckPermission
         $anyEnabledForDepot = false;
 
         foreach ($permIdsByName as $permName => $permId) {
-            if ($hasDepotRows) {
-                $isDepotEnabled = !array_key_exists($permId, $depotFlags) || (bool) $depotFlags[$permId];
+            if ($hasDepotRows && array_key_exists($permId, $depotFlags)) {
+                $isDepotEnabled = (bool) $depotFlags[$permId];
             } elseif ($fallbackAllowedSet !== null) {
                 $isDepotEnabled = isset($fallbackAllowedSet[$permName]);
             } else {
