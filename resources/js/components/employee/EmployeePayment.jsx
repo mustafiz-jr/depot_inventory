@@ -39,6 +39,8 @@ const EmployeePayment = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [currentBalance, setCurrentBalance] = useState(null);
     const [isBalanceLoading, setIsBalanceLoading] = useState(false);
+    const [monthlySummary, setMonthlySummary] = useState(null);
+    const [isSummaryLoading, setIsSummaryLoading] = useState(false);
 
     const [formData, setFormData] = useState({
         employee_id: "",
@@ -148,6 +150,33 @@ const EmployeePayment = () => {
         }
     };
 
+    const fetchMonthlySummary = async (empId, month) => {
+        if (!empId || !month) {
+            setMonthlySummary(null);
+            return;
+        }
+        setIsSummaryLoading(true);
+        try {
+            const response = await axios.get(
+                `/api/employee-monthly-summary?employee_id=${empId}&month=${month}`,
+                getAuthConfig()
+            );
+            setMonthlySummary(response.data?.data || null);
+        } catch (_) {
+            setMonthlySummary(null);
+        } finally {
+            setIsSummaryLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (formData.employee_id && formData.month) {
+            fetchMonthlySummary(formData.employee_id, formData.month);
+        } else {
+            setMonthlySummary(null);
+        }
+    }, [formData.employee_id, formData.month]);
+
     const depotOptions = depots.map((d) => ({ value: d.id, label: d.name }));
 
     const filteredEmployeeOptions = employees
@@ -174,6 +203,7 @@ const EmployeePayment = () => {
                 net_salary: "0",
             }));
             setCurrentBalance(null);
+            setMonthlySummary(null);
             return;
         }
         const emp = selected.emp_data;
@@ -282,6 +312,7 @@ const EmployeePayment = () => {
                     note: "",
                 }));
                 fetchBalance(empId);
+                fetchMonthlySummary(empId, formData.month);
             }
         } catch (error) {
             SweetAlert.error("Failed", error.response?.data?.message || "Submit failed.");
@@ -366,6 +397,7 @@ const EmployeePayment = () => {
                                             net_salary: "0",
                                         }));
                                         setCurrentBalance(null);
+                                        setMonthlySummary(null);
                                     }}
                                     isClearable
                                     placeholder={isBn ? "ডিপো নির্ধারণ করুন..." : "Select depot..."}
@@ -442,9 +474,11 @@ const EmployeePayment = () => {
                                         ? (isBn ? "যাচাই হচ্ছে..." : "Checking...")
                                         : currentBalance === null
                                             ? (isBn ? "ব্যালেন্স" : "Balance")
-                                            : currentBalance < 0
+                                            : currentBalance > 0
                                                 ? (isBn ? "প্রদেয়" : "Payable")
-                                                : (isBn ? "অগ্রিম" : "Advance")}
+                                                : currentBalance < 0
+                                                    ? (isBn ? "অগ্রিম" : "Advance")
+                                                    : (isBn ? "পরিশোধিত" : "Settled")}
                                 </span>
                                 <span
                                     className="text-sm font-bold tabular-nums truncate"
@@ -452,7 +486,7 @@ const EmployeePayment = () => {
                                         color:
                                             currentBalance === null
                                                 ? "var(--text-muted)"
-                                                : currentBalance < 0
+                                                : currentBalance > 0
                                                     ? "var(--danger)"
                                                     : "var(--success)",
                                     }}
@@ -463,6 +497,153 @@ const EmployeePayment = () => {
                         </div>
                     </div>
                 </div>
+
+                {/* LIVE MONTHLY CALCULATION SUMMARY PANEL */}
+                {formData.employee_id && formData.month && (
+                    <div className="px-3 sm:px-3.5 py-2.5 border-b border-[var(--border)] bg-[var(--bg-subtle)]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <span className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)]">
+                                {isBn
+                                    ? `মাসিক বেতন ও অগ্রিম হিসাব (${formData.month})`
+                                    : `Monthly Salary & Advance Summary (${formData.month})`}
+                            </span>
+                            {isSummaryLoading ? (
+                                <span className="text-[11px] text-[var(--text-muted)]">
+                                    {isBn ? "হিসাব লোড হচ্ছে..." : "Loading summary..."}
+                                </span>
+                            ) : monthlySummary ? (
+                                <span
+                                    className="text-[10px] font-semibold px-2 py-0.5 rounded border"
+                                    style={{
+                                        backgroundColor: monthlySummary.is_salary_generated
+                                            ? "var(--success-bg)"
+                                            : "var(--warning-bg, var(--bg-card))",
+                                        borderColor: monthlySummary.is_salary_generated
+                                            ? "var(--success-border)"
+                                            : "var(--border)",
+                                        color: monthlySummary.is_salary_generated
+                                            ? "var(--success)"
+                                            : "var(--text-secondary)",
+                                    }}
+                                >
+                                    {monthlySummary.is_salary_generated
+                                        ? (isBn ? "বেতন জেনারেট হয়েছে" : "Salary Generated")
+                                        : (isBn ? "আনুমানিক (এখনো জেনারেট হয়নি)" : "Projected (Not Generated Yet)")}
+                                </span>
+                            ) : null}
+                        </div>
+
+                        {monthlySummary && (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                                <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
+                                    <div className="text-[10px] text-[var(--text-muted)]">
+                                        {isBn ? "মূল বেতন" : "Basic Salary"}
+                                    </div>
+                                    <div className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
+                                        {money(monthlySummary.calculation?.base_salary)}
+                                    </div>
+                                    <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                                        {isBn
+                                            ? `শুক্রবার: ${monthlySummary.calculation?.worked_fridays ?? 0}/${monthlySummary.calculation?.mandatory_fridays ?? 0}`
+                                            : `Fri: ${monthlySummary.calculation?.worked_fridays ?? 0}/${monthlySummary.calculation?.mandatory_fridays ?? 0}`}
+                                    </div>
+                                </div>
+
+                                <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
+                                    <div className="text-[10px] text-[var(--text-muted)]">
+                                        {isBn ? "ফ্রাইডে বোনাস (+)" : "Friday Bonus (+)"}
+                                    </div>
+                                    <div className="text-xs font-bold tabular-nums" style={{ color: "var(--success)" }}>
+                                        +{money(monthlySummary.calculation?.friday_bonus)}
+                                    </div>
+                                </div>
+
+                                <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
+                                    <div className="text-[10px] text-[var(--text-muted)]">
+                                        {isBn ? "কর্তন (-)" : "Deduction (-)"}
+                                    </div>
+                                    <div className="text-xs font-bold tabular-nums" style={{ color: "var(--danger)" }}>
+                                        -{money(monthlySummary.calculation?.deduction)}
+                                    </div>
+                                    <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                                        {isBn
+                                            ? `শুক্র: ${monthlySummary.calculation?.friday_deduction ?? 0} | অনু: ${monthlySummary.calculation?.regular_deduction ?? 0}`
+                                            : `Fri: ${monthlySummary.calculation?.friday_deduction ?? 0} | Reg: ${monthlySummary.calculation?.regular_deduction ?? 0}`}
+                                    </div>
+                                </div>
+
+                                <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
+                                    <div className="text-[10px] text-[var(--text-muted)]">
+                                        {isBn ? "মোট অর্জিত + টিএ/ডিএ" : "Earned + TA/DA"}
+                                    </div>
+                                    <div className="text-xs font-bold tabular-nums text-[var(--primary)]">
+                                        {money(monthlySummary.total_payable_month)}
+                                    </div>
+                                    {monthlySummary.ta_da_generated > 0 && (
+                                        <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                                            {isBn
+                                                ? `টিএ/ডিএ: +${monthlySummary.ta_da_generated}`
+                                                : `TA/DA: +${monthlySummary.ta_da_generated}`}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
+                                    <div className="text-[10px] text-[var(--text-muted)]">
+                                        {isBn ? "ইতিমধ্যে প্রদান / অগ্রিম" : "Paid / Advance"}
+                                    </div>
+                                    <div className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
+                                        -{money(monthlySummary.total_paid_month)}
+                                    </div>
+                                    <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                                        {isBn
+                                            ? `অগ্রিম: ${monthlySummary.total_advance_paid ?? 0}`
+                                            : `Adv: ${monthlySummary.total_advance_paid ?? 0}`}
+                                    </div>
+                                </div>
+
+                                <div
+                                    className="p-2 rounded border"
+                                    style={{
+                                        backgroundColor:
+                                            monthlySummary.month_net_difference > 0
+                                                ? "var(--primary-soft)"
+                                                : monthlySummary.month_net_difference < 0
+                                                    ? "var(--success-bg)"
+                                                    : "var(--bg-card)",
+                                        borderColor:
+                                            monthlySummary.month_net_difference > 0
+                                                ? "var(--primary)"
+                                                : monthlySummary.month_net_difference < 0
+                                                    ? "var(--success-border)"
+                                                    : "var(--border)",
+                                    }}
+                                >
+                                    <div className="text-[10px] font-medium text-[var(--text-secondary)]">
+                                        {monthlySummary.month_net_difference > 0
+                                            ? (isBn ? "অবশিষ্ট প্রদেয়" : "Remaining Payable")
+                                            : monthlySummary.month_net_difference < 0
+                                                ? (isBn ? "অগ্রিম বাকি" : "Advance Remaining")
+                                                : (isBn ? "সমন্বিত" : "Settled")}
+                                    </div>
+                                    <div
+                                        className="text-sm font-bold tabular-nums"
+                                        style={{
+                                            color:
+                                                monthlySummary.month_net_difference > 0
+                                                    ? "var(--primary)"
+                                                    : monthlySummary.month_net_difference < 0
+                                                        ? "var(--success)"
+                                                        : "var(--text-primary)",
+                                        }}
+                                    >
+                                        {money(monthlySummary.month_net_difference)}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {/* SECTION 2: AMOUNTS */}
                 <div className="p-3 sm:p-3.5 border-b border-[var(--border)]">

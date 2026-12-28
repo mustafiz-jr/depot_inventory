@@ -8,13 +8,14 @@ import SweetAlert from '../form/SweetAlert';
 import { useLanguage } from '../../context/LanguageContext';
 
 const EntityInfoSection = ({ type, entityInfo, startDate, endDate, authUserName }) => {
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
+    const isBn = lang === 'bn';
     const formatCurrency = (amount) => {
         return new Intl.NumberFormat('en-BD', { style: 'currency', currency: 'BDT' }).format(amount);
     };
 
     const formatDate = (dateString) => {
-        if (!dateString) return 'N/A';
+        if (!dateString) return isBn ? 'প্রযোজ্য নয়' : 'N/A';
         return new Date(dateString).toLocaleDateString('en-GB');
     };
 
@@ -22,7 +23,7 @@ const EntityInfoSection = ({ type, entityInfo, startDate, endDate, authUserName 
         if (entityInfo?.phone && entityInfo?.email) {
             return ` ${entityInfo.phone} || ${entityInfo.email}`;
         }
-        return entityInfo?.phone || entityInfo?.email || 'N/A';
+        return entityInfo?.phone || entityInfo?.email || (isBn ? 'প্রযোজ্য নয়' : 'N/A');
     };
 
     const renderLeftContent = () => {
@@ -30,78 +31,78 @@ const EntityInfoSection = ({ type, entityInfo, startDate, endDate, authUserName 
             case 'customer':
                 return (
                     <>
-                        <div className="">
-                           <strong> {t('customer_label', 'Customer')}:</strong> {entityInfo?.organization_name || 'N/A'}
+                        <div className="text-[var(--text-primary)]">
+                            <strong>{t('customer_label', isBn ? 'কাস্টমার' : 'Customer')}:</strong> {entityInfo?.organization_name || 'N/A'}
                             {entityInfo?.owner_name && ` (${entityInfo.owner_name})`}
                         </div>
-                        <div className=""> <strong>Phone/Email:</strong> {renderPhoneEmail()}</div>
-                        <div className=""> <strong>{t('address_label', 'Address')}:</strong> {entityInfo?.address || 'N/A'}</div>
+                        <div className="text-sm text-[var(--text-secondary)]"><strong>{isBn ? 'ফোন/ইমেইল:' : 'Phone/Email:'}</strong> {renderPhoneEmail()}</div>
+                        <div className="text-sm text-[var(--text-secondary)]"><strong>{t('address_label', isBn ? 'ঠিকানা' : 'Address')}:</strong> {entityInfo?.address || 'N/A'}</div>
                     </>
                 );
 
             case 'supplier':
                 return (
                     <>
-                        <div className="">
-                            <strong> {t('supplier_label', 'Supplier')}:</strong> {entityInfo?.company_name || 'N/A'}
+                        <div className="text-[var(--text-primary)]">
+                            <strong>{t('supplier_label', isBn ? 'সাপ্লায়ার' : 'Supplier')}:</strong> {entityInfo?.company_name || 'N/A'}
                             {entityInfo?.agent_name && ` (${entityInfo.agent_name})`}
                         </div>
-                        <div className=""> <strong>Phone/Email:</strong> {renderPhoneEmail()}</div>
-                        <div className=""> <strong>{t('address_label', 'Address')}:</strong> {entityInfo?.address || 'N/A'}</div>
+                        <div className="text-sm text-[var(--text-secondary)]"><strong>{isBn ? 'ফোন/ইমেইল:' : 'Phone/Email:'}</strong> {renderPhoneEmail()}</div>
+                        <div className="text-sm text-[var(--text-secondary)]"><strong>{t('address_label', isBn ? 'ঠিকানা' : 'Address')}:</strong> {entityInfo?.address || 'N/A'}</div>
                     </>
                 );
 
             case 'employee':
                 return (
                     <>
-                        <div className="text-subtitle font-semibold">
-                            <strong> Employee:</strong> {entityInfo?.name || 'N/A'}
+                        <div className="text-subtitle font-semibold text-[var(--text-primary)]">
+                            <strong>{isBn ? 'কর্মচারী:' : 'Employee:'}</strong> {entityInfo?.name || 'N/A'}
                             {entityInfo?.designation && ` (${entityInfo.designation})`}
                         </div>
-                        <div className="text-sm text-gray-600"> <strong>Phone/Email:</strong> {renderPhoneEmail()}</div>
-                        <div className="text-sm text-gray-600">
-                         <strong>Join Date/Salary:</strong> {formatDate(entityInfo?.joining_date)}
+                        <div className="text-sm text-[var(--text-secondary)]"><strong>{isBn ? 'ফোন/ইমেইল:' : 'Phone/Email:'}</strong> {renderPhoneEmail()}</div>
+                        <div className="text-sm text-[var(--text-secondary)]">
+                            <strong>{isBn ? 'যোগদান/বেতন:' : 'Join Date/Salary:'}</strong> {formatDate(entityInfo?.joining_date)}
                             {entityInfo?.salary && `  ||  ${formatCurrency(entityInfo.salary)}`}
                         </div>
-                        <div className="text-sm text-gray-600"> <strong>Address:</strong> {entityInfo?.address || 'N/A'}</div>
+                        <div className="text-sm text-[var(--text-secondary)]"><strong>{isBn ? 'ঠিকানা:' : 'Address:'}</strong> {entityInfo?.address || 'N/A'}</div>
                     </>
                 );
 
             case 'loan':
                 return (
                     <>
-                        <div className="text-subtitle font-semibold">
-                            <strong> Lender:</strong> {entityInfo?.lender_name || 'N/A'}
+                        <div className="text-subtitle font-semibold text-[var(--text-primary)]">
+                            <strong>{isBn ? 'ঋণদাতা:' : 'Lender:'}</strong> {entityInfo?.lender_name || 'N/A'}
                             {entityInfo?.lender_type && ` (${entityInfo.lender_type.replace('_', ' ')})`}
                         </div>
-                        <div className=" text-gray-600">
-                            <strong>Email/Principal:</strong> {entityInfo?.lender_phone || 'N/A'}
+                        <div className="text-sm text-[var(--text-secondary)]">
+                            <strong>{isBn ? 'ফোন/আসল টাকা:' : 'Phone/Principal:'}</strong> {entityInfo?.lender_phone || 'N/A'}
                             {entityInfo?.principal_amount && `  ||  ${formatCurrency(entityInfo.principal_amount)}`}
                         </div>
-                        <div className=" text-gray-600">
-                     <strong>Rate/Duration:</strong> {entityInfo?.annual_interest_rate ?? 'N/A'}%
+                        <div className="text-sm text-[var(--text-secondary)]">
+                            <strong>{isBn ? 'সুদের হার/মেয়াদ:' : 'Rate/Duration:'}</strong> {entityInfo?.annual_interest_rate ?? 'N/A'}%
                             {entityInfo?.lender_type === 'bank' && entityInfo?.loan_duration_value && (
                                 <>  || {entityInfo.loan_duration_value} {entityInfo.loan_duration_unit}</>
                             )}
                         </div>
-                        <div className=" text-gray-600">
-                          <strong>Start/End Date:</strong> {formatDate(entityInfo?.start_date)}
+                        <div className="text-sm text-[var(--text-secondary)]">
+                            <strong>{isBn ? 'শুরু/শেষ তারিখ:' : 'Start/End Date:'}</strong> {formatDate(entityInfo?.start_date)}
                             {entityInfo?.end_date && ` || ${formatDate(entityInfo.end_date)}`}
                         </div>
                         {entityInfo?.note && (
-                            <div className=" text-gray-600"> <strong>Note:</strong> {entityInfo.note}</div>
+                            <div className="text-sm text-[var(--text-secondary)]"><strong>{isBn ? 'নোট:' : 'Note:'}</strong> {entityInfo.note}</div>
                         )}
                     </>
                 );
 
             default:
-                return <div className="text-gray-500">No entity selected</div>;
+                return <div className="text-[var(--text-muted)]">{isBn ? 'কোনো তথ্য নির্বাচন করা হয়নি' : 'No entity selected'}</div>;
         }
     };
 
     return (
-        <div className="flex justify-between items-end mb-6">
-            <div className="space-y-1 max-w-[60%]">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-3 mb-6">
+            <div className="space-y-1 w-full sm:max-w-[60%]">
                 {renderLeftContent()}
             </div>
 

@@ -9,6 +9,7 @@ const Table = ({
     loading = false,
     onEdit,
     onDelete,
+    extraActions,
     currentPage = 1,
     itemsPerPage = 10,
     setCurrentPage,
@@ -23,7 +24,7 @@ const Table = ({
     const totalPages = Math.ceil(totalItems / effectivePerPage);
     const indexOfFirstItem = (currentPage - 1) * effectivePerPage;
     const userRole = localStorage.getItem("user_role");
-    const showActions = userRole !== "manager" && (onEdit || onDelete);
+    const showActions = userRole !== "manager" && (onEdit || onDelete || extraActions);
 
     return (
         <div className="table-container">
@@ -38,7 +39,7 @@ const Table = ({
                                 </th>
                             ))}
                             {showActions && (
-                                <th className="text-table-head" style={{ width: "86px", textAlign: "center" }}>
+                                <th className="text-table-head" style={{ width: extraActions ? "122px" : "86px", textAlign: "center" }}>
                                     {isBn ? "অ্যাকশন" : "Action"}
                                 </th>
                             )}
@@ -60,7 +61,7 @@ const Table = ({
                                     ))}
                                     {showActions && (
                                         <td style={{ textAlign: "center" }}>
-                                            <ActionButtons row={row} onEdit={onEdit} onDelete={onDelete} isBn={isBn} />
+                                            <ActionButtons row={row} onEdit={onEdit} onDelete={onDelete} extraActions={extraActions} isBn={isBn} />
                                         </td>
                                     )}
                                 </tr>
@@ -100,7 +101,7 @@ const Table = ({
                                     <div className="mobile-grid-row action-bg-mini">
                                         <div className="mobile-label-mini">{isBn ? "অ্যাকশন" : "Action"}</div>
                                         <div className="mobile-value-mini">
-                                            <ActionButtons row={row} onEdit={onEdit} onDelete={onDelete} isMobile isBn={isBn} />
+                                            <ActionButtons row={row} onEdit={onEdit} onDelete={onDelete} extraActions={extraActions} isMobile isBn={isBn} />
                                         </div>
                                     </div>
                                 )}
@@ -200,8 +201,9 @@ const Table = ({
     );
 };
 
-const ActionButtons = ({ row, onEdit, onDelete, isMobile, isBn }) => (
+const ActionButtons = ({ row, onEdit, onDelete, extraActions, isMobile, isBn }) => (
     <div className="action-group" style={{ justifyContent: isMobile ? "flex-start" : "center" }}>
+        {extraActions && extraActions(row, isMobile)}
         {onEdit && (
             <button onClick={() => onEdit(row)} className="btn btn-edit btn-tiny" title={isBn ? "সম্পাদনা" : "Edit"}>
                 <EditIcon size={isMobile ? 14 : 15} />

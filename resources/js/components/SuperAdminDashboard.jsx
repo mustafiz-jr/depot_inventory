@@ -566,7 +566,7 @@ const SuperAdminDashboard = () => {
                                 <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
                                     {isBn ? "প্যাকেজ নির্বাচন করুন" : "Select Package"}
                                 </label>
-                                <div className="grid grid-cols-3 gap-2">
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                     {[
                                         { key: "half_inventory", label: "Half Inventory", rate: "৳1,000/mo" },
                                         { key: "full", label: "Full ERP", rate: "৳1,250/mo" },

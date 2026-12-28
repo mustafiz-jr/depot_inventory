@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -37,21 +38,20 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
+        }
+
         $user = auth()->user();
 
-        if (!$this->isSuperAdmin($user)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You are not authorized to create users.'
-            ], 403);
-        }
+        $isTargetSuperAdmin = (int) $request->input('role_id') === 1;
 
         $validator = Validator::make($request->all(), [
             'name'     => 'required|string|max:255',
             'email'    => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:6|confirmed',
             'role_id'  => 'required|exists:roles,id',
-            'depot_id' => 'required|exists:depots,id',
+            'depot_id' => $isTargetSuperAdmin ? 'nullable|exists:depots,id' : 'required|exists:depots,id',
             'status'   => 'sometimes|boolean',
         ]);
 
@@ -65,12 +65,13 @@ class UserController extends Controller
         $validated = $validator->validated();
 
         $newUser = User::create([
-            'name'     => $validated['name'],
-            'email'    => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role_id'  => $validated['role_id'],
-            'depot_id' => $validated['depot_id'],
-            'status'   => $validated['status'] ?? 1,
+            'name'               => $validated['name'],
+            'email'              => $validated['email'],
+            'password'           => Hash::make($validated['password']),
+            'password_encrypted' => Crypt::encryptString($validated['password']),
+            'role_id'            => $validated['role_id'],
+            'depot_id'           => $validated['depot_id'] ?? null,
+            'status'             => $validated['status'] ?? 1,
         ]);
 
         return response()->json([
@@ -93,34 +94,46 @@ class UserController extends Controller
             ], 403);
         }
 
+        $payload = $targetUser->toArray();
+        if ($this->isSuperAdmin($user)) {
+            $decryptedPassword = null;
+            if (!empty($targetUser->password_encrypted)) {
+                try {
+                    $decryptedPassword = Crypt::decryptString($targetUser->password_encrypted);
+                } catch (\Throwable $e) {
+                    $decryptedPassword = null;
+                }
+            }
+            $payload['current_password'] = $decryptedPassword;
+        }
+
         return response()->json([
             'success' => true,
-            'data'    => $targetUser,
+            'data'    => $payload,
         ], 200);
     }
 
 
     public function update(Request $request, $id)
     {
-        $user = auth()->user();
-
-        if (!$this->isSuperAdmin($user)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You are not authorized to update users.'
-            ], 403);
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
         }
+
+        $user = auth()->user();
 
         $targetUser = User::findOrFail($id);
 
 
+
+        $isTargetSuperAdmin = (int) $request->input('role_id', $targetUser->role_id) === 1;
 
         $validator = Validator::make($request->all(), [
             'name'     => 'required|string|max:255',
             'email'    => 'required|string|email|max:255|unique:users,email,' . $id,
             'password' => 'nullable|string|min:6|confirmed',
             'role_id'  => 'required|exists:roles,id',
-            'depot_id' => 'required|exists:depots,id',
+            'depot_id' => $isTargetSuperAdmin ? 'nullable|exists:depots,id' : 'required|exists:depots,id',
             'status'   => 'required|in:0,1',
         ]);
 
@@ -137,12 +150,13 @@ class UserController extends Controller
             'name'     => $validated['name'],
             'email'    => $validated['email'],
             'role_id'  => $validated['role_id'],
-            'depot_id' => $validated['depot_id'],
+            'depot_id' => $validated['depot_id'] ?? null,
             'status'   => $validated['status'],
         ];
 
         if (!empty($validated['password'])) {
             $data['password'] = Hash::make($validated['password']);
+            $data['password_encrypted'] = Crypt::encryptString($validated['password']);
         }
 
         $targetUser->update($data);
@@ -155,16 +169,13 @@ class UserController extends Controller
     }
 
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $user = auth()->user();
-
-        if (!$this->isSuperAdmin($user)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You are not authorized to delete users.'
-            ], 403);
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
         }
+
+        $user = auth()->user();
 
         $targetUser = User::findOrFail($id);
 

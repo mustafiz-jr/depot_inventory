@@ -81,9 +81,11 @@ class EmployeeAttendanceController extends Controller
 
     /**
      * Save or update bulk/single daily attendance records.
-     * No immediate ledger entry — monthly salary is generated on the 1st of each month
-     * based on attendance (Friday absent = no deduction, Friday present = +basic/30 bonus,
-     * other day absent = -basic/30 deduction).
+     * No immediate ledger entry — monthly salary is reconciled at month-end
+     * against each employee's mandatory_fridays_per_month:
+     *   worked_fridays > mandatory -> bonus per extra Friday (+basic/30)
+     *   worked_fridays < mandatory -> deduction per missed Friday (-basic/30)
+     *   other day absent -> -basic/30, half_day -> -basic/60
      * POST /api/employee-attendance-store
      */
     public function store(Request $request)

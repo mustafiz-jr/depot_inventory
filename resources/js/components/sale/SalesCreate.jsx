@@ -16,14 +16,16 @@ const SalesCreate = () => {
     const navigate = useNavigate();
     const { id: editSaleId } = useParams();
     const isEditMode = Boolean(editSaleId);
-    const { customerId } = location.state || {};
+    const { customerId, employeeId, saleTarget } = location.state || {};
+    const isEmployeeSale = Boolean(employeeId) || saleTarget === "employee";
     const [effectiveCustomerId, setEffectiveCustomerId] = useState(customerId || "");
+    const [effectiveEmployeeId, setEffectiveEmployeeId] = useState(employeeId || "");
     const depotId = localStorage.getItem("depot_id");
 
     const [products, setProducts] = useState([]);
     const [customerData, setCustomerData] = useState(null);
     const [selectedProduct, setSelectedProduct] = useState(null);
-    const [loading, setLoading] = useState(Boolean(customerId || editSaleId));
+    const [loading, setLoading] = useState(Boolean(customerId || employeeId || editSaleId));
     const [items, setItems] = useState([]);
     const [users, setUsers] = useState([]);
     const [invoiceNo, setInvoiceNo] = useState("");
@@ -98,11 +100,29 @@ const SalesCreate = () => {
                     setCustomerData(sale.customer);
                     setInvoiceNo(sale.invoice_no);
 
-                    const mappedUsers = (res.data.users || []).map((u) => ({
-                        value: u.name,
-                        label: u.name,
-                    }));
-                    setUsers(mappedUsers);
+                    const seenNames = new Set();
+                    const combinedOptions = [];
+                    (res.data.users || []).forEach((u) => {
+                        const key = (u.name || "").trim().toLowerCase();
+                        if (key && !seenNames.has(key)) {
+                            seenNames.add(key);
+                            combinedOptions.push({
+                                value: u.name,
+                                label: u.name,
+                            });
+                        }
+                    });
+                    (res.data.employees || []).forEach((emp) => {
+                        const key = (emp.name || "").trim().toLowerCase();
+                        if (key && !seenNames.has(key)) {
+                            seenNames.add(key);
+                            combinedOptions.push({
+                                value: emp.name,
+                                label: emp.designation ? `${emp.name} (${emp.designation})` : emp.name,
+                            });
+                        }
+                    });
+                    setUsers(combinedOptions);
 
                     setFormData((prev) => ({
                         ...prev,
@@ -114,7 +134,7 @@ const SalesCreate = () => {
                         note: sale.note || "",
                         approved_by: sale.approved_by_name
                             ? { value: sale.approved_by_name, label: sale.approved_by_name }
-                            : mappedUsers[0] || null,
+                            : combinedOptions[0] || null,
                     }));
 
                     const mappedItems = (sale.items || []).map((it) => {
@@ -156,20 +176,53 @@ const SalesCreate = () => {
             return;
         }
 
-        if (customerId) {
+        if (customerId || employeeId) {
             setLoading(true);
+            const queryParam = employeeId
+                ? `employee_id=${employeeId}`
+                : `customer_id=${customerId}`;
             axios
-                .get(`/api/sale-create?customer_id=${customerId}`)
+                .get(`/api/sale-create?${queryParam}`)
                 .then((res) => {
                     const data = res.data.data;
-                    setCustomerData(data.selected_customer);
+                    if (data.sale_target === "employee" && data.selected_employee) {
+                        const emp = data.selected_employee;
+                        setEffectiveEmployeeId(emp.id);
+                        setCustomerData({
+                            organization_name: emp.name,
+                            owner_name: emp.designation || (isBn ? "কর্মচারী" : "Employee"),
+                            phone: emp.phone,
+                            email: emp.email,
+                            current_balance: emp.current_balance || 0,
+                        });
+                    } else {
+                        setCustomerData(data.selected_customer);
+                    }
                     setInvoiceNo(data.invoice_no);
 
-                    const userOptions = data.users.map((u) => ({
-                        value: u.name,
-                        label: u.name,
-                    }));
-                    setUsers(userOptions);
+                    const seenNames = new Set();
+                    const combinedOptions = [];
+                    (data.users || []).forEach((u) => {
+                        const key = (u.name || "").trim().toLowerCase();
+                        if (key && !seenNames.has(key)) {
+                            seenNames.add(key);
+                            combinedOptions.push({
+                                value: u.name,
+                                label: u.name,
+                            });
+                        }
+                    });
+                    (data.employees || []).forEach((emp) => {
+                        const key = (emp.name || "").trim().toLowerCase();
+                        if (key && !seenNames.has(key)) {
+                            seenNames.add(key);
+                            combinedOptions.push({
+                                value: emp.name,
+                                label: emp.designation ? `${emp.name} (${emp.designation})` : emp.name,
+                            });
+                        }
+                    });
+                    setUsers(combinedOptions);
 
                     const productOptions = data.products
                         .filter((p) => parseFloat(p.stock_in_pcs) > 0)
@@ -190,7 +243,7 @@ const SalesCreate = () => {
                 )
                 .finally(() => setLoading(false));
         }
-    }, [customerId, depotId]);
+    }, [customerId, employeeId, depotId]);
 
     const parseNumber = (value) => {
         if (value === "" || value === null || value === undefined) return 0;
@@ -359,7 +412,8 @@ const SalesCreate = () => {
             ...formData,
             invoice_no: invoiceNo,
             items: items,
-            customer_id: effectiveCustomerId || customerId,
+            customer_id: isEmployeeSale ? null : (effectiveCustomerId || customerId),
+            employee_id: isEmployeeSale ? (effectiveEmployeeId || employeeId) : null,
             subtotal_amount: subtotal,
             total_amount: afterDiscount,
             discount_amount: parseNumber(formData.discount_amount),
@@ -449,10 +503,10 @@ const SalesCreate = () => {
         },
     ];
 
-    if (!customerId && !isEditMode)
+    if (!customerId && !employeeId && !isEditMode)
         return (
             <div className="p-10 text-center text-[var(--text-muted)]">
-                {isBn ? "অনুগ্রহ করে প্রথমে একটি কাস্টমার নির্ধারণ করুন।" : "Please select a customer first."}
+                {isBn ? "অনুগ্রহ করে প্রথমে একটি কাস্টমার বা কর্মচারী নির্ধারণ করুন।" : "Please select a customer or employee first."}
             </div>
         );
 

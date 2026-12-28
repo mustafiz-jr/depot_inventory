@@ -53,55 +53,33 @@ const RoleForm = () => {
         setFormData({ ...formData, [name]: value });
     };
 
-    const verifyPassword = async () => {
-        if (!id) return true;
-        const password = await SweetAlert.passwordPrompt(
-            'Verify Password',
-            'Please enter your password to update this role.'
-        );
-        if (password === undefined) return false;
-
-        try {
-            const response = await axios.post('/api/checkPass', { password });
-            if (response.data.success) return true;
-            SweetAlert.toast(response.data.message || 'Password mismatched!', 'error');
-            return false;
-        } catch (error) {
-            SweetAlert.toast(error.response?.data?.message || 'An error occurred.', 'error');
-            return false;
-        }
-    };
-
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (id) {
-            const verified = await verifyPassword();
-            if (!verified) return;
-        }
-
-        const result = await SweetAlert.confirm(
-            id ? 'Update Security Role?' : 'Define New Role?',
-            "Please ensure role permissions are correctly intended."
+        const adminPassword = await SweetAlert.passwordPrompt(
+            isBn ? 'সুপার অ্যাডমিন পাসওয়ার্ড দিন' : 'Super Admin Password',
+            isBn
+                ? 'রোল তৈরি বা পরিবর্তনের জন্য আপনার বর্তমান পাসওয়ার্ড দিন।'
+                : 'Enter your Super Admin password to confirm this role change.'
         );
+        if (!adminPassword) return;
 
-        if (result.isConfirmed) {
-            setLoading(true);
-            try {
-                if (id) {
-                    await axios.put(`/api/role-update/${id}`, formData);
-                    SweetAlert.toast('Security role modified successfully.', 'success');
-                } else {
-                    await axios.post('/api/role-store', formData);
-                    SweetAlert.toast('New role definition completed.', 'success');
-                }
-                navigate('/role-permissions');
-            } catch (error) {
-                const errorMsg = error.response?.data?.message || 'Protocol failure during role storage.';
-                SweetAlert.error('Error!', errorMsg);
-            } finally {
-                setLoading(false);
+        setLoading(true);
+        try {
+            const payload = { ...formData, admin_password: adminPassword };
+            if (id) {
+                await axios.put(`/api/role-update/${id}`, payload);
+                SweetAlert.toast('Security role modified successfully.', 'success');
+            } else {
+                await axios.post('/api/role-store', payload);
+                SweetAlert.toast('New role definition completed.', 'success');
             }
+            navigate('/role-permissions');
+        } catch (error) {
+            const errorMsg = error.response?.data?.message || 'Protocol failure during role storage.';
+            SweetAlert.error('Error!', errorMsg);
+        } finally {
+            setLoading(false);
         }
     };
 

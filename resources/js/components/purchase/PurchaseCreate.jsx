@@ -106,11 +106,29 @@ const PurchaseCreate = () => {
                     setEffectiveSupplierId(purchase.supplier_id);
                     setSupplierData(purchase.supplier);
 
-                    const mappedUsers = (res.data.users || []).map((u) => ({
-                        value: u.name,
-                        label: u.name,
-                    }));
-                    setUsers(mappedUsers);
+                    const seenNames = new Set();
+                    const combinedOptions = [];
+                    (res.data.users || []).forEach((u) => {
+                        const key = (u.name || "").trim().toLowerCase();
+                        if (key && !seenNames.has(key)) {
+                            seenNames.add(key);
+                            combinedOptions.push({
+                                value: u.name,
+                                label: u.name,
+                            });
+                        }
+                    });
+                    (res.data.employees || []).forEach((emp) => {
+                        const key = (emp.name || "").trim().toLowerCase();
+                        if (key && !seenNames.has(key)) {
+                            seenNames.add(key);
+                            combinedOptions.push({
+                                value: emp.name,
+                                label: emp.designation ? `${emp.name} (${emp.designation})` : emp.name,
+                            });
+                        }
+                    });
+                    setUsers(combinedOptions);
 
                     setFormData((prev) => ({
                         ...prev,
@@ -122,7 +140,7 @@ const PurchaseCreate = () => {
                         note: purchase.note || "",
                         approved_by: purchase.approved_by
                             ? { value: purchase.approved_by, label: purchase.approved_by }
-                            : mappedUsers[0] || null,
+                            : combinedOptions[0] || null,
                     }));
 
                     const mappedItems = (purchase.items || []).map((it) => {
@@ -173,11 +191,29 @@ const PurchaseCreate = () => {
                     const data = res.data.data;
                     setSupplierData(data.selected_supplier);
 
-                    const userOptions = data.users.map((u) => ({
-                        value: u.name,
-                        label: u.name,
-                    }));
-                    setUsers(userOptions);
+                    const seenNames = new Set();
+                    const combinedOptions = [];
+                    (data.users || []).forEach((u) => {
+                        const key = (u.name || "").trim().toLowerCase();
+                        if (key && !seenNames.has(key)) {
+                            seenNames.add(key);
+                            combinedOptions.push({
+                                value: u.name,
+                                label: u.name,
+                            });
+                        }
+                    });
+                    (data.employees || []).forEach((emp) => {
+                        const key = (emp.name || "").trim().toLowerCase();
+                        if (key && !seenNames.has(key)) {
+                            seenNames.add(key);
+                            combinedOptions.push({
+                                value: emp.name,
+                                label: emp.designation ? `${emp.name} (${emp.designation})` : emp.name,
+                            });
+                        }
+                    });
+                    setUsers(combinedOptions);
 
                     const productOptions = data.products.map((p) => ({
                         value: p.id,

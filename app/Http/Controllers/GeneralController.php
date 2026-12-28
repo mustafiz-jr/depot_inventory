@@ -56,6 +56,10 @@ class GeneralController extends Controller
             ], 403);
         }
 
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
+        }
+
         $generatedUsername = Str::lower(str_replace(' ', '_', $request->name));
         $request->merge(['username' => $generatedUsername]);
 
@@ -92,6 +96,7 @@ class GeneralController extends Controller
                 'name' => $validated['owner_name'],
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
+                'password_encrypted' => \Illuminate\Support\Facades\Crypt::encryptString($validated['password']),
                 'status' => 1,
             ]);
 
@@ -181,14 +186,11 @@ class GeneralController extends Controller
 
     public function depotUpdate(Request $request, $id)
     {
-        $user = auth()->user();
-
-        if (!$this->isSuperAdmin($user)) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Unauthorized. Only Super Admin can update depots.'
-            ], 403);
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
         }
+
+        $user = auth()->user();
 
         $depot = Depot::findOrFail($id);
 
@@ -222,16 +224,13 @@ class GeneralController extends Controller
     }
 
 
-    public function depotToggleStatus($id)
+    public function depotToggleStatus(Request $request, $id)
     {
-        $user = auth()->user();
-
-        if (!$this->isSuperAdmin($user)) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Unauthorized. Only Super Admin can toggle depot status.'
-            ], 403);
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
         }
+
+        $user = auth()->user();
 
         $depot = Depot::findOrFail($id);
         $depot->status = !$depot->status;
@@ -254,10 +253,11 @@ class GeneralController extends Controller
 
     public function depotScheduleDeactivation(Request $request, $id)
     {
-        $user = auth()->user();
-        if (!$this->isSuperAdmin($user)) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
         }
+
+        $user = auth()->user();
 
         $request->validate([
             'deactivation_scheduled_at' => 'nullable|date|after:now',

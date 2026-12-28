@@ -20,7 +20,7 @@ const Input = ({
     const inputType = type === "password" && showPassword ? "text" : type;
 
     return (
-        <div className="form-group">
+        <div className="form-group" style={{ width: "100%", minWidth: 0 }}>
             {label && (
                 <label
                     htmlFor={name}
@@ -34,18 +34,19 @@ const Input = ({
                 </label>
             )}
 
-            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+            <div style={{ position: "relative", display: "flex", alignItems: "center", width: "100%", minWidth: 0 }}>
                 {Icon && !loading && (
                     <span
                         style={{
                             position: "absolute",
-                            left: "12px",
+                            left: "10px",
                             display: "flex",
                             alignItems: "center",
                             color: "var(--text-secondary)",
+                            pointerEvents: "none",
                         }}
                     >
-                        <Icon size={16} strokeWidth={2.5} />
+                        <Icon size={16} strokeWidth={2.25} />
                     </span>
                 )}
 
@@ -56,8 +57,13 @@ const Input = ({
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            paddingLeft: Icon ? "38px" : "12px",
-                            paddingRight: type === "password" ? "38px" : "12px",
+                            width: "100%",
+                            height: "36px",
+                            minHeight: "36px",
+                            paddingLeft: Icon ? "36px" : "10px",
+                            paddingRight: type === "password" ? "36px" : "10px",
+                            backgroundColor: "var(--bg-subtle)",
+                            borderColor: "var(--border)",
                             cursor: "default",
                         }}
                     >
@@ -81,13 +87,18 @@ const Input = ({
                         required={required}
                         className={`form-control ${className}`}
                         style={{
+                            width: "100%",
+                            minWidth: 0,
+                            boxSizing: "border-box",
                             height: "36px",
                             minHeight: "36px",
                             borderRadius: "4px",
-                            backgroundColor: "var(--bg-card)",
+                            backgroundColor: disabled ? "var(--bg-subtle)" : "var(--bg-card)",
                             color: "var(--text-primary)",
                             borderColor: "var(--border)",
-                            paddingLeft: Icon ? "36px" : "10px",
+                            opacity: disabled ? 0.72 : 1,
+                            cursor: disabled ? "not-allowed" : undefined,
+                            paddingLeft: Icon ? "34px" : "10px",
                             paddingRight: type === "password" ? "36px" : "10px",
                         }}
                     />
@@ -96,15 +107,19 @@ const Input = ({
                 {type === "password" && !loading && (
                     <button
                         type="button"
+                        aria-label={showPassword ? "Hide password" : "Show password"}
                         onClick={() => setShowPassword(!showPassword)}
                         style={{
                             position: "absolute",
-                            right: "12px",
+                            right: "6px",
                             background: "none",
                             border: "none",
                             cursor: "pointer",
                             display: "flex",
                             alignItems: "center",
+                            justifyContent: "center",
+                            width: "28px",
+                            height: "28px",
                             color: "var(--text-secondary)",
                             padding: 0,
                         }}

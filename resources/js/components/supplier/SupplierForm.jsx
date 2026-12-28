@@ -147,7 +147,10 @@ const SupplierForm = () => {
         if (result.isConfirmed) {
             setLoading(true);
             try {
-                const dataToSubmit = { ...formData };
+                const dataToSubmit = {
+                    ...formData,
+                    email: typeof formData.email === 'string' && formData.email.trim() !== '' ? formData.email.trim() : null,
+                };
                 if (!isSuperAdmin) {
                     dataToSubmit.depot_id = userDepotId;
                 }

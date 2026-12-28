@@ -113,20 +113,23 @@ const RoleList = () => {
 
     const handleEdit = (row) => navigate(`/role-update/${row.id}`);
     const handleDelete = async (id) => {
-        const result = await SweetAlert.confirm(
-            "Delete Role?",
-            "This action cannot be undone!",
+        const adminPassword = await SweetAlert.passwordPrompt(
+            isBn ? "সুপার অ্যাডমিন পাসওয়ার্ড দিন" : "Super Admin Password",
+            isBn
+                ? "রোল ডিলিট করতে আপনার বর্তমান পাসওয়ার্ড দিন (এই কাজটি আর ফেরানো যাবে না)।"
+                : "Enter your Super Admin password to delete this role. This cannot be undone."
         );
+        if (!adminPassword) return;
 
-        if (result.isConfirmed) {
-            try {
-                await axios.delete(`/api/role-delete/${id}`);
-                setRoles(roles.filter((r) => r.id !== id));
-                SweetAlert.toast("Role has been deleted.", "success");
-            } catch (error) {
-                const msg = error.response?.data?.message || "Failed to delete role.";
-                SweetAlert.error("Error!", msg);
-            }
+        try {
+            await axios.delete(`/api/role-delete/${id}`, {
+                headers: { "X-Admin-Password": adminPassword },
+            });
+            setRoles(roles.filter((r) => r.id !== id));
+            SweetAlert.toast("Role has been deleted.", "success");
+        } catch (error) {
+            const msg = error.response?.data?.message || "Failed to delete role.";
+            SweetAlert.error("Error!", msg);
         }
     };
 
@@ -199,6 +202,29 @@ const RoleList = () => {
             <Table
                 columns={columns}
                 data={paginatedData}
+                extraActions={isSuperAdmin ? (row, isMobile) => (
+                    <button
+                        type="button"
+                        onClick={() => navigate(`/permissions/roles/${row.id}`)}
+                        className="btn btn-tiny cursor-pointer transition-all duration-150"
+                        style={{
+                            backgroundColor: "var(--primary-soft)",
+                            borderColor: "var(--primary)",
+                            color: "var(--primary)",
+                        }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = "var(--primary)";
+                            e.currentTarget.style.color = "#ffffff";
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = "var(--primary-soft)";
+                            e.currentTarget.style.color = "var(--primary)";
+                        }}
+                        title={isBn ? "রোল পারমিশন" : "Role Permissions"}
+                    >
+                        <ShieldCheck size={isMobile ? 14 : 15} />
+                    </button>
+                ) : null}
                 onEdit={isSuperAdmin ? handleEdit : null}
                 onDelete={isSuperAdmin ? handleDelete : null}
                 currentPage={currentPage}

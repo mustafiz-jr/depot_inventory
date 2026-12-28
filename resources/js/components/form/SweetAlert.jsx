@@ -6,7 +6,7 @@ const MySwal = withReactContent(Swal);
 const isBn = () => localStorage.getItem('torvexpos_lang') === 'bn';
 
 const getBaseOptions = () => ({
-    width: '360px',
+    width: 'min(360px, 94vw)',
     padding: '1rem',
     background: 'var(--bg-card)',
     color: 'var(--text-primary)',

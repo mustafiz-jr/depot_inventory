@@ -20,55 +20,15 @@ class DashboardController extends Controller
             return $this->emptyResponse();
         }
 
-        $selectedDate = $request->input('date') ? Carbon::parse($request->input('date')) : Carbon::today();
-        $today = $selectedDate->copy();
-        $currentMonthStart = $today->copy()->startOfMonth();
-        $currentYearStart = $today->copy()->startOfYear();
-
-        $cacheKey = 'dashboard_advanced_depot_' . $depotId . '_date_' . $today->format('Y-m-d');
-        $advancedData = Cache::remember($cacheKey, 600, function () use ($depotId, $today) {
-            return [
-                'top_products'            => $this->getTopProducts($depotId),
-                'top_customers'           => $this->getTopCustomers($depotId),
-                'customer_aging'          => $this->getCustomerAging($depotId, $today),
-                'supplier_aging'          => $this->getSupplierAging($depotId, $today),
-                'inventory_turnover'      => $this->getInventoryTurnover($depotId, $today),
-                'sales_vs_purchase'       => $this->getSalesVsPurchase($depotId, $today),
-                'payment_method_breakdown' => $this->getPaymentMethodBreakdown($depotId, $today),
-                'forecast'                => $this->getForecast($depotId, $today),
-            ];
-        });
-
-        $todayIncome = $this->getIncomeSum($depotId, $today, $today);
-        $todayExpense = $this->getExpenseSum($depotId, $today, $today);
-        $monthIncome = $this->getIncomeSum($depotId, $currentMonthStart, $today);
-        $monthExpense = $this->getExpenseSum($depotId, $currentMonthStart, $today);
-        $yearIncome = $this->getIncomeSum($depotId, $currentYearStart, $today);
-        $yearExpense = $this->getExpenseSum($depotId, $currentYearStart, $today);
-
-        $stockValue = DB::table('products')
-            ->where('depot_id', $depotId)
-            ->sum(DB::raw('stock_in_pcs * sale_price_small_unit'));
-
-        $endDate = $today->copy();
-        $startDate = $today->copy()->subDays(6);
-        $dateRange = [];
-        for ($i = 0; $i < 7; $i++) {
-            $date = $startDate->copy()->addDays($i)->format('Y-m-d');
-            $dateRange[$date] = ['income' => 0, 'expense' => 0];
+        $rawDate = $request->input('date');
+        try {
+            $selectedDate = $rawDate ? Carbon::parse($rawDate)->startOfDay() : Carbon::today();
+        } catch (\Throwable $e) {
+            $selectedDate = Carbon::today();
         }
-        $incomeDaily = $this->getIncomeDaily($depotId, $startDate, $endDate);
-        $expenseDaily = $this->getExpenseDaily($depotId, $startDate, $endDate);
-        foreach ($incomeDaily as $inc) {
-            if (isset($dateRange[$inc->date])) $dateRange[$inc->date]['income'] = $inc->total;
-        }
-        foreach ($expenseDaily as $exp) {
-            if (isset($dateRange[$exp->date])) $dateRange[$exp->date]['expense'] = $exp->total;
-        }
-        $chartData = [];
-        foreach ($dateRange as $date => $vals) {
-            $chartData[] = ['date' => $date, 'income' => $vals['income'], 'expense' => $vals['expense']];
-        }
+        $today = $selectedDate->copy()->startOfDay();
+        $currentMonthStart = $today->copy()->startOfMonth()->startOfDay();
+        $currentYearStart = $today->copy()->startOfYear()->startOfDay();
 
         $isSuperAdmin = ((int) $user->role_id === 1)
             || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
@@ -99,6 +59,51 @@ class DashboardController extends Controller
         $canViewEmployees = $isSuperAdmin || (in_array('employees.view', $rolePermNames, true) && !in_array('employees.view', $depotDisabled, true));
         $canViewLoans = $isSuperAdmin || (in_array('loans.view', $rolePermNames, true) && !in_array('loans.view', $depotDisabled, true));
 
+        $cacheKey = 'dashboard_advanced_depot_' . $depotId . '_date_' . $today->format('Y-m-d');
+        $advancedData = Cache::remember($cacheKey, 600, function () use ($depotId, $today) {
+            return [
+                'top_products'             => $this->getTopProducts($depotId),
+                'top_customers'            => $this->getTopCustomers($depotId),
+                'customer_aging'           => $this->getCustomerAging($depotId, $today),
+                'supplier_aging'           => $this->getSupplierAging($depotId, $today),
+                'inventory_turnover'       => $this->getInventoryTurnover($depotId, $today),
+                'sales_vs_purchase'        => $this->getSalesVsPurchase($depotId, $today),
+                'payment_method_breakdown' => $this->getPaymentMethodBreakdown($depotId, $today),
+                'forecast'                 => $this->getForecast($depotId, $today),
+            ];
+        });
+
+        $todayIncome = $this->getIncomeSum($depotId, $today, $today, $canViewLoans);
+        $todayExpense = $this->getExpenseSum($depotId, $today, $today, $canViewLoans, $canViewEmployees);
+        $monthIncome = $this->getIncomeSum($depotId, $currentMonthStart, $today, $canViewLoans);
+        $monthExpense = $this->getExpenseSum($depotId, $currentMonthStart, $today, $canViewLoans, $canViewEmployees);
+        $yearIncome = $this->getIncomeSum($depotId, $currentYearStart, $today, $canViewLoans);
+        $yearExpense = $this->getExpenseSum($depotId, $currentYearStart, $today, $canViewLoans, $canViewEmployees);
+
+        $stockValue = DB::table('products')
+            ->where('depot_id', $depotId)
+            ->sum(DB::raw('stock_in_pcs * sale_price_small_unit'));
+
+        $endDate = $today->copy();
+        $startDate = $today->copy()->subDays(6);
+        $dateRange = [];
+        for ($i = 0; $i < 7; $i++) {
+            $date = $startDate->copy()->addDays($i)->format('Y-m-d');
+            $dateRange[$date] = ['income' => 0, 'expense' => 0];
+        }
+        $incomeDaily = $this->getIncomeDaily($depotId, $startDate, $endDate, $canViewLoans);
+        $expenseDaily = $this->getExpenseDaily($depotId, $startDate, $endDate, $canViewLoans, $canViewEmployees);
+        foreach ($incomeDaily as $inc) {
+            if (isset($dateRange[$inc->date])) $dateRange[$inc->date]['income'] = $inc->total;
+        }
+        foreach ($expenseDaily as $exp) {
+            if (isset($dateRange[$exp->date])) $dateRange[$exp->date]['expense'] = $exp->total;
+        }
+        $chartData = [];
+        foreach ($dateRange as $date => $vals) {
+            $chartData[] = ['date' => $date, 'income' => $vals['income'], 'expense' => $vals['expense']];
+        }
+
         $todayIncomeEntries = $this->getTodayIncomeEntries($depotId, $today);
         $todayExpenseEntries = $this->getTodayExpenseEntries($depotId, $today);
 
@@ -106,6 +111,7 @@ class DashboardController extends Controller
         if ($canViewNotifications) {
             $this->generateAllNotifications($depotId, $user->id, $canViewEmployees, $canViewLoans);
             $notifQuery = Notification::where('user_id', $user->id)
+                ->where('depot_id', $depotId)
                 ->where('is_read', false)
                 ->orderBy('created_at', 'desc');
             if (!$canViewEmployees) {
@@ -172,12 +178,15 @@ class DashboardController extends Controller
         }
 
         $lowStockIds = $lowStockProducts->pluck('id')->toArray();
-        Notification::where('user_id', $userId)
+        $deleteQuery = Notification::where('user_id', $userId)
+            ->where('depot_id', $depotId)
             ->where('trigger_type', 'low_stock')
             ->where('reference_type', 'product')
-            ->whereNotIn('reference_id', $lowStockIds)
-            ->where('is_read', false)
-            ->delete();
+            ->where('is_read', false);
+        if (!empty($lowStockIds)) {
+            $deleteQuery->whereNotIn('reference_id', $lowStockIds);
+        }
+        $deleteQuery->delete();
     }
 
     private function generateCustomerDueNotifications($depotId, $userId)
@@ -189,7 +198,10 @@ class DashboardController extends Controller
             ->get();
 
         foreach ($customerDues as $item) {
-            $customer = DB::table('customers')->where('id', $item->customer_id)->first();
+            $customer = DB::table('customers')
+                ->where('id', $item->customer_id)
+                ->where('depot_id', $depotId)
+                ->first();
             if (!$customer) continue;
 
             if ($item->net_due > 0) {
@@ -216,7 +228,10 @@ class DashboardController extends Controller
             ->get();
 
         foreach ($supplierPayables as $item) {
-            $supplier = DB::table('suppliers')->where('id', $item->supplier_id)->first();
+            $supplier = DB::table('suppliers')
+                ->where('id', $item->supplier_id)
+                ->where('depot_id', $depotId)
+                ->first();
             if (!$supplier) continue;
 
             if ($item->net_payable > 0) {
@@ -243,7 +258,10 @@ class DashboardController extends Controller
             ->get();
 
         foreach ($employeeSalaries as $item) {
-            $employee = DB::table('employees')->where('id', $item->employee_id)->first();
+            $employee = DB::table('employees')
+                ->where('id', $item->employee_id)
+                ->where('depot_id', $depotId)
+                ->first();
             if (!$employee || $employee->status !== 'active') continue;
 
             if ($item->net_due > 0) {
@@ -270,7 +288,10 @@ class DashboardController extends Controller
             ->get();
 
         foreach ($loanPayables as $item) {
-            $loan = DB::table('loans')->where('id', $item->loan_id)->first();
+            $loan = DB::table('loans')
+                ->where('id', $item->loan_id)
+                ->where('depot_id', $depotId)
+                ->first();
             if (!$loan || $loan->status === 'completed') continue;
 
             if ($item->net_payable > 0) {
@@ -345,7 +366,9 @@ class DashboardController extends Controller
     private function getTopProducts($depotId, $limit = 5)
     {
         return DB::table('sales_items')
+            ->join('sales', 'sales_items.sale_id', '=', 'sales.id')
             ->join('products', 'sales_items.product_id', '=', 'products.id')
+            ->where('sales.depot_id', $depotId)
             ->where('products.depot_id', $depotId)
             ->select(
                 'products.name',
@@ -363,6 +386,7 @@ class DashboardController extends Controller
         return DB::table('sales')
             ->join('customers', 'sales.customer_id', '=', 'customers.id')
             ->where('sales.depot_id', $depotId)
+            ->where('customers.depot_id', $depotId)
             ->select(
                 'customers.organization_name',
                 DB::raw('COUNT(sales.id) as order_count'),
@@ -394,7 +418,7 @@ class DashboardController extends Controller
                 $result['90+'] += $item->balance;
                 continue;
             }
-            $days = $today->diffInDays(Carbon::parse($lastPayment));
+            $days = max(0, (int) Carbon::parse($lastPayment)->startOfDay()->diffInDays($today->copy()->startOfDay(), false));
             if ($days <= 30) $result['0-30'] += $item->balance;
             elseif ($days <= 60) $result['31-60'] += $item->balance;
             elseif ($days <= 90) $result['61-90'] += $item->balance;
@@ -423,7 +447,7 @@ class DashboardController extends Controller
                 $result['90+'] += $item->balance;
                 continue;
             }
-            $days = $today->diffInDays(Carbon::parse($lastPayment));
+            $days = max(0, (int) Carbon::parse($lastPayment)->startOfDay()->diffInDays($today->copy()->startOfDay(), false));
             if ($days <= 30) $result['0-30'] += $item->balance;
             elseif ($days <= 60) $result['31-60'] += $item->balance;
             elseif ($days <= 90) $result['61-90'] += $item->balance;
@@ -464,11 +488,11 @@ class DashboardController extends Controller
 
     private function getSalesVsPurchase($depotId, $today, $days = 30)
     {
-        $start = $today->copy()->subDays($days);
+        $start = $today->copy()->subDays($days - 1);
         $sales = DB::table('sales')
             ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(total_amount) as total'))
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$start, $today])
+            ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
             ->groupBy(DB::raw('DATE(date)'))
             ->get()
             ->keyBy('date');
@@ -476,7 +500,7 @@ class DashboardController extends Controller
         $purchases = DB::table('purchases')
             ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(total_amount) as total'))
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$start, $today])
+            ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
             ->groupBy(DB::raw('DATE(date)'))
             ->get()
             ->keyBy('date');
@@ -530,7 +554,7 @@ class DashboardController extends Controller
         $start = $today->copy()->subDays(6);
         $sales = DB::table('sales')
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$start, $today])
+            ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
             ->sum('total_amount');
 
         $avg = ($sales > 0) ? round($sales / 7, 2) : 0;
@@ -544,73 +568,90 @@ class DashboardController extends Controller
     }
 
 
-    private function getIncomeSum($depotId, $startDate, $endDate)
+    private function getIncomeSum($depotId, $startDate, $endDate, bool $includeLoans = true)
     {
+        $startStr = $startDate->toDateString();
+        $endStr = $endDate->toDateString();
+
         $customerCredits = DB::table('customer_ledgers')
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
+            ->whereBetween('date', [$startStr, $endStr])
             ->sum('credit');
 
         $purchaseReturns = DB::table('purchase_returns')
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
+            ->whereBetween('date', [$startStr, $endStr])
             ->sum('total_amount');
 
-        $loanCredits = DB::table('loan_ledgers')
-            ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->sum('credit');
+        $loanCredits = $includeLoans
+            ? DB::table('loan_ledgers')
+                ->where('depot_id', $depotId)
+                ->whereBetween('date', [$startStr, $endStr])
+                ->sum('credit')
+            : 0;
 
         return (float) ($customerCredits + $purchaseReturns + $loanCredits);
     }
 
-    private function getExpenseSum($depotId, $startDate, $endDate)
+    private function getExpenseSum($depotId, $startDate, $endDate, bool $includeLoans = true, bool $includeEmployees = true)
     {
+        $startStr = $startDate->toDateString();
+        $endStr = $endDate->toDateString();
+
         $supplierDebits = DB::table('supplier_ledgers')
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
+            ->whereBetween('date', [$startStr, $endStr])
             ->sum('debit');
 
         $salesReturns = DB::table('sales_returns')
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
+            ->whereBetween('date', [$startStr, $endStr])
             ->sum('total_amount');
 
-        $loanDebits = DB::table('loan_ledgers')
-            ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->sum('debit');
+        $loanDebits = $includeLoans
+            ? DB::table('loan_ledgers')
+                ->where('depot_id', $depotId)
+                ->whereBetween('date', [$startStr, $endStr])
+                ->sum('debit')
+            : 0;
 
-        $employeeDebits = DB::table('employee_ledgers')
-            ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->sum('debit');
+        $employeeDebits = $includeEmployees
+            ? DB::table('employee_ledgers')
+                ->where('depot_id', $depotId)
+                ->whereBetween('date', [$startStr, $endStr])
+                ->sum('debit')
+            : 0;
 
         return (float) ($supplierDebits + $salesReturns + $loanDebits + $employeeDebits);
     }
 
-    private function getIncomeDaily($depotId, $startDate, $endDate)
+    private function getIncomeDaily($depotId, $startDate, $endDate, bool $includeLoans = true)
     {
+        $startStr = $startDate->toDateString();
+        $endStr = $endDate->toDateString();
+
         $customerDaily = DB::table('customer_ledgers')
             ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(credit) as total'))
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
+            ->whereBetween('date', [$startStr, $endStr])
             ->groupBy(DB::raw('DATE(date)'))
             ->get();
 
         $returnDaily = DB::table('purchase_returns')
             ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(total_amount) as total'))
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
+            ->whereBetween('date', [$startStr, $endStr])
             ->groupBy(DB::raw('DATE(date)'))
             ->get();
 
-        $loanDaily = DB::table('loan_ledgers')
-            ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(credit) as total'))
-            ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->groupBy(DB::raw('DATE(date)'))
-            ->get();
+        $loanDaily = $includeLoans
+            ? DB::table('loan_ledgers')
+                ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(credit) as total'))
+                ->where('depot_id', $depotId)
+                ->whereBetween('date', [$startStr, $endStr])
+                ->groupBy(DB::raw('DATE(date)'))
+                ->get()
+            : collect();
 
         $combined = [];
         foreach ([$customerDaily, $returnDaily, $loanDaily] as $collection) {
@@ -626,35 +667,42 @@ class DashboardController extends Controller
         return $result;
     }
 
-    private function getExpenseDaily($depotId, $startDate, $endDate)
+    private function getExpenseDaily($depotId, $startDate, $endDate, bool $includeLoans = true, bool $includeEmployees = true)
     {
+        $startStr = $startDate->toDateString();
+        $endStr = $endDate->toDateString();
+
         $supplierDaily = DB::table('supplier_ledgers')
             ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(debit) as total'))
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
+            ->whereBetween('date', [$startStr, $endStr])
             ->groupBy(DB::raw('DATE(date)'))
             ->get();
 
         $salesReturnDaily = DB::table('sales_returns')
             ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(total_amount) as total'))
             ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
+            ->whereBetween('date', [$startStr, $endStr])
             ->groupBy(DB::raw('DATE(date)'))
             ->get();
 
-        $loanDaily = DB::table('loan_ledgers')
-            ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(debit) as total'))
-            ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->groupBy(DB::raw('DATE(date)'))
-            ->get();
+        $loanDaily = $includeLoans
+            ? DB::table('loan_ledgers')
+                ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(debit) as total'))
+                ->where('depot_id', $depotId)
+                ->whereBetween('date', [$startStr, $endStr])
+                ->groupBy(DB::raw('DATE(date)'))
+                ->get()
+            : collect();
 
-        $employeeDaily = DB::table('employee_ledgers')
-            ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(debit) as total'))
-            ->where('depot_id', $depotId)
-            ->whereBetween('date', [$startDate, $endDate])
-            ->groupBy(DB::raw('DATE(date)'))
-            ->get();
+        $employeeDaily = $includeEmployees
+            ? DB::table('employee_ledgers')
+                ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(debit) as total'))
+                ->where('depot_id', $depotId)
+                ->whereBetween('date', [$startStr, $endStr])
+                ->groupBy(DB::raw('DATE(date)'))
+                ->get()
+            : collect();
 
         $combined = [];
         foreach ([$supplierDaily, $salesReturnDaily, $loanDaily, $employeeDaily] as $collection) {

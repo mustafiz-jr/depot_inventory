@@ -196,7 +196,7 @@ const buildSidebarGroups = (userRole, t) => [
         icon: SettingsIcon,
         items: [
             ...(userRole === 'super-admin' ? [{ id: 'user-management', name: t('nav_user_management', 'User Management'), icon: Users, component: <UserList /> }] : []),
-            ...(userRole === 'super-admin' ? [{ id: 'role-permissions', name: t('nav_role_permissions', 'Role Permissions'), icon: Users2Icon, component: <RoleList /> }] : []),
+            ...(userRole === 'super-admin' ? [{ id: 'role-permissions', name: t('nav_role_management', 'Role Management'), icon: Users2Icon, component: <RoleList /> }] : []),
             ...(userRole === 'super-admin' ? [{ id: 'depot-management', name: t('nav_depot_management', 'Depot Management'), icon: WarehouseIcon, component: <DepotList /> }] : []),
             { id: 'customer-list', name: t('nav_customer_list', 'Customer List'), icon: Truck, component: <CustomerList /> },
             { id: 'supplier-list', name: t('nav_supplier_list', 'Supplier List'), icon: UserCheck, component: <SupplierList /> },
@@ -214,14 +214,6 @@ const buildSidebarGroups = (userRole, t) => [
             { id: 'ledger-report', name: t('nav_ledger_reports', 'Ledger Reports'), icon: FileText, component: <LedgerSelect /> },
         ],
     },
-    ...(userRole === 'super-admin' ? [{
-        title: t('group_permissions', 'Permissions'),
-        icon: Users2Icon,
-        items: [
-            { id: 'permissions/roles', name: t('nav_role_permissions', 'Role Permissions'), icon: Users2Icon, component: <RolePermissionsPage /> },
-            { id: 'permissions/depots', name: t('nav_depot_permissions', 'Depot Permissions'), icon: WarehouseIcon, component: <DepotPermissionsPage /> },
-        ],
-    }] : []),
 ];
 
 const userRoleAtBoot = localStorage.getItem('user_role') || 'Role';
@@ -351,8 +343,6 @@ const SUPER_ADMIN_ONLY_ROUTES = new Set([
     'user-management',
     'role-permissions',
     'depot-management',
-    'permissions/roles',
-    'permissions/depots',
 ]);
 
 const App = () => {
@@ -696,6 +686,10 @@ const App = () => {
                                 }))}
                                 <Route path="/depot-create" element={<ProtectedRoute superAdminOnly><DepotForm /></ProtectedRoute>} />
                                 <Route path="/depot-update/:id" element={<ProtectedRoute superAdminOnly><DepotForm /></ProtectedRoute>} />
+                                <Route path="/permissions/depots" element={<ProtectedRoute superAdminOnly><DepotPermissionsPage /></ProtectedRoute>} />
+                                <Route path="/permissions/depots/:depotId" element={<ProtectedRoute superAdminOnly><DepotPermissionsPage /></ProtectedRoute>} />
+                                <Route path="/permissions/roles" element={<ProtectedRoute superAdminOnly><RolePermissionsPage /></ProtectedRoute>} />
+                                <Route path="/permissions/roles/:roleId" element={<ProtectedRoute superAdminOnly><RolePermissionsPage /></ProtectedRoute>} />
                                 <Route path="/loan-create" element={<ProtectedRoute permission="loans.create"><LoanForm /></ProtectedRoute>} />
                                 <Route path="/loan-update/:id" element={<ProtectedRoute permission="loans.edit"><LoanForm /></ProtectedRoute>} />
                                 <Route path="/customer-create" element={<ProtectedRoute permission="customers.create"><CustomerForm /></ProtectedRoute>} />

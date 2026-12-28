@@ -69,16 +69,24 @@ const EmployeeAttendance = () => {
             boxShadow: "none",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 50,
+            backgroundColor: "var(--bg-card)",
+            border: "1px solid var(--border)",
+        }),
+        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)" }),
+        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
         option: (base, state) => ({
             ...base,
             fontSize: "0.875rem",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "#f1f5f9"
-                    : "white",
-            color: state.isSelected ? "white" : "black",
+                    ? "var(--bg-hover)"
+                    : "var(--bg-card)",
+            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -388,7 +396,7 @@ const EmployeeAttendance = () => {
                                     className={`ml-2 px-2 py-0.5 rounded-full font-semibold ${
                                         isFriday
                                             ? "active-badge"
-                                            : "bg-slate-100 text-[var(--primary-dark)]"
+                                            : "bg-[var(--bg-subtle)] text-[var(--primary)] border border-[var(--border)]"
                                     }`}
                                 >
                                     {dayName}
@@ -460,7 +468,7 @@ const EmployeeAttendance = () => {
                                     type="button"
                                     onClick={() => handleMarkAll(opt.value)}
                                     disabled={rows.length === 0}
-                                    className="px-2.5 py-2 rounded border border-[var(--border)] bg-white hover:bg-slate-50 text-xs font-medium disabled:opacity-50"
+                                    className="px-2.5 py-2 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-medium disabled:opacity-50"
                                 >
                                     {opt.label}
                                 </button>

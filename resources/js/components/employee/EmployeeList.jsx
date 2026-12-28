@@ -132,14 +132,46 @@ const EmployeeList = () => {
         }
     };
 
-    const promptSalaryMonth = async (title, description) => {
+    const promptSalaryMonth = async (title, description, includeTaDa = false) => {
         const defaultMonth = new Date().toISOString().slice(0, 7);
-        const { value: selectedMonth } = await SweetAlert.fire({
+        const taDaFields = includeTaDa
+            ? `
+                <div class="text-left mt-3">
+                    <label class="form-label" for="salary-tada-input">
+                        ${isBn ? "টিএ/ডিএ পরিমাণ (ঐচ্ছিক)" : "TA/DA Amount (Optional)"}
+                    </label>
+                    <input
+                        type="text"
+                        inputMode="decimal"
+                        id="salary-tada-input"
+                        class="form-control"
+                        placeholder="0.00"
+                        value="0"
+                        oninput="let v=this.value.replace(/[^0-9.]/g,''); const i=v.indexOf('.'); if(i!==-1){v=v.slice(0,i+1)+v.slice(i+1).replace(/\\./g,'');} const p=v.split('.'); if(p[1]&&p[1].length>2){v=p[0]+'.'+p[1].slice(0,2);} this.value=v;"
+                    />
+                </div>
+                <div class="text-left mt-2">
+                    <label class="form-label" for="salary-tada-note-input">
+                        ${isBn ? "টিএ/ডিএ নোট (ঐচ্ছিক)" : "TA/DA Note (Optional)"}
+                    </label>
+                    <input
+                        type="text"
+                        id="salary-tada-note-input"
+                        class="form-control"
+                        placeholder="${isBn ? "যেমন: ফিল্ড ভিজিট / যাতায়াত খরচ" : "e.g. Field visit / travel expense"}"
+                    />
+                </div>
+            `
+            : "";
+
+        const { value: result } = await SweetAlert.fire({
             title,
             html: `
-                <p class="text-sm text-gray-600 mb-3">${description}</p>
+                <p style="font-size:13px; color:var(--text-secondary); margin-bottom:10px;">${description}</p>
                 <div class="text-left">
-                    <label class="form-label" for="salary-month-input">Select Month</label>
+                    <label class="form-label" for="salary-month-input">
+                        ${isBn ? "মাস নির্বাচন করুন" : "Select Month"}
+                    </label>
                     <input
                         type="month"
                         id="salary-month-input"
@@ -147,21 +179,70 @@ const EmployeeList = () => {
                         value="${defaultMonth}"
                     />
                 </div>
+                ${taDaFields}
             `,
             showCancelButton: true,
-            confirmButtonText: "Generate",
-            cancelButtonText: "Cancel",
+            confirmButtonText: isBn ? "জেনারেট করুন" : "Generate",
+            cancelButtonText: isBn ? "বাতিল" : "Cancel",
             preConfirm: () => {
-                const value = document.getElementById("salary-month-input")?.value;
-                if (!value) {
-                    SweetAlert.toast("Please select a month.", "error");
+                const month = document.getElementById("salary-month-input")?.value;
+                if (!month) {
+                    SweetAlert.toast(isBn ? "অনুগ্রহ করে মাস নির্বাচন করুন।" : "Please select a month.", "error");
                     return false;
+                }
+                if (!includeTaDa) {
+                    return { month };
+                }
+                const rawTaDa = parseFloat(document.getElementById("salary-tada-input")?.value || "0");
+                const ta_da_amount = Number.isFinite(rawTaDa) && rawTaDa > 0 ? rawTaDa : 0;
+                const ta_da_note = (document.getElementById("salary-tada-note-input")?.value || "").trim();
+                return { month, ta_da_amount, ta_da_note };
+            },
+        });
+
+        return result || null;
+    };
+
+    const handleOpenSalaryMemo = async (emp) => {
+        const defaultMonth = new Date().toISOString().slice(0, 7);
+        await SweetAlert.fire({
+            title: isBn ? "স্যালারি মেমো" : "Salary Memo",
+            html: `
+                <p style="font-size:13px; color:var(--text-secondary); margin-bottom:10px;">
+                    ${isBn
+                        ? `<strong>${emp.name}</strong>-এর স্যালারি মেমো PDF দেখতে মাস নির্বাচন করুন।`
+                        : `Select month to open the Salary Memo PDF for <strong>${emp.name}</strong>.`}
+                </p>
+                <div style="text-align:left;">
+                    <label class="form-label" for="memo-month-input">
+                        ${isBn ? "মাস নির্বাচন করুন" : "Select Month"}
+                    </label>
+                    <input
+                        type="month"
+                        id="memo-month-input"
+                        class="form-control"
+                        value="${defaultMonth}"
+                    />
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: isBn ? "ওকে" : "OK",
+            cancelButtonText: isBn ? "বাতিল" : "Cancel",
+            preConfirm: () => {
+                const value = document.getElementById("memo-month-input")?.value;
+                if (!value) {
+                    SweetAlert.toast(isBn ? "অনুগ্রহ করে মাস নির্বাচন করুন।" : "Please select a month.", "error");
+                    return false;
+                }
+                const url = `/api/employee-salary-memo?employee_id=${emp.id}&month=${encodeURIComponent(value)}&lang=${encodeURIComponent(lang)}`;
+                // Open synchronously inside the OK click gesture so browser popup blockers do not block it
+                const win = window.open(url, "_blank");
+                if (!win) {
+                    window.location.href = url;
                 }
                 return value;
             },
         });
-
-        return selectedMonth || null;
     };
 
     const handleGenerateSingleSalary = async (emp) => {
@@ -172,18 +253,23 @@ const EmployeeList = () => {
             );
         }
 
-        const selectedMonth = await promptSalaryMonth(
-            "Generate Salary",
-            `Choose the month to generate attendance-based salary for <strong>${emp.name}</strong>.`
+        const payload = await promptSalaryMonth(
+            isBn ? "বেতন জেনারেট" : "Generate Salary",
+            isBn
+                ? `<strong>${emp.name}</strong>-এর মাসিক বেতন (এবং ঐচ্ছিক টিএ/ডিএ) জেনারেট করতে মাস নির্বাচন করুন।`
+                : `Choose the month to generate attendance-based salary (and optional TA/DA) for <strong>${emp.name}</strong>.`,
+            true
         );
 
-        if (selectedMonth) {
+        if (payload?.month) {
             try {
                 const response = await axios.post(
                     "/api/single-employee-salary-generate",
                     {
                         employee_id: emp.id,
-                        month: selectedMonth,
+                        month: payload.month,
+                        ta_da_amount: payload.ta_da_amount || 0,
+                        ta_da_note: payload.ta_da_note || null,
                     }
                 );
 
@@ -203,21 +289,111 @@ const EmployeeList = () => {
 
     const handleGenerateAllSalary = async () => {
         const depotLabel =
-            selectedDepot === "all" ? "All Depots" : "the selected Depot";
+            selectedDepot === "all" ? (isBn ? "সকল ডিপো" : "All Depots") : (isBn ? "নির্বাচিত ডিপো" : "the selected Depot");
 
-        const selectedMonth = await promptSalaryMonth(
-            "Generate All Salaries",
-            `Choose the month to generate attendance-based salaries for all active employees in <strong>${depotLabel}</strong>.`
-        );
+        const targetEmployees = employees.filter((emp) => {
+            if (emp.status !== "active") return false;
+            if (selectedDepot !== "all" && String(emp.depot_id) !== String(selectedDepot)) {
+                return false;
+            }
+            return true;
+        });
 
-        if (selectedMonth) {
+        const defaultMonth = new Date().toISOString().slice(0, 7);
+        const rowsHtml = targetEmployees.length > 0
+            ? targetEmployees
+                .map(
+                    (emp) => `
+                        <tr>
+                            <td style="padding:5px 6px; border-bottom:1px solid var(--border); text-align:left; font-size:12px; color:var(--text-primary);">
+                                <strong>${emp.name}</strong>
+                                <span style="color:var(--text-muted); font-size:11px;"> (${emp.designation || "Staff"})</span>
+                            </td>
+                            <td style="padding:4px 6px; border-bottom:1px solid var(--border); width:112px;">
+                                <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    data-emp-tada-id="${emp.id}"
+                                    value="0"
+                                    placeholder="0.00"
+                                    oninput="let v=this.value.replace(/[^0-9.]/g,''); const i=v.indexOf('.'); if(i!==-1){v=v.slice(0,i+1)+v.slice(i+1).replace(/\\./g,'');} const p=v.split('.'); if(p[1]&&p[1].length>2){v=p[0]+'.'+p[1].slice(0,2);} this.value=v;"
+                                    style="width:100%; height:32px; padding:2px 6px; border:1px solid var(--border); background:var(--bg-card); color:var(--text-primary); border-radius:4px; text-align:right; font-size:12px;"
+                                />
+                            </td>
+                        </tr>
+                    `
+                )
+                .join("")
+            : `<tr><td colspan="2" style="padding:10px; text-align:center; color:var(--text-muted); font-size:12px;">${
+                  isBn ? "কোনো অ্যাক্টিভ কর্মচারী পাওয়া যায়নি।" : "No active employees found."
+              }</td></tr>`;
+
+        const { value: payload } = await SweetAlert.fire({
+            title: isBn ? "সবার বেতন ও টিএ/ডিএ জেনারেট" : "Generate All Salaries & TA/DA",
+            width: "min(560px, 95vw)",
+            html: `
+                <p style="font-size:12px; color:var(--text-secondary); margin-bottom:10px;">
+                    ${isBn
+                        ? `<strong>${depotLabel}</strong>-এর অ্যাক্টিভ কর্মচারীদের মাস নির্বাচন করুন এবং প্রয়োজনে ডান পাশে TA/DA লিখুন।`
+                        : `Select month for active employees in <strong>${depotLabel}</strong> and enter optional TA/DA on the right.`}
+                </p>
+                <div style="text-align:left; margin-bottom:10px;">
+                    <label class="form-label" for="bulk-salary-month-input">
+                        ${isBn ? "মাস নির্বাচন করুন" : "Select Month"}
+                    </label>
+                    <input
+                        type="month"
+                        id="bulk-salary-month-input"
+                        class="form-control"
+                        value="${defaultMonth}"
+                    />
+                </div>
+                <div style="max-height:240px; overflow-y:auto; overflow-x:auto; border:1px solid var(--border); border-radius:4px;">
+                    <table style="width:100%; border-collapse:collapse;">
+                        <thead>
+                            <tr style="background:var(--bg-subtle);">
+                                <th style="padding:6px; text-align:left; font-size:11px; color:var(--text-secondary); border-bottom:1px solid var(--border);">
+                                    ${isBn ? "কর্মচারী" : "Employee"}
+                                </th>
+                                <th style="padding:6px; text-align:right; font-size:11px; color:var(--text-secondary); border-bottom:1px solid var(--border); width:112px;">
+                                    ${isBn ? "টিএ/ডিএ (৳)" : "TA/DA (৳)"}
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: isBn ? "সবার জেনারেট করুন" : "Generate All",
+            cancelButtonText: isBn ? "বাতিল" : "Cancel",
+            preConfirm: () => {
+                const month = document.getElementById("bulk-salary-month-input")?.value;
+                if (!month) {
+                    SweetAlert.toast(isBn ? "অনুগ্রহ করে মাস নির্বাচন করুন।" : "Please select a month.", "error");
+                    return false;
+                }
+                const ta_da_map = {};
+                document.querySelectorAll("[data-emp-tada-id]").forEach((input) => {
+                    const empId = input.getAttribute("data-emp-tada-id");
+                    const val = parseFloat(input.value || "0");
+                    if (Number.isFinite(val) && val > 0) {
+                        ta_da_map[empId] = val;
+                    }
+                });
+                return { month, ta_da_map };
+            },
+        });
+
+        if (payload?.month) {
             setGenerating(true);
             try {
                 const response = await axios.post(
                     "/api/all-employee-salary-generate",
                     {
                         depot_id: selectedDepot,
-                        month: selectedMonth,
+                        month: payload.month,
+                        ta_da_map: payload.ta_da_map || {},
                     }
                 );
 
@@ -354,29 +530,43 @@ const EmployeeList = () => {
                                 ? (isBn ? "চালু" : "active")
                                 : (isBn ? "বন্ধ" : emp.status)}
                         </span>
-                        {isActive && hasPermission("salary.generate") && (
-                            <button
-                                type="button"
-                                onClick={() => handleGenerateSingleSalary(emp)}
-                                className="px-2.5 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer border"
-                                style={{
-                                    backgroundColor: "var(--primary-soft)",
-                                    borderColor: "var(--primary)",
-                                    color: "var(--primary)",
-                                }}
-                                onMouseEnter={(e) => {
-                                    e.currentTarget.style.backgroundColor = "var(--primary)";
-                                    e.currentTarget.style.color = "#ffffff";
-                                }}
-                                onMouseLeave={(e) => {
-                                    e.currentTarget.style.backgroundColor = "var(--primary-soft)";
-                                    e.currentTarget.style.color = "var(--primary)";
-                                }}
-                                title={isBn ? "মাসিক বেতন তৈরি করুন" : "Generate Monthly Salary"}
-                            >
-                                <FileText size={12} /> {isBn ? "বেতন তৈরি" : "Generate Salary"}
-                            </button>
-                        )}
+                        <div className="flex flex-wrap items-center justify-center gap-1">
+                            {isActive && hasPermission("salary.generate") && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleGenerateSingleSalary(emp)}
+                                    className="px-2.5 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer border"
+                                    style={{
+                                        backgroundColor: "var(--primary-soft)",
+                                        borderColor: "var(--primary)",
+                                        color: "var(--primary)",
+                                    }}
+                                    onMouseEnter={(e) => {
+                                        e.currentTarget.style.backgroundColor = "var(--primary)";
+                                        e.currentTarget.style.color = "#ffffff";
+                                    }}
+                                    onMouseLeave={(e) => {
+                                        e.currentTarget.style.backgroundColor = "var(--primary-soft)";
+                                        e.currentTarget.style.color = "var(--primary)";
+                                    }}
+                                    title={isBn ? "মাসিক বেতন তৈরি করুন" : "Generate Monthly Salary"}
+                                >
+                                    <FileText size={12} /> {isBn ? "বেতন তৈরি" : "Generate Salary"}
+                                </button>
+                            )}
+                            {(hasPermission("employee_ledger.view") ||
+                                hasPermission("salary.pay") ||
+                                hasPermission("salary.generate")) && (
+                                <button
+                                    type="button"
+                                    onClick={() => handleOpenSalaryMemo(emp)}
+                                    className="px-2.5 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                                    title={isBn ? "মাসিক স্যালারি মেমো PDF দেখুন" : "View Monthly Salary Memo PDF"}
+                                >
+                                    <FileText size={12} /> {isBn ? "মেমো" : "Memo"}
+                                </button>
+                            )}
+                        </div>
                     </div>
                 );
             },

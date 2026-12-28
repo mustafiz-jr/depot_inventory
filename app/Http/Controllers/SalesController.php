@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Customer;
+use App\Models\Employee;
+use App\Models\EmployeeLedger;
+use App\Models\EmployeePayment;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\Sale;
@@ -26,11 +29,12 @@ class SalesController extends Controller
     public function index(Request $request)
     {
         $user = auth()->user();
-        $query = Sale::with(['customer:id,organization_name', 'depot:id,name'])
+        $query = Sale::with(['customer:id,organization_name', 'employee:id,name,designation', 'depot:id,name'])
             ->select(
                 'id',
                 'depot_id',
                 'customer_id',
+                'employee_id',
                 'invoice_no',
                 'date',
                 'subtotal_amount',
@@ -73,17 +77,16 @@ class SalesController extends Controller
     public function salesCreate(Request $request)
     {
         $customerId = $request->customer_id;
+        $employeeId = $request->employee_id;
         $user = Auth::user();
         $depotId = $user->depot_id;
 
-        $customer = Customer::where('depot_id', $depotId)->findOrFail($customerId);
-
-        $currentBalance = CustomerLedger::where('customer_id', $customerId)
-            ->where('depot_id', $depotId)
-            ->selectRaw('SUM(credit - debit) as balance')
-            ->first()->balance ?? 0;
-
-        $customer->current_balance = $currentBalance;
+        if (!$customerId && !$employeeId) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Please select a customer or active employee.',
+            ], 422);
+        }
 
         $products = Product::where('depot_id', $depotId)
             ->where('stock_in_pcs', '>', 0)
@@ -99,6 +102,56 @@ class SalesController extends Controller
                 'small_unit_name'
             )
             ->get();
+
+        $users = User::where('depot_id', $depotId)->select('id', 'name')->get();
+        $employees = Employee::where('depot_id', $depotId)
+            ->where('status', 'active')
+            ->select('id', 'name', 'designation')
+            ->orderBy('name', 'asc')
+            ->get();
+
+        $invoiceNo = $this->generateUniqueReference($depotId, new Sale(), 'invoice_no', 'SI');
+
+        if ($employeeId) {
+            $employee = Employee::where('depot_id', $depotId)
+                ->where('status', 'active')
+                ->findOrFail($employeeId);
+
+            $empBalance = EmployeeLedger::where('employee_id', $employee->id)
+                ->where('depot_id', $depotId)
+                ->selectRaw('COALESCE(SUM(credit), 0) - COALESCE(SUM(debit), 0) as balance')
+                ->value('balance') ?? 0;
+
+            $employee->current_balance = (float) $empBalance;
+
+            $products->transform(function ($product) {
+                $product->price_source = 'general';
+                return $product;
+            });
+
+            return response()->json([
+                'status' => 'success',
+                'data' => [
+                    'sale_target'       => 'employee',
+                    'selected_employee' => $employee,
+                    'selected_customer' => null,
+                    'products'          => $products,
+                    'users'             => $users,
+                    'employees'         => $employees,
+                    'invoice_no'        => $invoiceNo,
+                    'current_user'      => Auth::user(),
+                ]
+            ]);
+        }
+
+        $customer = Customer::where('depot_id', $depotId)->findOrFail($customerId);
+
+        $currentBalance = CustomerLedger::where('customer_id', $customerId)
+            ->where('depot_id', $depotId)
+            ->selectRaw('SUM(credit - debit) as balance')
+            ->first()->balance ?? 0;
+
+        $customer->current_balance = $currentBalance;
 
         // Fetch latest sold carton price per product from this customer's previous invoices
         // (net_unit_price stores net_carton_price, discount_amount stores discount_per_ctn)
@@ -140,18 +193,17 @@ class SalesController extends Controller
             return $product;
         });
 
-        $users = User::where('depot_id', $depotId)->select('id', 'name')->get();
-
-        $invoiceNo = $this->generateUniqueReference($depotId, new Sale(), 'invoice_no', 'SI');
-
         return response()->json([
             'status' => 'success',
             'data' => [
+                'sale_target'       => 'customer',
                 'selected_customer' => $customer,
-                'products' => $products,
-                'users' => $users,
-                'invoice_no' => $invoiceNo,
-                'current_user' => Auth::user(),
+                'selected_employee' => null,
+                'products'          => $products,
+                'users'             => $users,
+                'employees'         => $employees,
+                'invoice_no'        => $invoiceNo,
+                'current_user'      => Auth::user(),
             ]
         ]);
     }
@@ -159,7 +211,8 @@ class SalesController extends Controller
     {
         $request->validate([
             'depot_id' => 'required|exists:depots,id',
-            'customer_id' => 'required|exists:customers,id',
+            'customer_id' => 'nullable|required_without:employee_id|exists:customers,id',
+            'employee_id' => 'nullable|required_without:customer_id|exists:employees,id',
             'date' => 'required|date',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|integer|exists:products,id',
@@ -174,7 +227,18 @@ class SalesController extends Controller
 
         $this->validateDepotAccess($depotId);
 
-        $customer = Customer::where('depot_id', $depotId)->findOrFail($request->customer_id);
+        $isEmployeeSale = !empty($request->employee_id);
+        $customer = null;
+        $employee = null;
+
+        if ($isEmployeeSale) {
+            $employee = Employee::where('depot_id', $depotId)
+                ->where('status', 'active')
+                ->findOrFail($request->employee_id);
+        } else {
+            $customer = Customer::where('depot_id', $depotId)->findOrFail($request->customer_id);
+        }
+
         $requestedProductIds = collect($request->items)->pluck('product_id')->unique()->values()->all();
         $validProductCount = Product::where('depot_id', $depotId)->whereIn('id', $requestedProductIds)->count();
         if ($validProductCount !== count($requestedProductIds)) {
@@ -185,30 +249,31 @@ class SalesController extends Controller
         }
 
         try {
-            return DB::transaction(function () use ($request, $depotId, $customer) {
+            return DB::transaction(function () use ($request, $depotId, $customer, $employee, $isEmployeeSale) {
                 $invoiceNo = $request->invoice_no ?? $this->generateUniqueReference($depotId, new Sale(), 'invoice_no', 'SI');
+                $totalAmount = round((float) $request->total_amount, 2);
+                $paidAmount = $isEmployeeSale ? 0.0 : (float) ($request->paid_amount ?? 0);
 
                 $sale = Sale::create([
                     'depot_id' => $depotId,
-                    'customer_id' => $customer->id,
+                    'customer_id' => $isEmployeeSale ? null : $customer->id,
+                    'employee_id' => $isEmployeeSale ? $employee->id : null,
                     'invoice_no' => $invoiceNo,
                     'date' => $request->date,
                     'subtotal_amount' => $request->subtotal_amount ?? 0,
                     'discount_amount' => $request->discount_amount ?? 0,
                     'discount_percent' => $request->discount_percent ?? 0,
-                    'total_amount' => $request->total_amount,
-                    'paid_amount' => $request->paid_amount ?? 0,
-                    'due_amount' => $request->total_amount - ($request->paid_amount ?? 0),
+                    'total_amount' => $totalAmount,
+                    'paid_amount' => $paidAmount,
+                    'due_amount' => $totalAmount - $paidAmount,
                     'note' => $request->note,
                 ]);
 
                 $salesItemsData = [];
-                $productIds = [];
                 foreach ($request->items as $item) {
                     $productId = $item['product_id'];
                     $pieceQty = $item['piece_qty'];
                     $bonus = $item['bonus_piece'] ?? 0;
-                    $totalQty = $pieceQty + $bonus;
 
                     $salesItemsData[] = [
                         'sale_id' => $sale->id,
@@ -222,7 +287,6 @@ class SalesController extends Controller
                         'created_at' => now(),
                         'updated_at' => now(),
                     ];
-                    $productIds[] = $productId;
                 }
 
                 SalesItem::insert($salesItemsData);
@@ -239,20 +303,51 @@ class SalesController extends Controller
                         ->decrement('stock_in_pcs', $qty);
                 }
 
-                CustomerLedger::create([
-                    'depot_id' => $depotId,
-                    'customer_id' => $customer->id,
-                    'type' => 'Sale',
-                    'reference_no' => $invoiceNo,
-                    'date' => $request->date,
-                    'debit' => $sale->total_amount,
-                    'credit' => $sale->paid_amount,
-                ]);
+                if ($isEmployeeSale) {
+                    $month = Carbon::parse($request->date)->format('Y-m');
+                    $noteText = "Product Sale Advance (Invoice: {$invoiceNo})" . ($request->note ? " - {$request->note}" : '');
+
+                    $payment = EmployeePayment::create([
+                        'employee_id'  => $employee->id,
+                        'depot_id'     => $depotId,
+                        'month'        => $month,
+                        'base_salary'  => 0,
+                        'bonus'        => 0,
+                        'deduction'    => 0,
+                        'net_salary'   => $totalAmount,
+                        'payment_type' => 'advance',
+                        'status'       => 'paid',
+                        'payment_date' => $request->date,
+                        'note'         => $noteText,
+                    ]);
+
+                    EmployeeLedger::create([
+                        'employee_id'  => $employee->id,
+                        'depot_id'     => $depotId,
+                        'salary_id'    => $payment->id,
+                        'reference_no' => $invoiceNo,
+                        'description'  => "Product sale advance (Invoice: {$invoiceNo})",
+                        'debit'        => $totalAmount,
+                        'credit'       => 0,
+                        'date'         => $request->date,
+                    ]);
+                } else {
+                    CustomerLedger::create([
+                        'depot_id' => $depotId,
+                        'customer_id' => $customer->id,
+                        'type' => 'Sale',
+                        'reference_no' => $invoiceNo,
+                        'date' => $request->date,
+                        'debit' => $sale->total_amount,
+                        'credit' => $sale->paid_amount,
+                    ]);
+                }
 
                 return response()->json([
                     'status' => 'success',
                     'invoice_no' => $invoiceNo,
                     'sale_id' => $sale->id,
+                    'sale_target' => $isEmployeeSale ? 'employee' : 'customer',
                 ], 201);
             });
         } catch (\Exception $e) {
@@ -293,12 +388,18 @@ class SalesController extends Controller
         $users = User::where('depot_id', $depotId)
             ->select('id', 'name')
             ->get();
+        $employees = \App\Models\Employee::where('depot_id', $depotId)
+            ->where('status', 'active')
+            ->select('id', 'name', 'designation')
+            ->orderBy('name', 'asc')
+            ->get();
 
         return response()->json([
             'status' => 'success',
             'sale' => $sale,
             'products' => $products,
             'users' => $users,
+            'employees' => $employees,
         ]);
     }
 
@@ -423,7 +524,7 @@ class SalesController extends Controller
 
     public function downloadPdf($invoice_no)
     {
-        $sale = Sale::with(['customer', 'depot', 'items.product'])
+        $sale = Sale::with(['customer', 'employee', 'depot', 'items.product'])
             ->where('invoice_no', $invoice_no)
             ->firstOrFail();
 

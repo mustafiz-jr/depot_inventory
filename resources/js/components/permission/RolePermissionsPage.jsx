@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
-import { ShieldCheck, Save, CheckSquare, Square, Search } from "lucide-react";
+import { ShieldCheck, Save, CheckSquare, Square, Search, ArrowLeft } from "lucide-react";
 import SweetAlert from "../form/SweetAlert";
 import { PERMISSION_MODULES, ALL_PERMISSION_NAMES } from "./PermissionData";
 import { useLanguage } from "../../context/LanguageContext";
 
 const RolePermissionsPage = () => {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const { roleId: routeRoleId } = useParams();
     const { t, lang } = useLanguage();
     const isBn = lang === "bn";
     const [roles, setRoles] = useState([]);
@@ -17,32 +21,50 @@ const RolePermissionsPage = () => {
     const [saving, setSaving] = useState(false);
 
     useEffect(() => {
+        if (routeRoleId) {
+            setSelectedRole({ id: Number(routeRoleId), name: "" });
+            return;
+        }
+        const queryRoleId = new URLSearchParams(location.search).get("role");
         axios
             .get("/api/role-list")
             .then((res) => {
                 const list = res.data?.data || res.data || [];
                 const roleArr = Array.isArray(list) ? list : [];
                 setRoles(roleArr);
+                const matched = queryRoleId
+                    ? roleArr.find((r) => String(r.id) === String(queryRoleId))
+                    : null;
                 const defaultRole =
+                    matched ||
                     roleArr.find((r) => String(r.name).toLowerCase() === "admin") ||
                     roleArr[0];
                 if (defaultRole) setSelectedRole(defaultRole);
             })
             .catch(() => SweetAlert.error("Error", "Failed to load roles."));
-    }, []);
+    }, [routeRoleId, location.search]);
 
     useEffect(() => {
-        if (!selectedRole) return;
+        if (!selectedRole?.id) return;
         setLoading(true);
         axios
             .get(`/api/role-permissions/${selectedRole.id}`)
-            .then((res) => setActivePermissions(res.data?.permissions || []))
+            .then((res) => {
+                if (res.data?.role) {
+                    setSelectedRole((prev) =>
+                        prev && Number(prev.id) === Number(res.data.role.id) && !prev.name
+                            ? res.data.role
+                            : prev
+                    );
+                }
+                setActivePermissions(res.data?.permissions || []);
+            })
             .catch(() => {
                 SweetAlert.error("Error", "Failed to load role permissions.");
                 setActivePermissions([]);
             })
             .finally(() => setLoading(false));
-    }, [selectedRole]);
+    }, [selectedRole?.id]);
 
     const isSuperAdminRole =
         selectedRole &&
@@ -93,15 +115,25 @@ const RolePermissionsPage = () => {
 
     const handleSave = async () => {
         if (!selectedRole || isSuperAdminRole) return;
+        const adminPassword = await SweetAlert.passwordPrompt(
+            isBn ? "সুপার অ্যাডমিন পাসওয়ার্ড দিন" : "Super Admin Password",
+            isBn
+                ? "রোল পারমিশন পরিবর্তনের জন্য আপনার বর্তমান পাসওয়ার্ড দিন।"
+                : "Enter your Super Admin password to save role permissions."
+        );
+        if (!adminPassword) return;
+
         setSaving(true);
         try {
             const res = await axios.post(`/api/role-permissions/${selectedRole.id}`, {
                 permissions: activePermissions,
+                admin_password: adminPassword,
             });
             SweetAlert.toast(
                 res.data?.message || "Role permissions saved successfully.",
                 "success"
             );
+            navigate("/role-permissions");
         } catch (error) {
             SweetAlert.error(
                 "Error",
@@ -132,8 +164,9 @@ const RolePermissionsPage = () => {
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight capitalize">
                                 {t("role_permissions_title", "Role Permissions")}
+                                {selectedRole?.name ? ` — ${selectedRole.name}` : ""}
                             </h1>
                             <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
                                 {activeSet.size}/{ALL_PERMISSION_NAMES.length}
@@ -144,39 +177,56 @@ const RolePermissionsPage = () => {
                         </p>
                     </div>
                 </div>
-                <button
-                    type="button"
-                    onClick={handleSave}
-                    disabled={isSuperAdminRole || saving || loading || !selectedRole}
-                    className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 w-fit disabled:opacity-50 shadow-none"
-                >
-                    <Save size={14} />
-                    {saving ? t("processing", "Saving...") : t("save_role_permissions", "Save Role Permissions")}
-                </button>
+                <div className="flex items-center gap-2 w-fit">
+                    <button
+                        type="button"
+                        onClick={() => navigate("/role-permissions")}
+                        className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 shadow-none"
+                    >
+                        <ArrowLeft size={14} />
+                        {isBn ? "রোল তালিকা" : "Role List"}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleSave}
+                        disabled={isSuperAdminRole || saving || loading || !selectedRole}
+                        className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 w-fit disabled:opacity-50 shadow-none"
+                    >
+                        <Save size={14} />
+                        {saving ? t("processing", "Saving...") : t("save_role_permissions", "Save Role Permissions")}
+                    </button>
+                </div>
             </div>
 
             {/* ROLE SELECTOR + SEARCH TOOLBAR */}
             <div className="py-2 border-y border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {roles.map((role) => {
-                        const isActive = selectedRole?.id === role.id;
-                        return (
-                            <button
-                                key={role.id}
-                                type="button"
-                                onClick={() => setSelectedRole(role)}
-                                className="h-8 px-3 rounded text-xs font-semibold border capitalize transition"
-                                style={{
-                                    backgroundColor: isActive ? "var(--primary)" : "var(--bg-card)",
-                                    color: isActive ? "#ffffff" : "var(--text-secondary)",
-                                    borderColor: isActive ? "var(--primary)" : "var(--border)",
-                                }}
-                            >
-                                {role.name}
-                            </button>
-                        );
-                    })}
-                </div>
+                {!routeRoleId ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {roles.map((role) => {
+                            const isActive = selectedRole?.id === role.id;
+                            return (
+                                <button
+                                    key={role.id}
+                                    type="button"
+                                    onClick={() => setSelectedRole(role)}
+                                    className="h-8 px-3 rounded text-xs font-semibold border capitalize transition"
+                                    style={{
+                                        backgroundColor: isActive ? "var(--primary)" : "var(--bg-card)",
+                                        color: isActive ? "#ffffff" : "var(--text-secondary)",
+                                        borderColor: isActive ? "var(--primary)" : "var(--border)",
+                                    }}
+                                >
+                                    {role.name}
+                                </button>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)] capitalize">
+                        <ShieldCheck size={14} className="text-[var(--primary)]" />
+                        <span>{selectedRole?.name || (isBn ? "লোড হচ্ছে..." : "Loading...")}</span>
+                    </div>
+                )}
                 <div className="flex items-center gap-2 px-2.5 h-[36px] rounded border border-[var(--border)] bg-[var(--bg-subtle)] focus-within:bg-[var(--bg-card)] focus-within:border-[var(--primary)] text-sm w-full sm:w-64 transition">
                     <Search size={14} className="text-[var(--text-muted)] shrink-0" />
                     <input

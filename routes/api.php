@@ -101,6 +101,8 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::delete('/employee-ledger-delete/{id}', [EmployeeController::class, 'destroyLedger'])->middleware('permission:employee_ledger.delete');
     Route::get('/employee-salary-details/{id}', [EmployeeController::class, 'showSalaryDetails'])->middleware('permission:employee_ledger.edit|employee_ledger.view');
     Route::get('/employee-current-balance/{id}', [EmployeeController::class, 'getCurrentBalance'])->middleware('permission:salary.pay|employee_ledger.view|employee_ledger.edit');
+    Route::get('/employee-monthly-summary', [EmployeeController::class, 'monthlySummary'])->middleware('permission:salary.pay|salary.generate|employee_ledger.view');
+    Route::get('/employee-salary-memo', [EmployeeController::class, 'salaryMemoPdf'])->middleware('permission:salary.pay|salary.generate|employee_ledger.view');
 
     // Employee Attendance Routes
     Route::get('/employee-attendance', [EmployeeAttendanceController::class, 'index'])->middleware('permission:attendance.manage|attendance.report');

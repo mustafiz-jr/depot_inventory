@@ -19,8 +19,8 @@ class RoleController extends Controller
     // ==================== STORE ====================
     public function store(Request $request)
     {
-        if (auth()->user()->role_id != 1) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
         }
 
         $validator = Validator::make($request->all(), [
@@ -63,8 +63,8 @@ class RoleController extends Controller
     // ==================== UPDATE ====================
     public function update(Request $request, $id)
     {
-        if (auth()->user()->role_id != 1) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
         }
 
         $role = Role::find($id);
@@ -82,7 +82,7 @@ class RoleController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $role->update($request->all());
+        $role->update($validator->validated());
 
         return response()->json([
             'status' => 'success',
@@ -92,10 +92,10 @@ class RoleController extends Controller
     }
 
     // ==================== DESTROY ====================
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        if (auth()->user()->role_id != 1) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
         }
 
         $role = Role::find($id);

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
-import { Building2, Save } from "lucide-react";
+import { Building2, Save, ArrowLeft } from "lucide-react";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
 import { ALL_PERMISSION_NAMES } from "./PermissionData";
@@ -209,6 +209,8 @@ const detectPackageKey = (perms) => {
 
 const DepotPermissionsPage = () => {
     const location = useLocation();
+    const navigate = useNavigate();
+    const { depotId: routeDepotId } = useParams();
     const { t, lang } = useLanguage();
     const isBn = lang === "bn";
     const [depots, setDepots] = useState([]);
@@ -267,7 +269,13 @@ const DepotPermissionsPage = () => {
     };
 
     useEffect(() => {
-        const queryDepotId = new URLSearchParams(location.search).get("depot");
+        const queryDepotId = routeDepotId || new URLSearchParams(location.search).get("depot");
+
+        if (routeDepotId) {
+            setSelectedDepot({ value: String(routeDepotId), label: "" });
+            return;
+        }
+
         axios
             .get("/api/depot-list")
             .then((res) => {
@@ -284,16 +292,24 @@ const DepotPermissionsPage = () => {
                 }
             })
             .catch(() => SweetAlert.error("Error", "Failed to load depots."));
-    }, [location.search]);
+    }, [routeDepotId, location.search]);
 
     useEffect(() => {
-        if (!selectedDepot) return;
+        if (!selectedDepot?.value) return;
         setLoading(true);
         axios
             .get(`/api/depot-permissions/${selectedDepot.value}`)
             .then((res) => {
                 const perms = res.data?.permissions || ALL_PERMISSION_NAMES;
                 const sub = res.data?.subscription;
+                const depotName = res.data?.depot?.name;
+                if (depotName && selectedDepot.label !== depotName) {
+                    setSelectedDepot((prev) =>
+                        prev && prev.value === selectedDepot.value
+                            ? { ...prev, label: depotName }
+                            : prev
+                    );
+                }
                 const detectedKey = detectPackageKey(perms);
                 setActivePermissions(perms);
                 setActivePackageKey(sub?.package_key || detectedKey);
@@ -305,7 +321,7 @@ const DepotPermissionsPage = () => {
             })
             .catch(() => SweetAlert.error("Error", "Failed to load depot permissions."))
             .finally(() => setLoading(false));
-    }, [selectedDepot]);
+    }, [selectedDepot?.value]);
 
     const activeSet = useMemo(() => new Set(activePermissions), [activePermissions]);
 
@@ -348,6 +364,14 @@ const DepotPermissionsPage = () => {
 
     const handleSave = async () => {
         if (!selectedDepot) return;
+        const adminPassword = await SweetAlert.passwordPrompt(
+            isBn ? "সুপার অ্যাডমিন পাসওয়ার্ড দিন" : "Super Admin Password",
+            isBn
+                ? "ডিপোর প্যাকেজ ও পারমিশন পরিবর্তনের জন্য আপনার বর্তমান পাসওয়ার্ড দিন।"
+                : "Enter your Super Admin password to save depot permissions."
+        );
+        if (!adminPassword) return;
+
         setSaving(true);
         try {
             const safeMonthly = Math.max(0, Number(monthlyPrice) || 0);
@@ -358,19 +382,14 @@ const DepotPermissionsPage = () => {
                     package_key: activePackageKey,
                     monthly_price: safeMonthly,
                     yearly_price: Math.round(safeMonthly * 12 * 100) / 100,
+                    admin_password: adminPassword,
                 }
             );
-            const savedSub = res.data?.subscription;
-            if (savedSub) {
-                setActivePackageKey(savedSub.package_key);
-                if (savedSub.monthly_price !== undefined) {
-                    setMonthlyPrice(Number(savedSub.monthly_price));
-                }
-            }
             SweetAlert.toast(
                 res.data?.message || (isBn ? "ডিপো পারমিশন সংরক্ষিত হয়েছে।" : "Depot permissions saved successfully."),
                 "success"
             );
+            navigate("/depot-management");
         } catch (error) {
             SweetAlert.error(
                 isBn ? "ত্রুটি" : "Error",
@@ -388,6 +407,9 @@ const DepotPermissionsPage = () => {
                     <h2 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] flex items-center gap-2">
                         <Building2 size={18} className="text-[var(--primary)]" />
                         {t("depot_permissions_title", "Depot Permissions")}
+                        {selectedDepot?.label && (
+                            <span className="text-sm font-medium text-[var(--primary)]">— {selectedDepot.label}</span>
+                        )}
                     </h2>
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                         {isBn
@@ -395,36 +417,53 @@ const DepotPermissionsPage = () => {
                             : "Select a package or toggle any of the 14 flows on/off for this depot."}
                     </p>
                 </div>
-                <button
-                    type="button"
-                    onClick={handleSave}
-                    disabled={!selectedDepot || saving || loading}
-                    className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-2 w-fit disabled:opacity-50"
-                >
-                    <Save size={14} />
-                    {saving
-                        ? (isBn ? "সংরক্ষণ হচ্ছে..." : "Saving...")
-                        : t("save_depot_permissions", "Save Depot Permissions")}
-                </button>
+                <div className="flex items-center gap-2 w-fit">
+                    <button
+                        type="button"
+                        onClick={() => navigate("/depot-management")}
+                        className="h-9 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5"
+                    >
+                        <ArrowLeft size={14} />
+                        {isBn ? "ডিপো তালিকা" : "Depot List"}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleSave}
+                        disabled={!selectedDepot || saving || loading}
+                        className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-2 w-fit disabled:opacity-50"
+                    >
+                        <Save size={14} />
+                        {saving
+                            ? (isBn ? "সংরক্ষণ হচ্ছে..." : "Saving...")
+                            : t("save_depot_permissions", "Save Depot Permissions")}
+                    </button>
+                </div>
             </div>
 
             {/* Depot Selector + Summary */}
             <div className="tvx-card !rounded-md !shadow-none p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-                <div className="w-full sm:w-80">
-                    <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
-                        <Building2 size={13} className="text-[var(--primary)]" />
-                        {isBn ? "ডিপো নির্ধারণ করুন" : "Select Depot"}
-                    </label>
-                    <Select
-                        options={depots}
-                        value={selectedDepot}
-                        onChange={setSelectedDepot}
-                        menuPortalTarget={document.body}
-                        menuPosition="fixed"
-                        placeholder={isBn ? "ডিপো নির্ধারণ করুন..." : "Select Depot..."}
-                        styles={customSelectStyles}
-                    />
-                </div>
+                {!routeDepotId ? (
+                    <div className="w-full sm:w-80">
+                        <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
+                            <Building2 size={13} className="text-[var(--primary)]" />
+                            {isBn ? "ডিপো নির্ধারণ করুন" : "Select Depot"}
+                        </label>
+                        <Select
+                            options={depots}
+                            value={selectedDepot}
+                            onChange={setSelectedDepot}
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
+                            placeholder={isBn ? "ডিপো নির্ধারণ করুন..." : "Select Depot..."}
+                            styles={customSelectStyles}
+                        />
+                    </div>
+                ) : (
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                        <Building2 size={15} className="text-[var(--primary)]" />
+                        <span>{selectedDepot?.label || (isBn ? "লোড হচ্ছে..." : "Loading...")}</span>
+                    </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                     <span className="h-9 px-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-xs text-[var(--text-secondary)] inline-flex items-center gap-1 tabular-nums">

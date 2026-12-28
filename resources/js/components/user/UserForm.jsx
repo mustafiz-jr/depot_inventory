@@ -8,6 +8,9 @@ import {
     User,
     Mail,
     Lock,
+    Eye,
+    EyeOff,
+    KeyRound,
     CheckCircle2,
     UserCog,
 } from "lucide-react";
@@ -105,19 +108,25 @@ const UserForm = () => {
         }
     }, []);
 
+    const [currentPassword, setCurrentPassword] = useState(null);
+    const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+    const [showNewPassword, setShowNewPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
     const fetchUserData = useCallback(async () => {
         if (id) {
             try {
                 const response = await axios.get(`/api/user-show/${id}`);
                 const userData = response.data.data || response.data;
+                setCurrentPassword(userData.current_password ?? null);
                 setFormData({
                     name: userData.name || "",
                     email: userData.email || "",
                     password: "",
                     password_confirmation: "",
-                    role_id: String(userData.role_id) || "",
-                    depot_id: String(userData.depot_id) || "",
-                    status: userData.status ?? 1,
+                    role_id: userData.role_id ? String(userData.role_id) : "",
+                    depot_id: userData.depot_id ? String(userData.depot_id) : "",
+                    status: Number(userData.status ?? 1),
                 });
             } catch {
                 SweetAlert.error("Error!", "Could not load user data.");
@@ -148,56 +157,74 @@ const UserForm = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!formData.depot_id) {
-            SweetAlert.error("Error!", "Please assign a depot.");
+        const isTargetSuperAdmin = String(formData.role_id) === "1";
+
+        if (!isTargetSuperAdmin && !formData.depot_id) {
+            SweetAlert.error("Error!", isBn ? "অনুগ্রহ করে একটি ডিপো নির্ধারণ করুন।" : "Please assign a depot.");
             return;
         }
 
         if (!formData.role_id) {
-            SweetAlert.error("Error!", "Select a role.");
+            SweetAlert.error("Error!", isBn ? "অনুগ্রহ করে একটি রোল নির্বাচন করুন।" : "Select a role.");
             return;
         }
 
         if (!id && !formData.password) {
-            SweetAlert.error("Error!", "Password is required for new user.");
+            SweetAlert.error("Error!", isBn ? "নতুন ইউজারের জন্য পাসওয়ার্ড আবশ্যক।" : "Password is required for new user.");
+            return;
+        }
+
+        if (formData.password && formData.password.length < 6) {
+            SweetAlert.error("Error!", isBn ? "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।" : "Password must be at least 6 characters.");
             return;
         }
 
         if (formData.password && formData.password !== formData.password_confirmation) {
-            SweetAlert.error("Error!", "Password confirmation does not match.");
+            SweetAlert.error("Error!", isBn ? "পাসওয়ার্ড কনফার্মেশন মিলছে না।" : "Password confirmation does not match.");
             return;
         }
 
-        const result = await SweetAlert.confirm(
-            id ? "Update User Record?" : "Confirm Registration?",
-            "Verify all details before saving."
+        const adminPassword = await SweetAlert.passwordPrompt(
+            isBn ? "সুপার অ্যাডমিন পাসওয়ার্ড দিন" : "Super Admin Password",
+            isBn
+                ? (id ? "ইউজার ডেটা বা পাসওয়ার্ড পরিবর্তনের জন্য আপনার বর্তমান পাসওয়ার্ড দিন।" : "নতুন ইউজার তৈরির জন্য আপনার বর্তমান পাসওয়ার্ড দিন।")
+                : (id ? "Enter your Super Admin password to update this user." : "Enter your Super Admin password to create this user.")
         );
+        if (!adminPassword) return;
 
-        if (result.isConfirmed) {
-            setLoading(true);
-            try {
-                const dataToSubmit = { ...formData };
-                if (id && !dataToSubmit.password) {
-                    delete dataToSubmit.password;
-                    delete dataToSubmit.password_confirmation;
-                } else {
-                    delete dataToSubmit.password_confirmation;
-                }
-
-                if (id) {
-                    await axios.put(`/api/user-update/${id}`, dataToSubmit);
-                    SweetAlert.toast("User modified successfully.", "success");
-                } else {
-                    await axios.post("/api/user-store", dataToSubmit);
-                    SweetAlert.toast("User registered successfully.", "success");
-                }
-                navigate("/user-management");
-            } catch (error) {
-                const errorMsg = error.response?.data?.message || "Failed to save user.";
-                SweetAlert.error("Error!", errorMsg);
-            } finally {
-                setLoading(false);
+        setLoading(true);
+        try {
+            const dataToSubmit = {
+                ...formData,
+                depot_id: formData.depot_id || null,
+                status: Number(formData.status),
+                admin_password: adminPassword,
+            };
+            if (id && !dataToSubmit.password) {
+                delete dataToSubmit.password;
+                delete dataToSubmit.password_confirmation;
             }
+
+            if (id) {
+                await axios.put(`/api/user-update/${id}`, dataToSubmit);
+                SweetAlert.toast("User modified successfully.", "success");
+            } else {
+                await axios.post("/api/user-store", dataToSubmit);
+                SweetAlert.toast("User registered successfully.", "success");
+            }
+            navigate("/user-management");
+        } catch (error) {
+            const validationErrors = error.response?.data?.errors;
+            const firstFieldError = validationErrors
+                ? Object.values(validationErrors).flat()[0]
+                : null;
+            const errorMsg =
+                firstFieldError ||
+                error.response?.data?.message ||
+                "Failed to save user.";
+            SweetAlert.error("Error!", errorMsg);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -329,36 +356,91 @@ const UserForm = () => {
                             />
                         </div>
 
+                        {isEditMode && isSuperAdmin && (
+                            <div className="md:col-span-2">
+                                <label className={labelClass}>
+                                    <KeyRound size={13} className="text-[var(--primary)]" />
+                                    {isBn ? "বর্তমান পাসওয়ার্ড" : "Current Password"}
+                                </label>
+                                {currentPassword ? (
+                                    <div className="relative">
+                                        <input
+                                            type={showCurrentPassword ? "text" : "password"}
+                                            value={currentPassword}
+                                            readOnly
+                                            className={`${inputClass} pr-9 font-mono`}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowCurrentPassword((v) => !v)}
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1 cursor-pointer"
+                                            title={showCurrentPassword ? (isBn ? "লুকান" : "Hide") : (isBn ? "দেখুন" : "Show")}
+                                        >
+                                            {showCurrentPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="h-[36px] px-2.5 rounded border border-dashed border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] text-xs flex items-center">
+                                        {isBn
+                                            ? "পুরোনো পাসওয়ার্ড সংরক্ষিত নেই — পরবর্তী পাসওয়ার্ড পরিবর্তনের পর থেকে এখানে দেখা যাবে।"
+                                            : "Not stored yet for this existing user — it will be visible after the next password change."}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
                         <div>
                             <label className={labelClass}>
                                 <Lock size={13} className="text-[var(--primary)]" />
-                                {t("password_label", "Password")} {!isEditMode && <span style={{ color: "var(--danger)" }}>*</span>}
+                                {isEditMode ? (isBn ? "নতুন পাসওয়ার্ড" : "New Password") : t("password_label", "Password")}{" "}
+                                {!isEditMode && <span style={{ color: "var(--danger)" }}>*</span>}
                             </label>
-                            <input
-                                type="password"
-                                name="password"
-                                value={formData.password}
-                                onChange={handleChange}
-                                placeholder="••••••••"
-                                required={!isEditMode}
-                                className={inputClass}
-                            />
+                            <div className="relative">
+                                <input
+                                    type={showNewPassword ? "text" : "password"}
+                                    name="password"
+                                    value={formData.password}
+                                    onChange={handleChange}
+                                    placeholder="••••••••"
+                                    required={!isEditMode}
+                                    className={`${inputClass} pr-9`}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowNewPassword((v) => !v)}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1 cursor-pointer"
+                                    title={showNewPassword ? (isBn ? "লুকান" : "Hide") : (isBn ? "দেখুন" : "Show")}
+                                >
+                                    {showNewPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                                </button>
+                            </div>
                         </div>
 
                         <div>
                             <label className={labelClass}>
                                 <Lock size={13} className="text-[var(--primary)]" />
-                                {t("confirm_password", "Confirm Password")} {(!isEditMode || !!formData.password) && <span style={{ color: "var(--danger)" }}>*</span>}
+                                {t("confirm_password", "Confirm Password")}{" "}
+                                {(!isEditMode || !!formData.password) && <span style={{ color: "var(--danger)" }}>*</span>}
                             </label>
-                            <input
-                                type="password"
-                                name="password_confirmation"
-                                value={formData.password_confirmation}
-                                onChange={handleChange}
-                                placeholder="••••••••"
-                                required={!isEditMode || !!formData.password}
-                                className={inputClass}
-                            />
+                            <div className="relative">
+                                <input
+                                    type={showConfirmPassword ? "text" : "password"}
+                                    name="password_confirmation"
+                                    value={formData.password_confirmation}
+                                    onChange={handleChange}
+                                    placeholder="••••••••"
+                                    required={!isEditMode || !!formData.password}
+                                    className={`${inputClass} pr-9`}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShowConfirmPassword((v) => !v)}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] p-1 cursor-pointer"
+                                    title={showConfirmPassword ? (isBn ? "লুকান" : "Hide") : (isBn ? "দেখুন" : "Show")}
+                                >
+                                    {showConfirmPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                                </button>
+                            </div>
                         </div>
 
                         <div>

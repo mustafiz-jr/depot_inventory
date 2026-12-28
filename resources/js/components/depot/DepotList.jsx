@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Plus, Search, Building2, MapPin, Phone, User, Hash,
-    Home, Users, Activity, Power, Edit, Clock, Calendar
+    Home, Users, Activity, Power, Edit, Clock, Calendar, ShieldCheck
 } from 'lucide-react';
 import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
@@ -38,23 +38,22 @@ const DepotList = () => {
 
     const handleToggleStatus = async (id, currentStatus) => {
         const action = currentStatus ? 'deactivate' : 'activate';
-        const confirmText = currentStatus
-            ? 'This will deactivate the depot. Users will not be able to log in.'
-            : 'This will activate the depot. Users will be able to log in.';
-
-        const result = await SweetAlert.confirm(
-            `${action.charAt(0).toUpperCase() + action.slice(1)} Depot?`,
-            confirmText
+        const adminPassword = await SweetAlert.passwordPrompt(
+            isBn ? 'সুপার অ্যাডমিন পাসওয়ার্ড দিন' : 'Super Admin Password',
+            isBn
+                ? (currentStatus
+                    ? 'এই ডিপো বন্ধ করতে আপনার বর্তমান পাসওয়ার্ড দিন।'
+                    : 'এই ডিপো চালু করতে আপনার বর্তমান পাসওয়ার্ড দিন।')
+                : `Enter your Super Admin password to ${action} this depot.`
         );
+        if (!adminPassword) return;
 
-        if (result.isConfirmed) {
-            try {
-                await axios.put(`/api/depot-toggle-status/${id}`);
-                SweetAlert.toast(`Depot ${action}d successfully.`, 'success');
-                fetchData();
-            } catch (error) {
-                SweetAlert.error('Error!', error.response?.data?.message || 'Failed to toggle status.');
-            }
+        try {
+            await axios.put(`/api/depot-toggle-status/${id}`, { admin_password: adminPassword });
+            SweetAlert.toast(`Depot ${action}d successfully.`, 'success');
+            fetchData();
+        } catch (error) {
+            SweetAlert.error('Error!', error.response?.data?.message || 'Failed to toggle status.');
         }
     };
 
@@ -75,8 +74,17 @@ const DepotList = () => {
         if (datetime === undefined) return; 
 
 
+        const adminPassword = await SweetAlert.passwordPrompt(
+            isBn ? 'সুপার অ্যাডমিন পাসওয়ার্ড দিন' : 'Super Admin Password',
+            isBn
+                ? 'ডিঅ্যাক্টিভেশন শিডিউল পরিবর্তন করতে আপনার বর্তমান পাসওয়ার্ড দিন।'
+                : 'Enter your Super Admin password to update the deactivation schedule.'
+        );
+        if (!adminPassword) return;
+
         const payload = {
-            deactivation_scheduled_at: datetime || null
+            deactivation_scheduled_at: datetime || null,
+            admin_password: adminPassword,
         };
 
         try {
@@ -214,6 +222,28 @@ const DepotList = () => {
             align: "center",
             render: (row) => (
                 <div className="flex items-center justify-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => navigate(`/permissions/depots/${row.id}`)}
+                        className="btn btn-tiny cursor-pointer transition-all duration-150"
+                        style={{
+                            backgroundColor: "var(--primary-soft)",
+                            borderColor: "var(--primary)",
+                            color: "var(--primary)",
+                        }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = "var(--primary)";
+                            e.currentTarget.style.color = "#ffffff";
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = "var(--primary-soft)";
+                            e.currentTarget.style.color = "var(--primary)";
+                        }}
+                        title={isBn ? 'প্যাকেজ ও পারমিশন' : 'Package & Permissions'}
+                    >
+                        <ShieldCheck size={15} />
+                    </button>
+
                     <button
                         onClick={() => handleEdit(row)}
                         className="btn btn-edit p-1.5"

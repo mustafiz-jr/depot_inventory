@@ -35,6 +35,7 @@ const EmployeeForm = ({ initialData }) => {
         address: '',
         joining_date: '',
         salary: '',
+        mandatory_fridays_per_month: '0',
         status: 'active',
         depot_id: ''
     });
@@ -93,6 +94,8 @@ const EmployeeForm = ({ initialData }) => {
         } else if (initialData) {
             setFormData({
                 ...initialData,
+                email: initialData.email || '',
+                mandatory_fridays_per_month: initialData.mandatory_fridays_per_month != null ? initialData.mandatory_fridays_per_month.toString() : '0',
                 depot_id: initialData.depot_id ? initialData.depot_id.toString() : ''
             });
         }
@@ -104,6 +107,8 @@ const EmployeeForm = ({ initialData }) => {
             if (res.data) {
                 setFormData({
                     ...res.data,
+                    email: res.data.email || '',
+                    mandatory_fridays_per_month: res.data.mandatory_fridays_per_month != null ? res.data.mandatory_fridays_per_month.toString() : '0',
                     depot_id: res.data.depot_id ? res.data.depot_id.toString() : ''
                 });
             }
@@ -144,7 +149,10 @@ const EmployeeForm = ({ initialData }) => {
 
     const submitData = async () => {
         setLoading(true);
-        let finalData = { ...formData };
+        let finalData = {
+            ...formData,
+            email: typeof formData.email === 'string' && formData.email.trim() !== '' ? formData.email.trim() : null,
+        };
         if (userRole !== 'super-admin') finalData.depot_id = userDepotId;
 
         try {
@@ -308,7 +316,7 @@ const EmployeeForm = ({ initialData }) => {
                 </div>
 
                 <div className="p-3 sm:p-3.5 space-y-2.5">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <div>
                             <label className={labelClass}>
                                 {t('basic_salary_bdt', 'Basic Salary (BDT)')} <span style={{ color: "var(--danger)" }}>*</span>
@@ -325,6 +333,25 @@ const EmployeeForm = ({ initialData }) => {
                                     className={`${inputClass} pl-6 tabular-nums font-medium`}
                                 />
                             </div>
+                        </div>
+
+                        <div>
+                            <label className={labelClass}>
+                                {isBn ? 'মাসিক বাধ্যতামূলক শুক্রবার' : 'Mandatory Fridays / Month'}
+                            </label>
+                            <input
+                                type="text"
+                                inputMode="numeric"
+                                name="mandatory_fridays_per_month"
+                                value={formData.mandatory_fridays_per_month}
+                                onChange={(e) => {
+                                    const raw = e.target.value.replace(/[^0-9]/g, '');
+                                    const clamped = raw === '' ? '' : Math.min(5, parseInt(raw, 10)).toString();
+                                    setFormData(prev => ({ ...prev, mandatory_fridays_per_month: clamped }));
+                                }}
+                                placeholder="0 - 5"
+                                className={`${inputClass} tabular-nums font-medium`}
+                            />
                         </div>
 
                         <div>

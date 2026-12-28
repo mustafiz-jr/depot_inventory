@@ -56,8 +56,8 @@ const UserList = () => {
         setLoading(true);
         try {
             const [userRes, depotRes] = await Promise.all([
-                axios.get('/api/user-list'), 
-                axios.get('/api/depot-list')
+                axios.get('/api/user-list'),
+                isSuperAdmin ? axios.get('/api/depot-list').catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
             ]);
 
             const userData = userRes.data.data || userRes.data || [];
@@ -170,10 +170,10 @@ const UserList = () => {
             align: 'text-center',
             render: (row) => (
                 <span
-                    className={`${row.status === 1 ? "active-badge" : "inactive-badge"}`}
+                    className={`${Number(row.status) === 1 ? "active-badge" : "inactive-badge"}`}
                 >
                     <Activity size={9} />
-                    {row.status == 1 ? (isBn ? 'চালু' : 'Active') : (isBn ? 'লকড' : 'Locked')}
+                    {Number(row.status) === 1 ? (isBn ? 'চালু' : 'Active') : (isBn ? 'লকড' : 'Locked')}
                 </span>
             )
         }
@@ -181,19 +181,22 @@ const UserList = () => {
 
     const handleEdit = (row) => navigate(`/user-update/${row.id}`);
     const handleDelete = async (id) => {
-        const result = await SweetAlert.confirm(
-            'Delete User?',
-            'Access will be deleted immediately!'
+        const adminPassword = await SweetAlert.passwordPrompt(
+            isBn ? "সুপার অ্যাডমিন পাসওয়ার্ড দিন" : "Super Admin Password",
+            isBn
+                ? "এই ইউজার ডিলিট করতে আপনার বর্তমান পাসওয়ার্ড দিন (সাথে সাথে অ্যাক্সেস বন্ধ হয়ে যাবে)।"
+                : "Enter your Super Admin password to delete this user immediately."
         );
+        if (!adminPassword) return;
 
-        if (result.isConfirmed) {
-            try {
-                await axios.delete(`/api/user-delete/${id}`);
-                setUsers(prev => prev.filter(u => u.id !== id));
-                SweetAlert.toast('User record purged.', 'success');
-            } catch (error) {
-                SweetAlert.error('Error!', error.response?.data?.message || 'Failed to Delete account.');
-            }
+        try {
+            await axios.delete(`/api/user-delete/${id}`, {
+                headers: { "X-Admin-Password": adminPassword },
+            });
+            setUsers(prev => prev.filter(u => u.id !== id));
+            SweetAlert.toast('User record purged.', 'success');
+        } catch (error) {
+            SweetAlert.error('Error!', error.response?.data?.message || 'Failed to Delete account.');
         }
     };
 

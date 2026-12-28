@@ -11,6 +11,10 @@ class Employee extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'mandatory_fridays_per_month' => 'integer',
+    ];
+
 
     public function depot(): BelongsTo
     {

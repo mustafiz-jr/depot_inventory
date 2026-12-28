@@ -76,6 +76,11 @@ class PurchaseController extends Controller
                 ->select('id', 'name')
                 ->orderBy('name', 'asc')
                 ->get();
+            $employees = \App\Models\Employee::where('depot_id', $depotId)
+                ->where('status', 'active')
+                ->select('id', 'name', 'designation')
+                ->orderBy('name', 'asc')
+                ->get();
 
             $invoiceNo = $this->generateUniqueReference(
                 (int)$depotId,
@@ -87,6 +92,7 @@ class PurchaseController extends Controller
             $data = [
                 'current_user'      => ['id' => $user->id, 'name' => $user->name],
                 'users'             => $users,
+                'employees'         => $employees,
                 'invoice_no'        => $invoiceNo,
                 'selected_supplier' => null,
                 'products'          => []
@@ -277,12 +283,18 @@ class PurchaseController extends Controller
         }
 
         $users = User::where('depot_id', $depotId)->select('id', 'name')->get();
+        $employees = \App\Models\Employee::where('depot_id', $depotId)
+            ->where('status', 'active')
+            ->select('id', 'name', 'designation')
+            ->orderBy('name', 'asc')
+            ->get();
 
         return response()->json([
-            'status'   => 'success',
-            'purchase' => $purchase,
-            'products' => $products,
-            'users'    => $users,
+            'status'    => 'success',
+            'purchase'  => $purchase,
+            'products'  => $products,
+            'users'     => $users,
+            'employees' => $employees,
         ]);
     }
 

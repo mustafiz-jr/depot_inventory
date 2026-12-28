@@ -150,16 +150,13 @@ const DepotForm = () => {
             }
         }
 
-        const confirmMsg = isEditMode
-            ? 'This will update depot information only. User email/password will not be changed.'
-            : 'This will create a new depot with an admin user account.';
-
-        const result = await SweetAlert.confirm(
-            isEditMode ? 'Update Depot?' : 'Register Depot?',
-            confirmMsg
+        const adminPassword = await SweetAlert.passwordPrompt(
+            isBn ? 'সুপার অ্যাডমিন পাসওয়ার্ড দিন' : 'Super Admin Password',
+            isBn
+                ? (isEditMode ? 'ডিপো তথ্য পরিবর্তনের জন্য আপনার বর্তমান পাসওয়ার্ড দিন।' : 'নতুন ডিপো তৈরির জন্য আপনার বর্তমান পাসওয়ার্ড দিন।')
+                : (isEditMode ? 'Enter your Super Admin password to update this depot.' : 'Enter your Super Admin password to register this depot.')
         );
-
-        if (!result.isConfirmed) return;
+        if (!adminPassword) return;
 
         setLoading(true);
         try {
@@ -172,6 +169,7 @@ const DepotForm = () => {
                     owner_name: formData.owner_name,
                     phone: formData.phone,
                     address: formData.address,
+                    admin_password: adminPassword,
                 };
                 await axios.put(`/api/depot-update/${id}`, payload);
                 SweetAlert.toast('Depot updated successfully.', 'success');
@@ -192,6 +190,7 @@ const DepotForm = () => {
                     payment_method: formData.payment_method,
                     expiry_date: formData.expiry_date,
                     note: formData.note || undefined,
+                    admin_password: adminPassword,
                 };
                 const res = await axios.post('/api/depot-store', payload);
                 const memoUrl = res.data?.data?.memo_url;

@@ -249,7 +249,7 @@ const Login = () => {
             {enteringApp && (
                 <div className="auth-sweep-overlay">
                     <span
-                        className="auth-welcome-step-1 w-14 h-14 rounded-2xl border flex items-center justify-center mb-1 overflow-hidden"
+                        className="auth-welcome-step-1 w-[70px] h-[70px] rounded-2xl border flex items-center justify-center mb-1 overflow-hidden"
                         style={{
                             backgroundColor: isDark ? "rgba(255, 255, 255, 0.1)" : "rgba(59, 110, 140, 0.1)",
                             borderColor: isDark ? "rgba(255, 255, 255, 0.2)" : "rgba(59, 110, 140, 0.22)",
@@ -366,32 +366,32 @@ const Login = () => {
                     />
 
                     {/* Minimal Brand */}
-                    <div className="relative z-10 inline-flex items-center gap-2.5 w-fit">
-                        <span className="w-9 h-9 rounded-lg flex items-center justify-center overflow-hidden bg-transparent border-0">
+                    <div className="relative z-10 flex flex-col items-center gap-0 w-full text-center">
+                        <span className="w-[140px] h-[140px] rounded-lg flex items-center justify-center overflow-hidden bg-transparent border-0">
                             <img
                                 src="/favicon/android-chrome-192x192.png"
                                 alt="Torvexpos"
                                 className="w-full h-full object-contain"
                             />
                         </span>
-                        <span className="text-base font-bold tracking-wide text-white">Torvexpos</span>
+                        <span className="-mt-4 text-lg font-bold tracking-wide text-white leading-none">Torvexpos</span>
                     </div>
 
                     {/* Single Punchy Headline */}
-                    <div className="relative z-10 my-auto py-8">
+                    <div className="relative z-10 my-auto py-8 text-center">
                         <h1 className="text-2xl lg:text-[29px] font-bold leading-[1.3] tracking-tight text-white">
                             {isBn
                                 ? "আপনার ব্যবসার সব হিসাব এখন এক জায়গায়"
                                 : "Your business accounts, effortlessly organized"}
                         </h1>
                         <div
-                            className="mt-4 h-1 w-14 rounded-full"
-                            style={{ background: "linear-gradient(90deg, #5eead4, transparent)" }}
+                            className="mt-4 mx-auto h-1 w-14 rounded-full"
+                            style={{ background: "linear-gradient(90deg, transparent, #5eead4, transparent)" }}
                         />
                     </div>
 
                     {/* Minimal Decorative Bar */}
-                    <div className="relative z-10 flex items-center gap-2">
+                    <div className="relative z-10 flex items-center justify-center gap-2">
                         <span className="h-1.5 w-8 rounded-full bg-white/70" />
                         <span className="h-1.5 w-2 rounded-full bg-white/30" />
                         <span className="h-1.5 w-2 rounded-full bg-white/30" />
@@ -405,9 +405,9 @@ const Login = () => {
                     onMouseLeave={resetButton}
                 >
                     {/* Mobile Brand Mark */}
-                    <div className="flex md:hidden items-center gap-2 mb-6">
+                    <div className="flex md:hidden flex-col items-center gap-0 mb-6">
                         <span
-                            className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden"
+                            className="w-[140px] h-[140px] rounded-lg flex items-center justify-center overflow-hidden"
                             style={{ background: "transparent" }}
                         >
                             <img
@@ -416,7 +416,7 @@ const Login = () => {
                                 className="w-full h-full object-contain"
                             />
                         </span>
-                        <span className="text-base font-bold" style={{ color: "var(--text-primary)" }}>
+                        <span className="-mt-4 text-lg font-bold tracking-wide leading-none" style={{ color: "var(--text-primary)" }}>
                             Torvexpos
                         </span>
                     </div>

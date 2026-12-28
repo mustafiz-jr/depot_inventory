@@ -152,7 +152,7 @@ const CustomerList = () => {
                     </div>
                     <div className="flex items-center gap-2">
                         <Mail size={12} className="text-muted-foreground" />
-                        <span className="text-small text-muted-foreground lowercase">{row.email || 'no-email@store.com'}</span>
+                        <span className="text-small text-muted-foreground lowercase">{row.email || 'N/A'}</span>
                     </div>
                 </div>
             )

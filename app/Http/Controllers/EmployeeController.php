@@ -36,8 +36,9 @@ class EmployeeController extends Controller
             'name'         => 'required|string|max:255',
             'designation'  => 'required|string|max:100',
             'joining_date' => 'required|date',
-            'salary'       => 'required|numeric|min:0',
-            'status'       => 'required|in:active,inactive',
+            'salary'                      => 'required|numeric|min:0',
+            'mandatory_fridays_per_month' => 'nullable|integer|min:0|max:5',
+            'status'                      => 'required|in:active,inactive',
             'phone'        => 'nullable|string|max:20',
             'email'        => 'nullable|email|max:255',
             'address'      => 'nullable|string',
@@ -49,7 +50,12 @@ class EmployeeController extends Controller
 
         $this->validateDepotAccess($request->depot_id);
 
-        $employee = Employee::create($request->all());
+        $data = $request->all();
+        $data['mandatory_fridays_per_month'] = isset($data['mandatory_fridays_per_month']) && $data['mandatory_fridays_per_month'] !== ''
+            ? (int) $data['mandatory_fridays_per_month']
+            : 0;
+
+        $employee = Employee::create($data);
 
         return response()->json([
             'message' => 'Personnel Onboarded Successfully',
@@ -73,8 +79,10 @@ class EmployeeController extends Controller
             'depot_id'     => 'sometimes|required|exists:depots,id',
             'name'         => 'sometimes|required|string|max:255',
             'designation'  => 'sometimes|required|string',
-            'salary'       => 'sometimes|required|numeric',
-            'status'       => 'sometimes|required|in:active,inactive',
+            'salary'                      => 'sometimes|required|numeric',
+            'mandatory_fridays_per_month' => 'nullable|integer|min:0|max:5',
+            'status'                      => 'sometimes|required|in:active,inactive',
+            'email'                       => 'nullable|email|max:255',
         ]);
 
         if ($validator->fails()) {
@@ -85,7 +93,19 @@ class EmployeeController extends Controller
             $this->validateDepotAccess($request->depot_id);
         }
 
-        $employee->update($request->all());
+        $data = $request->all();
+        if (array_key_exists('mandatory_fridays_per_month', $data)) {
+            $data['mandatory_fridays_per_month'] = ($data['mandatory_fridays_per_month'] !== null && $data['mandatory_fridays_per_month'] !== '')
+                ? (int) $data['mandatory_fridays_per_month']
+                : 0;
+        }
+
+        if (array_key_exists('email', $data)) {
+            $trimmedEmail = is_string($data['email']) ? trim($data['email']) : $data['email'];
+            $data['email'] = $trimmedEmail === '' ? null : $trimmedEmail;
+        }
+
+        $employee->update($data);
 
         return response()->json([
             'message' => 'Core Record Updated Successfully',
@@ -268,7 +288,7 @@ class EmployeeController extends Controller
             'deduction'    => 'nullable|numeric',
             'net_salary'   => 'required|numeric|min:0',
             'status'       => 'required|in:pending,paid',
-            'payment_type' => 'required|in:salary pay,advance,bonus,ta da,salary generated',
+            'payment_type' => 'required|in:salary pay,advance,bonus,ta da,salary generated,ta da generated',
             'payment_date' => 'required|date',
             'note'         => 'nullable|string',
         ]);
@@ -406,52 +426,228 @@ class EmployeeController extends Controller
     }
 
     // ==================== SALARY GENERATION (Attendance-based, NO Cash Flow) ====================
-    private function calculateMonthlyAttendanceAdjustment(Employee $employee, string $month): array
+    public function calculateMonthlyAttendanceAdjustment(Employee $employee, string $month): array
     {
         $dailyRate = round((float) $employee->salary / 30, 2);
+        $mandatoryFridays = max(0, (int) ($employee->mandatory_fridays_per_month ?? 0));
         $yearMonth = explode('-', $month);
+
         $attendances = EmployeeAttendance::where('employee_id', $employee->id)
+            ->where('depot_id', $employee->depot_id)
             ->whereYear('attendance_date', (int) $yearMonth[0])
             ->whereMonth('attendance_date', (int) $yearMonth[1])
             ->get();
 
-        $bonus = 0.0;
-        $deduction = 0.0;
+        $workedFridays = 0.0;
+        $regularPresentDays = 0;
+        $regularHalfDays = 0;
+        $regularAbsentCount = 0;
+        $regularAbsentDays = 0.0;
+        $regularDeduction = 0.0;
+        $fridayPresentDays = 0;
+        $fridayHalfDays = 0;
+        $fridayAbsentDays = 0;
 
         foreach ($attendances as $att) {
             $isFriday = \Carbon\Carbon::parse($att->attendance_date)->isFriday();
             if ($isFriday) {
                 if ($att->status === 'full_day') {
-                    $bonus += $dailyRate;
+                    $workedFridays += 1.0;
+                    $fridayPresentDays++;
                 } elseif ($att->status === 'half_day') {
-                    $bonus += round($dailyRate / 2, 2);
+                    $workedFridays += 0.5;
+                    $fridayHalfDays++;
+                } elseif ($att->status === 'absent') {
+                    $fridayAbsentDays++;
                 }
             } else {
-                if ($att->status === 'absent') {
-                    $deduction += $dailyRate;
+                if ($att->status === 'full_day') {
+                    $regularPresentDays++;
+                } elseif ($att->status === 'absent') {
+                    $regularDeduction += $dailyRate;
+                    $regularAbsentDays += 1.0;
+                    $regularAbsentCount++;
                 } elseif ($att->status === 'half_day') {
-                    $deduction += round($dailyRate / 2, 2);
+                    $regularDeduction += round($dailyRate / 2, 2);
+                    $regularAbsentDays += 0.5;
+                    $regularHalfDays++;
                 }
             }
         }
 
-        $bonus = round($bonus, 2);
-        $deduction = round($deduction, 2);
+        $workedFridays = round($workedFridays, 2);
+        $fridayDiff = round($workedFridays - $mandatoryFridays, 2);
+        $fridayBonus = 0.0;
+        $fridayDeduction = 0.0;
+
+        if ($fridayDiff > 0) {
+            $fridayBonus = round($fridayDiff * $dailyRate, 2);
+        } elseif ($fridayDiff < 0) {
+            $fridayDeduction = round(abs($fridayDiff) * $dailyRate, 2);
+        }
+
+        $regularDeduction = round($regularDeduction, 2);
+        $bonus = $fridayBonus;
+        $deduction = round($regularDeduction + $fridayDeduction, 2);
         $netSalary = max(0, round((float) $employee->salary + $bonus - $deduction, 2));
 
         return [
-            'base_salary' => (float) $employee->salary,
-            'bonus'       => $bonus,
-            'deduction'   => $deduction,
-            'net_salary'  => $netSalary,
+            'base_salary'          => round((float) $employee->salary, 2),
+            'daily_rate'           => $dailyRate,
+            'mandatory_fridays'    => $mandatoryFridays,
+            'worked_fridays'       => $workedFridays,
+            'friday_present_days'  => $fridayPresentDays,
+            'friday_half_days'     => $fridayHalfDays,
+            'friday_absent_days'   => $fridayAbsentDays,
+            'friday_diff'          => $fridayDiff,
+            'friday_bonus'         => $fridayBonus,
+            'friday_deduction'     => $fridayDeduction,
+            'regular_present_days' => $regularPresentDays,
+            'regular_half_days'    => $regularHalfDays,
+            'regular_absent_count' => $regularAbsentCount,
+            'regular_absent_days'  => round($regularAbsentDays, 2),
+            'regular_deduction'    => $regularDeduction,
+            'bonus'                => $bonus,
+            'deduction'            => $deduction,
+            'net_salary'           => $netSalary,
         ];
+    }
+
+    /**
+     * Build complete monthly summary (earned salary + TA/DA generated + payments/advances + balance).
+     */
+    public function buildMonthlySummary(Employee $employee, string $month): array
+    {
+        $calc = $this->calculateMonthlyAttendanceAdjustment($employee, $month);
+        $yearMonth = explode('-', $month);
+        $monthStart = \Carbon\Carbon::create((int) $yearMonth[0], (int) $yearMonth[1], 1)->startOfMonth()->toDateString();
+        $monthEnd = \Carbon\Carbon::create((int) $yearMonth[0], (int) $yearMonth[1], 1)->endOfMonth()->toDateString();
+
+        $generatedSalaryRecord = EmployeePayment::where('employee_id', $employee->id)
+            ->where('depot_id', $employee->depot_id)
+            ->where('month', $month)
+            ->where('payment_type', 'salary generated')
+            ->first();
+
+        $taDaGenerated = (float) EmployeePayment::where('employee_id', $employee->id)
+            ->where('depot_id', $employee->depot_id)
+            ->where('month', $month)
+            ->where('payment_type', 'ta da generated')
+            ->sum('net_salary');
+
+        $paymentRecords = EmployeePayment::where('employee_id', $employee->id)
+            ->where('depot_id', $employee->depot_id)
+            ->where('month', $month)
+            ->whereIn('payment_type', ['salary pay', 'advance', 'bonus', 'ta da'])
+            ->orderBy('payment_date', 'asc')
+            ->orderBy('id', 'asc')
+            ->get();
+
+        $totalSalaryPaid = (float) $paymentRecords->where('payment_type', 'salary pay')->sum('net_salary');
+        $totalAdvancePaid = (float) $paymentRecords->where('payment_type', 'advance')->sum('net_salary');
+        $totalBonusPaid = (float) $paymentRecords->where('payment_type', 'bonus')->sum('net_salary');
+        $totalTaDaPaid = (float) $paymentRecords->where('payment_type', 'ta da')->sum('net_salary');
+        $totalPaidThisMonth = round($totalSalaryPaid + $totalAdvancePaid + $totalBonusPaid + $totalTaDaPaid, 2);
+
+        $openingBalance = (float) (EmployeeLedger::where('employee_id', $employee->id)
+            ->where('depot_id', $employee->depot_id)
+            ->where('date', '<', $monthStart)
+            ->selectRaw('COALESCE(SUM(credit), 0) - COALESCE(SUM(debit), 0) as balance')
+            ->value('balance') ?? 0);
+
+        $closingBalance = (float) (EmployeeLedger::where('employee_id', $employee->id)
+            ->where('depot_id', $employee->depot_id)
+            ->where('date', '<=', $monthEnd)
+            ->selectRaw('COALESCE(SUM(credit), 0) - COALESCE(SUM(debit), 0) as balance')
+            ->value('balance') ?? 0);
+
+        $effectiveEarnedSalary = $generatedSalaryRecord
+            ? (float) $generatedSalaryRecord->net_salary
+            : $calc['net_salary'];
+
+        $totalPayableForMonth = round($effectiveEarnedSalary + $taDaGenerated, 2);
+        $monthNetDifference = round($totalPayableForMonth - $totalPaidThisMonth, 2);
+
+        return [
+            'month'                   => $month,
+            'employee'                => $employee->only(['id', 'depot_id', 'name', 'designation', 'salary', 'mandatory_fridays_per_month', 'phone', 'joining_date']),
+            'is_salary_generated'     => (bool) $generatedSalaryRecord,
+            'generated_salary_id'     => $generatedSalaryRecord?->id,
+            'calculation'             => $calc,
+            'effective_earned_salary' => round($effectiveEarnedSalary, 2),
+            'ta_da_generated'         => round($taDaGenerated, 2),
+            'total_payable_month'     => $totalPayableForMonth,
+            'total_salary_paid'       => round($totalSalaryPaid, 2),
+            'total_advance_paid'      => round($totalAdvancePaid, 2),
+            'total_bonus_paid'        => round($totalBonusPaid, 2),
+            'total_ta_da_paid'        => round($totalTaDaPaid, 2),
+            'total_paid_month'        => $totalPaidThisMonth,
+            'month_net_difference'    => $monthNetDifference,
+            'opening_balance'         => round($openingBalance, 2),
+            'closing_balance'         => round($closingBalance, 2),
+            'closing_status'          => $closingBalance > 0 ? 'payable' : ($closingBalance < 0 ? 'advance' : 'settled'),
+            'payments'                => $paymentRecords,
+        ];
+    }
+
+    /**
+     * GET /api/employee-monthly-summary?employee_id=...&month=YYYY-MM
+     */
+    public function monthlySummary(Request $request)
+    {
+        $request->validate([
+            'employee_id' => 'required|exists:employees,id',
+            'month'       => 'required|date_format:Y-m',
+        ]);
+
+        $employee = Employee::with('depot:id,name')->findOrFail($request->employee_id);
+        $this->validateDepotAccess($employee->depot_id);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $this->buildMonthlySummary($employee, $request->month),
+        ]);
+    }
+
+    /**
+     * GET /api/employee-salary-memo?employee_id=...&month=YYYY-MM&lang=en|bn
+     */
+    public function salaryMemoPdf(Request $request)
+    {
+        $request->validate([
+            'employee_id' => 'required|exists:employees,id',
+            'month'       => 'required|date_format:Y-m',
+        ]);
+
+        $employee = Employee::with('depot')->findOrFail($request->employee_id);
+        $this->validateDepotAccess($employee->depot_id);
+
+        $summary = $this->buildMonthlySummary($employee, $request->month);
+        $depot = $employee->depot;
+        $safeMonth = preg_replace('/[^0-9\-]/', '', $request->month);
+
+        return \App\Support\PdfGenerator::stream(
+            'pdf.employee_salary_memo',
+            [
+                'depot'   => $depot,
+                'summary' => $summary,
+            ],
+            "salary_memo_emp_{$employee->id}_{$safeMonth}.pdf",
+            'A4',
+            'P',
+            ['top' => 28, 'right' => 11, 'bottom' => 24, 'left' => 11, 'header' => 6, 'footer' => 6],
+            $depot->name ?? 'Company',
+            0.07
+        );
     }
 
     public function generateSingleSalary(Request $request)
     {
         $request->validate([
-            'employee_id' => 'required|exists:employees,id',
-            'month'       => 'nullable|date_format:Y-m',
+            'employee_id'  => 'required|exists:employees,id',
+            'month'        => 'nullable|date_format:Y-m',
+            'ta_da_amount' => 'nullable|numeric|min:0',
+            'ta_da_note'   => 'nullable|string|max:255',
         ]);
 
         $employee = Employee::findOrFail($request->employee_id);
@@ -462,8 +658,11 @@ class EmployeeController extends Controller
         }
 
         $currentMonth = $request->input('month') ?: now()->format('Y-m');
+        $taDaAmount = round((float) $request->input('ta_da_amount', 0), 2);
+        $taDaNote = $request->input('ta_da_note');
 
         $alreadyGenerated = EmployeePayment::where('employee_id', $employee->id)
+            ->where('depot_id', $employee->depot_id)
             ->where('month', $currentMonth)
             ->where('payment_type', 'salary generated')
             ->exists();
@@ -474,7 +673,7 @@ class EmployeeController extends Controller
 
         $calc = $this->calculateMonthlyAttendanceAdjustment($employee, $currentMonth);
 
-        return DB::transaction(function () use ($employee, $currentMonth, $calc) {
+        return DB::transaction(function () use ($employee, $currentMonth, $calc, $taDaAmount, $taDaNote) {
             $payment = EmployeePayment::create([
                 'employee_id'  => $employee->id,
                 'depot_id'     => $employee->depot_id,
@@ -486,7 +685,7 @@ class EmployeeController extends Controller
                 'payment_type' => 'salary generated',
                 'status'       => 'pending',
                 'payment_date' => now(),
-                'note'         => "Salary Generated for $currentMonth (Base: {$calc['base_salary']}, Bonus: {$calc['bonus']}, Deduction: {$calc['deduction']})",
+                'note'         => "Salary Generated for $currentMonth (Base: {$calc['base_salary']}, Mandatory Fri: {$calc['mandatory_fridays']}, Worked Fri: {$calc['worked_fridays']}, Fri Bonus: {$calc['friday_bonus']}, Fri Ded: {$calc['friday_deduction']}, Regular Ded: {$calc['regular_deduction']})",
             ]);
 
             $ref = $this->generateUniqueReference(
@@ -501,17 +700,57 @@ class EmployeeController extends Controller
                 'depot_id'     => $employee->depot_id,
                 'salary_id'    => $payment->id,
                 'reference_no' => $ref,
-                'description'  => "Salary generated for $currentMonth (Base: {$calc['base_salary']}, Friday Bonus: {$calc['bonus']}, Deduction: {$calc['deduction']})",
+                'description'  => "Salary generated for $currentMonth (Base: {$calc['base_salary']}, Friday Bonus: {$calc['friday_bonus']}, Deduction: {$calc['deduction']})",
                 'debit'        => 0,
                 'credit'       => $calc['net_salary'],
                 'date'         => now(),
             ]);
 
+            $taDaRef = null;
+            if ($taDaAmount > 0) {
+                $taDaPayment = EmployeePayment::create([
+                    'employee_id'  => $employee->id,
+                    'depot_id'     => $employee->depot_id,
+                    'month'        => $currentMonth,
+                    'base_salary'  => 0,
+                    'bonus'        => 0,
+                    'deduction'    => 0,
+                    'net_salary'   => $taDaAmount,
+                    'payment_type' => 'ta da generated',
+                    'status'       => 'pending',
+                    'payment_date' => now(),
+                    'note'         => $taDaNote ?: "TA/DA generated for $currentMonth",
+                ]);
+
+                $taDaRef = $this->generateUniqueReference(
+                    $employee->depot_id,
+                    new EmployeeLedger(),
+                    'reference_no',
+                    'ET'
+                );
+
+                EmployeeLedger::create([
+                    'employee_id'  => $employee->id,
+                    'depot_id'     => $employee->depot_id,
+                    'salary_id'    => $taDaPayment->id,
+                    'reference_no' => $taDaRef,
+                    'description'  => "TA/DA generated for $currentMonth" . ($taDaNote ? " ({$taDaNote})" : ''),
+                    'debit'        => 0,
+                    'credit'       => $taDaAmount,
+                    'date'         => now(),
+                ]);
+            }
+
+            $totalGenerated = round($calc['net_salary'] + $taDaAmount, 2);
+
             return response()->json([
-                'status'       => 'success',
-                'message'      => "Salary generated {$calc['net_salary']} for $currentMonth",
-                'reference_no' => $ref,
-                'summary'      => $calc,
+                'status'          => 'success',
+                'message'         => "Salary generated {$calc['net_salary']}" . ($taDaAmount > 0 ? " + TA/DA {$taDaAmount}" : '') . " for $currentMonth",
+                'reference_no'    => $ref,
+                'ta_da_reference' => $taDaRef,
+                'ta_da_generated' => $taDaAmount,
+                'total_generated' => $totalGenerated,
+                'summary'         => $calc,
             ]);
         });
     }
@@ -527,11 +766,14 @@ class EmployeeController extends Controller
     public function generateAllSalary(Request $request)
     {
         $request->validate([
-            'month' => 'nullable|date_format:Y-m',
+            'month'       => 'nullable|date_format:Y-m',
+            'ta_da_map'   => 'nullable|array',
+            'ta_da_map.*' => 'nullable|numeric|min:0',
         ]);
 
         $user = auth()->user();
         $depotId = $request->input('depot_id');
+        $taDaMap = $request->input('ta_da_map', []);
 
         $query = Employee::where('status', 'active');
 
@@ -552,11 +794,13 @@ class EmployeeController extends Controller
 
         $currentMonth = $request->input('month') ?: now()->format('Y-m');
         $generatedCount = 0;
+        $taDaCount = 0;
         $referenceNos = [];
 
-        return DB::transaction(function () use ($employees, $currentMonth, &$generatedCount, &$referenceNos) {
+        return DB::transaction(function () use ($employees, $currentMonth, $taDaMap, &$generatedCount, &$taDaCount, &$referenceNos) {
             foreach ($employees as $employee) {
                 $alreadyGenerated = EmployeePayment::where('employee_id', $employee->id)
+                    ->where('depot_id', $employee->depot_id)
                     ->where('month', $currentMonth)
                     ->where('payment_type', 'salary generated')
                     ->exists();
@@ -576,7 +820,7 @@ class EmployeeController extends Controller
                     'payment_type' => 'salary generated',
                     'status'       => 'pending',
                     'payment_date' => now(),
-                    'note'         => "Bulk Salary Generated for $currentMonth (Base: {$calc['base_salary']}, Bonus: {$calc['bonus']}, Deduction: {$calc['deduction']})",
+                    'note'         => "Bulk Salary Generated for $currentMonth (Base: {$calc['base_salary']}, Mandatory Fri: {$calc['mandatory_fridays']}, Worked Fri: {$calc['worked_fridays']}, Fri Bonus: {$calc['friday_bonus']}, Fri Ded: {$calc['friday_deduction']}, Regular Ded: {$calc['regular_deduction']})",
                 ]);
 
                 $ref = $this->generateUniqueReference(
@@ -597,13 +841,50 @@ class EmployeeController extends Controller
                     'date'         => now(),
                 ]);
 
+                $taDaAmount = round((float) ($taDaMap[$employee->id] ?? 0), 2);
+                if ($taDaAmount > 0) {
+                    $taDaPayment = EmployeePayment::create([
+                        'employee_id'  => $employee->id,
+                        'depot_id'     => $employee->depot_id,
+                        'month'        => $currentMonth,
+                        'base_salary'  => 0,
+                        'bonus'        => 0,
+                        'deduction'    => 0,
+                        'net_salary'   => $taDaAmount,
+                        'payment_type' => 'ta da generated',
+                        'status'       => 'pending',
+                        'payment_date' => now(),
+                        'note'         => "TA/DA generated (bulk) for $currentMonth",
+                    ]);
+
+                    $taDaRef = $this->generateUniqueReference(
+                        $employee->depot_id,
+                        new EmployeeLedger(),
+                        'reference_no',
+                        'ET'
+                    );
+
+                    EmployeeLedger::create([
+                        'employee_id'  => $employee->id,
+                        'depot_id'     => $employee->depot_id,
+                        'salary_id'    => $taDaPayment->id,
+                        'reference_no' => $taDaRef,
+                        'description'  => "TA/DA generated for $currentMonth",
+                        'debit'        => 0,
+                        'credit'       => $taDaAmount,
+                        'date'         => now(),
+                    ]);
+
+                    $taDaCount++;
+                }
+
                 $referenceNos[] = $ref;
                 $generatedCount++;
             }
 
             return response()->json([
                 'status'        => 'success',
-                'message'       => "$generatedCount employees' salary generated successfully for $currentMonth.",
+                'message'       => "$generatedCount employees' salary generated" . ($taDaCount > 0 ? " (with TA/DA for $taDaCount)" : '') . " for $currentMonth.",
                 'reference_nos' => $referenceNos,
             ]);
         });

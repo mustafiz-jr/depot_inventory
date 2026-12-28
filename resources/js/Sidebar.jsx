@@ -16,8 +16,8 @@ const CHILD_ROUTE_MAP = {
     "product-inventory": ["products/create", "products/edit/"],
     "loan-list": ["loan-create", "loan-update/"],
     "user-management": ["user-create", "user-update/"],
-    "depot-management": ["depot-create", "depot-update/"],
-    "role-permissions": ["role-create", "role-update/"],
+    "depot-management": ["depot-create", "depot-update/", "permissions/depots"],
+    "role-permissions": ["role-create", "role-update/", "permissions/roles"],
 };
 
 const isItemActive = (itemId, pathId) => {
@@ -116,19 +116,19 @@ const Sidebar = ({
                     <div className="sidebar-inner">
                         <div className="sidebar-header">
                             {isSidebarOpen ? (
-                                <div className="min-w-0">
-                                    <div className="brand-name">
-                                        <span className="brand-logo" style={{ overflow: "hidden", padding: 0, background: "transparent" }}>
-                                            <img
-                                                src="/favicon/android-chrome-192x192.png"
-                                                alt="Torvexpos"
-                                                className="w-full h-full object-contain rounded-md"
-                                            />
-                                        </span>
-                                        <span className="truncate">Torvexpos</span>
-                                    </div>
-                                    <div className="brand-sub truncate">
-                                        {userEmail || ownerName}
+                                <div className="brand-wrap min-w-0">
+                                    <span className="brand-logo" style={{ overflow: "hidden", padding: 0, background: "transparent" }}>
+                                        <img
+                                            src="/favicon/android-chrome-192x192.png"
+                                            alt="Torvexpos"
+                                            className="w-full h-full object-contain rounded-md"
+                                        />
+                                    </span>
+                                    <div className="brand-text min-w-0">
+                                        <div className="brand-name truncate">Torvexpos</div>
+                                        <div className="brand-sub truncate">
+                                            {userEmail || ownerName}
+                                        </div>
                                     </div>
                                 </div>
                             ) : (
@@ -254,31 +254,40 @@ const Sidebar = ({
                 .sidebar-header {
                     display: flex;
                     align-items: center;
-                    justify-content: space-between;
-                    padding: 0 14px;
-                    height: 56px;
+                    justify-content: center;
+                    padding: 0 12px;
+                    height: 62px;
                     border-bottom: 1px solid var(--border);
                     margin-bottom: 8px;
+                }
+                .brand-wrap {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 10px;
+                    max-width: 100%;
+                }
+                .brand-text {
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: center;
+                    line-height: 1.2;
                 }
                 .brand-name {
                     font-weight: 700;
                     font-size: 15px;
                     color: var(--text-primary);
-                    display: flex;
-                    align-items: center;
-                    gap: 9px;
                     letter-spacing: -0.02em;
                 }
                 .brand-sub {
                     font-size: 10.5px;
                     color: var(--text-muted);
-                    margin-top: 1px;
-                    padding-left: 35px;
+                    margin-top: 2px;
                 }
                 .brand-logo,
                 .brand-logo-collapsed {
-                    width: 26px;
-                    height: 26px;
+                    width: 36px;
+                    height: 36px;
                     background-color: var(--primary);
                     border-radius: 7px;
                     display: flex;
@@ -288,8 +297,8 @@ const Sidebar = ({
                     flex-shrink: 0;
                 }
                 .brand-logo-collapsed {
-                    width: 34px;
-                    height: 34px;
+                    width: 44px;
+                    height: 44px;
                     margin: 0 auto;
                 }
                 .sidebar-root .sidebar-menu > ul > li {
@@ -309,8 +318,9 @@ const Sidebar = ({
                     padding-left: 10px !important;
                     padding-right: 10px !important;
                     border-radius: 5px !important;
-                    border-left: 3px solid transparent;
-                    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+                    border-left: none;
+                    border-bottom: none;
+                    transition: background-color 0.15s ease, color 0.15s ease !important;
                 }
                 .sidebar-root .ps-menu-icon {
                     color: var(--text-muted) !important;
@@ -326,15 +336,15 @@ const Sidebar = ({
                 .sidebar-root .ps-submenu-root.ps-open > .ps-menu-button {
                     background-color: var(--bg-subtle) !important;
                     color: var(--text-primary) !important;
-                    border-left: 3px solid var(--primary) !important;
+                    border: none !important;
                 }
                 .sidebar-root .ps-submenu-root.ps-open > .ps-menu-button .ps-menu-icon {
                     color: var(--primary) !important;
                 }
                 .sidebar-root .ps-active > .ps-menu-button {
-                    background-color: var(--primary-soft) !important;
+                    background-color: color-mix(in srgb, var(--primary) 20%, transparent) !important;
                     color: var(--primary) !important;
-                    border-left: 3px solid var(--primary) !important;
+                    border: none !important;
                     font-weight: 600 !important;
                 }
                 .sidebar-root .ps-active > .ps-menu-button .ps-menu-icon {
@@ -342,7 +352,14 @@ const Sidebar = ({
                 }
                 .sidebar-root .ps-submenu-content {
                     background-color: transparent !important;
-                    padding: 2px 0 4px 0;
+                    padding: 0 !important;
+                    margin: 0 !important;
+                    overflow: hidden !important;
+                    transition: height 260ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+                }
+                .sidebar-root .ps-submenu-content > ul {
+                    padding: 2px 0 4px 0 !important;
+                    margin: 0 !important;
                 }
                 .sidebar-root .ps-submenu-content .ps-menu-button {
                     margin: 1px 8px 1px 24px !important;
@@ -352,6 +369,7 @@ const Sidebar = ({
                     color: var(--text-muted) !important;
                     height: 32px !important;
                     border-left: 1.5px solid var(--border) !important;
+                    border-bottom: none !important;
                     border-radius: 0 5px 5px 0 !important;
                 }
                 .sidebar-root .ps-submenu-content .ps-menu-button:hover {
@@ -359,10 +377,10 @@ const Sidebar = ({
                     background-color: var(--bg-hover) !important;
                 }
                 .sidebar-root .ps-submenu-content .ps-active > .ps-menu-button {
-                    background-color: var(--primary-soft) !important;
+                    background-color: color-mix(in srgb, var(--primary) 20%, transparent) !important;
                     color: var(--primary) !important;
                     font-weight: 600 !important;
-                    border-left: 3px solid var(--primary) !important;
+                    border: none !important;
                 }
                 .sidebar-root .ps-submenu-expand-icon {
                     color: var(--text-muted) !important;

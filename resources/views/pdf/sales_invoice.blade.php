@@ -14,12 +14,24 @@
     $b = (int) round(hexdec(substr($hex, 4, 2)) * 0.12 + 255 * 0.88);
     $headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
 
-    $previousBalance = \App\Models\CustomerLedger::where('customer_id', $sale->customer_id)
-        ->where('id', '<', function ($query) use ($sale) {
-            $query->select('id')->from('customer_ledgers')->where('reference_no', $sale->invoice_no)->limit(1);
-        })
-        ->selectRaw('SUM(credit - debit) as balance')
-        ->first()->balance ?? 0;
+    $isEmployeeSale = !empty($sale->employee_id) && !$sale->customer_id;
+
+    if ($isEmployeeSale) {
+        $previousBalance = \App\Models\EmployeeLedger::where('employee_id', $sale->employee_id)
+            ->where('depot_id', $sale->depot_id)
+            ->where('id', '<', function ($query) use ($sale) {
+                $query->select('id')->from('employee_ledgers')->where('reference_no', $sale->invoice_no)->limit(1);
+            })
+            ->selectRaw('COALESCE(SUM(credit), 0) - COALESCE(SUM(debit), 0) as balance')
+            ->first()->balance ?? 0;
+    } else {
+        $previousBalance = \App\Models\CustomerLedger::where('customer_id', $sale->customer_id)
+            ->where('id', '<', function ($query) use ($sale) {
+                $query->select('id')->from('customer_ledgers')->where('reference_no', $sale->invoice_no)->limit(1);
+            })
+            ->selectRaw('SUM(credit - debit) as balance')
+            ->first()->balance ?? 0;
+    }
 
     $netOutstanding = $previousBalance - $sale->due_amount;
 
@@ -313,15 +325,31 @@
         <tr>
             <td class="meta-card" style="width:58%;">
              
-                <div class="party-name">{{ $sale->customer->organization_name }}</div>
-                @if(!empty($sale->customer->address))
-                    <div class="party-line"><strong>{{ $t('Address:', 'ঠিকানা:') }}</strong> {{ $sale->customer->address }}</div>
-                @endif
-                @if(!empty($sale->customer->phone))
-                    <div class="party-line"><strong>{{ $t('Phone:', 'ফোন:') }}</strong> {{ $bnNum($sale->customer->phone) }}</div>
-                @endif
-                @if(!empty($sale->customer->email))
-                    <div class="party-line"><strong>{{ $t('Email:', 'ইমেইল:') }}</strong> {{ $sale->customer->email }}</div>
+                @if($isEmployeeSale && $sale->employee)
+                    <div class="party-name">
+                        {{ $sale->employee->name }}
+                        <span style="font-size:11px; color:#64748b; font-weight:normal;">({{ $t('Employee Advance', 'কর্মচারী অগ্রিম') }})</span>
+                    </div>
+                    @if(!empty($sale->employee->designation))
+                        <div class="party-line"><strong>{{ $t('Designation:', 'পদবি:') }}</strong> {{ $sale->employee->designation }}</div>
+                    @endif
+                    @if(!empty($sale->employee->phone))
+                        <div class="party-line"><strong>{{ $t('Phone:', 'ফোন:') }}</strong> {{ $bnNum($sale->employee->phone) }}</div>
+                    @endif
+                    @if(!empty($sale->employee->email))
+                        <div class="party-line"><strong>{{ $t('Email:', 'ইমেইল:') }}</strong> {{ $sale->employee->email }}</div>
+                    @endif
+                @elseif($sale->customer)
+                    <div class="party-name">{{ $sale->customer->organization_name }}</div>
+                    @if(!empty($sale->customer->address))
+                        <div class="party-line"><strong>{{ $t('Address:', 'ঠিকানা:') }}</strong> {{ $sale->customer->address }}</div>
+                    @endif
+                    @if(!empty($sale->customer->phone))
+                        <div class="party-line"><strong>{{ $t('Phone:', 'ফোন:') }}</strong> {{ $bnNum($sale->customer->phone) }}</div>
+                    @endif
+                    @if(!empty($sale->customer->email))
+                        <div class="party-line"><strong>{{ $t('Email:', 'ইমেইল:') }}</strong> {{ $sale->customer->email }}</div>
+                    @endif
                 @endif
             </td>
             <td style="width:3%; border:none;">&nbsp;</td>

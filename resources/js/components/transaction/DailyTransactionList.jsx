@@ -410,7 +410,7 @@ const DailyTransactionList = () => {
                             {isBn ? "দিনভিত্তিক" : "Non-Cumulative"}
                         </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2">
                             <div className="text-[11px] text-[var(--text-muted)]">{isBn ? "ক্যাশ আয়" : "Cash In"}</div>
                             <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] tabular-nums mt-0.5">

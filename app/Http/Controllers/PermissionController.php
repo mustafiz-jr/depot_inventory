@@ -45,8 +45,8 @@ class PermissionController extends Controller
 
     public function updateRolePermissions(Request $request, $roleId)
     {
-        if (!$this->isSuperAdmin(auth()->user())) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
         }
 
         $validated = $request->validate([
@@ -141,8 +141,8 @@ class PermissionController extends Controller
 
     public function updateDepotPermissions(Request $request, $depotId)
     {
-        if (!$this->isSuperAdmin(auth()->user())) {
-            return response()->json(['message' => 'Unauthorized.'], 403);
+        if ($guard = $this->requireSuperAdminPassword($request)) {
+            return $guard;
         }
 
         $validated = $request->validate([

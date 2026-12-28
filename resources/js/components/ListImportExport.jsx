@@ -120,7 +120,7 @@ const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
                 title: 'Import Data',
                 html: `
                     <div class="text-left">
-                        <p class="text-sm text-gray-600 mb-3">Select the depot you want to import data for and enter your password.</p>
+                        <p style="font-size:13px; color:var(--text-secondary); margin-bottom:10px;">Select the depot you want to import data for and enter your password.</p>
                         <div class="mb-3">
                             <label class="form-label">Select Depot</label>
                             <select id="depot-select" class="form-control">

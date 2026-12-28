@@ -185,6 +185,7 @@ const CustomerCollection = () => {
     const [customers, setCustomers] = useState([]);
     const [depots, setDepots] = useState([]);
     const [depotEmployees, setDepotEmployees] = useState([]);
+    const [depotUsers, setDepotUsers] = useState([]);
     const [selectedDepot, setSelectedDepot] = useState("");
     const [uiMethod, setUiMethod] = useState("cash");
     const [selectedEmployee, setSelectedEmployee] = useState("");
@@ -260,6 +261,14 @@ const CustomerCollection = () => {
 
                 setCustomers(custRes.data || []);
                 if (userRole === "super-admin") setDepots(depotRes.data || []);
+
+                try {
+                    const userRes = await axios.get("/api/user-list", config);
+                    const allUsers = userRes.data?.data || userRes.data || [];
+                    setDepotUsers(Array.isArray(allUsers) ? allUsers : []);
+                } catch (_) {
+                    setDepotUsers([]);
+                }
 
                 if (canViewEmployees) {
                     try {
@@ -379,16 +388,38 @@ const CustomerCollection = () => {
             ? formData.depot_id || selectedDepot
             : userDepotId;
 
-    const employeeOptions = depotEmployees
+    const seenNames = new Set();
+    const cashReceivedByOptions = [];
+
+    depotUsers
+        .filter((u) => !activeDepotId || String(u.depot_id) === String(activeDepotId))
+        .forEach((u) => {
+            const key = (u.name || "").trim().toLowerCase();
+            if (key && !seenNames.has(key)) {
+                seenNames.add(key);
+                cashReceivedByOptions.push({
+                    value: u.name,
+                    label: u.name,
+                });
+            }
+        });
+
+    depotEmployees
         .filter(
             (emp) =>
                 (!activeDepotId || String(emp.depot_id) === String(activeDepotId)) &&
                 (!emp.status || String(emp.status).toLowerCase() === "active")
         )
-        .map((emp) => ({
-            value: emp.name,
-            label: emp.designation ? `${emp.name} (${emp.designation})` : emp.name,
-        }));
+        .forEach((emp) => {
+            const key = (emp.name || "").trim().toLowerCase();
+            if (key && !seenNames.has(key)) {
+                seenNames.add(key);
+                cashReceivedByOptions.push({
+                    value: emp.name,
+                    label: emp.designation ? `${emp.name} (${emp.designation})` : emp.name,
+                });
+            }
+        });
 
     const bankOptions = BANGLADESH_BANKS.map((bank) => ({
         value: bank,
@@ -863,16 +894,16 @@ const CustomerCollection = () => {
                                         />
                                     </div>
 
-                                    {uiMethod === "cash" && canViewEmployees && (
+                                    {uiMethod === "cash" && (canViewEmployees || cashReceivedByOptions.length > 0) && (
                                         <div>
                                             <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
-                                                {isBn ? "ক্যাশ গ্রহণকারী কর্মচারী" : "Cash Received By (Employee)"}
+                                                {isBn ? "ক্যাশ গ্রহণকারী" : "Cash Received By"}
                                             </label>
                                             <Select
-                                                options={employeeOptions}
+                                                options={cashReceivedByOptions}
                                                 value={
                                                     selectedEmployee
-                                                        ? employeeOptions.find((opt) => opt.value === selectedEmployee) || {
+                                                        ? cashReceivedByOptions.find((opt) => opt.value === selectedEmployee) || {
                                                               value: selectedEmployee,
                                                               label: selectedEmployee,
                                                           }
@@ -884,8 +915,8 @@ const CustomerCollection = () => {
                                                 menuPosition="fixed"
                                                 placeholder={
                                                     isBn
-                                                        ? "কর্মচারী নির্ধারণ করুন..."
-                                                        : "Select employee..."
+                                                        ? "ইউজার বা কর্মচারী নির্ধারণ করুন..."
+                                                        : "Select user or employee..."
                                                 }
                                                 classNamePrefix="react-select"
                                                 styles={customSelectStyles}
