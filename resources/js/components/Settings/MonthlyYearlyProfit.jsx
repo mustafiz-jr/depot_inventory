@@ -12,6 +12,7 @@ const MonthlyYearlyProfit = () => {
     const [selectedDepot, setSelectedDepot] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
+    const [viewMode, setViewMode] = useState('invoice');
 
     const userRole = localStorage.getItem('user_role') || 'admin';
 
@@ -28,13 +29,25 @@ const MonthlyYearlyProfit = () => {
 
     const handleGenerateReport = (e) => {
         e.preventDefault();
+        if (userRole === 'super-admin' && !selectedDepot) {
+            SweetAlert.warning(
+                isBn ? 'ডিপো নির্বাচন করুন' : 'Select Depot',
+                isBn ? 'রিপোর্ট দেখার আগে একটি ডিপো নির্বাচন করুন।' : 'Please select a depot before viewing the report.'
+            );
+            return;
+        }
         if (!startDate || !endDate) {
-            SweetAlert.error('Error', 'Please select both start and end dates.');
+            SweetAlert.warning(
+                isBn ? 'তারিখ নির্বাচন করুন' : 'Select Dates',
+                isBn ? 'শুরু ও শেষের তারিখ নির্বাচন করুন।' : 'Please select both start and end dates.'
+            );
             return;
         }
         const params = new URLSearchParams({
             start_date: startDate,
             end_date: endDate,
+            view_mode: viewMode,
+            lang: isBn ? 'bn' : 'en',
             ...(selectedDepot && { depot_id: selectedDepot })
         });
         window.open(`/api/monthly-yearly-profit-report?${params.toString()}`, '_blank');
@@ -64,13 +77,26 @@ const MonthlyYearlyProfit = () => {
                             value={selectedDepot}
                             onChange={(e) => setSelectedDepot(e.target.value)}
                         >
-                            <option value="">{isBn ? 'সকল ডিপো' : 'All Depots'}</option>
+                            <option value="">{isBn ? '-- ডিপো নির্বাচন করুন --' : '-- Select Depot --'}</option>
                             {depotOptions.map(opt => (
                                 <option key={opt.value} value={opt.value}>{opt.label}</option>
                             ))}
                         </select>
                     </div>
                 )}
+                <div>
+                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                        {isBn ? 'রিপোর্টের ধরন' : 'View By'}
+                    </label>
+                    <select
+                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                        value={viewMode}
+                        onChange={(e) => setViewMode(e.target.value)}
+                    >
+                        <option value="invoice">{isBn ? 'চালানভিত্তিক লাভ (দ্রুত ও সহজ)' : 'Invoice-wise Profit (Fast & Simple)'}</option>
+                        <option value="product">{isBn ? 'পণ্যভিত্তিক লাভ (সারাংশ)' : 'Product-wise Profit (Summary)'}</option>
+                    </select>
+                </div>
                 <div>
                     <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
                         {t('start_date', 'Start Date')}

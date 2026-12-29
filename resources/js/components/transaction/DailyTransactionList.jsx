@@ -11,6 +11,7 @@ import {
     Smartphone,
     Save,
     Settings2,
+    ArrowLeftRight,
 } from "lucide-react";
 import SweetAlert from "../form/SweetAlert";
 import Table from "../table/Table";
@@ -19,8 +20,11 @@ import { useLanguage } from "../../context/LanguageContext";
 import { usePermissions } from "../permission/PermissionContext";
 
 const EMPTY_SUMMARY = {
+    cash_base_opening: 0,
+    cash_opening_balance: 0,
     cash_inflow: 0,
     cash_outflow: 0,
+    cash_closing_balance: 0,
     cash_in_hand: 0,
     bank_base_opening: 0,
     bank_opening_balance: 0,
@@ -34,6 +38,7 @@ const EMPTY_SUMMARY = {
     mobile_bank_outflow: 0,
     mobile_bank_closing_balance: 0,
     total_bank_closing: 0,
+    total_liquid_balance: 0,
 };
 
 const DailyTransactionList = () => {
@@ -61,9 +66,13 @@ const DailyTransactionList = () => {
     const [selectedDepot, setSelectedDepot] = useState("all");
 
     // Opening Balances Setup State
+    const [openingCashInput, setOpeningCashInput] = useState("0");
     const [openingBankInput, setOpeningBankInput] = useState("0");
     const [openingMobileInput, setOpeningMobileInput] = useState("0");
     const [savingOpening, setSavingOpening] = useState(false);
+
+    // Physical Cash Reconciliation Gap State (mobile-friendly quick check)
+    const [physicalCashInput, setPhysicalCashInput] = useState("");
 
     const activeOpeningDepotId = isSuperAdmin
         ? (selectedDepot && selectedDepot !== "all" ? selectedDepot : "")
@@ -135,6 +144,7 @@ const DailyTransactionList = () => {
             const res = await axios.get("/api/daily-transaction-opening-balances", {
                 params: { depot_id: activeOpeningDepotId },
             });
+            setOpeningCashInput(String(res.data?.opening_cash_balance ?? 0));
             setOpeningBankInput(String(res.data?.opening_bank_balance ?? 0));
             setOpeningMobileInput(String(res.data?.opening_mobile_bank_balance ?? 0));
         } catch (err) {
@@ -195,9 +205,14 @@ const DailyTransactionList = () => {
             return;
         }
 
+        const cashVal = parseFloat(openingCashInput || "0");
         const bankVal = parseFloat(openingBankInput);
         const mobileVal = parseFloat(openingMobileInput);
-        if (isNaN(bankVal) || bankVal < 0 || isNaN(mobileVal) || mobileVal < 0) {
+        if (
+            isNaN(cashVal) || cashVal < 0 ||
+            isNaN(bankVal) || bankVal < 0 ||
+            isNaN(mobileVal) || mobileVal < 0
+        ) {
             SweetAlert.error(
                 isBn ? "ভুল মান" : "Invalid Amount",
                 isBn ? "অনুগ্রহ করে ০ বা তার বেশি সঠিক সংখ্যা লিখুন।" : "Please enter valid non-negative numbers."
@@ -209,6 +224,7 @@ const DailyTransactionList = () => {
         try {
             const res = await axios.put("/api/daily-transaction-opening-balances", {
                 depot_id: Number(activeOpeningDepotId),
+                opening_cash_balance: cashVal,
                 opening_bank_balance: bankVal,
                 opening_mobile_bank_balance: mobileVal,
             });
@@ -223,7 +239,7 @@ const DailyTransactionList = () => {
                 await fetchData();
             } else {
                 SweetAlert.toast(
-                    isBn ? "ওপেনিং ব্যাংক ব্যালেন্স আপডেট হয়েছে।" : "Opening bank balances updated.",
+                    isBn ? "ওপেনিং ব্যালেন্স আপডেট হয়েছে।" : "Opening balances updated.",
                     "success"
                 );
                 await Promise.all([fetchOpeningBalances(), fetchData()]);
@@ -235,6 +251,128 @@ const DailyTransactionList = () => {
             );
         } finally {
             setSavingOpening(false);
+        }
+    };
+
+    const handleContraTransfer = async () => {
+        if (!activeOpeningDepotId) {
+            SweetAlert.warning(
+                isBn ? "ডিপো নির্বাচন করুন" : "Select Depot",
+                isBn ? "কন্ট্রা ট্রান্সফার করার আগে একটি নির্দিষ্ট ডিপো নির্বাচন করুন।" : "Please select a specific depot before creating a contra transfer."
+            );
+            return;
+        }
+
+        const methodOpts = [
+            { value: "cash", label: isBn ? "হ্যান্ড ক্যাশ" : "Hand Cash" },
+            { value: "bank", label: isBn ? "কর্পোরেট ব্যাংক" : "Corporate Bank" },
+            { value: "mobile_bank", label: isBn ? "মোবাইল ব্যাংকিং" : "Mobile Banking" },
+        ];
+        const buildOptions = (selectedVal) =>
+            methodOpts
+                .map((m) => `<option value="${m.value}" ${m.value === selectedVal ? "selected" : ""}>${m.label}</option>`)
+                .join("");
+
+        const { value: formVal } = await SweetAlert.fire({
+            title: isBn ? "কন্ট্রা ট্রান্সফার" : "Contra Transfer",
+            width: "min(440px, 95vw)",
+            html: `
+                <p style="font-size:12px; color:var(--text-secondary); margin-bottom:10px;">
+                    ${isBn
+                        ? "এক এন্ট্রিতেই উৎস থেকে খরচ এবং গন্তব্যে জমা স্বয়ংক্রিয়ভাবে রেকর্ড হবে।"
+                        : "Single entry automatically deducts from source and credits destination."}
+                </p>
+                <div style="text-align:left; display:grid; gap:8px;">
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <div>
+                            <label class="form-label" style="font-size:11px;">${isBn ? "কোথা থেকে (From)" : "From"}</label>
+                            <select id="ct-from" class="form-control" style="height:36px; font-size:12px;">
+                                ${buildOptions("cash")}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="form-label" style="font-size:11px;">${isBn ? "কোথায় (To)" : "To"}</label>
+                            <select id="ct-to" class="form-control" style="height:36px; font-size:12px;">
+                                ${buildOptions("bank")}
+                            </select>
+                        </div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                        <div>
+                            <label class="form-label" style="font-size:11px;">${isBn ? "পরিমাণ (৳)" : "Amount (TK)"}</label>
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                id="ct-amount"
+                                class="form-control"
+                                placeholder="0.00"
+                                oninput="let v=this.value.replace(/[^0-9.]/g,''); const i=v.indexOf('.'); if(i!==-1){v=v.slice(0,i+1)+v.slice(i+1).replace(/\\./g,'');} const p=v.split('.'); if(p[1]&&p[1].length>2){v=p[0]+'.'+p[1].slice(0,2);} this.value=v;"
+                                style="height:36px; font-size:13px; font-weight:600; text-align:right;"
+                            />
+                        </div>
+                        <div>
+                            <label class="form-label" style="font-size:11px;">${isBn ? "তারিখ" : "Date"}</label>
+                            <input type="date" id="ct-date" class="form-control" value="${selectedDate || today}" style="height:36px; font-size:12px;" />
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label" style="font-size:11px;">${isBn ? "মন্তব্য (ঐচ্ছিক)" : "Note (Optional)"}</label>
+                        <input type="text" id="ct-note" class="form-control" placeholder="${isBn ? "যেমন: ব্যাংক ডিপোজিট / বিকাশ ক্যাশ-ইন" : "e.g. Bank deposit / bKash cash-in"}" style="height:36px; font-size:12px;" />
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: isBn ? "ট্রান্সফার করুন" : "Transfer",
+            cancelButtonText: isBn ? "বাতিল" : "Cancel",
+            preConfirm: () => {
+                const from_method = document.getElementById("ct-from")?.value;
+                const to_method = document.getElementById("ct-to")?.value;
+                const amount = parseFloat(document.getElementById("ct-amount")?.value || "0");
+                const date = document.getElementById("ct-date")?.value;
+                const note = (document.getElementById("ct-note")?.value || "").trim();
+
+                if (!from_method || !to_method || from_method === to_method) {
+                    SweetAlert.toast(
+                        isBn ? "উৎস ও গন্তব্য আলাদা হতে হবে।" : "Source and destination must be different.",
+                        "error"
+                    );
+                    return false;
+                }
+                if (!Number.isFinite(amount) || amount <= 0) {
+                    SweetAlert.toast(
+                        isBn ? "সঠিক পরিমাণ লিখুন।" : "Please enter a valid positive amount.",
+                        "error"
+                    );
+                    return false;
+                }
+                if (!date) {
+                    SweetAlert.toast(
+                        isBn ? "তারিখ নির্বাচন করুন।" : "Please select a date.",
+                        "error"
+                    );
+                    return false;
+                }
+                return { from_method, to_method, amount, date, note };
+            },
+        });
+
+        if (!formVal) return;
+
+        try {
+            const res = await axios.post("/api/daily-transactions/contra-transfer", {
+                depot_id: Number(activeOpeningDepotId),
+                ...formVal,
+            });
+            SweetAlert.toast(
+                res.data?.message || (isBn ? "কন্ট্রা ট্রান্সফার সম্পন্ন হয়েছে।" : "Contra transfer completed."),
+                "success"
+            );
+            await fetchData();
+        } catch (error) {
+            SweetAlert.error(
+                isBn ? "ত্রুটি" : "Error",
+                error.response?.data?.message || (isBn ? "কন্ট্রা ট্রান্সফার ব্যর্থ হয়েছে।" : "Contra transfer failed.")
+            );
         }
     };
 
@@ -304,7 +442,7 @@ const DailyTransactionList = () => {
         {
             header: isBn ? "তারিখ" : "Date",
             width: "10%",
-            render: (row) => <span className="font-medium tabular-nums">{row.date}</span>,
+            render: (row) => <span className="text-xs sm:text-sm font-medium tabular-nums">{row.date}</span>,
         },
         {
             header: isBn ? "মাধ্যম" : "Method",
@@ -312,7 +450,7 @@ const DailyTransactionList = () => {
             render: (row) => {
                 const method = row.payment_method || "cash";
                 return (
-                    <span className="text-xs font-medium px-2 py-0.5 rounded-sm bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border)]">
+                    <span className="text-[11px] sm:text-xs font-medium px-2 py-0.5 rounded-sm bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border)]">
                         {methodLabel(method)}
                     </span>
                 );
@@ -320,19 +458,38 @@ const DailyTransactionList = () => {
         },
         {
             header: isBn ? "ধরন" : "Type",
-            width: "9%",
-            render: (row) => (
-                <span className={row.type === "income" ? "active-badge" : "inactive-badge"}>
-                    {row.type === "income" ? (isBn ? "আয়" : "Income") : (isBn ? "ব্যয়" : "Expense")}
-                </span>
-            ),
+            width: "11%",
+            render: (row) => {
+                const isContra = Boolean(row.transfer_group_id);
+                if (isContra) {
+                    return (
+                        <span
+                            className="text-[11px] sm:text-xs font-semibold px-2 py-0.5 rounded-sm border whitespace-nowrap"
+                            style={{
+                                backgroundColor: "var(--primary-soft)",
+                                borderColor: "var(--primary)",
+                                color: "var(--primary)",
+                            }}
+                        >
+                            {row.type === "income"
+                                ? (isBn ? "কন্ট্রা ইন" : "Contra In")
+                                : (isBn ? "কন্ট্রা আউট" : "Contra Out")}
+                        </span>
+                    );
+                }
+                return (
+                    <span className={`text-[11px] sm:text-xs ${row.type === "income" ? "active-badge" : "inactive-badge"}`}>
+                        {row.type === "income" ? (isBn ? "আয়" : "Income") : (isBn ? "ব্যয়" : "Expense")}
+                    </span>
+                );
+            },
         },
         {
             header: isBn ? "পরিমাণ" : "Amount",
             width: "14%",
             align: "text-right",
             render: (row) => (
-                <span className={`font-bold tabular-nums ${row.type === "income" ? "text-green-600" : "text-red-600"}`}>
+                <span className={`text-xs sm:text-sm font-bold tabular-nums ${row.type === "income" ? "text-green-600" : "text-red-600"}`}>
                     {row.type === "income" ? "+" : "-"} {formatAmount(row.amount)} {currencySuffix}
                 </span>
             ),
@@ -340,20 +497,20 @@ const DailyTransactionList = () => {
         {
             header: isBn ? "ক্যাটাগরি" : "Category",
             width: "17%",
-            render: (row) => row.category || "—",
+            render: (row) => <span className="text-xs sm:text-sm">{row.category || "—"}</span>,
         },
         {
             header: isBn ? "রেফারেন্স" : "Reference",
             width: "12%",
             render: (row) => (
-                <span className="font-mono text-xs">{row.reference_no || "—"}</span>
+                <span className="font-mono text-[11px] sm:text-[13px]">{row.reference_no || "—"}</span>
             ),
         },
         {
             header: isBn ? "নোট" : "Note",
             width: "",
             render: (row) => (
-                <span className="text-xs text-[var(--text-muted)] break-words whitespace-normal">
+                <span className="text-[11.5px] sm:text-[13px] text-[var(--text-muted)] break-words whitespace-normal">
                     {row.note || "—"}
                 </span>
             ),
@@ -369,7 +526,7 @@ const DailyTransactionList = () => {
                         <DollarSign size={18} className="text-[var(--primary)]" />
                         {isBn ? "দৈনিক লেনদেন (ক্যাশ ও ব্যাংক)" : "Daily Transactions (Cash & Bank)"}
                     </h2>
-                    <p className="text-xs mt-1 text-[var(--text-secondary)]">
+                    <p className="text-xs sm:text-sm mt-1 text-[var(--text-secondary)]">
                         {selectedDate
                             ? (isBn ? `তারিখ: ${selectedDate}` : `Date: ${selectedDate}`)
                             : (isBn ? "সকল তারিখ" : "All Dates")}{" "}
@@ -378,92 +535,185 @@ const DailyTransactionList = () => {
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    <div className="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-xs">
+                    <div className="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-xs sm:text-sm">
                         <span className="text-[var(--text-muted)]">
-                            {isBn ? "মোট ব্যাংক + মোবাইল ব্যাংক:" : "Total Bank + Mobile:"}
+                            {isBn ? "মোট লিকুইড ব্যালেন্স:" : "Total Liquid Balance:"}
                         </span>{" "}
                         <span className="font-bold text-[var(--primary)] tabular-nums">
-                            {formatAmount(summary.total_bank_closing)} {currencySuffix}
+                            {formatAmount(summary.total_liquid_balance ?? ((summary.cash_closing_balance || 0) + (summary.total_bank_closing || 0)))} {currencySuffix}
                         </span>
                     </div>
                     {hasPermission("daily_transaction.create") && (
-                        <button
-                            type="button"
-                            onClick={() => navigate("/daily-transaction/create")}
-                            className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none"
-                        >
-                            <Plus size={14} /> {isBn ? "নতুন লেনদেন" : "New Transaction"}
-                        </button>
+                        <>
+                            <button
+                                type="button"
+                                onClick={handleContraTransfer}
+                                className="h-8 sm:h-9 px-3 rounded border border-[var(--primary)] bg-[var(--primary-soft)] hover:bg-[var(--primary)] text-[var(--primary)] hover:text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer shadow-none"
+                            >
+                                <ArrowLeftRight size={14} /> {isBn ? "কন্ট্রা ট্রান্সফার" : "Contra Transfer"}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => navigate("/daily-transaction/create")}
+                                className="h-8 sm:h-9 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-none"
+                            >
+                                <Plus size={14} /> {isBn ? "নতুন লেনদেন" : "New Transaction"}
+                            </button>
+                        </>
                     )}
                 </div>
             </div>
 
-            {/* 3-WAY RECONCILIATION SUMMARY CARDS */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-3">
-                {/* 1. HAND CASH (Non-Cumulative / Day-by-Day) */}
-                <div className="tvx-card !rounded-md !shadow-none p-3">
-                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border)]">
-                        <span className="inline-flex items-center gap-1.5">
-                            <Banknote size={15} /> {isBn ? "হ্যান্ড ক্যাশ (দৈনিক)" : "Hand Cash (Daily)"}
+            {/* 3-WAY RECONCILIATION SUMMARY CARDS (Fluid Auto-Wrap Grid) */}
+            <div
+                className="grid gap-3"
+                style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))" }}
+            >
+                {/* 1. HAND CASH (Cumulative Auto-Opening + Physical Gap Check) */}
+                <div className="tvx-card !rounded-md !shadow-none p-3 sm:p-3.5 min-w-0 flex flex-col">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border)]">
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <Banknote size={16} className="shrink-0" /> {isBn ? "হ্যান্ড ক্যাশ" : "Hand Cash"}
                         </span>
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)]">
-                            {isBn ? "দিনভিত্তিক" : "Non-Cumulative"}
+                        <span className="text-[10px] sm:text-[11px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] shrink-0">
+                            {isBn ? "ক্রমবর্ধমান" : "Cumulative"}
                         </span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2">
-                            <div className="text-[11px] text-[var(--text-muted)]">{isBn ? "ক্যাশ আয়" : "Cash In"}</div>
-                            <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] tabular-nums mt-0.5">
+                    <div
+                        className="grid gap-2"
+                        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 118px), 1fr))" }}
+                    >
+                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
+                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ওপেনিং" : "Opening"}</div>
+                            <div
+                                className="font-bold text-[var(--text-primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
+                                {formatAmount(summary.cash_opening_balance)}
+                            </div>
+                        </div>
+                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
+                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ক্যাশ আয়" : "Cash In"}</div>
+                            <div
+                                className="font-bold text-green-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
                                 {formatAmount(summary.cash_inflow)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2">
-                            <div className="text-[11px] text-[var(--text-muted)]">{isBn ? "ক্যাশ খরচ" : "Cash Out"}</div>
-                            <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)] tabular-nums mt-0.5">
+                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
+                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ক্যাশ খরচ" : "Cash Out"}</div>
+                            <div
+                                className="font-bold text-red-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
                                 {formatAmount(summary.cash_outflow)}
                             </div>
                         </div>
-                        <div className="border border-[var(--primary)] rounded-sm p-2" style={{ backgroundColor: "var(--primary-soft)" }}>
-                            <div className="text-[11px] text-[var(--primary)] font-semibold">{isBn ? "ক্যাশ-ইন-হ্যান্ড" : "Cash-in-Hand"}</div>
-                            <div className="text-xs sm:text-sm font-bold text-[var(--primary)] tabular-nums mt-0.5">
-                                {formatAmount(summary.cash_in_hand)}
+                        <div className="border border-[var(--primary)] rounded-sm p-2 min-w-0 overflow-hidden" style={{ backgroundColor: "var(--primary-soft)" }}>
+                            <div className="text-[10.5px] sm:text-xs text-[var(--primary)] font-semibold truncate">{isBn ? "ক্লোজিং" : "Closing"}</div>
+                            <div
+                                className="font-bold text-[var(--primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
+                                {formatAmount(summary.cash_closing_balance ?? summary.cash_in_hand)}
                             </div>
                         </div>
+                    </div>
+                    <div className="mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-1 min-w-[160px]">
+                            <label className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] whitespace-nowrap">
+                                {isBn ? "হাতে থাকা ক্যাশ:" : "Physical Cash:"}
+                            </label>
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                value={physicalCashInput}
+                                onChange={(e) => {
+                                    let v = e.target.value.replace(/[^0-9.]/g, "");
+                                    const dot = v.indexOf(".");
+                                    if (dot !== -1) {
+                                        v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+                                    }
+                                    setPhysicalCashInput(v);
+                                }}
+                                placeholder="0.00"
+                                className="h-7 sm:h-8 px-2 w-24 sm:w-32 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-[13px] font-semibold text-right tabular-nums focus:outline-none focus:border-[var(--primary)]"
+                            />
+                        </div>
+                        {physicalCashInput !== "" && (() => {
+                            const phys = parseFloat(physicalCashInput) || 0;
+                            const sysClose = Number(summary.cash_closing_balance ?? summary.cash_in_hand ?? 0);
+                            const gap = Math.round((phys - sysClose) * 100) / 100;
+                            const isMatch = Math.abs(gap) < 0.01;
+                            const isShort = gap < 0;
+                            return (
+                                <span
+                                    className="text-[11px] sm:text-xs font-bold px-2 py-0.5 rounded border tabular-nums"
+                                    style={{
+                                        backgroundColor: isMatch ? "var(--success-bg)" : isShort ? "var(--danger-bg)" : "var(--warning-bg, var(--bg-subtle))",
+                                        borderColor: isMatch ? "var(--success-border)" : isShort ? "var(--danger-border)" : "var(--border)",
+                                        color: isMatch ? "var(--success)" : isShort ? "var(--danger)" : "var(--primary)",
+                                    }}
+                                >
+                                    {isMatch
+                                        ? (isBn ? "মিলেছে (0.00)" : "Matched (0.00)")
+                                        : isShort
+                                            ? (isBn ? `ঘাটতি: -${formatAmount(Math.abs(gap))}` : `Shortage: -${formatAmount(Math.abs(gap))}`)
+                                            : (isBn ? `বেশি: +${formatAmount(gap)}` : `Surplus: +${formatAmount(gap)}`)}
+                                </span>
+                            );
+                        })()}
                     </div>
                 </div>
 
                 {/* 2. CORPORATE BANK (Cumulative) */}
-                <div className="tvx-card !rounded-md !shadow-none p-3">
-                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border)]">
-                        <span className="inline-flex items-center gap-1.5">
-                            <Landmark size={15} /> {isBn ? "কর্পোরেট ব্যাংক" : "Corporate Bank"}
+                <div className="tvx-card !rounded-md !shadow-none p-3 sm:p-3.5 min-w-0 flex flex-col">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border)]">
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <Landmark size={16} className="shrink-0" /> {isBn ? "কর্পোরেট ব্যাংক" : "Corporate Bank"}
                         </span>
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                        <span className="text-[10px] sm:text-[11px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] shrink-0">
                             {isBn ? "ক্রমবর্ধমান" : "Cumulative"}
                         </span>
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2">
-                            <div className="text-[10px] text-[var(--text-muted)]">{isBn ? "ওপেনিং" : "Opening"}</div>
-                            <div className="text-xs font-bold text-[var(--text-primary)] tabular-nums mt-0.5">
+                    <div
+                        className="grid gap-2"
+                        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 118px), 1fr))" }}
+                    >
+                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
+                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ওপেনিং" : "Opening"}</div>
+                            <div
+                                className="font-bold text-[var(--text-primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
                                 {formatAmount(summary.bank_opening_balance)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2">
-                            <div className="text-[10px] text-[var(--text-muted)]">{isBn ? "ইনফ্লো" : "Inflow"}</div>
-                            <div className="text-xs font-bold text-green-600 tabular-nums mt-0.5">
+                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
+                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ইনফ্লো" : "Inflow"}</div>
+                            <div
+                                className="font-bold text-green-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
                                 {formatAmount(summary.bank_inflow)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2">
-                            <div className="text-[10px] text-[var(--text-muted)]">{isBn ? "আউটফ্লো" : "Outflow"}</div>
-                            <div className="text-xs font-bold text-red-600 tabular-nums mt-0.5">
+                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
+                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "আউটফ্লো" : "Outflow"}</div>
+                            <div
+                                className="font-bold text-red-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
                                 {formatAmount(summary.bank_outflow)}
                             </div>
                         </div>
-                        <div className="border border-[var(--primary)] rounded-sm p-2" style={{ backgroundColor: "var(--primary-soft)" }}>
-                            <div className="text-[10px] text-[var(--primary)] font-semibold">{isBn ? "ক্লোজিং" : "Closing"}</div>
-                            <div className="text-xs font-bold text-[var(--primary)] tabular-nums mt-0.5">
+                        <div className="border border-[var(--primary)] rounded-sm p-2 min-w-0 overflow-hidden" style={{ backgroundColor: "var(--primary-soft)" }}>
+                            <div className="text-[10.5px] sm:text-xs text-[var(--primary)] font-semibold truncate">{isBn ? "ক্লোজিং" : "Closing"}</div>
+                            <div
+                                className="font-bold text-[var(--primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
                                 {formatAmount(summary.bank_closing_balance)}
                             </div>
                         </div>
@@ -471,37 +721,52 @@ const DailyTransactionList = () => {
                 </div>
 
                 {/* 3. MOBILE BANKING (Cumulative) */}
-                <div className="tvx-card !rounded-md !shadow-none p-3">
-                    <div className="flex items-center justify-between gap-2 text-xs font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border)]">
-                        <span className="inline-flex items-center gap-1.5">
-                            <Smartphone size={15} /> {isBn ? "মোবাইল ব্যাংকিং" : "Mobile Banking"}
+                <div className="tvx-card !rounded-md !shadow-none p-3 sm:p-3.5 min-w-0 flex flex-col">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border)]">
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                            <Smartphone size={16} className="shrink-0" /> {isBn ? "মোবাইল ব্যাংকিং" : "Mobile Banking"}
                         </span>
-                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+                        <span className="text-[10px] sm:text-[11px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] shrink-0">
                             {isBn ? "ক্রমবর্ধমান" : "Cumulative"}
                         </span>
                     </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2">
-                            <div className="text-[10px] text-[var(--text-muted)]">{isBn ? "ওপেনিং" : "Opening"}</div>
-                            <div className="text-xs font-bold text-[var(--text-primary)] tabular-nums mt-0.5">
+                    <div
+                        className="grid gap-2"
+                        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 118px), 1fr))" }}
+                    >
+                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
+                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ওপেনিং" : "Opening"}</div>
+                            <div
+                                className="font-bold text-[var(--text-primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
                                 {formatAmount(summary.mobile_bank_opening_balance)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2">
-                            <div className="text-[10px] text-[var(--text-muted)]">{isBn ? "ইনফ্লো" : "Inflow"}</div>
-                            <div className="text-xs font-bold text-green-600 tabular-nums mt-0.5">
+                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
+                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ইনফ্লো" : "Inflow"}</div>
+                            <div
+                                className="font-bold text-green-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
                                 {formatAmount(summary.mobile_bank_inflow)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2">
-                            <div className="text-[10px] text-[var(--text-muted)]">{isBn ? "আউটফ্লো" : "Outflow"}</div>
-                            <div className="text-xs font-bold text-red-600 tabular-nums mt-0.5">
+                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
+                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "আউটফ্লো" : "Outflow"}</div>
+                            <div
+                                className="font-bold text-red-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
                                 {formatAmount(summary.mobile_bank_outflow)}
                             </div>
                         </div>
-                        <div className="border border-[var(--primary)] rounded-sm p-2" style={{ backgroundColor: "var(--primary-soft)" }}>
-                            <div className="text-[10px] text-[var(--primary)] font-semibold">{isBn ? "ক্লোজিং" : "Closing"}</div>
-                            <div className="text-xs font-bold text-[var(--primary)] tabular-nums mt-0.5">
+                        <div className="border border-[var(--primary)] rounded-sm p-2 min-w-0 overflow-hidden" style={{ backgroundColor: "var(--primary-soft)" }}>
+                            <div className="text-[10.5px] sm:text-xs text-[var(--primary)] font-semibold truncate">{isBn ? "ক্লোজিং" : "Closing"}</div>
+                            <div
+                                className="font-bold text-[var(--primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
+                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                            >
                                 {formatAmount(summary.mobile_bank_closing_balance)}
                             </div>
                         </div>
@@ -517,11 +782,11 @@ const DailyTransactionList = () => {
                 >
                     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
                         <div className="space-y-1">
-                            <div className="text-xs font-bold text-[var(--primary)] inline-flex items-center gap-1.5">
-                                <Settings2 size={14} />
-                                {isBn ? "ওপেনিং ব্যালেন্স সেটআপ (ব্যাংক ও মোবাইল ব্যাংকিং)" : "Opening Balance Setup (Bank & Mobile Banking)"}
+                            <div className="text-xs sm:text-sm font-bold text-[var(--primary)] inline-flex items-center gap-1.5">
+                                <Settings2 size={15} />
+                                {isBn ? "ওপেনিং ব্যালেন্স সেটআপ (ক্যাশ, ব্যাংক ও মোবাইল ব্যাংকিং)" : "Opening Balance Setup (Cash, Bank & Mobile Banking)"}
                             </div>
-                            <p className="text-[11px] text-[var(--text-muted)]">
+                            <p className="text-[11px] sm:text-xs text-[var(--text-muted)]">
                                 {activeOpeningDepotId
                                     ? (isBn
                                         ? "সিস্টেম ব্যবহারের শুরুর প্রারম্ভিক ব্যালেন্স সেট করুন; পরবর্তী সব দিনের ক্লোজিং এখান থেকে ক্রমবর্ধমানভাবে হিসাব হবে।"
@@ -533,8 +798,28 @@ const DailyTransactionList = () => {
                         </div>
                         {activeOpeningDepotId && (
                             <div className="flex flex-wrap items-end gap-2">
+                                <div className="flex flex-col w-full sm:w-40">
+                                    <label className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] mb-1">
+                                        {isBn ? "হ্যান্ড ক্যাশ ওপেনিং" : "Hand Cash Opening"}
+                                    </label>
+                                    <input
+                                        type="text"
+                                        inputMode="decimal"
+                                        value={openingCashInput}
+                                        onChange={(e) => {
+                                            let v = e.target.value.replace(/[^0-9.]/g, "");
+                                            const dot = v.indexOf(".");
+                                            if (dot !== -1) {
+                                                v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+                                            }
+                                            setOpeningCashInput(v);
+                                        }}
+                                        placeholder="0.00"
+                                        className="h-9 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm font-semibold tabular-nums focus:outline-none focus:border-[var(--primary)]"
+                                    />
+                                </div>
                                 <div className="flex flex-col w-full sm:w-44">
-                                    <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                                    <label className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] mb-1">
                                         {isBn ? "কর্পোরেট ব্যাংক ওপেনিং" : "Corporate Bank Opening"}
                                     </label>
                                     <input
@@ -550,11 +835,11 @@ const DailyTransactionList = () => {
                                             setOpeningBankInput(v);
                                         }}
                                         placeholder="0.00"
-                                        className="h-9 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs font-semibold tabular-nums focus:outline-none focus:border-[var(--primary)]"
+                                        className="h-9 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm font-semibold tabular-nums focus:outline-none focus:border-[var(--primary)]"
                                     />
                                 </div>
                                 <div className="flex flex-col w-full sm:w-44">
-                                    <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                                    <label className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] mb-1">
                                         {isBn ? "মোবাইল ব্যাংকিং ওপেনিং" : "Mobile Banking Opening"}
                                     </label>
                                     <input
@@ -570,13 +855,13 @@ const DailyTransactionList = () => {
                                             setOpeningMobileInput(v);
                                         }}
                                         placeholder="0.00"
-                                        className="h-9 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs font-semibold tabular-nums focus:outline-none focus:border-[var(--primary)]"
+                                        className="h-9 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm font-semibold tabular-nums focus:outline-none focus:border-[var(--primary)]"
                                     />
                                 </div>
                                 <button
                                     type="submit"
                                     disabled={savingOpening}
-                                    className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                                    className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
                                 >
                                     <Save size={14} />
                                     {savingOpening

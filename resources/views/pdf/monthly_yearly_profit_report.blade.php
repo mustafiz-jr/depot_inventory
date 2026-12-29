@@ -192,55 +192,167 @@
     </table>
 
     @if (isset($reportData) && count($reportData) > 0)
-        <table class="data-table">
-            <thead>
-                <tr>
-                    <th style="width:5%;">{{ $t('SL', 'ক্রমিক') }}</th>
-                    <th style="width:12%;">{{ $t('Invoice No', 'চালান নং') }}</th>
-                    <th style="width:14%;" class="text-left">{{ $t('Customer', 'কাস্টমার') }}</th>
-                    <th style="width:23%;" class="text-left">{{ $t('Product Details', 'প্রোডাক্টের বিবরণ') }}</th>
-                    <th style="width:10%;" class="text-right">{{ $t('Qty', 'পরিমাণ') }}</th>
-                    <th style="width:11%;" class="text-right">{{ $t('Buy Price', 'ক্রয় মূল্য') }}</th>
-                    <th style="width:11%;" class="text-right">{{ $t('Sale Price', 'বিক্রয় মূল্য') }}</th>
-                    <th style="width:14%;" class="text-right">{{ $t('Profit', 'লাভ') }}</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($reportData as $index => $row)
-                    <tr class="{{ $index % 2 === 1 ? 'row-alt' : '' }}">
-                        <td class="text-center muted">{{ $bnNum($index + 1) }}</td>
-                        <td class="text-center">{{ $bnNum($row->invoice_no) }}</td>
-                        <td class="text-left">{{ $row->customer }}</td>
-                        <td class="text-left">
-                            <strong>{{ $row->product_name }}</strong><br>
-                            <span style="font-size:7.8pt; color:#64748b;">{{ $t('Code:', 'কোড:') }} {{ $bnNum($row->product_code) }}</span>
-                        </td>
-                        <td class="text-right">{{ $n($row->quantity, 2) }} {{ $tv($row->unit_name) }}</td>
-                        <td class="text-right">{{ $n($row->buy_price, 2) }}</td>
-                        <td class="text-right">{{ $n($row->sale_price, 2) }}</td>
-                        <td class="text-right {{ $row->profit >= 0 ? 'profit-positive' : 'profit-negative' }}">
-                            {{ $n($row->profit, 2) }}
-                        </td>
-                    </tr>
-                @endforeach
+        @php
+            $mode = ($viewMode ?? 'invoice') === 'product' ? 'product' : 'invoice';
+            $chunks = array_chunk($reportData, 200);
+            $globalIndex = 0;
+            $lastChunkIdx = count($chunks) - 1;
+        @endphp
+        @foreach ($chunks as $chunkIdx => $chunkRows)
+            <div class="page-break-chunk" style="{{ $chunkIdx > 0 ? 'page-break-before:auto; margin-top:4px;' : '' }}">
+                @if ($mode === 'product')
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th style="width:5%;">{{ $t('SL', 'ক্রমিক') }}</th>
+                                <th style="width:31%;" class="text-left">{{ $t('Product Details', 'পণ্যের বিবরণ') }}</th>
+                                <th style="width:12%;" class="text-right">{{ $t('Sold Qty', 'বিক্রিত পরিমাণ') }}</th>
+                                <th style="width:14%;" class="text-right">{{ $t('Sales Amount', 'মোট বিক্রি') }}</th>
+                                <th style="width:14%;" class="text-right">{{ $t('Product Cost', 'কেনা দাম') }}</th>
+                                <th style="width:14%;" class="text-right">{{ $t('Profit', 'লাভ') }}</th>
+                                <th style="width:10%;" class="text-right">{{ $t('Profit %', 'হার %') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($chunkRows as $row)
+                                @php $globalIndex++; @endphp
+                                <tr class="{{ ($globalIndex - 1) % 2 === 1 ? 'row-alt' : '' }}">
+                                    <td class="text-center muted">{{ $bnNum($globalIndex) }}</td>
+                                    <td class="text-left">
+                                        <strong>{{ $row->product_name }}</strong><br>
+                                        <span style="font-size:7.8pt; color:#64748b;">{{ $t('Code:', 'কোড:') }} {{ $bnNum($row->product_code) }}</span>
+                                    </td>
+                                    <td class="text-right">
+                                        {{ $n($row->total_qty, 2) }} {{ $tv($row->unit_name) }}
+                                        @if(!empty($row->free_qty) && $row->free_qty > 0)
+                                            <br><span style="font-size:7.6pt; color:#64748b;">+{{ $n($row->free_qty, 2) }} {{ $t('Free', 'ফ্রি') }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-right">{{ $n($row->sale_amount, 2) }}</td>
+                                    <td class="text-right">{{ $n($row->cost_amount, 2) }}</td>
+                                    <td class="text-right {{ $row->profit >= 0 ? 'profit-positive' : 'profit-negative' }}">
+                                        {{ $n($row->profit, 2) }}
+                                    </td>
+                                    <td class="text-right">{{ $n($row->margin, 1) }}%</td>
+                                </tr>
+                            @endforeach
 
-                <tr class="row-net">
-                    <td colspan="7" class="text-right">{{ $t('Total Generated Profit:', 'মোট অর্জিত লাভ:') }}</td>
-                    <td class="text-right {{ $totalProfit >= 0 ? 'profit-positive' : 'profit-negative' }}">
-                        {{ $n($totalProfit, 2) }}
-                    </td>
-                </tr>
-            </tbody>
+                            @if ($chunkIdx === $lastChunkIdx)
+                                <tr class="row-net">
+                                    <td colspan="3" class="text-right">{{ $t('Total (All Products):', 'মোট (সব পণ্য):') }}</td>
+                                    <td class="text-right">{{ $n($rowSaleSum ?? 0, 2) }}</td>
+                                    <td class="text-right">{{ $n($rowCostSum ?? 0, 2) }}</td>
+                                    <td class="text-right {{ ($itemProfitSum ?? 0) >= 0 ? 'profit-positive' : 'profit-negative' }}">
+                                        {{ $n($itemProfitSum ?? $totalProfit, 2) }}
+                                    </td>
+                                    <td class="text-right">
+                                        {{ ($rowSaleSum ?? 0) > 0 ? $n((($itemProfitSum ?? 0) / $rowSaleSum) * 100, 1) : $n(0, 1) }}%
+                                    </td>
+                                </tr>
+                            @endif
+                        </tbody>
+                    </table>
+                @else
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th style="width:5%;">{{ $t('SL', 'ক্রমিক') }}</th>
+                                <th style="width:12%;">{{ $t('Date', 'তারিখ') }}</th>
+                                <th style="width:15%;">{{ $t('Invoice No', 'চালান নং') }}</th>
+                                <th style="width:26%;" class="text-left">{{ $t('Customer / Buyer', 'কাস্টমার / ক্রেতা') }}</th>
+                                <th style="width:14%;" class="text-right">{{ $t('Sales Amount', 'মোট বিক্রি') }}</th>
+                                <th style="width:14%;" class="text-right">{{ $t('Product Cost', 'কেনা দাম') }}</th>
+                                <th style="width:14%;" class="text-right">{{ $t('Profit', 'লাভ') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($chunkRows as $row)
+                                @php $globalIndex++; @endphp
+                                <tr class="{{ ($globalIndex - 1) % 2 === 1 ? 'row-alt' : '' }}">
+                                    <td class="text-center muted">{{ $bnNum($globalIndex) }}</td>
+                                    <td class="text-center">{{ $d($row->invoice_date, 'd-m-Y') }}</td>
+                                    <td class="text-center">{{ $bnNum($row->invoice_no) }}</td>
+                                    <td class="text-left">
+                                        {{ $row->customer }}
+                                        @if(!empty($row->discount) && $row->discount > 0)
+                                            <br><span style="font-size:7.6pt; color:#64748b;">{{ $t('Disc:', 'ছাড়:') }} {{ $n($row->discount, 2) }}</span>
+                                        @endif
+                                    </td>
+                                    <td class="text-right">{{ $n($row->sale_amount, 2) }}</td>
+                                    <td class="text-right">{{ $n($row->cost_amount, 2) }}</td>
+                                    <td class="text-right {{ $row->profit >= 0 ? 'profit-positive' : 'profit-negative' }}">
+                                        {{ $n($row->profit, 2) }}
+                                    </td>
+                                </tr>
+                            @endforeach
+
+                            @if ($chunkIdx === $lastChunkIdx)
+                                <tr class="row-net">
+                                    <td colspan="4" class="text-right">{{ $t('Total (All Invoices):', 'মোট (সব চালান):') }}</td>
+                                    <td class="text-right">{{ $n($rowSaleSum ?? 0, 2) }}</td>
+                                    <td class="text-right">{{ $n($rowCostSum ?? 0, 2) }}</td>
+                                    <td class="text-right {{ ($itemProfitSum ?? 0) >= 0 ? 'profit-positive' : 'profit-negative' }}">
+                                        {{ $n($itemProfitSum ?? $totalProfit, 2) }}
+                                    </td>
+                                </tr>
+                            @endif
+                        </tbody>
+                    </table>
+                @endif
+            </div>
+        @endforeach
+
+        @if(!empty($summary))
+        <table class="summary-table" style="width:56%;">
+            <tr>
+                <td class="text-left" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0; width:60%;">{{ $t('Total Sales (after discounts)', 'মোট বিক্রি (ডিসকাউন্ট বাদে)') }}</td>
+                <td class="text-right" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0; width:40%;">{{ $n($summary['gross_sales'], 2) }}</td>
+            </tr>
+            @if(($summary['sales_returns'] ?? 0) > 0)
+            <tr>
+                <td class="text-left" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0;">{{ $t('Less: Sales Returns', 'বাদ: সেলস রিটার্ন') }}</td>
+                <td class="text-right" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0; color:#991B1B;">- {{ $n($summary['sales_returns'], 2) }}</td>
+            </tr>
+            @endif
+            <tr>
+                <td class="text-left" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0; font-weight:bold;">{{ $t('Net Sales', 'নিট বিক্রি') }}</td>
+                <td class="text-right" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0; font-weight:bold;">{{ $n($summary['net_sales'], 2) }}</td>
+            </tr>
+            <tr>
+                <td class="text-left" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0;">{{ $t('Less: Product Cost (net of returns)', 'বাদ: পণ্যের কেনা দাম (রিটার্ন বাদে)') }}</td>
+                <td class="text-right" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0;">- {{ $n($summary['net_cogs'], 2) }}</td>
+            </tr>
+            <tr>
+                <td class="text-left" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0; font-weight:bold;">{{ $t('Total Profit (before expenses)', 'মোট লাভ (খরচ বাদ দেওয়ার আগে)') }}</td>
+                <td class="text-right {{ $summary['gross_profit'] >= 0 ? 'profit-positive' : 'profit-negative' }}" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0;">{{ $n($summary['gross_profit'], 2) }}</td>
+            </tr>
+            <tr>
+                <td class="text-left" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0;">{{ $t('Less: Running Costs (rent, salary, bills)', 'বাদ: দৈনন্দিন খরচ (ভাড়া, বেতন, বিল)') }}</td>
+                <td class="text-right" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0; color:#991B1B;">- {{ $n($summary['operating_expenses'], 2) }}</td>
+            </tr>
+            @if(($summary['loan_interest_cost'] ?? 0) > 0)
+            <tr>
+                <td class="text-left" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0;">{{ $t('Less: Loan Interest Paid', 'বাদ: লোনের সুদ পরিশোধ') }}</td>
+                <td class="text-right" style="padding:4px 8px; border-bottom:0.5px solid #e2e8f0; color:#991B1B;">- {{ $n($summary['loan_interest_cost'], 2) }}</td>
+            </tr>
+            @endif
+            <tr class="summary-closing">
+                <td class="text-left" style="color:{{ $selectedColor }};">{{ $t('Final Net Profit', 'নিট লাভ') }} ({{ $displayPeriod }})</td>
+                <td class="text-right {{ $totalProfit >= 0 ? 'profit-positive' : 'profit-negative' }}">
+                    {{ $n($totalProfit, 2) }} {{ $t('TK', 'টাকা') }}
+                </td>
+            </tr>
         </table>
-
+        @else
         <table class="summary-table">
             <tr class="summary-closing">
-                <td class="text-left" style="width:55%; color:{{ $selectedColor }};">{{ $t('Net Standing Profit', 'নিট লাভ') }} ({{ $displayPeriod }})</td>
+                <td class="text-left" style="width:55%; color:{{ $selectedColor }};">{{ $t('Final Net Profit', 'নিট লাভ') }} ({{ $displayPeriod }})</td>
                 <td class="text-right {{ $totalProfit >= 0 ? 'profit-positive' : 'profit-negative' }}" style="width:45%;">
                     {{ $n($totalProfit, 2) }} {{ $t('TK', 'টাকা') }}
                 </td>
             </tr>
         </table>
+        @endif
     @else
         <div style="text-align:center; margin-top:40px; border:1px dashed #cbd5e1; padding:18px;">
             <span style="font-style:italic; color:#64748b;">

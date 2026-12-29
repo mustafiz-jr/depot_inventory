@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\CustomerLedger;
 use App\Models\CustomerPayment;
+use App\Models\Depot;
+use App\Support\PdfGenerator;
 use App\Traits\DepotAccessTrait;
 use App\Traits\ReferenceNumberGenerator;
 use Illuminate\Http\Request;
@@ -276,14 +278,14 @@ class CustomerController extends Controller
     {
         $payment = CustomerPayment::findOrFail($id);
 
+        $this->validateDepotAccess($payment->depot_id);
+
         if ($payment->transaction_type !== 'payment') {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Invalid operation. This entry is not a collection.'
             ], 400);
         }
-
-        $this->validateDepotAccess($payment->depot_id);
 
         $validated = $request->validate([
             'amount'         => 'required|numeric|min:0.01',
@@ -322,14 +324,14 @@ class CustomerController extends Controller
     {
         $payment = CustomerPayment::findOrFail($id);
 
+        $this->validateDepotAccess($payment->depot_id);
+
         if ($payment->transaction_type !== 'adjustment') {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Invalid operation. This entry is not an adjustment.'
             ], 400);
         }
-
-        $this->validateDepotAccess($payment->depot_id);
 
         $validated = $request->validate([
             'amount'       => 'required|numeric|min:0.01',
@@ -396,15 +398,15 @@ class CustomerController extends Controller
         $user = auth()->user();
         $query = Customer::with('depot');
 
-        if ($user->role_id == 1) {
+        if ($this->isSuperAdminUser($user)) {
             if ($request->filled('depot_id')) {
                 $this->validateDepotAccess($request->depot_id);
-                $query->where('depot_id', $request->depot_id);
+                $query->where('depot_id', (int) $request->depot_id);
             } else {
                 return response()->json([], 200);
             }
         } else {
-            $query->where('depot_id', $user->depot_id);
+            $this->filterByDepot($query);
         }
 
         return response()->json($query->latest()->get(), 200);
@@ -523,5 +525,70 @@ class CustomerController extends Controller
         $this->validateDepotAccess($payment->depot_id);
 
         return response()->json($payment);
+    }
+
+    // ==================== PRINT CUSTOMER LIST PDF ====================
+
+    public function printList(Request $request)
+    {
+        $user = auth()->user();
+        $isSuperAdmin = ((int) $user->role_id === 1)
+            || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+
+        $query = Customer::with('depot');
+        $depot = null;
+        $showDepotColumn = false;
+
+        if ($isSuperAdmin) {
+            $rawDepot = $request->get('depot_id');
+            if ($rawDepot !== null && $rawDepot !== '' && $rawDepot !== 'all') {
+                $depotId = (int) $rawDepot;
+                $query->where('depot_id', $depotId);
+                $depot = Depot::find($depotId);
+            } else {
+                $showDepotColumn = true;
+            }
+        } else {
+            if ($user->depot_id === null) {
+                abort(403, 'No depot assigned to this user.');
+            }
+            if ($request->filled('depot_id') && $request->get('depot_id') !== 'all') {
+                $this->validateDepotAccess((int) $request->get('depot_id'));
+            }
+            $query->where('depot_id', (int) $user->depot_id);
+            $depot = Depot::find((int) $user->depot_id);
+        }
+
+        $search = trim((string) $request->get('search', ''));
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $query->where(function ($q) use ($like) {
+                $q->where('organization_name', 'like', $like)
+                    ->orWhere('owner_name', 'like', $like)
+                    ->orWhere('phone', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('address', 'like', $like);
+            });
+        }
+
+        $parties = $query->orderBy('organization_name')->get();
+        $depotName = $depot?->name ?? 'All Depots';
+
+        return PdfGenerator::stream(
+            'pdf.party_list',
+            [
+                'kind'            => 'customer',
+                'depot'           => $depot,
+                'parties'         => $parties,
+                'search'          => $search,
+                'showDepotColumn' => $showDepotColumn,
+            ],
+            'customer_list.pdf',
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 12, 'bottom' => 24, 'left' => 12, 'header' => 9, 'footer' => 8],
+            $depotName,
+            0.08
+        );
     }
 }

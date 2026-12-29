@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Depot;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
 use App\Models\SupplierPayment;
+use App\Support\PdfGenerator;
 use App\Traits\ReferenceNumberGenerator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -564,5 +566,65 @@ class SupplierController extends Controller
 
         $suppliers = $query->select('id', 'company_name', 'agent_name', 'email', 'phone', 'address')->latest()->get();
         return response()->json($suppliers);
+    }
+
+    public function printList(Request $request)
+    {
+        $user = auth()->user();
+        $query = Supplier::with('depot');
+        $depot = null;
+        $showDepotColumn = false;
+
+        if ($this->isSuperAdmin($user)) {
+            $rawDepot = $request->get('depot_id');
+            if ($rawDepot !== null && $rawDepot !== '' && $rawDepot !== 'all') {
+                $depotId = (int) $rawDepot;
+                $query->where('depot_id', $depotId);
+                $depot = Depot::find($depotId);
+            } else {
+                $showDepotColumn = true;
+            }
+        } else {
+            if ($user->depot_id === null) {
+                abort(403, 'No depot assigned to this user.');
+            }
+            if ($request->filled('depot_id') && $request->get('depot_id') !== 'all') {
+                $this->validateDepotAccess((int) $request->get('depot_id'));
+            }
+            $query->where('depot_id', (int) $user->depot_id);
+            $depot = Depot::find((int) $user->depot_id);
+        }
+
+        $search = trim((string) $request->get('search', ''));
+        if ($search !== '') {
+            $like = '%' . $search . '%';
+            $query->where(function ($q) use ($like) {
+                $q->where('company_name', 'like', $like)
+                    ->orWhere('agent_name', 'like', $like)
+                    ->orWhere('phone', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('address', 'like', $like);
+            });
+        }
+
+        $parties = $query->orderBy('company_name')->get();
+        $depotName = $depot?->name ?? 'All Depots';
+
+        return PdfGenerator::stream(
+            'pdf.party_list',
+            [
+                'kind'            => 'supplier',
+                'depot'           => $depot,
+                'parties'         => $parties,
+                'search'          => $search,
+                'showDepotColumn' => $showDepotColumn,
+            ],
+            'supplier_list.pdf',
+            'A4',
+            'P',
+            ['top' => 30, 'right' => 12, 'bottom' => 24, 'left' => 12, 'header' => 9, 'footer' => 8],
+            $depotName,
+            0.08
+        );
     }
 }

@@ -11,10 +11,14 @@ import {
 import { useNavigate } from 'react-router-dom';
 import Select from 'react-select';
 import { useLanguage } from '../../context/LanguageContext';
+import { usePermissions } from '../permission/PermissionContext';
 
 const Purchase = ({ onNext }) => {
     const navigate = useNavigate();
     const { t } = useLanguage();
+    const { hasPermission } = usePermissions();
+    const canCreatePurchase = hasPermission('purchase.create');
+    const canViewPurchaseList = hasPermission('purchase.view');
 
     const [suppliers, setSuppliers] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -58,6 +62,7 @@ const Purchase = ({ onNext }) => {
     };
 
     useEffect(() => {
+        if (!canCreatePurchase) return;
         const fetchSuppliers = async () => {
             setIsLoading(true);
             try {
@@ -84,7 +89,7 @@ const Purchase = ({ onNext }) => {
             }
         };
         fetchSuppliers();
-    }, []);
+    }, [canCreatePurchase]);
 
     const handleProceed = () => {
         if (selectedOption) {
@@ -129,30 +134,33 @@ const Purchase = ({ onNext }) => {
                     </div>
                 </div>
 
-                <button
-                    type="button"
-                    onClick={() => navigate('/purchase-list')}
-                    className="h-8 px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none cursor-pointer transition"
-                    style={{
-                        backgroundColor: 'var(--primary-soft)',
-                        borderColor: 'var(--primary)',
-                        color: 'var(--primary)',
-                    }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.backgroundColor = 'var(--primary)';
-                        e.currentTarget.style.color = '#ffffff';
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = 'var(--primary-soft)';
-                        e.currentTarget.style.color = 'var(--primary)';
-                    }}
-                >
-                    <List size={14} />
-                    {t('view_purchase_list', 'View Purchase List')}
-                </button>
+                {canViewPurchaseList && (
+                    <button
+                        type="button"
+                        onClick={() => navigate('/purchase-list')}
+                        className="h-8 px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none cursor-pointer transition"
+                        style={{
+                            backgroundColor: 'var(--primary-soft)',
+                            borderColor: 'var(--primary)',
+                            color: 'var(--primary)',
+                        }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = 'var(--primary)';
+                            e.currentTarget.style.color = '#ffffff';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'var(--primary-soft)';
+                            e.currentTarget.style.color = 'var(--primary)';
+                        }}
+                    >
+                        <List size={14} />
+                        {t('view_purchase_list', 'View Purchase List')}
+                    </button>
+                )}
             </div>
 
             {/* SUPPLIER SELECTION CARD */}
+            {canCreatePurchase && (
             <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
                 <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
@@ -227,6 +235,7 @@ const Purchase = ({ onNext }) => {
                     </button>
                 </div>
             </div>
+            )}
         </div>
     );
 };

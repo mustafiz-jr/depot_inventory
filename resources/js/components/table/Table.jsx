@@ -24,7 +24,7 @@ const Table = ({
     const totalPages = Math.ceil(totalItems / effectivePerPage);
     const indexOfFirstItem = (currentPage - 1) * effectivePerPage;
     const userRole = localStorage.getItem("user_role");
-    const showActions = userRole !== "manager" && (onEdit || onDelete || extraActions);
+    const showActions = Boolean(onEdit || onDelete || extraActions);
 
     return (
         <div className="table-container">

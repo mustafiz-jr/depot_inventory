@@ -285,14 +285,19 @@ class ProductController extends Controller
             $resolvedDepotId = (int) $request->depotId;
             $query->where('depot_id', $resolvedDepotId);
         } else {
-            $resolvedDepotId = $user->role_id == 1 ? null : (int) $user->depot_id;
+            $resolvedDepotId = $this->isSuperAdminUser($user) ? null : (int) ($user?->depot_id ?? 0);
             $this->filterByDepot($query);
         }
 
         $supplierModel = null;
         if ($request->filled('supplierId')) {
             $supplierQuery = Supplier::where('id', $request->supplierId);
-            if ($resolvedDepotId) {
+            if (!$this->isSuperAdminUser($user)) {
+                if (empty($resolvedDepotId)) {
+                    abort(403, 'Access denied to this depot.');
+                }
+                $supplierQuery->where('depot_id', $resolvedDepotId);
+            } elseif ($resolvedDepotId) {
                 $supplierQuery->where('depot_id', $resolvedDepotId);
             }
             $supplierModel = $supplierQuery->firstOrFail();
@@ -358,8 +363,8 @@ class ProductController extends Controller
             ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
                 if ($supplierId) $q->where('supplier_id', $supplierId);
-                if ($startDate) $q->whereDate('date', '>=', $startDate);
-                if ($endDate)   $q->whereDate('date', '<=', $endDate);
+                if ($startDate) $q->where('date', '>=', $startDate);
+                if ($endDate)   $q->where('date', '<=', $endDate);
             })
             ->get()
             ->each(function ($item) use ($transactions) {
@@ -383,8 +388,8 @@ class ProductController extends Controller
             ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
                 if ($supplierId) $q->where('supplier_id', $supplierId);
-                if ($startDate) $q->whereDate('date', '>=', $startDate);
-                if ($endDate)   $q->whereDate('date', '<=', $endDate);
+                if ($startDate) $q->where('date', '>=', $startDate);
+                if ($endDate)   $q->where('date', '<=', $endDate);
             })
             ->get()
             ->each(function ($item) use ($transactions) {
@@ -405,8 +410,8 @@ class ProductController extends Controller
             ->whereHas('purchaseReturn', function ($q) use ($depotId, $supplierId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
                 if ($supplierId) $q->where('supplier_id', $supplierId);
-                if ($startDate) $q->whereDate('date', '>=', $startDate);
-                if ($endDate)   $q->whereDate('date', '<=', $endDate);
+                if ($startDate) $q->where('date', '>=', $startDate);
+                if ($endDate)   $q->where('date', '<=', $endDate);
             })
             ->get()
             ->each(function ($item) use ($transactions) {
@@ -428,8 +433,8 @@ class ProductController extends Controller
             ->where('product_id', $productId)
             ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
-                if ($startDate) $q->whereDate('date', '>=', $startDate);
-                if ($endDate)   $q->whereDate('date', '<=', $endDate);
+                if ($startDate) $q->where('date', '>=', $startDate);
+                if ($endDate)   $q->where('date', '<=', $endDate);
             })
             ->get()
             ->each(function ($item) use ($transactions) {
@@ -452,8 +457,8 @@ class ProductController extends Controller
             ->where('free_quantity', '>', 0)
             ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
-                if ($startDate) $q->whereDate('date', '>=', $startDate);
-                if ($endDate)   $q->whereDate('date', '<=', $endDate);
+                if ($startDate) $q->where('date', '>=', $startDate);
+                if ($endDate)   $q->where('date', '<=', $endDate);
             })
             ->get()
             ->each(function ($item) use ($transactions) {
@@ -473,8 +478,8 @@ class ProductController extends Controller
             ->where('product_id', $productId)
             ->whereHas('salesReturn', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
-                if ($startDate) $q->whereDate('date', '>=', $startDate);
-                if ($endDate)   $q->whereDate('date', '<=', $endDate);
+                if ($startDate) $q->where('date', '>=', $startDate);
+                if ($endDate)   $q->where('date', '<=', $endDate);
             })
             ->get()
             ->each(function ($item) use ($transactions) {
@@ -567,7 +572,7 @@ class ProductController extends Controller
         $purchaseQty = PurchaseItem::where('product_id', $productId)
             ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $operator, $queryDate) {
                 $q->where('depot_id', $depotId)
-                    ->whereDate('date', $operator, $queryDate);
+                    ->where('date', $operator, $queryDate);
                 if ($supplierId) $q->where('supplier_id', $supplierId);
             })
             ->sum('quantity');
@@ -576,7 +581,7 @@ class ProductController extends Controller
             ->where('free_quantity', '>', 0)
             ->whereHas('purchase', function ($q) use ($depotId, $supplierId, $operator, $queryDate) {
                 $q->where('depot_id', $depotId)
-                    ->whereDate('date', $operator, $queryDate);
+                    ->where('date', $operator, $queryDate);
                 if ($supplierId) $q->where('supplier_id', $supplierId);
             })
             ->sum('free_quantity');
@@ -584,7 +589,7 @@ class ProductController extends Controller
         $purchaseReturns = PurchaseReturnItem::where('product_id', $productId)
             ->whereHas('purchaseReturn', function ($q) use ($depotId, $supplierId, $operator, $queryDate) {
                 $q->where('depot_id', $depotId)
-                    ->whereDate('date', $operator, $queryDate);
+                    ->where('date', $operator, $queryDate);
                 if ($supplierId) $q->where('supplier_id', $supplierId);
             })
             ->sum('quantity');
@@ -592,7 +597,7 @@ class ProductController extends Controller
         $salesQty = SalesItem::where('product_id', $productId)
             ->whereHas('sale', function ($q) use ($depotId, $operator, $queryDate) {
                 $q->where('depot_id', $depotId)
-                    ->whereDate('date', $operator, $queryDate);
+                    ->where('date', $operator, $queryDate);
             })
             ->sum('quantity');
 
@@ -600,14 +605,14 @@ class ProductController extends Controller
             ->where('free_quantity', '>', 0)
             ->whereHas('sale', function ($q) use ($depotId, $operator, $queryDate) {
                 $q->where('depot_id', $depotId)
-                    ->whereDate('date', $operator, $queryDate);
+                    ->where('date', $operator, $queryDate);
             })
             ->sum('free_quantity');
 
         $salesReturns = SalesReturnItem::where('product_id', $productId)
             ->whereHas('salesReturn', function ($q) use ($depotId, $operator, $queryDate) {
                 $q->where('depot_id', $depotId)
-                    ->whereDate('date', $operator, $queryDate);
+                    ->where('date', $operator, $queryDate);
             })
             ->sum('quantity');
 
@@ -693,30 +698,25 @@ class ProductController extends Controller
 
         $grouped = [];
 
-        if ($supplierId) {
-            foreach ($products as $product) {
-                $product->stock = (object) ['quantity' => $product->stock_in_pcs ?? 0];
-                $product->unit_price = $product->buy_price_small_unit ?? 0;
-                $product->selling_price = $product->sale_price_small_unit ?? 0;
-                $product->min_stock_level = $product->low_stock_level ?? 0;
+        foreach ($products as $product) {
+            $product->stock = (object) ['quantity' => $product->stock_in_pcs ?? 0];
+            $product->unit_price = $product->buy_price_small_unit ?? 0;
+            $product->selling_price = $product->sale_price_small_unit ?? 0;
+            $product->min_stock_level = $product->low_stock_level ?? 0;
 
-                $category = $product->supplier->company_name ?? 'Uncategorized';
-                $grouped[$category][] = $product;
-            }
-        } else {
-            foreach ($products as $product) {
-                $product->stock = (object) ['quantity' => $product->stock_in_pcs ?? 0];
-                $product->unit_price = $product->buy_price_small_unit ?? 0;
-                $product->selling_price = $product->sale_price_small_unit ?? 0;
-                $product->min_stock_level = $product->low_stock_level ?? 0;
+            $supplierName = $product->supplier->company_name ?? 'Uncategorized';
+            $grouped[$supplierName][] = $product;
+        }
 
-                $grouped['All Products (A-Z)'][] = $product;
-            }
+        if (!$supplierId && count($grouped) > 1) {
+            ksort($grouped, SORT_NATURAL | SORT_FLAG_CASE);
         }
 
         $data = [
+            'depot'           => $depot,
             'groupedProducts' => $grouped,
             'reportType'      => $reportType,
+            'isAllSuppliers'  => empty($supplierId),
         ];
 
         return PdfGenerator::stream(
@@ -758,8 +758,8 @@ class ProductController extends Controller
             ->where('product_id', $productId)
             ->whereHas('purchase', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
-                if ($startDate) $q->whereDate('date', '>=', $startDate);
-                if ($endDate) $q->whereDate('date', '<=', $endDate);
+                if ($startDate) $q->where('date', '>=', $startDate);
+                if ($endDate) $q->where('date', '<=', $endDate);
             })
             ->where('free_quantity', '>', 0)
             ->get()
@@ -782,8 +782,8 @@ class ProductController extends Controller
             ->where('product_id', $productId)
             ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
-                if ($startDate) $q->whereDate('date', '>=', $startDate);
-                if ($endDate) $q->whereDate('date', '<=', $endDate);
+                if ($startDate) $q->where('date', '>=', $startDate);
+                if ($endDate) $q->where('date', '<=', $endDate);
             })
             ->where('free_quantity', '>', 0)
             ->get()
@@ -866,8 +866,8 @@ class ProductController extends Controller
             ->where('product_id', $productId)
             ->whereHas('purchaseReturn', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
-                if ($startDate) $q->whereDate('date', '>=', $startDate);
-                if ($endDate) $q->whereDate('date', '<=', $endDate);
+                if ($startDate) $q->where('date', '>=', $startDate);
+                if ($endDate) $q->where('date', '<=', $endDate);
             })
             ->get()
             ->map(function ($item) use ($product) {
@@ -889,8 +889,8 @@ class ProductController extends Controller
             ->where('product_id', $productId)
             ->whereHas('salesReturn', function ($q) use ($depotId, $startDate, $endDate) {
                 $q->where('depot_id', $depotId);
-                if ($startDate) $q->whereDate('date', '>=', $startDate);
-                if ($endDate) $q->whereDate('date', '<=', $endDate);
+                if ($startDate) $q->where('date', '>=', $startDate);
+                if ($endDate) $q->where('date', '<=', $endDate);
             })
             ->get()
             ->map(function ($item) use ($product) {

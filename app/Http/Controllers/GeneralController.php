@@ -172,9 +172,9 @@ class GeneralController extends Controller
     public function depotShow($id)
     {
         $user = auth()->user();
-        $depot = Depot::with('user')->findOrFail($id);
+        $depot = Depot::with('user:id,depot_id,name,email,status,role_id')->findOrFail($id);
 
-        if (!$this->isSuperAdmin($user) && $user->depot_id != $depot->id) {
+        if (!$this->isSuperAdmin($user) && (empty($user?->depot_id) || (int) $user->depot_id !== (int) $depot->id)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'You do not have permission to view this depot.'

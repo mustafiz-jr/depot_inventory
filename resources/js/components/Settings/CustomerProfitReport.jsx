@@ -16,6 +16,7 @@ const CustomerProfitReport = ({ selectedDepot }) => {
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
+        setSelectedCustomer(null);
         fetchCustomers();
     }, [selectedDepot]);
 
@@ -68,12 +69,20 @@ const CustomerProfitReport = ({ selectedDepot }) => {
 
     const generateReport = () => {
         if (!selectedCustomer || !startDate || !endDate) {
-            SweetAlert.error("Incomplete", "Please select customer and date range.");
+            SweetAlert.warning(
+                isBn ? "তথ্য অসম্পূর্ণ" : "Incomplete",
+                isBn ? "অনুগ্রহ করে কাস্টমার এবং শুরুর ও শেষের তারিখ নির্বাচন করুন।" : "Please select a customer and date range."
+            );
             return;
         }
-        const depotParam = selectedDepot ? `&depot_id=${selectedDepot}` : "";
-        const url = `/api/customer-profit-report?customer_id=${selectedCustomer.value}&start_date=${startDate}&end_date=${endDate}${depotParam}`;
-        window.open(url, "_blank");
+        const params = new URLSearchParams({
+            customer_id: selectedCustomer.value,
+            start_date: startDate,
+            end_date: endDate,
+            lang: isBn ? "bn" : "en",
+            ...(selectedDepot ? { depot_id: selectedDepot } : {}),
+        });
+        window.open(`/api/customer-profit-report?${params.toString()}`, "_blank");
     };
 
     return (
@@ -89,6 +98,7 @@ const CustomerProfitReport = ({ selectedDepot }) => {
                 </label>
                 <Select
                     options={customers}
+                    value={selectedCustomer}
                     onChange={setSelectedCustomer}
                     isSearchable
                     isClearable

@@ -822,11 +822,20 @@ class PurchaseController extends Controller
     // ==================== RETURN INVOICE DATA ====================
     public function returnInvoiceData($id)
     {
-        $return = PurchaseReturn::with(['supplier.ledgers', 'depot', 'items.product'])
+        $return = PurchaseReturn::with(['supplier', 'depot', 'items.product'])
             ->where('return_invoice_no', $id)
             ->firstOrFail();
 
         $this->validateDepotAccess($return->depot_id);
+
+        if ($return->supplier) {
+            $return->supplier->setRelation(
+                'ledgers',
+                SupplierLedger::where('supplier_id', $return->supplier_id)
+                    ->where('depot_id', $return->depot_id)
+                    ->get()
+            );
+        }
 
         $ledger = SupplierLedger::where('reference_no', $id)
             ->where('supplier_id', $return->supplier_id)

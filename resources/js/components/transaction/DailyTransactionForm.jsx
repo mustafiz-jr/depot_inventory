@@ -20,14 +20,12 @@ import { useLanguage } from "../../context/LanguageContext";
 
 const INCOME_CATEGORIES = [
     "Customer Collection",
-    "Bank Withdraw",
     "Loan Taking",
     "Others Collection",
 ];
 
 const EXPENSE_CATEGORIES = [
     "Supplier Payment",
-    "Bank Deposit",
     "Employee Salary",
     "Advance Pay to Employee",
     "Transport Fee",
@@ -637,6 +635,11 @@ const DailyTransactionForm = () => {
                             </div>
                         </div>
                     </div>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-2">
+                        {isBn
+                            ? "নোট: হ্যান্ড ক্যাশ ↔ কর্পোরেট ব্যাংক ↔ মোবাইল ব্যাংকিংয়ের মধ্যে টাকা ট্রান্সফারের জন্য লিস্ট পেজের 'কন্ট্রা ট্রান্সফার' বাটন ব্যবহার করুন।"
+                            : "Note: For Cash ↔ Corporate Bank ↔ Mobile Banking transfers, use 'Contra Transfer' on the Daily Transactions list page."}
+                    </p>
                 </div>
 
                 {/* SECTION 2: AMOUNT, PAYMENT METHOD & CONDITIONAL SELECTOR */}

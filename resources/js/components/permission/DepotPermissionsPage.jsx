@@ -5,6 +5,7 @@ import { Building2, Save, ArrowLeft } from "lucide-react";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
 import { ALL_PERMISSION_NAMES } from "./PermissionData";
+import PermissionMatrix from "./PermissionMatrix";
 import { useLanguage } from "../../context/LanguageContext";
 
 const FLOW_ITEMS = [
@@ -352,15 +353,28 @@ const DepotPermissionsPage = () => {
             if (currentlyOn) set.delete(p);
             else set.add(p);
         });
-        const nextPerms = Array.from(set);
-        const nextPkgKey = detectPackageKey(nextPerms);
-        setActivePermissions(nextPerms);
-        setActivePackageKey(nextPkgKey);
-        const matchedPkg = PACKAGES.find((p) => p.key === nextPkgKey);
-        if (matchedPkg) {
-            setMonthlyPrice(matchedPkg.price);
-        }
+        setActivePermissions(Array.from(set));
     };
+
+    const getPackagePresetPerms = (pkgKey) => {
+        const pkg = PACKAGES.find((p) => p.key === pkgKey);
+        if (!pkg) return null;
+        return new Set(
+            FLOW_ITEMS.filter((f) => pkg.flowKeys.includes(f.key)).flatMap(
+                (f) => f.permissions
+            )
+        );
+    };
+
+    const presetDiffCount = useMemo(() => {
+        const preset = getPackagePresetPerms(activePackageKey);
+        if (!preset) return 0;
+        let diff = 0;
+        ALL_PERMISSION_NAMES.forEach((p) => {
+            if (preset.has(p) !== activeSet.has(p)) diff++;
+        });
+        return diff;
+    }, [activePackageKey, activeSet]);
 
     const handleSave = async () => {
         if (!selectedDepot) return;
@@ -538,13 +552,21 @@ const DepotPermissionsPage = () => {
                             {isBn ? "সিস্টেম ফ্লোসমূহ (১৪টি)" : "System Flows (14)"}
                         </span>
                         <span className="text-[11px] text-[var(--text-muted)]">
-                            {isBn ? "বিস্তারিত পারমিশন Role Permissions থেকে নিয়ন্ত্রণ করুন" : "Detailed permissions are managed in Role Permissions"}
+                            {isBn
+                                ? `মোট চালু পারমিশন: ${activeSet.size}/${ALL_PERMISSION_NAMES.length}`
+                                : `Enabled permissions: ${activeSet.size}/${ALL_PERMISSION_NAMES.length}`}
+                            {presetDiffCount > 0 && (
+                                <span className="ml-2 px-1.5 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)] font-semibold">
+                                    {isBn ? `${presetDiffCount}টি কাস্টম লক` : `${presetDiffCount} custom`}
+                                </span>
+                            )}
                         </span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 p-3">
                         {FLOW_ITEMS.map((flow, index) => {
                             const on = isFlowEnabled(flow);
+                            const enabledInFlow = flow.permissions.filter((p) => activeSet.has(p)).length;
                             return (
                                 <div
                                     key={flow.key}
@@ -555,8 +577,11 @@ const DepotPermissionsPage = () => {
                                     }}
                                 >
                                     <div className="min-w-0">
-                                        <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] truncate">
-                                            {index + 1}. {isBn ? flow.bn : flow.name}
+                                        <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] truncate flex items-center gap-1.5">
+                                            <span className="truncate">{index + 1}. {isBn ? flow.bn : flow.name}</span>
+                                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] tabular-nums shrink-0">
+                                                {enabledInFlow}/{flow.permissions.length}
+                                            </span>
                                         </div>
                                         <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
                                             {isBn ? flow.descBn : flow.desc}
@@ -584,6 +609,26 @@ const DepotPermissionsPage = () => {
                             );
                         })}
                     </div>
+                </div>
+            )}
+
+            {/* Granular Depot Permissions Matrix (same matrix as Role Permissions) */}
+            {!loading && (
+                <div className="tvx-card !rounded-md !shadow-none p-3 sm:p-3.5">
+                    <PermissionMatrix
+                        activePermissions={activePermissions}
+                        onChange={setActivePermissions}
+                        title={
+                            isBn
+                                ? `ডিপো ভিত্তিক বিস্তারিত পারমিশন (${activeSet.size}/${ALL_PERMISSION_NAMES.length})`
+                                : `Detailed Depot Permissions (${activeSet.size}/${ALL_PERMISSION_NAMES.length})`
+                        }
+                        subtitle={
+                            isBn
+                                ? "রোল পারমিশনের মতোই এই ডিপোর জন্য প্রতিটি আলাদা ফিচার চালু/বন্ধ করুন। কার্যকর অ্যাক্সেস = রোল পারমিশন ∩ ডিপো পারমিশন।"
+                                : "Toggle individual features for this depot using the same controls as Role Permissions. Effective access = Role ∩ Depot."
+                        }
+                    />
                 </div>
             )}
         </div>

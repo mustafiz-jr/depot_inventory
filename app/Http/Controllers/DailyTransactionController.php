@@ -22,17 +22,19 @@ class DailyTransactionController extends Controller
             $depotQuery->where('id', $depotId);
         }
 
+        $baseCash = (float) (clone $depotQuery)->sum('opening_cash_balance');
         $baseBank = (float) (clone $depotQuery)->sum('opening_bank_balance');
         $baseMobile = (float) (clone $depotQuery)->sum('opening_mobile_bank_balance');
 
+        $priorCashNet = 0.0;
         $priorBankNet = 0.0;
         $priorMobileNet = 0.0;
 
         if ($beforeDate !== null && $beforeDate !== '') {
             $priorRows = DB::table('daily_transaction_flows')
                 ->when($depotId !== null, fn($q) => $q->where('depot_id', $depotId))
-                ->whereDate('date', '<', $beforeDate)
-                ->whereIn('payment_method', ['bank', 'mobile_bank'])
+                ->where('date', '<', $beforeDate)
+                ->whereIn('payment_method', ['cash', 'bank', 'mobile_bank'])
                 ->select(
                     'payment_method',
                     'type',
@@ -44,7 +46,9 @@ class DailyTransactionController extends Controller
             foreach ($priorRows as $row) {
                 $amt = (float) $row->total;
                 $signed = $row->type === 'income' ? $amt : -$amt;
-                if ($row->payment_method === 'bank') {
+                if ($row->payment_method === 'cash') {
+                    $priorCashNet += $signed;
+                } elseif ($row->payment_method === 'bank') {
                     $priorBankNet += $signed;
                 } elseif ($row->payment_method === 'mobile_bank') {
                     $priorMobileNet += $signed;
@@ -53,8 +57,10 @@ class DailyTransactionController extends Controller
         }
 
         return [
+            'cash_base_opening'           => round($baseCash, 2),
             'bank_base_opening'           => round($baseBank, 2),
             'mobile_bank_base_opening'    => round($baseMobile, 2),
+            'cash_opening_balance'        => round($baseCash + $priorCashNet, 2),
             'bank_opening_balance'        => round($baseBank + $priorBankNet, 2),
             'mobile_bank_opening_balance' => round($baseMobile + $priorMobileNet, 2),
         ];
@@ -72,6 +78,7 @@ class DailyTransactionController extends Controller
             if ($isSuperAdmin) {
                 return response()->json([
                     'depot_id'                    => null,
+                    'opening_cash_balance'        => 0.00,
                     'opening_bank_balance'        => 0.00,
                     'opening_mobile_bank_balance' => 0.00,
                 ]);
@@ -83,7 +90,7 @@ class DailyTransactionController extends Controller
 
         $depot = DB::table('depots')
             ->where('id', $depotId)
-            ->first(['id', 'name', 'opening_bank_balance', 'opening_mobile_bank_balance']);
+            ->first(['id', 'name', 'opening_cash_balance', 'opening_bank_balance', 'opening_mobile_bank_balance']);
 
         if (!$depot) {
             return response()->json(['message' => 'Depot not found.'], 404);
@@ -92,6 +99,7 @@ class DailyTransactionController extends Controller
         return response()->json([
             'depot_id'                    => (int) $depot->id,
             'depot_name'                  => $depot->name,
+            'opening_cash_balance'        => round((float) $depot->opening_cash_balance, 2),
             'opening_bank_balance'        => round((float) $depot->opening_bank_balance, 2),
             'opening_mobile_bank_balance' => round((float) $depot->opening_mobile_bank_balance, 2),
         ]);
@@ -106,19 +114,27 @@ class DailyTransactionController extends Controller
 
         $validated = $request->validate([
             'depot_id'                    => 'required|integer|exists:depots,id',
+            'opening_cash_balance'        => 'nullable|numeric|min:0',
             'opening_bank_balance'        => 'required|numeric|min:0',
             'opening_mobile_bank_balance' => 'required|numeric|min:0',
         ]);
 
         $this->validateDepotAccess($validated['depot_id']);
 
+        $updatePayload = [
+            'opening_bank_balance'        => round((float) $validated['opening_bank_balance'], 2),
+            'opening_mobile_bank_balance' => round((float) $validated['opening_mobile_bank_balance'], 2),
+            'updated_at'                  => now(),
+        ];
+        if (array_key_exists('opening_cash_balance', $validated) && $validated['opening_cash_balance'] !== null) {
+            $updatePayload['opening_cash_balance'] = round((float) $validated['opening_cash_balance'], 2);
+        }
+
         DB::table('depots')
             ->where('id', $validated['depot_id'])
-            ->update([
-                'opening_bank_balance'        => round((float) $validated['opening_bank_balance'], 2),
-                'opening_mobile_bank_balance' => round((float) $validated['opening_mobile_bank_balance'], 2),
-                'updated_at'                  => now(),
-            ]);
+            ->update($updatePayload);
+
+        $savedCash = (float) DB::table('depots')->where('id', $validated['depot_id'])->value('opening_cash_balance');
 
         $roleName = strtolower(trim(optional($user->role)->name ?? ''));
         $isAdminRole = ((int) $user->role_id === 2) || ($roleName === 'admin');
@@ -140,8 +156,9 @@ class DailyTransactionController extends Controller
 
         return response()->json([
             'status'                      => 'success',
-            'message'                     => 'Opening bank balances updated successfully.',
+            'message'                     => 'Opening balances updated successfully.',
             'depot_id'                    => (int) $validated['depot_id'],
+            'opening_cash_balance'        => round($savedCash, 2),
             'opening_bank_balance'        => round((float) $validated['opening_bank_balance'], 2),
             'opening_mobile_bank_balance' => round((float) $validated['opening_mobile_bank_balance'], 2),
             'permission_revoked'          => $permissionRevoked,
@@ -168,14 +185,14 @@ class DailyTransactionController extends Controller
         $openingBeforeDate = null;
         if ($request->filled('date')) {
             $openingBeforeDate = Carbon::parse($request->date)->toDateString();
-            $query->whereDate('date', $openingBeforeDate);
+            $query->where('date', $openingBeforeDate);
         } else {
             if ($request->filled('date_from')) {
                 $openingBeforeDate = Carbon::parse($request->date_from)->toDateString();
-                $query->whereDate('date', '>=', $openingBeforeDate);
+                $query->where('date', '>=', $openingBeforeDate);
             }
             if ($request->filled('date_to')) {
-                $query->whereDate('date', '<=', Carbon::parse($request->date_to)->toDateString());
+                $query->where('date', '<=', Carbon::parse($request->date_to)->toDateString());
             }
         }
 
@@ -224,6 +241,7 @@ class DailyTransactionController extends Controller
             }
         }
 
+        $cashClosing = round($openings['cash_opening_balance'] + $cashInflow - $cashOutflow, 2);
         $bankClosing = round($openings['bank_opening_balance'] + $bankInflow - $bankOutflow, 2);
         $mobileBankClosing = round($openings['mobile_bank_opening_balance'] + $mobileBankInflow - $mobileBankOutflow, 2);
 
@@ -249,10 +267,13 @@ class DailyTransactionController extends Controller
         return response()->json([
             'data' => $data,
             'summary' => [
-                // Non-cumulative (Day-by-Day) Hand Cash
+                // Cumulative Auto-Opening Hand Cash ('cash')
+                'cash_base_opening'           => $openings['cash_base_opening'],
+                'cash_opening_balance'        => $openings['cash_opening_balance'],
                 'cash_inflow'                 => round($cashInflow, 2),
                 'cash_outflow'                => round($cashOutflow, 2),
-                'cash_in_hand'                => round($cashInflow - $cashOutflow, 2),
+                'cash_closing_balance'        => $cashClosing,
+                'cash_in_hand'                => $cashClosing,
 
                 // Cumulative Corporate Bank ('bank')
                 'bank_base_opening'           => $openings['bank_base_opening'],
@@ -269,8 +290,9 @@ class DailyTransactionController extends Controller
                 'mobile_bank_outflow'         => round($mobileBankOutflow, 2),
                 'mobile_bank_closing_balance' => $mobileBankClosing,
 
-                // Combined liquid bank balance (Corporate Bank + Mobile Banking)
+                // Combined liquid balances
                 'total_bank_closing'          => round($bankClosing + $mobileBankClosing, 2),
+                'total_liquid_balance'        => round($cashClosing + $bankClosing + $mobileBankClosing, 2),
             ],
             'meta' => [
                 'categories' => [
@@ -399,6 +421,30 @@ class DailyTransactionController extends Controller
             }
         }
 
+        if (!empty($transaction->transfer_group_id)) {
+            $syncPayload = [
+                'date'   => $validated['date'] ?? $transaction->date,
+                'amount' => $validated['amount'] ?? $transaction->amount,
+            ];
+            if (array_key_exists('note', $validated)) {
+                $syncPayload['note'] = $validated['note'];
+            }
+
+            DB::transaction(function () use ($transaction, $syncPayload) {
+                DailyTransactionFlow::where('depot_id', $transaction->depot_id)
+                    ->where('transfer_group_id', $transaction->transfer_group_id)
+                    ->update(array_merge($syncPayload, ['updated_at' => now()]));
+            });
+
+            $transaction->refresh();
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Contra transfer (both sides) synchronized successfully.',
+                'data'    => $transaction,
+            ]);
+        }
+
         $transaction->update($validated);
         $transaction->refresh();
 
@@ -407,6 +453,83 @@ class DailyTransactionController extends Controller
             'message' => 'Transaction updated successfully.',
             'data'    => $transaction,
         ]);
+    }
+
+    public function contraTransfer(Request $request)
+    {
+        $user = auth()->user();
+        $depotId = $request->filled('depot_id') ? (int) $request->depot_id : ($user->depot_id ? (int) $user->depot_id : null);
+        $request->merge(['depot_id' => $depotId]);
+
+        $validated = $request->validate([
+            'depot_id'    => 'required|integer|exists:depots,id',
+            'date'        => 'required|date',
+            'from_method' => ['required', Rule::in(DailyTransactionFlow::PAYMENT_METHODS)],
+            'to_method'   => ['required', Rule::in(DailyTransactionFlow::PAYMENT_METHODS), 'different:from_method'],
+            'amount'      => 'required|numeric|min:0.01',
+            'note'        => 'nullable|string|max:500',
+        ]);
+
+        $this->validateDepotAccess($validated['depot_id']);
+
+        $labels = [
+            'cash'        => 'Hand Cash',
+            'bank'        => 'Corporate Bank',
+            'mobile_bank' => 'Mobile Banking',
+        ];
+
+        $fromLabel = $labels[$validated['from_method']];
+        $toLabel = $labels[$validated['to_method']];
+        $amount = round((float) $validated['amount'], 2);
+        $groupId = 'CT-' . $validated['depot_id'] . '-' . now()->format('YmdHis') . '-' . substr(uniqid(), -5);
+
+        return DB::transaction(function () use ($validated, $fromLabel, $toLabel, $amount, $groupId) {
+            $ref = $this->generateUniqueReference(
+                (int) $validated['depot_id'],
+                new DailyTransactionFlow(),
+                'reference_no',
+                'CT'
+            );
+
+            $userNote = isset($validated['note']) && trim($validated['note']) !== ''
+                ? trim($validated['note'])
+                : null;
+
+            $outTx = DailyTransactionFlow::create([
+                'depot_id'          => $validated['depot_id'],
+                'date'              => $validated['date'],
+                'type'              => 'expense',
+                'payment_method'    => $validated['from_method'],
+                'transfer_group_id' => $groupId,
+                'amount'            => $amount,
+                'category'          => "Contra Transfer to {$toLabel}",
+                'reference_no'      => $ref,
+                'note'              => $userNote ?: "Transferred from {$fromLabel} to {$toLabel}",
+            ]);
+
+            $inTx = DailyTransactionFlow::create([
+                'depot_id'          => $validated['depot_id'],
+                'date'              => $validated['date'],
+                'type'              => 'income',
+                'payment_method'    => $validated['to_method'],
+                'transfer_group_id' => $groupId,
+                'amount'            => $amount,
+                'category'          => "Contra Transfer from {$fromLabel}",
+                'reference_no'      => $ref,
+                'note'              => $userNote ?: "Received from {$fromLabel} into {$toLabel}",
+            ]);
+
+            return response()->json([
+                'status'            => 'success',
+                'message'           => "Contra transfer recorded: {$fromLabel} → {$toLabel}",
+                'reference_no'      => $ref,
+                'transfer_group_id' => $groupId,
+                'data'              => [
+                    'out' => $outTx,
+                    'in'  => $inTx,
+                ],
+            ], 201);
+        });
     }
 
     public function destroy($id)
@@ -422,11 +545,22 @@ class DailyTransactionController extends Controller
 
         $this->validateDepotAccess($transaction->depot_id);
 
-        $transaction->delete();
+        $deletedCount = DB::transaction(function () use ($transaction) {
+            if (!empty($transaction->transfer_group_id)) {
+                return DailyTransactionFlow::where('depot_id', $transaction->depot_id)
+                    ->where('transfer_group_id', $transaction->transfer_group_id)
+                    ->delete();
+            }
+            $transaction->delete();
+            return 1;
+        });
 
         return response()->json([
-            'status'  => 'success',
-            'message' => 'Transaction deleted successfully.',
+            'status'        => 'success',
+            'message'       => $deletedCount > 1
+                ? 'Contra transfer (both sides) deleted successfully.'
+                : 'Transaction deleted successfully.',
+            'deleted_count' => $deletedCount,
         ]);
     }
 
@@ -463,7 +597,7 @@ class DailyTransactionController extends Controller
 
         $transactions = DB::table('daily_transaction_flows')
             ->where('depot_id', $depotId)
-            ->whereDate('date', $reportDate)
+            ->where('date', $reportDate)
             ->orderBy('id', 'asc')
             ->get();
 
@@ -479,6 +613,8 @@ class DailyTransactionController extends Controller
         $mobileBankOutflow = 0.0;
         $cashInflow = 0.0;
         $cashOutflow = 0.0;
+        $nonContraIncome = 0.0;
+        $nonContraExpense = 0.0;
         $allRows = [];
         $allSl = 1;
 
@@ -492,6 +628,12 @@ class DailyTransactionController extends Controller
             $amount = (float) $tx->amount;
             $income = $tx->type === 'income' ? $amount : 0.0;
             $expense = $tx->type === 'expense' ? $amount : 0.0;
+            $isContra = !empty($tx->transfer_group_id);
+
+            if (!$isContra) {
+                $nonContraIncome += $income;
+                $nonContraExpense += $expense;
+            }
 
             $allRows[] = [
                 'sl'             => $allSl++,
@@ -545,10 +687,13 @@ class DailyTransactionController extends Controller
             }
         }
 
+        $cashClosing = round($openings['cash_opening_balance'] + $cashInflow - $cashOutflow, 2);
         $bankClosing = round($openings['bank_opening_balance'] + $bankInflow - $bankOutflow, 2);
         $mobileBankClosing = round($openings['mobile_bank_opening_balance'] + $mobileBankInflow - $mobileBankOutflow, 2);
-        $totalIncome = $cashInflow + $bankInflow + $mobileBankInflow;
-        $totalExpense = $cashOutflow + $bankOutflow + $mobileBankOutflow;
+        // Exclude internal contra transfers from overall income/expense totals
+        // while keeping them inside per-account inflows, outflows, and closing balances.
+        $totalIncome = $nonContraIncome;
+        $totalExpense = $nonContraExpense;
 
         $reportScope = in_array($request->query('scope'), ['all', 'cash', 'bank', 'mobile_bank'], true)
             ? $request->query('scope')
@@ -573,10 +718,13 @@ class DailyTransactionController extends Controller
             'mobileBankInflow'         => round($mobileBankInflow, 2),
             'mobileBankOutflow'        => round($mobileBankOutflow, 2),
             'mobileBankClosingBalance' => $mobileBankClosing,
+            'cashOpeningBalance'       => $openings['cash_opening_balance'],
             'cashInflow'               => round($cashInflow, 2),
             'cashOutflow'              => round($cashOutflow, 2),
-            'cashInHand'               => round($cashInflow - $cashOutflow, 2),
+            'cashClosingBalance'       => $cashClosing,
+            'cashInHand'               => $cashClosing,
             'totalBankClosing'         => round($bankClosing + $mobileBankClosing, 2),
+            'totalLiquidBalance'       => round($cashClosing + $bankClosing + $mobileBankClosing, 2),
             'rows'                     => $allRows,
             'totalIncome'              => round($totalIncome, 2),
             'totalExpense'             => round($totalExpense, 2),

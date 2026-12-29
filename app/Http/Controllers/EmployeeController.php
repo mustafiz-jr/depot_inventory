@@ -162,15 +162,15 @@ class EmployeeController extends Controller
     {
         $query = Employee::query();
 
-        if (auth()->user()->role_id == 1) {
+        if ($this->isSuperAdminUser()) {
             $depotId = $request->query('depot_id');
             if (!$depotId) {
                 return response()->json([]);
             }
             $this->validateDepotAccess($depotId);
-            $query->where('depot_id', $depotId);
+            $query->where('depot_id', (int) $depotId);
         } else {
-            $query->where('depot_id', auth()->user()->depot_id);
+            $this->filterByDepot($query);
         }
 
         return response()->json($query->latest()->get());
@@ -182,6 +182,7 @@ class EmployeeController extends Controller
         $this->validateDepotAccess($employee->depot_id);
 
         $totals = EmployeeLedger::where('employee_id', $id)
+            ->where('depot_id', $employee->depot_id)
             ->selectRaw('SUM(credit) - SUM(debit) as balance')
             ->first();
 
@@ -369,12 +370,14 @@ class EmployeeController extends Controller
         $this->validateDepotAccess($employee->depot_id);
 
         $openingBalance = EmployeeLedger::where('employee_id', $request->employee_id)
+            ->where('depot_id', $employee->depot_id)
             ->where('date', '<', $request->start_date)
             ->selectRaw('SUM(debit) - SUM(credit) as balance')
             ->value('balance') ?? 0;
 
         $ledgers = EmployeeLedger::with('salary')
             ->where('employee_id', $request->employee_id)
+            ->where('depot_id', $employee->depot_id)
             ->whereBetween('date', [$request->start_date, $request->end_date])
             ->orderBy('date', 'asc')
             ->orderBy('id', 'asc')
@@ -777,13 +780,13 @@ class EmployeeController extends Controller
 
         $query = Employee::where('status', 'active');
 
-        if ($user->role_id == 1) {
+        if ($this->isSuperAdminUser($user)) {
             if ($depotId && $depotId !== 'all') {
                 $this->validateDepotAccess($depotId);
-                $query->where('depot_id', $depotId);
+                $query->where('depot_id', (int) $depotId);
             }
         } else {
-            $query->where('depot_id', $user->depot_id);
+            $this->filterByDepot($query);
         }
 
         $employees = $query->get();

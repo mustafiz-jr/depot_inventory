@@ -27,9 +27,10 @@
     $safeBankRows = $bankRows ?? [];
     $safeMobileRows = $mobileBankRows ?? [];
 
+    $safeCashOpen = (float) ($cashOpeningBalance ?? 0);
     $safeCashIn = (float) ($cashInflow ?? 0);
     $safeCashOut = (float) ($cashOutflow ?? 0);
-    $safeCashHand = (float) ($cashInHand ?? ($safeCashIn - $safeCashOut));
+    $safeCashHand = (float) ($cashClosingBalance ?? $cashInHand ?? ($safeCashOpen + $safeCashIn - $safeCashOut));
 
     $safeBankOpen = (float) ($bankOpeningBalance ?? 0);
     $safeBankIn = (float) ($bankInflow ?? 0);
@@ -53,6 +54,12 @@
         'Employee Salary' => 'কর্মচারীর বেতন',
         'Advance Pay to Employee' => 'কর্মচারীকে অগ্রিম প্রদান',
         'Transport Fee' => 'পরিবহন খরচ',
+        'Contra Transfer to Hand Cash' => 'কন্ট্রা ট্রান্সফার (হ্যান্ড ক্যাশে)',
+        'Contra Transfer to Corporate Bank' => 'কন্ট্রা ট্রান্সফার (কর্পোরেট ব্যাংকে)',
+        'Contra Transfer to Mobile Banking' => 'কন্ট্রা ট্রান্সফার (মোবাইল ব্যাংকিংয়ে)',
+        'Contra Transfer from Hand Cash' => 'কন্ট্রা ট্রান্সফার (হ্যান্ড ক্যাশ থেকে)',
+        'Contra Transfer from Corporate Bank' => 'কন্ট্রা ট্রান্সফার (কর্পোরেট ব্যাংক থেকে)',
+        'Contra Transfer from Mobile Banking' => 'কন্ট্রা ট্রান্সফার (মোবাইল ব্যাংকিং থেকে)',
         'Vehicle Service' => 'গাড়ি সার্ভিসিং',
         'Office Expense' => 'অফিস খরচ',
         'Hospitality Bill' => 'আপ্যায়ন বিল',
@@ -388,7 +395,7 @@
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th colspan="6" class="section-title text-left">{{ $t('3. HAND CASH DAY-BOOK (Non-Cumulative / Daily)', '৩. হ্যান্ড ক্যাশ ডে-বুক (অ-ক্রমবর্ধমান / দৈনিক)') }}</th>
+                        <th colspan="6" class="section-title text-left">{{ $t('3. HAND CASH STATEMENT (Cumulative)', '৩. হ্যান্ড ক্যাশ স্টেটমেন্ট (ক্রমবর্ধমান)') }}</th>
                     </tr>
                     <tr>
                         <th class="col-hdr text-center" style="width:5%;">{{ $t('SL', 'ক্রমিক') }}</th>
@@ -400,6 +407,10 @@
                     </tr>
                 </thead>
                 <tbody>
+                    <tr class="row-opening">
+                        <td colspan="4" class="text-right">{{ $t('Opening Cash Balance:', 'ওপেনিং ক্যাশ ব্যালেন্স:') }}</td>
+                        <td colspan="2" class="text-right">{{ $n($safeCashOpen, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                    </tr>
                     @forelse($safeCashRows as $idx => $row)
                         <tr class="{{ $idx % 2 === 1 ? 'row-alt' : '' }}">
                             <td class="text-center muted">{{ $bnNum($row['sl']) }}</td>
@@ -420,7 +431,7 @@
                         <td class="text-right">{{ $n($safeCashOut, 2) }}</td>
                     </tr>
                     <tr class="row-closing">
-                        <td colspan="4" class="text-right">{{ $t("Today's Cash-in-Hand:", 'আজকের ক্যাশ-ইন-হ্যান্ড:') }}</td>
+                        <td colspan="4" class="text-right">{{ $t('Closing Cash Balance:', 'ক্লোজিং ক্যাশ ব্যালেন্স:') }}</td>
                         <td colspan="2" class="text-right">{{ $n($safeCashHand, 2) }} {{ $t('TK', 'টাকা') }}</td>
                     </tr>
                 </tbody>
@@ -433,8 +444,12 @@
         <table class="kpi-grid">
             <tr>
                 <td class="kpi-cell" style="width:32.3%;">
-                    <div class="kpi-head">{{ $t('Hand Cash (Daily / Non-Cumulative)', 'হ্যান্ড ক্যাশ (দৈনিক / অ-ক্রমবর্ধমান)') }}</div>
+                    <div class="kpi-head">{{ $t('Hand Cash (Cumulative)', 'হ্যান্ড ক্যাশ (ক্রমবর্ধমান)') }}</div>
                     <table class="kpi-sub">
+                        <tr>
+                            <td class="text-left">{{ $t('Opening Balance', 'ওপেনিং ব্যালেন্স') }}</td>
+                            <td class="text-right">{{ $n($safeCashOpen, 2) }}</td>
+                        </tr>
                         <tr>
                             <td class="text-left">{{ $t('Today Cash In', 'আজকের ক্যাশ জমা') }}</td>
                             <td class="text-right">{{ $n($safeCashIn, 2) }}</td>
@@ -443,12 +458,8 @@
                             <td class="text-left">{{ $t('Today Cash Out', 'আজকের ক্যাশ খরচ') }}</td>
                             <td class="text-right">{{ $n($safeCashOut, 2) }}</td>
                         </tr>
-                        <tr>
-                            <td class="text-left muted">{{ $t('Carry Forward', 'পরের দিনে যোগ') }}</td>
-                            <td class="text-right muted">{{ $t('No (Daily)', 'না (দৈনিক)') }}</td>
-                        </tr>
                         <tr class="kpi-closing">
-                            <td class="text-left">{{ $t('Cash-in-Hand', 'ক্যাশ-ইন-হ্যান্ড') }}</td>
+                            <td class="text-left">{{ $t('Closing Cash', 'ক্লোজিং ক্যাশ') }}</td>
                             <td class="text-right">{{ $n($safeCashHand, 2) }} {{ $t('TK', 'টাকা') }}</td>
                         </tr>
                     </table>

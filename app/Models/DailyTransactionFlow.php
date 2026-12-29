@@ -19,14 +19,12 @@ class DailyTransactionFlow extends Model
 
     public const INCOME_CATEGORIES = [
         'Customer Collection',
-        'Bank Withdraw',
         'Loan Taking',
         'Others Collection',
     ];
 
     public const EXPENSE_CATEGORIES = [
         'Supplier Payment',
-        'Bank Deposit',
         'Employee Salary',
         'Advance Pay to Employee',
         'Transport Fee',
@@ -40,11 +38,39 @@ class DailyTransactionFlow extends Model
         'Others Expense',
     ];
 
+    /**
+     * Regular / fixed (and semi-fixed) business expense categories.
+     */
+    public const FIXED_COST_CATEGORIES = [
+        'House Rent',
+        'Employee Salary',
+        'Internet Bill',
+        'Electricity Bill',
+    ];
+
+    /**
+     * Cash-flow categories excluded from Profit & Loss running costs to avoid
+     * double counting with product cost (COGS), balance-sheet items, or transfers.
+     */
+    public const NON_OPEX_EXPENSE_CATEGORIES = [
+        'Supplier Payment',
+        'supplier_payment',
+        'customer_adjustment',
+        'supplier_adjustment',
+        'loan_payment',
+        'loan_creation',
+        'employee_payment',
+        'Advance Pay to Employee',
+        'Bank Deposit',
+        'Bank Withdraw',
+    ];
+
     protected $fillable = [
         'depot_id',
         'date',
         'type',
         'payment_method',
+        'transfer_group_id',
         'amount',
         'category',
         'reference_no',

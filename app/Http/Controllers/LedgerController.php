@@ -156,6 +156,8 @@ class LedgerController extends Controller
                 $depot->name ?? 'Company',
                 0.08
             );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
             throw $e;
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
@@ -465,8 +467,12 @@ class LedgerController extends Controller
                 $data['depot']->name ?? 'Company',
                 0.08
             );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
             throw $e;
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+            return response()->json(['error' => 'Depot not found.'], 404);
         } catch (\Exception $e) {
             Log::error('Due report error: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to generate due report: ' . $e->getMessage()], 500);
@@ -594,67 +600,152 @@ class LedgerController extends Controller
     public function monthlyYearlyProfitReport(Request $request)
     {
         try {
-            $request->validate([
+            $validated = $request->validate([
                 'start_date' => 'required|date',
                 'end_date'   => 'required|date|after_or_equal:start_date',
+                'depot_id'   => 'nullable|integer|exists:depots,id',
+                'view_mode'  => 'nullable|in:invoice,product',
             ]);
 
             $user = auth()->user();
             $depotId = $user->depot_id;
 
-            if ($user->role_id == 1 && !$request->has('depot_id')) {
+            if ($this->isSuperAdminUser($user) && empty($validated['depot_id'])) {
                 return response()->json(['error' => 'Please select a depot.'], 400);
             }
 
-            if ($request->has('depot_id')) {
-                $depotId = $request->depot_id;
+            if (!empty($validated['depot_id'])) {
+                $depotId = (int) $validated['depot_id'];
             }
 
             $this->validateDepotAccess($depotId);
 
             $depot = Depot::findOrFail($depotId);
 
-            $startDate = $request->start_date;
-            $endDate   = $request->end_date;
+            $startDate = $validated['start_date'];
+            $endDate   = $validated['end_date'];
+            $viewMode  = $validated['view_mode'] ?? 'invoice';
             $periodLabel = date('d-m-Y', strtotime($startDate)) . ' to ' . date('d-m-Y', strtotime($endDate));
 
-            $items = SalesItem::with(['sale', 'product'])
-                ->whereHas('sale', function ($q) use ($depotId, $startDate, $endDate) {
-                    $q->where('depot_id', $depotId)
-                        ->whereBetween('date', [$startDate, $endDate]);
-                })
-                ->get();
-
             $reportData = [];
-            $totalProfit = 0;
+            $rowSaleSum = 0.0;
+            $rowCostSum = 0.0;
+            $rowProfitSum = 0.0;
 
-            foreach ($items as $item) {
-                $product = $item->product;
-                if (!$product) continue;
+            if ($viewMode === 'product') {
+                // Aggregated per product (SQL GROUP BY) — renders a full year in ~1s instead of thousands of line rows.
+                $rows = DB::table('sales_items as si')
+                    ->join('sales as s', 's.id', '=', 'si.sale_id')
+                    ->join('products as p', function ($join) use ($depotId) {
+                        $join->on('p.id', '=', 'si.product_id')
+                            ->where('p.depot_id', '=', $depotId);
+                    })
+                    ->where('s.depot_id', $depotId)
+                    ->whereBetween('s.date', [$startDate, $endDate])
+                    ->select(
+                        'p.id',
+                        'p.name as product_name',
+                        'p.code as product_code',
+                        'p.small_unit_name as unit_name',
+                        DB::raw('SUM(si.quantity) as total_qty'),
+                        DB::raw('SUM(COALESCE(si.free_quantity, 0)) as total_free_qty'),
+                        DB::raw('SUM(si.total_price) as total_sale'),
+                        DB::raw('SUM((si.quantity + COALESCE(si.free_quantity, 0)) * COALESCE(p.buy_price_small_unit, 0)) as total_cost')
+                    )
+                    ->groupBy('p.id', 'p.name', 'p.code', 'p.small_unit_name')
+                    ->orderByDesc(DB::raw('SUM(si.total_price) - SUM((si.quantity + COALESCE(si.free_quantity, 0)) * COALESCE(p.buy_price_small_unit, 0))'))
+                    ->get();
 
-                $pcsPerCarton = $product->pcs_per_carton ?? 1;
-                if ($pcsPerCarton <= 0) $pcsPerCarton = 1;
+                foreach ($rows as $row) {
+                    $sale = round((float) $row->total_sale, 2);
+                    $cost = round((float) $row->total_cost, 2);
+                    $profit = round($sale - $cost, 2);
+                    $margin = $sale > 0 ? round(($profit / $sale) * 100, 1) : 0.0;
 
-                $buyPrice = $product->buy_price_small_unit ?? 0;
-                $salePricePerUnit = $item->net_unit_price / $pcsPerCarton;
-                $qty = $item->quantity;
+                    $rowSaleSum += $sale;
+                    $rowCostSum += $cost;
+                    $rowProfitSum += $profit;
 
-                $profit = ($salePricePerUnit - $buyPrice) * $qty;
-                $totalProfit += $profit;
+                    $reportData[] = (object) [
+                        'product_name' => $row->product_name,
+                        'product_code' => $row->product_code,
+                        'unit_name'    => $row->unit_name ?: 'Pcs',
+                        'total_qty'    => (float) $row->total_qty,
+                        'free_qty'     => (float) $row->total_free_qty,
+                        'sale_amount'  => $sale,
+                        'cost_amount'  => $cost,
+                        'profit'       => $profit,
+                        'margin'       => $margin,
+                    ];
+                }
+            } else {
+                // Aggregated per invoice via cost subquery (prevents duplicating sales.total_amount).
+                $costSub = DB::table('sales_items as si')
+                    ->join('sales as sx', 'sx.id', '=', 'si.sale_id')
+                    ->join('products as p', function ($join) use ($depotId) {
+                        $join->on('p.id', '=', 'si.product_id')
+                            ->where('p.depot_id', '=', $depotId);
+                    })
+                    ->where('sx.depot_id', $depotId)
+                    ->select(
+                        'si.sale_id',
+                        DB::raw('SUM((si.quantity + COALESCE(si.free_quantity, 0)) * COALESCE(p.buy_price_small_unit, 0)) as total_cost'),
+                        DB::raw('SUM(COALESCE(si.free_quantity, 0)) as total_free_qty')
+                    )
+                    ->groupBy('si.sale_id');
 
-                $reportData[] = (object) [
-                    'invoice_no'   => $item->sale->invoice_no,
-                    'invoice_date' => $item->sale->date,
-                    'customer'     => $item->sale->customer->organization_name ?? 'Walk-in',
-                    'product_name' => e($product->name),
-                    'product_code' => e($product->code),
-                    'unit_name'    => $product->small_unit_name ?? 'Pcs',
-                    'quantity'     => $qty,
-                    'buy_price'    => $buyPrice,
-                    'sale_price'   => $salePricePerUnit,
-                    'profit'       => $profit,
-                ];
+                $rows = DB::table('sales as s')
+                    ->leftJoinSub($costSub, 'sc', fn($join) => $join->on('sc.sale_id', '=', 's.id'))
+                    ->leftJoin('customers as c', function ($join) use ($depotId) {
+                        $join->on('c.id', '=', 's.customer_id')
+                            ->where('c.depot_id', '=', $depotId);
+                    })
+                    ->leftJoin('employees as e', function ($join) use ($depotId) {
+                        $join->on('e.id', '=', 's.employee_id')
+                            ->where('e.depot_id', '=', $depotId);
+                    })
+                    ->where('s.depot_id', $depotId)
+                    ->whereBetween('s.date', [$startDate, $endDate])
+                    ->select(
+                        's.invoice_no',
+                        's.date as invoice_date',
+                        's.total_amount',
+                        's.discount_amount',
+                        'c.organization_name as customer_name',
+                        'e.name as employee_name',
+                        DB::raw('COALESCE(sc.total_cost, 0) as total_cost'),
+                        DB::raw('COALESCE(sc.total_free_qty, 0) as total_free_qty')
+                    )
+                    ->orderBy('s.date', 'desc')
+                    ->orderBy('s.id', 'desc')
+                    ->get();
+
+                foreach ($rows as $row) {
+                    $sale = round((float) $row->total_amount, 2);
+                    $cost = round((float) $row->total_cost, 2);
+                    $profit = round($sale - $cost, 2);
+                    $buyer = $row->customer_name
+                        ?: ($row->employee_name ? $row->employee_name . ' (Emp)' : 'Walk-in');
+
+                    $rowSaleSum += $sale;
+                    $rowCostSum += $cost;
+                    $rowProfitSum += $profit;
+
+                    $reportData[] = (object) [
+                        'invoice_no'   => $row->invoice_no,
+                        'invoice_date' => $row->invoice_date,
+                        'customer'     => $buyer,
+                        'discount'     => round((float) ($row->discount_amount ?? 0), 2),
+                        'free_qty'     => (float) $row->total_free_qty,
+                        'sale_amount'  => $sale,
+                        'cost_amount'  => $cost,
+                        'profit'       => $profit,
+                    ];
+                }
             }
+
+            // Use the shared ProfitSummary calculation so PDF matches Settings summary 100%.
+            $summary = \App\Support\ProfitSummary::calculate((int) $depotId, $startDate, $endDate);
 
             return PdfGenerator::stream(
                 'pdf.monthly_yearly_profit_report',
@@ -663,16 +754,25 @@ class LedgerController extends Controller
                     'start_date'   => $startDate,
                     'end_date'     => $endDate,
                     'period_label' => $periodLabel,
+                    'viewMode'     => $viewMode,
                     'reportData'   => $reportData,
-                    'totalProfit'  => $totalProfit,
+                    'rowSaleSum'   => round($rowSaleSum, 2),
+                    'rowCostSum'   => round($rowCostSum, 2),
+                    'itemProfitSum' => round($rowProfitSum, 2),
+                    'totalProfit'  => $summary['net_profit'],
+                    'summary'      => $summary,
                 ],
-                'profit_report_' . date('Ymd_His') . '.pdf',
+                'profit_report_' . $viewMode . '_' . date('Ymd_His') . '.pdf',
                 'A4',
                 'P',
                 ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
                 $depot->name ?? 'Company',
                 0.08
             );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error('Profit report error: ' . $e->getMessage());
             return response()->json(['error' => 'Failed to generate profit report: ' . $e->getMessage()], 500);

@@ -5,6 +5,7 @@ import MonthlyYearlyProfit from './MonthlyYearlyProfit';
 import DepotSettings from './DepotSettings';
 import PricingReport from './PricingReport';
 import CustomerProfitReport from './CustomerProfitReport';
+import ExecutiveAnalytics from './ExecutiveAnalytics';
 import SweetAlert from '../form/SweetAlert';
 import { useLanguage } from '../../context/LanguageContext';
 import { usePermissions } from '../permission/PermissionContext';
@@ -110,17 +111,24 @@ const Settings = () => {
                 </div>
 
                 {showReports && (
-                    <div className="p-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                        <div className="tvx-card p-3.5 h-full">
-                            <MonthlyYearlyProfit />
+                    <div className="p-4 space-y-4">
+                        {/* Executive Analytics Command Center (Confidential — Password Protected) */}
+                        <div className="tvx-card p-3.5 sm:p-4">
+                            <ExecutiveAnalytics selectedDepot={selectedDepot} />
                         </div>
-                        {canViewAnyPricingReport && (
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                             <div className="tvx-card p-3.5 h-full">
-                                <PricingReport />
+                                <MonthlyYearlyProfit />
                             </div>
-                        )}
-                        <div className="tvx-card p-3.5 h-full md:col-span-2 xl:col-span-1">
-                            <CustomerProfitReport selectedDepot={selectedDepot} />
+                            {canViewAnyPricingReport && (
+                                <div className="tvx-card p-3.5 h-full">
+                                    <PricingReport />
+                                </div>
+                            )}
+                            <div className="tvx-card p-3.5 h-full md:col-span-2 xl:col-span-1">
+                                <CustomerProfitReport selectedDepot={selectedDepot} />
+                            </div>
                         </div>
                     </div>
                 )}

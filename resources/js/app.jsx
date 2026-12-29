@@ -25,6 +25,7 @@ import DepotList from "./components/depot/DepotList";
 import DepotForm from "./components/depot/DepotForm";
 import CustomerList from "./components/customer/CustomerList";
 import CustomerForm from "./components/customer/CustomerForm";
+import PartyPerformanceView from "./components/party/PartyPerformanceView";
 import Dashboard from "./components/Dashboard";
 import SuperAdminDashboard from "./components/SuperAdminDashboard";
 import EmployeeList from "./components/employee/EmployeeList";
@@ -233,10 +234,10 @@ const ROUTE_PERMISSIONS = {
     'employee-payment': 'salary.pay',
     'daily-transaction/create': 'daily_transaction.create',
     'loan-payment': 'loans.payment',
-    'sale': 'sales.create',
-    'purchase': 'purchase.create',
-    'sales-return': 'sales_return.create',
-    'purchase-return': 'purchase_return.create',
+    'sale': ['sales.create', 'sales.view'],
+    'purchase': ['purchase.create', 'purchase.view'],
+    'sales-return': ['sales_return.create', 'sales_return.view'],
+    'purchase-return': ['purchase_return.create', 'purchase_return.view'],
     'customer-list': 'customers.view',
     'supplier-list': 'suppliers.view',
     'employee-portal': 'employees.view',
@@ -397,13 +398,24 @@ const App = () => {
             .filter((group) => group.items.length > 0);
     }, [userRole, hasPermission, hasAnyPermission, t]);
 
+    const DASHBOARD_ANY_PERMISSIONS = [
+        'dashboard.view',
+        'dashboard.live_balances',
+        'dashboard.today_dues_summary',
+        'dashboard.income_expense_kpis',
+        'dashboard.charts',
+        'dashboard.insights',
+        'notifications.view',
+    ];
+    const canAccessDashboard = userRole === 'super-admin' || hasAnyPermission(DASHBOARD_ANY_PERMISSIONS);
+
     const firstAccessiblePath = useMemo(() => {
-        if (userRole === 'super-admin' || hasPermission('dashboard.view')) {
+        if (canAccessDashboard) {
             return '/dashboard';
         }
         const firstGroup = sidebarGroups.find((g) => g.items.length > 0);
         return firstGroup ? `/${firstGroup.items[0].id}` : null;
-    }, [userRole, hasPermission, sidebarGroups]);
+    }, [canAccessDashboard, sidebarGroups]);
 
    
     useEffect(() => {
@@ -556,7 +568,7 @@ const App = () => {
                     sidebarGroups={sidebarGroups}
                     isMobile={isMobile}
                     onClose={() => setIsSidebarOpen(false)}
-                    showDashboard={userRole === 'super-admin' || hasPermission('dashboard.view')}
+                    showDashboard={canAccessDashboard}
                     showSettings={userRole === 'admin' && hasPermission('settings.view')}
                     onSettingsClick={goSettings}
                     onLogoutClick={handleLogoutClick}
@@ -651,7 +663,7 @@ const App = () => {
                                             <div className="p-8 text-center text-xs text-[var(--text-muted)]">
                                                 {lang === 'bn' ? 'পারমিশন যাচাই হচ্ছে...' : 'Checking permissions...'}
                                             </div>
-                                        ) : hasPermission('dashboard.view') ? (
+                                        ) : hasAnyPermission(DASHBOARD_ANY_PERMISSIONS) ? (
                                             <Dashboard />
                                         ) : firstAccessiblePath && firstAccessiblePath !== '/dashboard' ? (
                                             <Navigate to={firstAccessiblePath} replace />
@@ -694,12 +706,14 @@ const App = () => {
                                 <Route path="/loan-update/:id" element={<ProtectedRoute permission="loans.edit"><LoanForm /></ProtectedRoute>} />
                                 <Route path="/customer-create" element={<ProtectedRoute permission="customers.create"><CustomerForm /></ProtectedRoute>} />
                                 <Route path="/customer-update/:id" element={<ProtectedRoute permission="customers.edit"><CustomerForm /></ProtectedRoute>} />
+                                <Route path="/customer-performance/:id" element={<ProtectedRoute permission="customers.performance"><PartyPerformanceView kind="customer" /></ProtectedRoute>} />
                                 <Route path="/products/create" element={<ProtectedRoute permission="products.create"><ProductForm /></ProtectedRoute>} />
                                 <Route path="/products/edit/:id" element={<ProtectedRoute permission="products.edit"><ProductForm /></ProtectedRoute>} />
                                 <Route path="/employee-create" element={<ProtectedRoute permission="employees.create"><EmployeeForm /></ProtectedRoute>} />
                                 <Route path="/employee-update/:id" element={<ProtectedRoute permission="employees.edit"><EmployeeForm /></ProtectedRoute>} />
                                 <Route path="/supplier-create" element={<ProtectedRoute permission="suppliers.create"><SupplierForm /></ProtectedRoute>} />
                                 <Route path="/supplier-edit/:id" element={<ProtectedRoute permission="suppliers.edit"><SupplierForm /></ProtectedRoute>} />
+                                <Route path="/supplier-performance/:id" element={<ProtectedRoute permission="suppliers.performance"><PartyPerformanceView kind="supplier" /></ProtectedRoute>} />
                                 <Route path="/role-create" element={<ProtectedRoute superAdminOnly><RoleForm /></ProtectedRoute>} />
                                 <Route path="/role-update/:id" element={<ProtectedRoute superAdminOnly><RoleForm /></ProtectedRoute>} />
                                 <Route path="/user-create" element={<ProtectedRoute superAdminOnly><UserForm /></ProtectedRoute>} />

@@ -33,12 +33,22 @@ class DashboardController extends Controller
         $isSuperAdmin = ((int) $user->role_id === 1)
             || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
 
+        $checkedPermNames = [
+            'dashboard.live_balances',
+            'dashboard.today_dues_summary',
+            'dashboard.income_expense_kpis',
+            'dashboard.charts',
+            'dashboard.insights',
+            'notifications.view',
+            'employees.view',
+            'loans.view',
+        ];
         $rolePermNames = $isSuperAdmin
-            ? ['dashboard.charts', 'notifications.view', 'employees.view', 'loans.view']
+            ? $checkedPermNames
             : DB::table('role_permissions')
                 ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
                 ->where('role_permissions.role_id', $user->role_id)
-                ->whereIn('permissions.name', ['dashboard.charts', 'notifications.view', 'employees.view', 'loans.view'])
+                ->whereIn('permissions.name', $checkedPermNames)
                 ->pluck('permissions.name')
                 ->all();
 
@@ -54,10 +64,16 @@ class DashboardController extends Controller
                 ->all()
             : [];
 
-        $canViewCharts = $isSuperAdmin || (in_array('dashboard.charts', $rolePermNames, true) && !in_array('dashboard.charts', $depotDisabled, true));
-        $canViewNotifications = $isSuperAdmin || (in_array('notifications.view', $rolePermNames, true) && !in_array('notifications.view', $depotDisabled, true));
-        $canViewEmployees = $isSuperAdmin || (in_array('employees.view', $rolePermNames, true) && !in_array('employees.view', $depotDisabled, true));
-        $canViewLoans = $isSuperAdmin || (in_array('loans.view', $rolePermNames, true) && !in_array('loans.view', $depotDisabled, true));
+        $hasEff = fn(string $perm) => $isSuperAdmin || (in_array($perm, $rolePermNames, true) && !in_array($perm, $depotDisabled, true));
+
+        $canViewLiveBalances = $hasEff('dashboard.live_balances');
+        $canViewTodayDues = $hasEff('dashboard.today_dues_summary');
+        $canViewKpis = $hasEff('dashboard.income_expense_kpis');
+        $canViewCharts = $hasEff('dashboard.charts');
+        $canViewInsights = $hasEff('dashboard.insights');
+        $canViewNotifications = $hasEff('notifications.view');
+        $canViewEmployees = $hasEff('employees.view');
+        $canViewLoans = $hasEff('loans.view');
 
         $cacheKey = 'dashboard_advanced_depot_' . $depotId . '_date_' . $today->format('Y-m-d');
         $advancedData = Cache::remember($cacheKey, 600, function () use ($depotId, $today) {
@@ -73,39 +89,197 @@ class DashboardController extends Controller
             ];
         });
 
-        $todayIncome = $this->getIncomeSum($depotId, $today, $today, $canViewLoans);
-        $todayExpense = $this->getExpenseSum($depotId, $today, $today, $canViewLoans, $canViewEmployees);
-        $monthIncome = $this->getIncomeSum($depotId, $currentMonthStart, $today, $canViewLoans);
-        $monthExpense = $this->getExpenseSum($depotId, $currentMonthStart, $today, $canViewLoans, $canViewEmployees);
-        $yearIncome = $this->getIncomeSum($depotId, $currentYearStart, $today, $canViewLoans);
-        $yearExpense = $this->getExpenseSum($depotId, $currentYearStart, $today, $canViewLoans, $canViewEmployees);
+        $todayIncome = $canViewKpis ? $this->getIncomeSum($depotId, $today, $today, $canViewLoans) : 0;
+        $todayExpense = $canViewKpis ? $this->getExpenseSum($depotId, $today, $today, $canViewLoans, $canViewEmployees) : 0;
+        $monthIncome = $canViewKpis ? $this->getIncomeSum($depotId, $currentMonthStart, $today, $canViewLoans) : 0;
+        $monthExpense = $canViewKpis ? $this->getExpenseSum($depotId, $currentMonthStart, $today, $canViewLoans, $canViewEmployees) : 0;
+        $yearIncome = $canViewKpis ? $this->getIncomeSum($depotId, $currentYearStart, $today, $canViewLoans) : 0;
+        $yearExpense = $canViewKpis ? $this->getExpenseSum($depotId, $currentYearStart, $today, $canViewLoans, $canViewEmployees) : 0;
 
-        $stockValue = DB::table('products')
-            ->where('depot_id', $depotId)
-            ->sum(DB::raw('stock_in_pcs * sale_price_small_unit'));
+        $stockValue = $canViewKpis
+            ? DB::table('products')
+                ->where('depot_id', $depotId)
+                ->sum(DB::raw('stock_in_pcs * sale_price_small_unit'))
+            : 0;
 
-        $endDate = $today->copy();
-        $startDate = $today->copy()->subDays(6);
-        $dateRange = [];
-        for ($i = 0; $i < 7; $i++) {
-            $date = $startDate->copy()->addDays($i)->format('Y-m-d');
-            $dateRange[$date] = ['income' => 0, 'expense' => 0];
-        }
-        $incomeDaily = $this->getIncomeDaily($depotId, $startDate, $endDate, $canViewLoans);
-        $expenseDaily = $this->getExpenseDaily($depotId, $startDate, $endDate, $canViewLoans, $canViewEmployees);
-        foreach ($incomeDaily as $inc) {
-            if (isset($dateRange[$inc->date])) $dateRange[$inc->date]['income'] = $inc->total;
-        }
-        foreach ($expenseDaily as $exp) {
-            if (isset($dateRange[$exp->date])) $dateRange[$exp->date]['expense'] = $exp->total;
-        }
         $chartData = [];
-        foreach ($dateRange as $date => $vals) {
-            $chartData[] = ['date' => $date, 'income' => $vals['income'], 'expense' => $vals['expense']];
+        if ($canViewCharts) {
+            $endDate = $today->copy();
+            $startDate = $today->copy()->subDays(6);
+            $dateRange = [];
+            for ($i = 0; $i < 7; $i++) {
+                $date = $startDate->copy()->addDays($i)->format('Y-m-d');
+                $dateRange[$date] = ['income' => 0, 'expense' => 0];
+            }
+            $incomeDaily = $this->getIncomeDaily($depotId, $startDate, $endDate, $canViewLoans);
+            $expenseDaily = $this->getExpenseDaily($depotId, $startDate, $endDate, $canViewLoans, $canViewEmployees);
+            foreach ($incomeDaily as $inc) {
+                if (isset($dateRange[$inc->date])) $dateRange[$inc->date]['income'] = $inc->total;
+            }
+            foreach ($expenseDaily as $exp) {
+                if (isset($dateRange[$exp->date])) $dateRange[$exp->date]['expense'] = $exp->total;
+            }
+            foreach ($dateRange as $date => $vals) {
+                $chartData[] = ['date' => $date, 'income' => $vals['income'], 'expense' => $vals['expense']];
+            }
         }
 
-        $todayIncomeEntries = $this->getTodayIncomeEntries($depotId, $today);
-        $todayExpenseEntries = $this->getTodayExpenseEntries($depotId, $today);
+        $todayIncomeEntries = $canViewNotifications ? $this->getTodayIncomeEntries($depotId, $today) : [];
+        $todayExpenseEntries = $canViewNotifications ? $this->getTodayExpenseEntries($depotId, $today) : [];
+
+        // Live 3-way cumulative balances (Hand Cash, Corporate Bank, Mobile Banking)
+        $liquidBalances = [
+            'cash'        => 0.0,
+            'bank'        => 0.0,
+            'mobile_bank' => 0.0,
+            'total'       => 0.0,
+            'visible'     => $canViewLiveBalances,
+        ];
+        if ($canViewLiveBalances) {
+            $depotOpen = DB::table('depots')
+                ->where('id', $depotId)
+                ->first(['opening_cash_balance', 'opening_bank_balance', 'opening_mobile_bank_balance']);
+
+            $cashBal = (float) ($depotOpen->opening_cash_balance ?? 0);
+            $bankBal = (float) ($depotOpen->opening_bank_balance ?? 0);
+            $mobileBal = (float) ($depotOpen->opening_mobile_bank_balance ?? 0);
+
+            $flowSums = DB::table('daily_transaction_flows')
+                ->where('depot_id', $depotId)
+                ->where('date', '<=', $today->toDateString())
+                ->whereIn('payment_method', ['cash', 'bank', 'mobile_bank'])
+                ->select(
+                    'payment_method',
+                    DB::raw("COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END), 0) as net")
+                )
+                ->groupBy('payment_method')
+                ->get();
+
+            foreach ($flowSums as $fs) {
+                if ($fs->payment_method === 'cash') {
+                    $cashBal += (float) $fs->net;
+                } elseif ($fs->payment_method === 'bank') {
+                    $bankBal += (float) $fs->net;
+                } elseif ($fs->payment_method === 'mobile_bank') {
+                    $mobileBal += (float) $fs->net;
+                }
+            }
+
+            $liquidBalances = [
+                'cash'        => round($cashBal, 2),
+                'bank'        => round($bankBal, 2),
+                'mobile_bank' => round($mobileBal, 2),
+                'total'       => round($cashBal + $bankBal + $mobileBal, 2),
+                'visible'     => true,
+            ];
+        }
+
+        // Direct operational totals: Customer Due, Supplier Due, Today's Sales/Purchase/Collection/Payment
+        $todayStr = $today->toDateString();
+        $totalCustomerDue = 0.0;
+        $totalSupplierDue = 0.0;
+        $todaySalesAmount = 0.0;
+        $todaySalesCount = 0;
+        $todayPurchaseAmount = 0.0;
+        $todayPurchaseCount = 0;
+        $todayCollection = 0.0;
+        $todaySupplierPayment = 0.0;
+
+        if ($canViewTodayDues) {
+            $totalCustomerDue = round((float) DB::table('customer_ledgers')
+                ->where('depot_id', $depotId)
+                ->select('customer_id', DB::raw('SUM(debit) - SUM(credit) as net_due'))
+                ->groupBy('customer_id')
+                ->get()
+                ->filter(fn($r) => (float) $r->net_due > 0)
+                ->sum('net_due'), 2);
+
+            $totalSupplierDue = round((float) DB::table('supplier_ledgers')
+                ->where('depot_id', $depotId)
+                ->select('supplier_id', DB::raw('SUM(credit) - SUM(debit) as net_due'))
+                ->groupBy('supplier_id')
+                ->get()
+                ->filter(fn($r) => (float) $r->net_due > 0)
+                ->sum('net_due'), 2);
+
+            $todaySalesRow = DB::table('sales')
+                ->where('depot_id', $depotId)
+                ->where('date', $todayStr)
+                ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(total_amount), 0) as total')
+                ->first();
+            $todaySalesAmount = round((float) ($todaySalesRow->total ?? 0), 2);
+            $todaySalesCount = (int) ($todaySalesRow->cnt ?? 0);
+
+            $todayPurchaseRow = DB::table('purchases')
+                ->where('depot_id', $depotId)
+                ->where('date', $todayStr)
+                ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(total_amount), 0) as total')
+                ->first();
+            $todayPurchaseAmount = round((float) ($todayPurchaseRow->total ?? 0), 2);
+            $todayPurchaseCount = (int) ($todayPurchaseRow->cnt ?? 0);
+
+            $todayCollection = round((float) DB::table('customer_ledgers')
+                ->where('depot_id', $depotId)
+                ->where('date', $todayStr)
+                ->sum('credit'), 2);
+
+            $todaySupplierPayment = round((float) DB::table('supplier_ledgers')
+                ->where('depot_id', $depotId)
+                ->where('date', $todayStr)
+                ->sum('debit'), 2);
+        }
+
+        // Today's employee attendance summary + per-employee list (requires both dashboard.today_dues_summary and employees.view)
+        $attendanceSummary = [
+            'visible'   => $canViewTodayDues && $canViewEmployees,
+            'present'   => 0,
+            'half_day'  => 0,
+            'absent'    => 0,
+            'leave'     => 0,
+            'employees' => [],
+        ];
+        if ($canViewTodayDues && $canViewEmployees) {
+            $empRows = DB::table('employees as e')
+                ->leftJoin('employee_attendances as ea', function ($join) use ($depotId, $todayStr) {
+                    $join->on('ea.employee_id', '=', 'e.id')
+                        ->where('ea.depot_id', '=', $depotId)
+                        ->where('ea.attendance_date', '=', $todayStr);
+                })
+                ->where('e.depot_id', $depotId)
+                ->where('e.status', 'active')
+                ->select('e.id', 'e.name', 'e.designation', 'ea.status as attendance_status')
+                ->orderBy('e.name', 'asc')
+                ->get();
+
+            $employeeList = [];
+            foreach ($empRows as $er) {
+                $status = $er->attendance_status ?: 'not_taken';
+                if ($status === 'full_day') $attendanceSummary['present']++;
+                elseif ($status === 'half_day') $attendanceSummary['half_day']++;
+                elseif ($status === 'absent') $attendanceSummary['absent']++;
+                elseif ($status === 'leave') $attendanceSummary['leave']++;
+
+                $employeeList[] = [
+                    'id'          => (int) $er->id,
+                    'name'        => $er->name,
+                    'designation' => $er->designation ?: '',
+                    'status'      => $status,
+                ];
+            }
+            $attendanceSummary['employees'] = $employeeList;
+        }
+
+        $operationalSummary = [
+            'visible'                => $canViewTodayDues,
+            'total_customer_due'     => $totalCustomerDue,
+            'total_supplier_due'     => $totalSupplierDue,
+            'today_sales_amount'     => $todaySalesAmount,
+            'today_sales_count'      => $todaySalesCount,
+            'today_purchase_amount'  => $todayPurchaseAmount,
+            'today_purchase_count'   => $todayPurchaseCount,
+            'today_collection'       => $todayCollection,
+            'today_supplier_payment' => $todaySupplierPayment,
+        ];
 
         $notifications = collect();
         if ($canViewNotifications) {
@@ -137,14 +311,17 @@ class DashboardController extends Controller
             'todayIncomeEntries' => $todayIncomeEntries,
             'todayExpenseEntries' => $todayExpenseEntries,
             'notifications'      => $notifications,
-            'topProducts'        => $canViewCharts ? $advancedData['top_products'] : [],
-            'topCustomers'       => $canViewCharts ? $advancedData['top_customers'] : [],
-            'customerAging'      => $canViewCharts ? $advancedData['customer_aging'] : [],
-            'supplierAging'      => $canViewCharts ? $advancedData['supplier_aging'] : [],
-            'inventoryTurnover'  => $canViewCharts ? $advancedData['inventory_turnover'] : ['turnover' => 0, 'dio' => 0],
+            'topProducts'        => $canViewInsights ? $advancedData['top_products'] : [],
+            'topCustomers'       => $canViewInsights ? $advancedData['top_customers'] : [],
+            'customerAging'      => $canViewInsights ? $advancedData['customer_aging'] : [],
+            'supplierAging'      => $canViewInsights ? $advancedData['supplier_aging'] : [],
+            'inventoryTurnover'  => $canViewKpis ? $advancedData['inventory_turnover'] : ['turnover' => 0, 'dio' => 0],
             'salesVsPurchase'    => $canViewCharts ? $advancedData['sales_vs_purchase'] : [],
             'paymentMethods'     => $canViewCharts ? $advancedData['payment_method_breakdown'] : [],
             'forecast'           => $canViewCharts ? $advancedData['forecast'] : [],
+            'liquidBalances'     => $liquidBalances,
+            'operationalSummary' => $operationalSummary,
+            'attendanceSummary'  => $attendanceSummary,
         ]);
     }
 
@@ -282,7 +459,7 @@ class DashboardController extends Controller
     private function generateLoanPayableNotifications($depotId, $userId)
     {
         $loanPayables = DB::table('loan_ledgers')
-            ->select('loan_id', DB::raw('SUM(credit) - SUM(debit) as net_payable'))
+            ->select('loan_id', DB::raw('SUM(debit) - SUM(credit) as net_payable'))
             ->where('depot_id', $depotId)
             ->groupBy('loan_id')
             ->get();
@@ -461,7 +638,7 @@ class DashboardController extends Controller
         $cogs = DB::table('purchase_items')
             ->join('purchases', 'purchase_items.purchase_id', '=', 'purchases.id')
             ->where('purchases.depot_id', $depotId)
-            ->whereDate('purchases.date', '<=', $today)
+            ->where('purchases.date', '<=', $today->toDateString())
             ->sum(DB::raw('purchase_items.quantity * purchase_items.net_unit_price'));
 
         $avgInventory = DB::table('products')
@@ -490,18 +667,18 @@ class DashboardController extends Controller
     {
         $start = $today->copy()->subDays($days - 1);
         $sales = DB::table('sales')
-            ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(total_amount) as total'))
+            ->select('date', DB::raw('SUM(total_amount) as total'))
             ->where('depot_id', $depotId)
             ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
-            ->groupBy(DB::raw('DATE(date)'))
+            ->groupBy('date')
             ->get()
             ->keyBy('date');
 
         $purchases = DB::table('purchases')
-            ->select(DB::raw('DATE(date) as date'), DB::raw('SUM(total_amount) as total'))
+            ->select('date', DB::raw('SUM(total_amount) as total'))
             ->where('depot_id', $depotId)
             ->whereBetween('date', [$start->toDateString(), $today->toDateString()])
-            ->groupBy(DB::raw('DATE(date)'))
+            ->groupBy('date')
             ->get()
             ->keyBy('date');
 
@@ -522,14 +699,14 @@ class DashboardController extends Controller
         $customer = DB::table('customer_payments')
             ->select('payment_method', DB::raw('SUM(amount) as total'))
             ->where('depot_id', $depotId)
-            ->whereDate('payment_date', '<=', $today)
+            ->where('payment_date', '<=', $today->toDateString())
             ->groupBy('payment_method')
             ->get();
 
         $supplier = DB::table('supplier_payments')
             ->select('payment_method', DB::raw('SUM(amount) as total'))
             ->where('depot_id', $depotId)
-            ->whereDate('payment_date', '<=', $today)
+            ->where('payment_date', '<=', $today->toDateString())
             ->groupBy('payment_method')
             ->get();
 
@@ -723,8 +900,9 @@ class DashboardController extends Controller
     {
         return DB::table('daily_transaction_flows')
             ->where('depot_id', $depotId)
-            ->whereDate('date', $today->toDateString())
+            ->where('date', $today->toDateString())
             ->where('type', 'income')
+            ->whereNull('transfer_group_id')
             ->select(
                 'category as type',
                 'reference_no as reference',
@@ -746,8 +924,9 @@ class DashboardController extends Controller
     {
         return DB::table('daily_transaction_flows')
             ->where('depot_id', $depotId)
-            ->whereDate('date', $today->toDateString())
+            ->where('date', $today->toDateString())
             ->where('type', 'expense')
+            ->whereNull('transfer_group_id')
             ->select(
                 'category as type',
                 'reference_no as reference',
@@ -787,6 +966,15 @@ class DashboardController extends Controller
             'salesVsPurchase'    => [],
             'paymentMethods'     => [],
             'forecast'           => [],
+            'liquidBalances'     => ['cash' => 0, 'bank' => 0, 'mobile_bank' => 0, 'total' => 0, 'visible' => false],
+            'operationalSummary' => [
+                'visible' => false,
+                'total_customer_due' => 0, 'total_supplier_due' => 0,
+                'today_sales_amount' => 0, 'today_sales_count' => 0,
+                'today_purchase_amount' => 0, 'today_purchase_count' => 0,
+                'today_collection' => 0, 'today_supplier_payment' => 0,
+            ],
+            'attendanceSummary'  => ['visible' => false, 'present' => 0, 'half_day' => 0, 'absent' => 0, 'leave' => 0, 'employees' => []],
         ]);
     }
 }

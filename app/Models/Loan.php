@@ -54,14 +54,20 @@ class Loan extends Model
     public function updateStatusAutomatically(): void
     {
         $now = Carbon::now();
-        $totalPayable = $this->ledgers->sum('debit');
-        $totalPaid = $this->ledgers->sum('credit');
+        // Query fresh SQL totals instead of stale cached $this->ledgers collection.
+        $totals = $this->ledgers()
+            ->selectRaw('COALESCE(SUM(debit), 0) as total_debit, COALESCE(SUM(credit), 0) as total_credit')
+            ->first();
+        $totalPayable = (float) ($totals->total_debit ?? 0);
+        $totalPaid = (float) ($totals->total_credit ?? 0);
 
-        if ($totalPayable > 0 && $totalPaid >= $totalPayable) {
+        if ($totalPayable > 0 && $totalPaid >= $totalPayable - 0.01) {
             $this->status = 'completed';
-        } elseif ($this->end_date && Carbon::parse($this->end_date)->lt($now) && $totalPaid < $totalPayable) {
+        } elseif ($this->end_date && Carbon::parse($this->end_date)->lt($now) && $totalPaid < $totalPayable - 0.01) {
             $this->status = 'inactive';
         } elseif ($this->end_date && Carbon::parse($this->end_date)->gte($now) && $this->status === 'inactive') {
+            $this->status = 'active';
+        } elseif ($this->status === 'completed' && $totalPaid < $totalPayable - 0.01) {
             $this->status = 'active';
         }
         $this->saveQuietly();

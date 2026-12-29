@@ -777,8 +777,14 @@ class SalesController extends Controller
 
         $depotId = $salesReturn->depot_id;
         $firstSaleItemId = $salesReturn->items->first()?->sale_item_id;
-        $firstSaleItem = $firstSaleItemId ? SalesItem::with('sale')->find($firstSaleItemId) : null;
-        $sale = $firstSaleItem?->sale;
+        $firstSaleItem = $firstSaleItemId
+            ? SalesItem::with('sale')
+                ->whereHas('sale', fn($q) => $q->where('depot_id', $depotId))
+                ->find($firstSaleItemId)
+            : null;
+        $sale = ($firstSaleItem?->sale && (int) $firstSaleItem->sale->depot_id === (int) $depotId)
+            ? $firstSaleItem->sale
+            : null;
 
         $returnableProducts = [];
         if ($sale) {
@@ -788,6 +794,7 @@ class SalesController extends Controller
             // Exclude current sales return items when computing already returned quantities
             $otherReturned = SalesReturnItem::whereIn('sale_item_id', $saleItemIds)
                 ->where('sales_return_id', '!=', $salesReturn->id)
+                ->whereHas('salesReturn', fn($q) => $q->where('depot_id', $depotId))
                 ->select('sale_item_id', DB::raw('SUM(quantity) as total_returned'))
                 ->groupBy('sale_item_id')
                 ->pluck('total_returned', 'sale_item_id');

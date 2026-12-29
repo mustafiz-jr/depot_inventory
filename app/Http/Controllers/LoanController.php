@@ -23,13 +23,13 @@ class LoanController extends Controller
         $user = auth()->user();
         $query = Loan::with(['depot', 'ledgers']);
 
-        if ($user->role_id != 1) {
-            $query->where('depot_id', $user->depot_id);
-        }
+        $this->filterByDepot($query);
 
         $loans = $query->latest()->get()->map(function ($loan) {
-            $totalPayable = $loan->ledgers->sum('debit');
-            $totalPaid = $loan->ledgers->sum('credit');
+            $scopedLedgers = $loan->ledgers->where('depot_id', $loan->depot_id);
+            $totalPayable = $scopedLedgers->sum('debit');
+            $totalPaid = $scopedLedgers->sum('credit');
+            $loan->setRelation('ledgers', $scopedLedgers->values());
             $loan->total_payable_computed = $totalPayable;
             $loan->total_paid_amount = $totalPaid;
             $loan->current_balance_due = $totalPayable - $totalPaid;
@@ -61,20 +61,25 @@ class LoanController extends Controller
         try {
             DB::beginTransaction();
 
+            $durationVal = (float) ($request->loan_duration_value ?? 0);
             $years = match ($request->loan_duration_unit) {
-                'years'  => (float)$request->loan_duration_value,
-                'months' => (float)$request->loan_duration_value / 12,
-                'days'   => (float)$request->loan_duration_value / 365,
+                'years'  => $durationVal,
+                'months' => $durationVal / 12,
+                'days'   => $durationVal / 365,
             };
 
-            $principal = (float)$request->principal_amount;
+            $principal = (float) $request->principal_amount;
             $loanModel = new Loan();
-            $interest = $loanModel->calculateInterest(
-                $principal,
-                (float)$request->annual_interest_rate,
-                $years,
-                $request->interest_type
-            );
+            // For private_investor loans, opening balance starts at principal only because
+            // monthly interest is accrued separately via generatePrivateInvestorLoanInterest().
+            $interest = $request->lender_type === 'private_investor'
+                ? 0.0
+                : $loanModel->calculateInterest(
+                    $principal,
+                    (float) $request->annual_interest_rate,
+                    $years,
+                    $request->interest_type
+                );
             $totalPayable = $principal + $interest;
 
             $loan = new Loan();
@@ -139,35 +144,36 @@ class LoanController extends Controller
 
             $loan->update($request->all());
 
+            $durationVal = (float) ($request->loan_duration_value ?? 0);
             $years = match ($request->loan_duration_unit) {
-                'years'  => (float)$request->loan_duration_value,
-                'months' => (float)$request->loan_duration_value / 12,
-                'days'   => (float)$request->loan_duration_value / 365,
+                'years'  => $durationVal,
+                'months' => $durationVal / 12,
+                'days'   => $durationVal / 365,
             };
 
-            $principal = (float)$request->principal_amount;
-            $interest = $loan->calculateInterest(
-                $principal,
-                (float)$request->annual_interest_rate,
-                $years,
-                $request->interest_type
-            );
+            $principal = (float) $request->principal_amount;
+            $effectiveLenderType = $request->lender_type ?? $loan->lender_type;
+            $interest = $effectiveLenderType === 'private_investor'
+                ? 0.0
+                : $loan->calculateInterest(
+                    $principal,
+                    (float) $request->annual_interest_rate,
+                    $years,
+                    $request->interest_type
+                );
             $newTotal = $principal + $interest;
 
-            $ledger = LoanLedger::where('loan_id', $id)->whereNull('payment_id')->first();
-            $oldDebit = $ledger ? $ledger->debit : 0;
-            $oldRef = $ledger ? $ledger->reference_no : null;
+            // Update the opening ledger row directly without creating a duplicate difference row.
+            $ledger = LoanLedger::where('loan_id', $id)->whereNull('payment_id')->orderBy('id', 'asc')->first();
             if ($ledger) {
                 $ledger->update([
                     'depot_id' => $request->depot_id,
                     'date'     => $request->start_date,
                     'debit'    => $newTotal,
+                    'credit'   => 0,
                 ]);
-            }
-
-            $difference = $newTotal - $oldDebit;
-            if (abs($difference) > 0.01) {
-                $adjustmentRef = $this->generateUniqueReference(
+            } else {
+                $openingRef = $this->generateUniqueReference(
                     $request->depot_id,
                     new LoanLedger(),
                     'reference_no',
@@ -177,12 +183,14 @@ class LoanController extends Controller
                 LoanLedger::create([
                     'loan_id'      => $id,
                     'depot_id'     => $request->depot_id,
-                    'reference_no' => $adjustmentRef,
-                    'date'         => now()->toDateString(),
-                    'debit'        => $difference > 0 ? $difference : 0,
-                    'credit'       => $difference < 0 ? abs($difference) : 0,
+                    'reference_no' => $openingRef,
+                    'date'         => $request->start_date,
+                    'debit'        => $newTotal,
+                    'credit'       => 0,
                 ]);
             }
+
+            $loan->updateStatusAutomatically();
 
             DB::commit();
 
@@ -254,7 +262,10 @@ class LoanController extends Controller
 
                 $totalAmount = (float)$request->principal_paid + (float)$request->interest_paid;
 
-                $currentBalance = $loan->ledgers->sum('debit') - $loan->ledgers->sum('credit');
+                $totals = $loan->ledgers()
+                    ->selectRaw('COALESCE(SUM(debit), 0) as total_debit, COALESCE(SUM(credit), 0) as total_credit')
+                    ->first();
+                $currentBalance = (float) ($totals->total_debit ?? 0) - (float) ($totals->total_credit ?? 0);
                 if ($totalAmount > $currentBalance + 0.01) {
                     throw new \Exception("Payment amount ({$totalAmount}) exceeds current balance ({$currentBalance})");
                 }
@@ -329,7 +340,10 @@ class LoanController extends Controller
                 $totalAmount = (float)$request->principal_paid + (float)$request->interest_paid;
 
                 $previousCredit = $payment->amount;
-                $currentBalance = $loan->ledgers->sum('debit') - $loan->ledgers->sum('credit');
+                $totals = $loan->ledgers()
+                    ->selectRaw('COALESCE(SUM(debit), 0) as total_debit, COALESCE(SUM(credit), 0) as total_credit')
+                    ->first();
+                $currentBalance = (float) ($totals->total_debit ?? 0) - (float) ($totals->total_credit ?? 0);
                 $effectiveBalance = $currentBalance + $previousCredit;
                 if ($totalAmount > $effectiveBalance + 0.01) {
                     throw new \Exception("Updated payment amount ({$totalAmount}) exceeds available balance ({$effectiveBalance})");
@@ -447,9 +461,9 @@ class LoanController extends Controller
             $loan = Loan::with('depot')->findOrFail($request->loan_id);
             $this->validateDepotAccess($loan->depot_id);
 
-            if (auth()->user()->role_id == 1 && $request->has('depot_id') && !empty($request->depot_id)) {
+            if ($this->isSuperAdminUser() && $request->has('depot_id') && !empty($request->depot_id)) {
                 $this->validateDepotAccess($request->depot_id);
-                if ($loan->depot_id != $request->depot_id) {
+                if ((int) $loan->depot_id !== (int) $request->depot_id) {
                     return response()->json([
                         'status' => 'error',
                         'message' => 'Loan does not belong to selected depot',
@@ -458,12 +472,14 @@ class LoanController extends Controller
             }
 
             $openingBalance = LoanLedger::where('loan_id', $request->loan_id)
+                ->where('depot_id', $loan->depot_id)
                 ->where('date', '<', $request->start_date)
                 ->selectRaw('SUM(debit) - SUM(credit) as balance')
                 ->value('balance') ?? 0;
 
             $ledgers = LoanLedger::with('payment')
                 ->where('loan_id', $request->loan_id)
+                ->where('depot_id', $loan->depot_id)
                 ->whereBetween('date', [$request->start_date, $request->end_date])
                 ->orderBy('date', 'asc')
                 ->orderBy('id', 'asc')
@@ -528,6 +544,19 @@ class LoanController extends Controller
             return response()->json(['message' => 'Interest generation only allowed for active private investors'], 400);
         }
 
+        $now = now();
+        $alreadyGenerated = LoanPayment::where('loan_id', $loan->id)
+            ->where('payment_method', 'interest_increase')
+            ->whereYear('paid_at', $now->year)
+            ->whereMonth('paid_at', $now->month)
+            ->exists();
+
+        if ($alreadyGenerated) {
+            return response()->json([
+                'message' => 'Interest for ' . $now->format('F Y') . ' has already been generated for this loan.',
+            ], 422);
+        }
+
         $years = 1 / 12;
         $interestAmount = $loan->calculateInterest(
             $loan->principal_amount,
@@ -586,13 +615,13 @@ class LoanController extends Controller
         $query = Loan::where('lender_type', 'private_investor')
             ->where('status', 'active');
 
-        if ($user->role_id == 1) {
+        if ($this->isSuperAdminUser($user)) {
             if ($depotId && $depotId !== 'all') {
                 $this->validateDepotAccess($depotId);
-                $query->where('depot_id', $depotId);
+                $query->where('depot_id', (int) $depotId);
             }
         } else {
-            $query->where('depot_id', $user->depot_id);
+            $this->filterByDepot($query);
         }
 
         $loans = $query->get();
@@ -602,11 +631,24 @@ class LoanController extends Controller
         }
 
         return DB::transaction(function () use ($loans) {
+            $now = now();
             $generatedCount = 0;
+            $skippedCount = 0;
             $totalInterestAmount = 0;
             $referenceNos = [];
 
             foreach ($loans as $loan) {
+                $alreadyGenerated = LoanPayment::where('loan_id', $loan->id)
+                    ->where('payment_method', 'interest_increase')
+                    ->whereYear('paid_at', $now->year)
+                    ->whereMonth('paid_at', $now->month)
+                    ->exists();
+
+                if ($alreadyGenerated) {
+                    $skippedCount++;
+                    continue;
+                }
+
                 $years = 1 / 12;
                 $interestAmount = $loan->calculateInterest(
                     $loan->principal_amount,
@@ -621,7 +663,7 @@ class LoanController extends Controller
                     'amount'         => $interestAmount,
                     'principal_paid' => 0,
                     'interest_paid'  => 0,
-                    'paid_at'        => now()->toDateString(),
+                    'paid_at'        => $now->toDateString(),
                     'payment_method' => 'interest_increase',
                     'note'           => "Bulk generated interest",
                 ]);
@@ -638,7 +680,7 @@ class LoanController extends Controller
                     'depot_id'     => $loan->depot_id,
                     'payment_id'   => $payment->id,
                     'reference_no' => $referenceNo,
-                    'date'         => now()->toDateString(),
+                    'date'         => $now->toDateString(),
                     'debit'        => $interestAmount,
                     'credit'       => 0,
                 ]);
@@ -650,8 +692,15 @@ class LoanController extends Controller
                 $referenceNos[] = $referenceNo;
             }
 
+            $msg = "Interest generated for {$generatedCount} loans.";
+            if ($skippedCount > 0) {
+                $msg .= " {$skippedCount} skipped (already generated for {$now->format('F Y')}).";
+            }
+
             return response()->json([
-                'message' => "Interest generated for $generatedCount loans.",
+                'message' => $msg,
+                'generated_count' => $generatedCount,
+                'skipped_count' => $skippedCount,
                 'total_interest_added' => $totalInterestAmount,
                 'reference_nos' => $referenceNos,
             ]);

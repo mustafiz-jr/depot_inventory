@@ -385,27 +385,67 @@ class SalePurchaseReportController extends Controller
         $endDate = $request->end_date;
         $productId = $request->product_id;
 
-        $salesProfit = SalesItem::join('sales', 'sales_items.sale_id', '=', 'sales.id')
-            ->join('products', 'sales_items.product_id', '=', 'products.id')
-            ->where('sales.customer_id', $customer->id)
-            ->whereBetween('sales.date', [$startDate, $endDate])
-            ->when($depotId, fn($q) => $q->where('sales.depot_id', $depotId))
-            ->when($productId, fn($q) => $q->where('sales_items.product_id', $productId))
+        // Aggregate item costs (including free_quantity) per sale first to avoid
+        // duplicating sales.total_amount when joining multiple line items.
+        $costSub = DB::table('sales_items as si')
+            ->join('sales as sx', 'sx.id', '=', 'si.sale_id')
+            ->join('products as p', function ($join) use ($depotId) {
+                $join->on('p.id', '=', 'si.product_id')
+                    ->when($depotId, fn($q) => $q->where('p.depot_id', '=', $depotId));
+            })
+            ->when($depotId, fn($q) => $q->where('sx.depot_id', $depotId))
+            ->when($productId, fn($q) => $q->where('si.product_id', $productId))
             ->select(
-                'sales.id as sale_id',
-                'sales.invoice_no',
-                'sales.date',
-                DB::raw('SUM(sales_items.total_price) as total_sale_amount'),
-                DB::raw('SUM(sales_items.quantity * products.buy_price_small_unit) as total_cost'),
-                DB::raw('SUM(sales_items.total_price) - SUM(sales_items.quantity * products.buy_price_small_unit) as profit')
+                'si.sale_id',
+                DB::raw('SUM((si.quantity + COALESCE(si.free_quantity, 0)) * COALESCE(p.buy_price_small_unit, 0)) as total_cost'),
+                DB::raw('SUM(si.total_price) as item_sale_sum')
             )
-            ->groupBy('sales.id', 'sales.invoice_no', 'sales.date')
-            ->orderBy('sales.date', 'desc')
+            ->groupBy('si.sale_id');
+
+        $salesProfit = DB::table('sales as s')
+            ->leftJoinSub($costSub, 'sc', fn($join) => $join->on('sc.sale_id', '=', 's.id'))
+            ->where('s.customer_id', $customer->id)
+            ->whereBetween('s.date', [$startDate, $endDate])
+            ->when($depotId, fn($q) => $q->where('s.depot_id', $depotId))
+            ->when($productId, fn($q) => $q->whereNotNull('sc.sale_id'))
+            ->select(
+                's.id as sale_id',
+                's.invoice_no',
+                's.date',
+                's.discount_amount',
+                DB::raw($productId ? 'COALESCE(sc.item_sale_sum, 0) as total_sale_amount' : 's.total_amount as total_sale_amount'),
+                DB::raw('COALESCE(sc.total_cost, 0) as total_cost'),
+                DB::raw(($productId ? 'COALESCE(sc.item_sale_sum, 0)' : 's.total_amount') . ' - COALESCE(sc.total_cost, 0) as profit')
+            )
+            ->orderBy('s.date', 'desc')
             ->get();
 
-        $totalSaleAmount = $salesProfit->sum('total_sale_amount');
-        $totalCost       = $salesProfit->sum('total_cost');
-        $totalProfit     = $salesProfit->sum('profit');
+        // Deduct customer sales returns (both revenue and returned item cost) in the same period.
+        $returnRevenue = (float) DB::table('sales_returns')
+            ->where('customer_id', $customer->id)
+            ->when($depotId, fn($q) => $q->where('depot_id', $depotId))
+            ->whereBetween('date', [$startDate, $endDate])
+            ->sum('total_amount');
+
+        $returnCost = (float) DB::table('sales_return_items as sri')
+            ->join('sales_returns as sr', 'sr.id', '=', 'sri.sales_return_id')
+            ->join('products as p', function ($join) use ($depotId) {
+                $join->on('p.id', '=', 'sri.product_id')
+                    ->when($depotId, fn($q) => $q->where('p.depot_id', '=', $depotId));
+            })
+            ->where('sr.customer_id', $customer->id)
+            ->when($depotId, fn($q) => $q->where('sr.depot_id', $depotId))
+            ->whereBetween('sr.date', [$startDate, $endDate])
+            ->when($productId, fn($q) => $q->where('sri.product_id', $productId))
+            ->selectRaw('COALESCE(SUM(sri.quantity * COALESCE(p.buy_price_small_unit, 0)), 0) as total')
+            ->value('total');
+
+        $grossSaleAmount = round((float) $salesProfit->sum('total_sale_amount'), 2);
+        $grossCost       = round((float) $salesProfit->sum('total_cost'), 2);
+        $totalDiscount   = round((float) $salesProfit->sum('discount_amount'), 2);
+        $totalSaleAmount = round($grossSaleAmount - ($productId ? 0 : $returnRevenue), 2);
+        $totalCost       = round(max(0, $grossCost - $returnCost), 2);
+        $totalProfit     = round($totalSaleAmount - $totalCost, 2);
 
         return PdfGenerator::stream(
             'pdf.customer_profit_report',
@@ -415,6 +455,10 @@ class SalePurchaseReportController extends Controller
                 'startDate'       => $startDate,
                 'endDate'         => $endDate,
                 'salesProfit'     => $salesProfit,
+                'grossSaleAmount' => $grossSaleAmount,
+                'totalDiscount'   => $totalDiscount,
+                'returnRevenue'   => round($returnRevenue, 2),
+                'returnCost'      => round($returnCost, 2),
                 'totalSaleAmount' => $totalSaleAmount,
                 'totalCost'       => $totalCost,
                 'totalProfit'     => $totalProfit,

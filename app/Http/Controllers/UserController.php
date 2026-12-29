@@ -14,7 +14,8 @@ class UserController extends Controller
 
     private function isSuperAdmin($user)
     {
-        return ($user->role_id == 1) ||
+        if (!$user) return false;
+        return ((int) $user->role_id === 1) ||
             (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
     }
 
@@ -25,7 +26,11 @@ class UserController extends Controller
         $query = User::with(['role', 'depot'])->latest();
 
         if (!$this->isSuperAdmin($authUser)) {
-            $query->where('depot_id', $authUser->depot_id);
+            if (empty($authUser?->depot_id)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->where('depot_id', (int) $authUser->depot_id);
+            }
         }
 
         $users = $query->get();
@@ -87,7 +92,7 @@ class UserController extends Controller
         $user = auth()->user();
         $targetUser = User::with(['role', 'depot'])->findOrFail($id);
 
-        if (!$this->isSuperAdmin($user) && $targetUser->depot_id != $user->depot_id) {
+        if (!$this->isSuperAdmin($user) && (empty($user?->depot_id) || empty($targetUser->depot_id) || (int) $targetUser->depot_id !== (int) $user->depot_id)) {
             return response()->json([
                 'success' => false,
                 'message' => 'You cannot view this user.'

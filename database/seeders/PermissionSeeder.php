@@ -15,10 +15,14 @@ class PermissionSeeder extends Seeder
     public function run(): void
     {
         $catalog = [
-            // Dashboard & Notifications
-            ['module' => 'dashboard', 'name' => 'dashboard.view', 'label' => 'View Dashboard & KPIs'],
-            ['module' => 'dashboard', 'name' => 'dashboard.charts', 'label' => 'View Charts & Analytics'],
-            ['module' => 'dashboard', 'name' => 'notifications.view', 'label' => 'View & Dismiss Notifications'],
+            // Dashboard & Notifications (7 section permissions)
+            ['module' => 'dashboard', 'name' => 'dashboard.view', 'label' => 'View Dashboard & Quick Actions'],
+            ['module' => 'dashboard', 'name' => 'dashboard.live_balances', 'label' => 'Live Cash & Bank Balances'],
+            ['module' => 'dashboard', 'name' => 'dashboard.today_dues_summary', 'label' => "Dues, Today's Work & Attendance"],
+            ['module' => 'dashboard', 'name' => 'dashboard.income_expense_kpis', 'label' => 'Stock Value & Income/Expense'],
+            ['module' => 'dashboard', 'name' => 'dashboard.charts', 'label' => 'Charts & Trends'],
+            ['module' => 'dashboard', 'name' => 'dashboard.insights', 'label' => 'Top Lists & Due Aging'],
+            ['module' => 'dashboard', 'name' => 'notifications.view', 'label' => "Today's Entries & Notifications"],
 
             // Sales & Sales Return
             ['module' => 'sales', 'name' => 'sales.create', 'label' => 'Create New Sale'],
@@ -56,6 +60,7 @@ class PermissionSeeder extends Seeder
 
             // Customers & Accounts
             ['module' => 'customers', 'name' => 'customers.view', 'label' => 'View Customer List'],
+            ['module' => 'customers', 'name' => 'customers.performance', 'label' => 'View Customer Performance & Speed'],
             ['module' => 'customers', 'name' => 'customers.create', 'label' => 'Create Customer'],
             ['module' => 'customers', 'name' => 'customers.edit', 'label' => 'Edit Customer'],
             ['module' => 'customers', 'name' => 'customers.delete', 'label' => 'Delete Customer'],
@@ -67,6 +72,7 @@ class PermissionSeeder extends Seeder
 
             // Suppliers & Accounts
             ['module' => 'suppliers', 'name' => 'suppliers.view', 'label' => 'View Supplier List'],
+            ['module' => 'suppliers', 'name' => 'suppliers.performance', 'label' => 'View Supplier Performance & Speed'],
             ['module' => 'suppliers', 'name' => 'suppliers.create', 'label' => 'Create Supplier'],
             ['module' => 'suppliers', 'name' => 'suppliers.edit', 'label' => 'Edit Supplier'],
             ['module' => 'suppliers', 'name' => 'suppliers.delete', 'label' => 'Delete Supplier'],

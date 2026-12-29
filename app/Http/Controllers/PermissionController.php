@@ -157,8 +157,13 @@ class PermissionController extends Controller
         $allPermissionNames = Permission::pluck('name')->all();
         $enabledNames = array_values(array_unique($validated['permissions']));
 
-        // Always detect exact package from enabled permissions so UI & DB never drift out of sync
-        $detectedPackageKey = DepotPackageCatalog::detectPackageKey($enabledNames, $allPermissionNames);
+        // Preserve the selected package key (e.g. half_inventory / full) even when
+        // individual granular permissions are locked/unlocked for this depot.
+        $requestedKey = isset($validated['package_key'])
+            ? DepotPackageCatalog::normalizePackageKey($validated['package_key'])
+            : null;
+        $detectedPackageKey = $requestedKey
+            ?: DepotPackageCatalog::detectPackageKey($enabledNames, $allPermissionNames);
         $existingSub = DepotSubscription::where('depot_id', $depot->id)->first();
 
         $prices = DepotPackageCatalog::resolvePrices(

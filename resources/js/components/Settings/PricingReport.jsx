@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import axios from "axios";
 import Select from "react-select";
 import { ArrowRight, DollarSign, TrendingUp } from "lucide-react";
+import SweetAlert from "../form/SweetAlert";
 import { useLanguage } from "../../context/LanguageContext";
 import { usePermissions } from "../permission/PermissionContext";
 
@@ -19,7 +20,7 @@ const PricingReport = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [selectedDepotOption, setSelectedDepotOption] = useState(null);
     const [selectedDepot, setSelectedDepot] = useState(
-        roleId === 2 ? authDepotId : ""
+        roleId !== 1 ? authDepotId : ""
     );
     const [selectedSupplierOption, setSelectedSupplierOption] = useState(null);
     const [selectedSupplierId, setSelectedSupplierId] = useState("");
@@ -139,25 +140,30 @@ const PricingReport = () => {
 
     const handleViewReport = async () => {
         if (!selectedDepot) {
-            alert("Please select a depot first!");
-            return;
-        }
-        if (!selectedSupplierId) {
-            alert("Please select a supplier!");
+            SweetAlert.warning(
+                isBn ? "ডিপো নির্বাচন করুন" : "Select Depot",
+                isBn ? "প্রথমে একটি ডিপো নির্বাচন করুন।" : "Please select a depot first."
+            );
             return;
         }
         if (!reportType) {
-            alert("Please select a report type!");
+            SweetAlert.warning(
+                isBn ? "রিপোর্টের ধরন নির্বাচন করুন" : "Select Report Type",
+                isBn ? "একটি রিপোর্টের ধরন নির্বাচন করুন।" : "Please select a report type."
+            );
             return;
         }
 
         const token = localStorage.getItem("token");
         const params = new URLSearchParams({
             depot: selectedDepot,
-            supplier: selectedSupplierId,
             token: token,
             type: reportType,
+            lang: isBn ? "bn" : "en",
         });
+        if (selectedSupplierId) {
+            params.append("supplier", selectedSupplierId);
+        }
         const url = `/api/reports/product-stock?${params.toString()}`;
         window.open(url, "_blank");
     };
@@ -200,7 +206,10 @@ const PricingReport = () => {
 
                 <div>
                     <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
-                        {t("select_supplier", "Select Supplier")}
+                        {t("select_supplier", "Select Supplier")}{" "}
+                        <span className="text-[11px] font-normal text-[var(--text-muted)]">
+                            ({isBn ? "ঐচ্ছিক — খালি রাখলে সব সাপ্লায়ার" : "Optional — leave blank for all"})
+                        </span>
                     </label>
                     <Select
                         options={supplierOptions}
@@ -211,7 +220,7 @@ const PricingReport = () => {
                         }}
                         placeholder={
                             selectedDepot
-                                ? (isBn ? "সাপ্লায়ার নির্ধারণ করুন..." : "Select Supplier...")
+                                ? (isBn ? "সকল সাপ্লায়ার (অথবা একজন বাছুন)..." : "All Suppliers (or choose one)...")
                                 : (isBn ? "প্রথমে ডিপো নির্ধারণ করুন..." : "Select Depot First")
                         }
                         isClearable
@@ -243,7 +252,7 @@ const PricingReport = () => {
 
                 <button
                     onClick={handleViewReport}
-                    disabled={!selectedDepot || !selectedSupplierId || !reportType}
+                    disabled={!selectedDepot || !reportType}
                     className="w-full h-9 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer shadow-none"
                 >
                     {t("view_report", "View Report")} <ArrowRight size={15} />

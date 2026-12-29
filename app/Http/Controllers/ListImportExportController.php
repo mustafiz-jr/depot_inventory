@@ -38,14 +38,12 @@ class ListImportExportController extends Controller
             $user = Auth::user();
 
             $modelClass = $this->getModelClass($listType);
-            if ($user->role_id != 1 && in_array($listType, ['depots', 'roles', 'users'], true)) {
+            if (!$this->isSuperAdminUser($user) && in_array($listType, ['depots', 'roles', 'users'], true)) {
                 return response()->json(['message' => 'Unauthorized.'], 403);
             }
             $query = $modelClass::query();
 
-            if ($user->role_id != 1) {
-                $query->where('depot_id', $user->depot_id);
-            }
+            $this->filterByDepot($query);
 
             $data = $query->get();
 
@@ -53,6 +51,8 @@ class ListImportExportController extends Controller
                 new GenericListExport($data),
                 "{$listType}_backup_" . now()->format('Y-m-d') . ".xlsx"
             );
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error('Export Error: ' . $e->getMessage());
             return response()->json([
@@ -78,12 +78,14 @@ class ListImportExportController extends Controller
 
         $depotId = $request->depot_id ?? null;
 
-        if ($user->role_id != 1 && in_array($listType, ['depots', 'roles', 'users'], true)) {
+        if (!$this->isSuperAdminUser($user) && in_array($listType, ['depots', 'roles', 'users'], true)) {
             return response()->json(['message' => 'Unauthorized.'], 403);
         }
 
         if ($depotId) {
             $this->validateDepotAccess($depotId);
+        } elseif (!$this->isSuperAdminUser($user)) {
+            $this->validateDepotAccess($user?->depot_id);
         }
 
         try {
@@ -95,6 +97,8 @@ class ListImportExportController extends Controller
                 'status' => 'success',
                 'message' => 'Excel file imported successfully!',
             ]);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Exception $e) {
             Log::error('Import Error: ' . $e->getMessage());
             return response()->json([

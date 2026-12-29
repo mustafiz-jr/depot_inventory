@@ -18,6 +18,7 @@
 
     $bigUnitLabel = $tv($bigUnit);
     $smallUnitLabel = $tv($smallUnit);
+    $ppc = max((float) ($pcsPerCarton ?? ($product->pcs_per_carton ?? 1)), 1);
 
     $logoPath = public_path('favicon/android-chrome-192x192.png');
     $logoDataUri = is_file($logoPath)
@@ -124,7 +125,7 @@
         }
         .row-alt td { background-color: #f8fafc; }
 
-        .summary-table { width: 54%; margin-left: auto; border: 0.6px solid #cbd5e1; font-size: 8.9pt; margin-top: 12px; }
+        .summary-table { width: 64%; margin-left: auto; border: 0.6px solid #cbd5e1; font-size: 8.9pt; margin-top: 12px; }
         .summary-table thead th {
             background-color: #f1f5f9;
             color: {{ $selectedColor }};
@@ -218,12 +219,14 @@
         <table class="data-table">
             <thead>
                 <tr>
-                    <th style="width:6%;">{{ $t('SL', 'ক্রমিক') }}</th>
-                    <th style="width:15%;">{{ $t('Date', 'তারিখ') }}</th>
-                    <th style="width:29%;" class="text-left">{{ $t('Invoice No.', 'চালান নং') }}</th>
-                    <th style="width:16%;" class="text-right">{{ $t('Qty', 'পরিমাণ') }} ({{ $smallUnitLabel }})</th>
-                    <th style="width:18%;" class="text-right">{{ $t('Unit Price (Pcs)', 'একক দর (পিস)') }}</th>
-                    <th style="width:16%;" class="text-right">{{ $t('Total', 'মোট') }}</th>
+                    <th style="width:5%;">{{ $t('SL', 'ক্রমিক') }}</th>
+                    <th style="width:12%;">{{ $t('Date', 'তারিখ') }}</th>
+                    <th style="width:21%;" class="text-left">{{ $t('Invoice No.', 'চালান নং') }}</th>
+                    <th style="width:10%;" class="text-right">{{ $t('Qty', 'পরিমাণ') }} ({{ $bigUnitLabel }})</th>
+                    <th style="width:10%;" class="text-right">{{ $t('Qty', 'পরিমাণ') }} ({{ $smallUnitLabel }})</th>
+                    <th style="width:14%;" class="text-right">{{ $t('Price', 'দর') }} ({{ $bigUnitLabel }})</th>
+                    <th style="width:13%;" class="text-right">{{ $t('Price', 'দর') }} ({{ $smallUnitLabel }})</th>
+                    <th style="width:15%;" class="text-right">{{ $t('Total', 'মোট') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -232,8 +235,10 @@
                         <td class="text-center muted">{{ $bnNum($i + 1) }}</td>
                         <td class="text-center">{{ $d($row->date, 'd-m-Y') }}</td>
                         <td class="text-left">{{ $bnNum($row->invoice_no) }}</td>
+                        <td class="text-right">{{ $n(abs($row->quantity) / $ppc, 2) }}</td>
                         <td class="text-right">{{ $n(abs($row->quantity), 2) }}</td>
-                        <td class="text-right">{{ $n($row->unit_price / max($product->pcs_per_carton, 1), 2) }}</td>
+                        <td class="text-right">{{ $n($row->unit_price, 2) }}</td>
+                        <td class="text-right">{{ $n($row->unit_price / $ppc, 2) }}</td>
                         <td class="text-right">{{ $n($row->total, 2) }}</td>
                     </tr>
                 @endforeach
@@ -250,12 +255,14 @@
         <table class="data-table return-table">
             <thead>
                 <tr>
-                    <th style="width:6%;">{{ $t('SL', 'ক্রমিক') }}</th>
-                    <th style="width:15%;">{{ $t('Date', 'তারিখ') }}</th>
-                    <th style="width:29%;" class="text-left">{{ $t('Return Invoice No.', 'ফেরত চালান নং') }}</th>
-                    <th style="width:16%;" class="text-right">{{ $t('Qty', 'পরিমাণ') }} ({{ $smallUnitLabel }})</th>
-                    <th style="width:18%;" class="text-right">{{ $t('Unit Price', 'একক দর') }} ({{ $smallUnitLabel }})</th>
-                    <th style="width:16%;" class="text-right">{{ $t('Total', 'মোট') }}</th>
+                    <th style="width:5%;">{{ $t('SL', 'ক্রমিক') }}</th>
+                    <th style="width:12%;">{{ $t('Date', 'তারিখ') }}</th>
+                    <th style="width:21%;" class="text-left">{{ $t('Return Invoice No.', 'ফেরত চালান নং') }}</th>
+                    <th style="width:10%;" class="text-right">{{ $t('Qty', 'পরিমাণ') }} ({{ $bigUnitLabel }})</th>
+                    <th style="width:10%;" class="text-right">{{ $t('Qty', 'পরিমাণ') }} ({{ $smallUnitLabel }})</th>
+                    <th style="width:14%;" class="text-right">{{ $t('Price', 'দর') }} ({{ $bigUnitLabel }})</th>
+                    <th style="width:13%;" class="text-right">{{ $t('Price', 'দর') }} ({{ $smallUnitLabel }})</th>
+                    <th style="width:15%;" class="text-right">{{ $t('Total', 'মোট') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -264,7 +271,9 @@
                         <td class="text-center muted">{{ $bnNum($i + 1) }}</td>
                         <td class="text-center">{{ $d($row->date, 'd-m-Y') }}</td>
                         <td class="text-left">{{ $bnNum($row->invoice_no) }}</td>
+                        <td class="text-right">{{ $n(abs($row->quantity) / $ppc, 2) }}</td>
                         <td class="text-right">{{ $n(abs($row->quantity), 2) }}</td>
+                        <td class="text-right">{{ $n($row->unit_price * $ppc, 2) }}</td>
                         <td class="text-right">{{ $n($row->unit_price, 2) }}</td>
                         <td class="text-right">{{ $n($row->total, 2) }}</td>
                     </tr>
@@ -280,24 +289,28 @@
     <table class="summary-table">
         <thead>
             <tr>
-                <th class="text-left" style="width:40%;">{{ $t('Description', 'বিবরণ') }}</th>
-                <th class="text-right" style="width:30%;">{{ $t('Qty', 'পরিমাণ') }} ({{ $smallUnitLabel }})</th>
-                <th class="text-right" style="width:30%;">{{ $t('Value', 'মূল্য') }}</th>
+                <th class="text-left" style="width:34%;">{{ $t('Description', 'বিবরণ') }}</th>
+                <th class="text-right" style="width:20%;">{{ $t('Qty', 'পরিমাণ') }} ({{ $bigUnitLabel }})</th>
+                <th class="text-right" style="width:20%;">{{ $t('Qty', 'পরিমাণ') }} ({{ $smallUnitLabel }})</th>
+                <th class="text-right" style="width:26%;">{{ $t('Value', 'মূল্য') }}</th>
             </tr>
         </thead>
         <tbody>
             <tr>
                 <td class="text-left">{{ $t('Total Sale', 'মোট বিক্রয়') }}</td>
+                <td class="text-right">{{ $n($totalSaleQty / $ppc, 2) }}</td>
                 <td class="text-right">{{ $n($totalSaleQty, 2) }}</td>
                 <td class="text-right">{{ $n($totalSaleValue, 2) }}</td>
             </tr>
             <tr>
                 <td class="text-left">{{ $t('Total Return', 'মোট ফেরত') }}</td>
+                <td class="text-right">{{ $n($totalReturnQty / $ppc, 2) }}</td>
                 <td class="text-right">{{ $n($totalReturnQty, 2) }}</td>
                 <td class="text-right">{{ $n($totalReturnValue, 2) }}</td>
             </tr>
             <tr class="summary-closing">
                 <td class="text-left">{{ $t('Net Sale', 'নিট বিক্রয়') }}</td>
+                <td class="text-right">{{ $n($netQty / $ppc, 2) }}</td>
                 <td class="text-right">{{ $n($netQty, 2) }}</td>
                 <td class="text-right">{{ $n($netValue, 2) }}</td>
             </tr>

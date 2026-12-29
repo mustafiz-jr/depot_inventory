@@ -13,10 +13,14 @@ import axios from 'axios';
 import SweetAlert from '../form/SweetAlert';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { usePermissions } from '../permission/PermissionContext';
 
 export default function PurchaseReturn() {
     const { t, lang } = useLanguage();
     const isBn = lang === 'bn';
+    const { hasPermission } = usePermissions();
+    const canCreateReturn = hasPermission('purchase_return.create');
+    const canViewReturnList = hasPermission('purchase_return.view');
     const [suppliers, setSuppliers] = useState([]);
     const [selectedSupplier, setSelectedSupplier] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -62,6 +66,7 @@ export default function PurchaseReturn() {
     const navigate = useNavigate();
 
     useEffect(() => {
+        if (!canCreateReturn) return;
         const fetchSuppliers = async () => {
             try {
                 setLoading(true);
@@ -96,7 +101,7 @@ export default function PurchaseReturn() {
                 isBn ? 'ডিপো তথ্য পাওয়া যায়নি। অনুগ্রহ করে আবার লগইন করুন।' : 'Depot information not found. Please log in again.'
             );
         }
-    }, [depotId]);
+    }, [depotId, canCreateReturn]);
 
     const handleStockReturn = () => {
         if (!selectedSupplier) {
@@ -145,30 +150,33 @@ export default function PurchaseReturn() {
                     </div>
                 </div>
 
-                <button
-                    type="button"
-                    onClick={() => navigate('/purchase-return-list')}
-                    className="h-8 px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none cursor-pointer transition"
-                    style={{
-                        backgroundColor: 'var(--primary-soft)',
-                        borderColor: 'var(--primary)',
-                        color: 'var(--primary)',
-                    }}
-                    onMouseEnter={(e) => {
-                        e.currentTarget.style.backgroundColor = 'var(--primary)';
-                        e.currentTarget.style.color = '#ffffff';
-                    }}
-                    onMouseLeave={(e) => {
-                        e.currentTarget.style.backgroundColor = 'var(--primary-soft)';
-                        e.currentTarget.style.color = 'var(--primary)';
-                    }}
-                >
-                    <List size={14} />
-                    {t('view_purchase_return_list', 'View Purchase Return List')}
-                </button>
+                {canViewReturnList && (
+                    <button
+                        type="button"
+                        onClick={() => navigate('/purchase-return-list')}
+                        className="h-8 px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none cursor-pointer transition"
+                        style={{
+                            backgroundColor: 'var(--primary-soft)',
+                            borderColor: 'var(--primary)',
+                            color: 'var(--primary)',
+                        }}
+                        onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = 'var(--primary)';
+                            e.currentTarget.style.color = '#ffffff';
+                        }}
+                        onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'var(--primary-soft)';
+                            e.currentTarget.style.color = 'var(--primary)';
+                        }}
+                    >
+                        <List size={14} />
+                        {t('view_purchase_return_list', 'View Purchase Return List')}
+                    </button>
+                )}
             </div>
 
             {/* SUPPLIER SELECTION CARD */}
+            {canCreateReturn && (
             <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
                 <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
@@ -246,6 +254,7 @@ export default function PurchaseReturn() {
                     </button>
                 </div>
             </div>
+            )}
         </div>
     );
 }

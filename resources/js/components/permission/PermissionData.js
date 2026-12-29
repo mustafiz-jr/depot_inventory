@@ -2,10 +2,15 @@ export const PERMISSION_MODULES = [
     {
         key: "dashboard",
         title: "Dashboard & Notifications",
+        titleBn: "ড্যাশবোর্ড ও নোটিফিকেশন",
         permissions: [
-            { name: "dashboard.view", label: "View Dashboard & KPIs" },
-            { name: "dashboard.charts", label: "View Charts & Analytics" },
-            { name: "notifications.view", label: "View & Dismiss Notifications" },
+            { name: "dashboard.view", label: "View Dashboard & Quick Actions", labelBn: "ড্যাশবোর্ড ও দ্রুত বাটন" },
+            { name: "dashboard.live_balances", label: "Live Cash & Bank Balances", labelBn: "নগদ ও ব্যাংক ব্যালেন্স" },
+            { name: "dashboard.today_dues_summary", label: "Dues, Today's Work & Attendance", labelBn: "বাকি, আজকের কাজ ও হাজিরা" },
+            { name: "dashboard.income_expense_kpis", label: "Stock Value & Income/Expense", labelBn: "স্টক মূল্য ও আয়-ব্যয়ের হিসাব" },
+            { name: "dashboard.charts", label: "Charts & Trends", labelBn: "চার্ট ও ট্রেন্ড" },
+            { name: "dashboard.insights", label: "Top Lists & Due Aging", labelBn: "শীর্ষ তালিকা ও বাকির মেয়াদ" },
+            { name: "notifications.view", label: "Today's Entries & Notifications", labelBn: "আজকের এন্ট্রি ও নোটিফিকেশন" },
         ],
     },
     {
@@ -59,6 +64,7 @@ export const PERMISSION_MODULES = [
         title: "Customers & Accounts",
         permissions: [
             { name: "customers.view", label: "View Customer List" },
+            { name: "customers.performance", label: "View Customer Performance & Speed", labelBn: "কাস্টমার পারফরম্যান্স ও গতি দেখুন" },
             { name: "customers.create", label: "Create Customer" },
             { name: "customers.edit", label: "Edit Customer" },
             { name: "customers.delete", label: "Delete Customer" },
@@ -74,6 +80,7 @@ export const PERMISSION_MODULES = [
         title: "Suppliers & Accounts",
         permissions: [
             { name: "suppliers.view", label: "View Supplier List" },
+            { name: "suppliers.performance", label: "View Supplier Performance & Speed", labelBn: "সাপ্লায়ার পারফরম্যান্স ও গতি দেখুন" },
             { name: "suppliers.create", label: "Create Supplier" },
             { name: "suppliers.edit", label: "Edit Supplier" },
             { name: "suppliers.delete", label: "Delete Supplier" },

@@ -194,8 +194,17 @@
             </span>
         </div>
     @else
+        @php $supplierSerial = 0; @endphp
         @foreach ($groupedProducts as $categoryName => $products)
-            <div class="category-header">{{ $categoryName }}</div>
+            @php $supplierSerial++; @endphp
+            <div class="page-break-chunk">
+            <div class="category-header">
+                @if(!empty($isAllSuppliers))
+                    {{ $bnNum($supplierSerial) }}. {{ $categoryName }}
+                @else
+                    {{ $categoryName }}
+                @endif
+            </div>
 
             <table class="data-table">
                 <thead>
@@ -372,10 +381,7 @@
                     @endif
                 </tbody>
             </table>
-
-            @if (!$loop->last)
-                <pagebreak />
-            @endif
+            </div>
         @endforeach
     @endif
 </body>

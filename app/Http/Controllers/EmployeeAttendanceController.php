@@ -35,19 +35,23 @@ class EmployeeAttendanceController extends Controller
         $query = Employee::with('depot:id,name')
             ->where('status', 'active');
 
-        if ($user->role_id == 1) {
+        $depotScopeId = null;
+        if ($this->isSuperAdminUser($user)) {
             if ($request->filled('depot_id')) {
                 $this->validateDepotAccess($request->depot_id);
-                $query->where('depot_id', $request->depot_id);
+                $depotScopeId = (int) $request->depot_id;
+                $query->where('depot_id', $depotScopeId);
             }
         } else {
-            $query->where('depot_id', $user->depot_id);
+            $depotScopeId = (int) ($user?->depot_id ?? 0);
+            $this->filterByDepot($query);
         }
 
         $employees = $query->orderBy('name', 'asc')->get();
 
         $attendances = EmployeeAttendance::whereIn('employee_id', $employees->pluck('id'))
-            ->whereDate('attendance_date', $date)
+            ->when($depotScopeId !== null, fn($q) => $q->where('depot_id', $depotScopeId))
+            ->where('attendance_date', $date)
             ->get()
             ->keyBy('employee_id');
 
@@ -182,15 +186,15 @@ class EmployeeAttendanceController extends Controller
         $depotId = null;
         $query = Employee::where('status', 'active');
 
-        if ($user->role_id == 1) {
+        if ($this->isSuperAdminUser($user)) {
             if ($request->filled('depot_id')) {
                 $this->validateDepotAccess($request->depot_id);
                 $depotId = (int) $request->depot_id;
                 $query->where('depot_id', $depotId);
             }
         } else {
-            $depotId = (int) $user->depot_id;
-            $query->where('depot_id', $depotId);
+            $depotId = (int) ($user?->depot_id ?? 0);
+            $this->filterByDepot($query);
         }
 
         $depot = $depotId ? Depot::find($depotId) : null;
@@ -198,9 +202,11 @@ class EmployeeAttendanceController extends Controller
 
         $attendanceMap = [];
         if ($employees->isNotEmpty()) {
+            $monthStart = $carbonMonth->copy()->startOfMonth()->toDateString();
+            $monthEnd = $carbonMonth->copy()->endOfMonth()->toDateString();
             $records = EmployeeAttendance::whereIn('employee_id', $employees->pluck('id'))
-                ->whereYear('attendance_date', $year)
-                ->whereMonth('attendance_date', $monthNum)
+                ->when($depotId !== null, fn($q) => $q->where('depot_id', $depotId))
+                ->whereBetween('attendance_date', [$monthStart, $monthEnd])
                 ->get(['employee_id', 'attendance_date', 'status']);
 
             foreach ($records as $record) {

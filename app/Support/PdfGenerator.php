@@ -406,11 +406,18 @@ class PdfGenerator
             $mpdf->watermark_font = is_file(public_path('fonts/kalpurush.ttf')) ? 'kalpurush' : 'dejavusans';
         }
 
+        // Ensure large multi-month/yearly PDFs never hit PHP's default 1M pcre.backtrack_limit.
+        if ((int) ini_get('pcre.backtrack_limit') < 10000000) {
+            @ini_set('pcre.backtrack_limit', '10000000');
+        }
+
         // Write HTML safely in chunks if huge (prevents pcre.backtrack_limit errors on big ledgers)
-        if (strlen($html) > 400000) {
+        if (strlen($html) > 400000 && str_contains($html, '<div class="page-break-chunk"')) {
             $parts = preg_split('/(?=<div class="page-break-chunk")/', $html);
             foreach ($parts as $part) {
-                $mpdf->WriteHTML($part);
+                if ($part !== '') {
+                    $mpdf->WriteHTML($part);
+                }
             }
         } else {
             $mpdf->WriteHTML($html);

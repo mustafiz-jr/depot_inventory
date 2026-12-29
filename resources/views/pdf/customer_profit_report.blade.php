@@ -209,18 +209,34 @@
             </tbody>
         </table>
 
-        <table class="summary-table">
+        <table class="summary-table" style="width:54%;">
             <tr>
-                <td class="text-left" style="width:55%;">{{ $t('Total Sale Amount', 'মোট বিক্রয় মূল্য') }}</td>
-                <td class="text-right" style="width:45%;">{{ $n($totalSaleAmount, 2) }}</td>
+                <td class="text-left" style="width:58%;">{{ $t('Total Sales (after discounts)', 'মোট বিক্রি (ডিসকাউন্ট বাদে)') }}</td>
+                <td class="text-right" style="width:42%;">{{ $n($grossSaleAmount ?? $totalSaleAmount, 2) }}</td>
+            </tr>
+            @if(($totalDiscount ?? 0) > 0)
+            <tr>
+                <td class="text-left muted" style="font-size:8.2pt;">{{ $t('Invoice Discounts Applied', 'চালানে দেওয়া ডিসকাউন্ট') }}</td>
+                <td class="text-right muted" style="font-size:8.2pt;">{{ $n($totalDiscount, 2) }}</td>
+            </tr>
+            @endif
+            @if(($returnRevenue ?? 0) > 0)
+            <tr>
+                <td class="text-left">{{ $t('Less: Sales Returns', 'বাদ: সেলস রিটার্ন') }}</td>
+                <td class="text-right" style="color:#991B1B;">- {{ $n($returnRevenue, 2) }}</td>
+            </tr>
+            @endif
+            <tr>
+                <td class="text-left" style="font-weight:bold;">{{ $t('Net Sales', 'নিট বিক্রি') }}</td>
+                <td class="text-right" style="font-weight:bold;">{{ $n($totalSaleAmount, 2) }}</td>
             </tr>
             <tr>
-                <td class="text-left">{{ $t('Total Buying Cost', 'মোট ক্রয় খরচ') }}</td>
-                <td class="text-right">{{ $n($totalCost, 2) }}</td>
+                <td class="text-left">{{ $t('Product Cost (incl. free qty, net of returns)', 'পণ্যের কেনা দাম (ফ্রি ও রিটার্ন সমন্বিত)') }}</td>
+                <td class="text-right">- {{ $n($totalCost, 2) }}</td>
             </tr>
             <tr class="summary-closing">
-                <td class="text-left">{{ $t('Total Profit', 'মোট লাভ') }}</td>
-                <td class="text-right" style="color:{{ $totalProfit >= 0 ? '#15803d' : '#991B1B' }};">{{ $n($totalProfit, 2) }}</td>
+                <td class="text-left">{{ $t('Net Profit', 'নিট লাভ') }}</td>
+                <td class="text-right" style="color:{{ $totalProfit >= 0 ? '#15803d' : '#991B1B' }};">{{ $n($totalProfit, 2) }} {{ $t('TK', 'টাকা') }}</td>
             </tr>
         </table>
     @else
