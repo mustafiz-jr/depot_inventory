@@ -26,6 +26,8 @@ const EmployeeForm = ({ initialData }) => {
     const isEditMode = !!id;
     const [depotOptions, setDepotOptions] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [salaryTypeWindow, setSalaryTypeWindow] = useState(null);
+    const [originalSalaryType, setOriginalSalaryType] = useState('fixed');
 
     const [formData, setFormData] = useState({
         name: '',
@@ -35,7 +37,10 @@ const EmployeeForm = ({ initialData }) => {
         address: '',
         joining_date: '',
         salary: '',
+        salary_type: 'fixed',
+        commission_rate: '0',
         mandatory_fridays_per_month: '0',
+        salary_change_reason: '',
         status: 'active',
         depot_id: ''
     });
@@ -46,12 +51,15 @@ const EmployeeForm = ({ initialData }) => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.875rem",
-            minHeight: "36px",
-            boxShadow: "none",
+            minHeight: "40px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
@@ -59,18 +67,23 @@ const EmployeeForm = ({ initialData }) => {
         placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
         menu: (base) => ({
             ...base,
-            zIndex: 50,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            zIndex: 60,
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
         }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.85rem",
+            fontSize: "0.875rem",
+            borderRadius: "9px",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
                     ? "var(--bg-hover)"
-                    : "var(--bg-card)",
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
@@ -105,10 +118,16 @@ const EmployeeForm = ({ initialData }) => {
         try {
             const res = await axios.get(`/api/employee-show/${empId}`);
             if (res.data) {
+                const st = res.data.salary_type || 'fixed';
+                setOriginalSalaryType(st);
+                setSalaryTypeWindow(res.data.salary_type_change_window || null);
                 setFormData({
                     ...res.data,
                     email: res.data.email || '',
+                    salary_type: st,
+                    commission_rate: res.data.commission_rate != null ? String(res.data.commission_rate) : '0',
                     mandatory_fridays_per_month: res.data.mandatory_fridays_per_month != null ? res.data.mandatory_fridays_per_month.toString() : '0',
+                    salary_change_reason: '',
                     depot_id: res.data.depot_id ? res.data.depot_id.toString() : ''
                 });
             }
@@ -152,6 +171,9 @@ const EmployeeForm = ({ initialData }) => {
         let finalData = {
             ...formData,
             email: typeof formData.email === 'string' && formData.email.trim() !== '' ? formData.email.trim() : null,
+            salary: formData.salary === '' || formData.salary == null ? (formData.salary_type === 'commission' ? 0 : '') : Number(formData.salary),
+            commission_rate: formData.salary_type === 'commission' ? Number(formData.commission_rate || 0) : 0,
+            mandatory_fridays_per_month: formData.salary_type === 'fixed' ? Number(formData.mandatory_fridays_per_month || 0) : 0,
         };
         if (userRole !== 'super-admin') finalData.depot_id = userDepotId;
 
@@ -173,56 +195,61 @@ const EmployeeForm = ({ initialData }) => {
     };
 
     const inputClass =
-        "w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition shadow-none";
+        "w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] transition";
     const labelClass =
-        "text-[13px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1";
+        "text-[13px] font-semibold text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5";
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-employee-form w-full p-2.5 sm:p-3 space-y-3">
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-employee-form h1 { font-size: 1.5rem; }
+                    .neu-employee-form p { font-size: 0.9rem; }
+                    .neu-employee-form label { font-size: 0.875rem; }
+                    .neu-employee-form input,
+                    .neu-employee-form select,
+                    .neu-employee-form textarea,
+                    .neu-employee-form .react-select__control { font-size: 0.925rem; }
+                    .neu-employee-form button { font-size: 0.875rem; }
+                }
+            `}</style>
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                    <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
-                    >
-                        <Users size={16} />
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="flex items-center gap-3">
+                    <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <Users size={18} />
                     </div>
                     <div>
-                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
-                            {isEditMode ? t('update_employee_profile', 'Update Employee Profile') : t('register_new_employee', 'Register New Employee')}
+                        <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {isEditMode ? t('update_employee_profile', isBn ? 'কর্মচারীর প্রোফাইল আপডেট' : 'Update Employee Profile') : t('register_new_employee', isBn ? 'নতুন কর্মচারী নিবন্ধন' : 'Register New Employee')}
                         </h1>
-                        <p className="text-xs text-[var(--text-muted)]">
-                            {t('employee_form_sub', 'Configure employee profile, designation, salary, and joining date.')}
+                        <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+                            {t('employee_form_sub', isBn ? 'কর্মচারীর তথ্য, পদবি, বেতন ও যোগদানের তারিখ নির্ধারণ করুন।' : 'Configure employee profile, designation, salary, and joining date.')}
                         </p>
                     </div>
                 </div>
                 <button
                     type="button"
                     onClick={() => navigate('/employee-portal')}
-                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer"
                 >
                     <ArrowLeft size={14} /> {isBn ? 'কর্মচারী তালিকা' : 'Employee List'}
                 </button>
             </div>
 
-            <form onSubmit={handleDirectSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+            <form onSubmit={handleDirectSubmit} className="neu-card rounded-2xl overflow-hidden">
                 {/* SECTION 1: PERSONAL & ROLE INFO */}
-                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
+                <div className="px-4 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
                         <User size={13} className="text-[var(--primary)]" />
-                        {t('employee_information', '1. Employee Information')}
+                        {t('employee_information', isBn ? '১. কর্মচারীর তথ্য' : '1. Employee Information')}
                     </span>
-                    <span className="text-xs text-[var(--text-muted)]">
+                    <span className="neu-chip rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
                         {isEditMode ? (isBn ? `কর্মচারী আইডি #${id}` : `Employee ID #${id}`) : (isBn ? 'নতুন কর্মচারী' : 'New Staff')}
                     </span>
                 </div>
 
-                <div className="p-3 sm:p-3.5 border-b border-[var(--border)] space-y-2.5">
+                <div className="p-3.5 sm:p-4 border-b border-[var(--border-subtle)] space-y-3">
                     {userRole === 'super-admin' && (
                         <div>
                             <label className={labelClass}>
@@ -238,11 +265,13 @@ const EmployeeForm = ({ initialData }) => {
                                 isSearchable
                                 isClearable
                                 classNamePrefix="react-select"
+                                menuPortalTarget={document.body}
+                                menuPosition="fixed"
                             />
                         </div>
                     )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
                             <label className={labelClass}>
                                 <User size={13} className="text-[var(--primary)]" />
@@ -308,18 +337,81 @@ const EmployeeForm = ({ initialData }) => {
                 </div>
 
                 {/* SECTION 2: SALARY & STATUS */}
-                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)]">
-                    <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
+                <div className="px-4 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)]">
+                    <span className="text-xs font-bold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
                         <Calendar size={13} className="text-[var(--primary)]" />
-                        {t('payroll_address', '2. Payroll & Address')}
+                        {t('payroll_address', isBn ? '২. বেতন ও ঠিকানা' : '2. Payroll & Address')}
                     </span>
                 </div>
 
-                <div className="p-3 sm:p-3.5 space-y-2.5">
+                <div className="p-3.5 sm:p-4 space-y-3">
+                    {/* Salary Type Selector + Window Lock Notice */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+                        <div>
+                            <label className={labelClass}>
+                                {isBn ? 'বেতনের ধরন (Salary Type)' : 'Salary Type'} <span style={{ color: "var(--danger)" }}>*</span>
+                            </label>
+                            <select
+                                name="salary_type"
+                                value={formData.salary_type}
+                                disabled={isEditMode && salaryTypeWindow && !salaryTypeWindow.is_allowed}
+                                onChange={(e) => {
+                                    const nextType = e.target.value;
+                                    setFormData(prev => ({
+                                        ...prev,
+                                        salary_type: nextType,
+                                        commission_rate: nextType === 'fixed' ? '0' : prev.commission_rate,
+                                        mandatory_fridays_per_month: nextType === 'commission' ? '0' : prev.mandatory_fridays_per_month,
+                                    }));
+                                }}
+                                className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed`}
+                            >
+                                <option value="fixed">{isBn ? 'ফিক্সড বেতন (Fixed)' : 'Fixed Salary'}</option>
+                                <option value="commission">{isBn ? 'কমিশন ভিত্তিক (Commission)' : 'Commission Based'}</option>
+                            </select>
+                            {isEditMode && salaryTypeWindow && !salaryTypeWindow.is_allowed && (
+                                <p className="text-[11px] font-medium mt-1.5 px-2.5 py-1.5 rounded-lg border"
+                                    style={{ backgroundColor: 'var(--warning-bg)', borderColor: 'var(--warning-border, var(--border))', color: 'var(--warning)' }}>
+                                    {isBn
+                                        ? `স্যালারি টাইপ শুধু মাসের শেষ ২ দিন এবং প্রথম ২ দিন পরিবর্তন করা যাবে। পরবর্তী তারিখ: ${salaryTypeWindow.next_allowed_dates_label}`
+                                        : `Locked: Salary type can only be changed during the last 2 and first 2 days of the month. Next window: ${salaryTypeWindow.next_allowed_dates_label}`}
+                                </p>
+                            )}
+                            {formData.salary_type === 'commission' && (
+                                <p className="text-[11px] text-[var(--text-muted)] mt-1.5">
+                                    {isBn
+                                        ? 'হাজিরা এন্ট্রি সচল থাকবে, তবে বেতন শুধু Net Sales-এর ওপর নির্ধারিত হবে।'
+                                        : 'Attendance logging remains active, but pay is calculated strictly from Net Sales.'}
+                                </p>
+                            )}
+                        </div>
+
+                        {isEditMode && formData.salary_type !== originalSalaryType && (
+                            <div>
+                                <label className={labelClass}>
+                                    {isBn ? 'পরিবর্তনের কারণ (ঐচ্ছিক)' : 'Reason for Salary Type Change'}
+                                </label>
+                                <input
+                                    type="text"
+                                    name="salary_change_reason"
+                                    value={formData.salary_change_reason}
+                                    onChange={handleChange}
+                                    placeholder={isBn ? 'যেমন: প্রমোশন / নতুন চুক্তি' : 'e.g. Role promotion / new agreement'}
+                                    className={inputClass}
+                                />
+                            </div>
+                        )}
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <div>
                             <label className={labelClass}>
-                                {t('basic_salary_bdt', 'Basic Salary (BDT)')} <span style={{ color: "var(--danger)" }}>*</span>
+                                {t('basic_salary_bdt', 'Basic Salary (BDT)')}
+                                {formData.salary_type === 'fixed' ? (
+                                    <span style={{ color: "var(--danger)" }}>*</span>
+                                ) : (
+                                    <span className="text-[11px] font-normal text-[var(--text-muted)]">({isBn ? 'ঐচ্ছিক' : 'Optional'})</span>
+                                )}
                             </label>
                             <div className="relative flex items-center">
                                 <span className="absolute left-2.5 text-xs font-semibold text-[var(--text-muted)]">৳</span>
@@ -328,31 +420,63 @@ const EmployeeForm = ({ initialData }) => {
                                     name="salary"
                                     value={formData.salary}
                                     onChange={handleChange}
-                                    required
+                                    required={formData.salary_type === 'fixed'}
                                     placeholder="0.00"
                                     className={`${inputClass} pl-6 tabular-nums font-medium`}
                                 />
                             </div>
                         </div>
 
-                        <div>
-                            <label className={labelClass}>
-                                {isBn ? 'মাসিক বাধ্যতামূলক শুক্রবার' : 'Mandatory Fridays / Month'}
-                            </label>
-                            <input
-                                type="text"
-                                inputMode="numeric"
-                                name="mandatory_fridays_per_month"
-                                value={formData.mandatory_fridays_per_month}
-                                onChange={(e) => {
-                                    const raw = e.target.value.replace(/[^0-9]/g, '');
-                                    const clamped = raw === '' ? '' : Math.min(5, parseInt(raw, 10)).toString();
-                                    setFormData(prev => ({ ...prev, mandatory_fridays_per_month: clamped }));
-                                }}
-                                placeholder="0 - 5"
-                                className={`${inputClass} tabular-nums font-medium`}
-                            />
-                        </div>
+                        {formData.salary_type === 'fixed' ? (
+                            <div>
+                                <label className={labelClass}>
+                                    {isBn ? 'মাসিক বাধ্যতামূলক শুক্রবার' : 'Mandatory Fridays / Month'}
+                                </label>
+                                <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    name="mandatory_fridays_per_month"
+                                    value={formData.mandatory_fridays_per_month}
+                                    onChange={(e) => {
+                                        const raw = e.target.value.replace(/[^0-9]/g, '');
+                                        const clamped = raw === '' ? '' : Math.min(5, parseInt(raw, 10)).toString();
+                                        setFormData(prev => ({ ...prev, mandatory_fridays_per_month: clamped }));
+                                    }}
+                                    placeholder="0 - 5"
+                                    className={`${inputClass} tabular-nums font-medium`}
+                                />
+                            </div>
+                        ) : (
+                            <div>
+                                <label className={labelClass}>
+                                    {isBn ? 'কমিশন হার (%)' : 'Commission Rate (%)'} <span style={{ color: "var(--danger)" }}>*</span>
+                                </label>
+                                <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    name="commission_rate"
+                                    value={formData.commission_rate}
+                                    onChange={(e) => {
+                                        let v = e.target.value.replace(/[^0-9.]/g, '');
+                                        const dotIdx = v.indexOf('.');
+                                        if (dotIdx !== -1) {
+                                            v = v.slice(0, dotIdx + 1) + v.slice(dotIdx + 1).replace(/\./g, '');
+                                        }
+                                        const parts = v.split('.');
+                                        if (parts[1] && parts[1].length > 2) {
+                                            v = parts[0] + '.' + parts[1].slice(0, 2);
+                                        }
+                                        if (v !== '' && parseFloat(v) > 100) {
+                                            v = '100';
+                                        }
+                                        setFormData(prev => ({ ...prev, commission_rate: v }));
+                                    }}
+                                    required
+                                    placeholder="e.g. 2.5"
+                                    className={`${inputClass} tabular-nums font-medium`}
+                                />
+                            </div>
+                        )}
 
                         <div>
                             <label className={labelClass}>
@@ -393,14 +517,14 @@ const EmployeeForm = ({ initialData }) => {
                             rows="2"
                             value={formData.address}
                             onChange={handleChange}
-                            className="w-full px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm resize-none focus:outline-none focus:border-[var(--primary)] shadow-none"
+                            className="w-full px-3 py-2.5 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] resize-none focus:outline-none focus:border-[var(--primary)] transition"
                             placeholder={isBn ? 'সম্পূর্ণ ঠিকানা লিখুন...' : 'Enter full address...'}
                         />
                     </div>
                 </div>
 
                 {/* FOOTER */}
-                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="px-4 py-3 bg-[var(--bg-subtle)]/50 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
                         <CheckCircle2 size={13} className="text-[var(--primary)]" />
                         {isBn ? 'সংরক্ষণের আগে কর্মচারীর সব তথ্য যাচাই করে নিন।' : 'Ensure all personnel details are accurate before saving.'}
@@ -409,17 +533,17 @@ const EmployeeForm = ({ initialData }) => {
                         <button
                             type="button"
                             onClick={() => navigate('/employee-portal')}
-                            className="h-8 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold shadow-none"
+                            className="h-9 px-4 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
                         >
-                            {t('cancel', 'Cancel')}
+                            {t('cancel', isBn ? 'বাতিল' : 'Cancel')}
                         </button>
                         <button
                             type="submit"
                             disabled={loading}
-                            className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none"
+                            className="h-9 px-5 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
                             <Save size={14} />
-                            {loading ? t('processing', 'Processing...') : (isEditMode ? t('update_employee', 'Update Employee') : t('save_employee', 'Save Employee'))}
+                            {loading ? t('processing', isBn ? 'প্রসেসিং...' : 'Processing...') : (isEditMode ? t('update_employee', isBn ? 'কর্মচারী আপডেট' : 'Update Employee') : t('save_employee', isBn ? 'কর্মচারী সংরক্ষণ' : 'Save Employee'))}
                         </button>
                     </div>
                 </div>

@@ -55,12 +55,15 @@ const ProductForm = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.875rem",
-            minHeight: "36px",
-            boxShadow: "none",
+            minHeight: "40px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
@@ -68,18 +71,23 @@ const ProductForm = () => {
         placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
         menu: (base) => ({
             ...base,
-            zIndex: 50,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            zIndex: 60,
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
         }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.85rem",
+            fontSize: "0.875rem",
+            borderRadius: "9px",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
                     ? "var(--bg-hover)"
-                    : "var(--bg-card)",
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
@@ -296,9 +304,9 @@ const ProductForm = () => {
         })}`;
 
     const inputClass =
-        "w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition shadow-none";
+        "w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] transition";
     const labelClass =
-        "text-[13px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1";
+        "text-[13px] font-semibold text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5";
 
     if (loading) {
         return (
@@ -309,53 +317,56 @@ const ProductForm = () => {
     }
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-product-form w-full p-2.5 sm:p-3 space-y-3">
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-product-form h1 { font-size: 1.5rem; }
+                    .neu-product-form p { font-size: 0.9rem; }
+                    .neu-product-form label { font-size: 0.875rem; }
+                    .neu-product-form input,
+                    .neu-product-form .react-select__control { font-size: 0.925rem; }
+                    .neu-product-form button { font-size: 0.875rem; }
+                }
+            `}</style>
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                    <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
-                    >
-                        <Package size={16} />
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="flex items-center gap-3">
+                    <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <Package size={18} />
                     </div>
                     <div>
-                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
-                            {isEditMode ? t('update_product_details', 'Update Product Details') : t('register_new_product', 'Register New Product')}
+                        <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
+                            {isEditMode ? t('update_product_details', isBn ? 'প্রোডাক্টের তথ্য আপডেট' : 'Update Product Details') : t('register_new_product', isBn ? 'নতুন প্রোডাক্ট নিবন্ধন' : 'Register New Product')}
                         </h1>
-                        <p className="text-xs text-[var(--text-muted)]">
-                            {t('product_form_sub', 'Configure product identity, unit conversions, buy/sale pricing, and opening stock.')}
+                        <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+                            {t('product_form_sub', isBn ? 'প্রোডাক্টের নাম, ইউনিট কনভার্সন, ক্রয়/বিক্রয় মূল্য ও শুরুর স্টক নির্ধারণ করুন।' : 'Configure product identity, unit conversions, buy/sale pricing, and opening stock.')}
                         </p>
                     </div>
                 </div>
                 <button
                     type="button"
                     onClick={() => navigate('/product-inventory')}
-                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer"
                 >
                     <ArrowLeft size={14} /> {isBn ? 'প্রোডাক্ট তালিকা' : 'Product Inventory'}
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+            <form onSubmit={handleSubmit} className="neu-card rounded-2xl overflow-hidden">
                 {/* SECTION 1: BASIC INFORMATION */}
-                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
+                <div className="px-4 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
                         <Package size={13} className="text-[var(--primary)]" />
-                        {t('basic_information', '1. Basic Information')}
+                        {t('basic_information', isBn ? '১. মৌলিক তথ্য' : '1. Basic Information')}
                     </span>
-                    <span className="text-xs text-[var(--text-muted)]">
+                    <span className="neu-chip rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
                         {isEditMode ? (isBn ? `প্রোডাক্ট আইডি #${id}` : `Product ID #${id}`) : (isBn ? 'নতুন প্রোডাক্ট' : 'New SKU')}
                     </span>
                 </div>
 
-                <div className="p-3 sm:p-3.5 border-b border-[var(--border)] space-y-2.5">
+                <div className="p-3.5 sm:p-4 border-b border-[var(--border-subtle)] space-y-3">
                     {/* Row 1: Depot & Supplier side by side */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         {isSuperAdmin && (
                             <div>
                                 <label className={labelClass}>
@@ -371,6 +382,8 @@ const ProductForm = () => {
                                     isSearchable
                                     isClearable
                                     classNamePrefix="react-select"
+                                    menuPortalTarget={document.body}
+                                    menuPosition="fixed"
                                 />
                             </div>
                         )}
@@ -394,6 +407,8 @@ const ProductForm = () => {
                                 isSearchable
                                 isClearable
                                 classNamePrefix="react-select"
+                                menuPortalTarget={document.body}
+                                menuPosition="fixed"
                             />
                         </div>
                     </div>
@@ -689,7 +704,7 @@ const ProductForm = () => {
                 </div>
 
                 {/* FOOTER */}
-                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="px-4 py-3 bg-[var(--bg-subtle)]/50 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
                         <CheckCircle2 size={13} className="text-[var(--primary)]" />
                         {isBn
@@ -700,17 +715,17 @@ const ProductForm = () => {
                         <button
                             type="button"
                             onClick={() => navigate('/product-inventory')}
-                            className="h-8 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold shadow-none"
+                            className="h-9 px-4 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
                         >
-                            {t('cancel', 'Cancel')}
+                            {t('cancel', isBn ? 'বাতিল' : 'Cancel')}
                         </button>
                         <button
                             type="submit"
                             disabled={submitting}
-                            className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none"
+                            className="h-9 px-5 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
                             {submitting ? <Loader2 className="animate-spin" size={15} /> : <Save size={15} />}
-                            {submitting ? t('processing', 'Processing...') : (isEditMode ? t('update_product', 'Update Product') : t('save_product', 'Save Product'))}
+                            {submitting ? t('processing', isBn ? 'প্রসেসিং...' : 'Processing...') : (isEditMode ? t('update_product', isBn ? 'প্রোডাক্ট আপডেট' : 'Update Product') : t('save_product', isBn ? 'প্রোডাক্ট সংরক্ষণ' : 'Save Product'))}
                         </button>
                     </div>
                 </div>

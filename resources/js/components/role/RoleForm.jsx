@@ -84,27 +84,20 @@ const RoleForm = () => {
     };
 
     const inputClass =
-        "w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition shadow-none";
+        "neu-well-inline w-full h-10 px-3 rounded-xl border border-[var(--neu-bevel)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition";
     const labelClass =
-        "text-[13px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1";
+        "text-xs sm:text-[13px] font-semibold text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5";
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-role-form w-full p-2.5 sm:p-3 space-y-3">
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                    <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
-                    >
-                        <ShieldCheck size={16} />
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="flex items-center gap-3">
+                    <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <ShieldCheck size={18} />
                     </div>
                     <div>
-                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                        <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                             {isEditMode ? t('modify_security_role', 'Modify Security Role') : t('define_new_role', 'Define New Access Role')}
                         </h1>
                         <p className="text-xs text-[var(--text-muted)]">
@@ -115,26 +108,26 @@ const RoleForm = () => {
                 <button
                     type="button"
                     onClick={() => navigate('/role-permissions')}
-                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer"
                 >
                     <ArrowLeft size={14} /> {isBn ? 'রোল তালিকা' : 'Back to Roles'}
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+            <form onSubmit={handleSubmit} className="neu-card rounded-2xl overflow-hidden">
                 {/* SECTION 1 */}
-                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
+                <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <ShieldCheck size={13} className="text-[var(--primary)]" />
+                        <ShieldCheck size={14} className="text-[var(--primary)]" />
                         {t('role_definition', '1. Role Definition')}
                     </span>
-                    <span className="text-xs text-[var(--text-muted)]">
+                    <span className="neu-chip px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
                         {isEditMode ? (isBn ? `রোল আইডি #${id}` : `Role ID #${id}`) : (isBn ? 'নতুন রোল' : 'New Role')}
                     </span>
                 </div>
 
-                <div className="p-3 sm:p-3.5 space-y-2.5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-3.5 sm:p-4 space-y-3.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
                             <label className={labelClass}>
                                 <ShieldCheck size={13} className="text-[var(--primary)]" />
@@ -175,33 +168,33 @@ const RoleForm = () => {
                         </label>
                         <textarea
                             name="description"
-                            rows="2"
+                            rows="3"
                             value={formData.description}
                             onChange={handleChange}
-                            className="w-full px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm resize-none focus:outline-none focus:border-[var(--primary)] shadow-none"
+                            className="neu-well-inline w-full px-3 py-2.5 rounded-xl border border-[var(--neu-bevel)] text-[var(--text-primary)] text-sm resize-none focus:outline-none focus:border-[var(--primary)] transition"
                             placeholder={isBn ? 'এই রোলের দায়িত্ব ও পরিধি বর্ণনা করুন...' : 'Describe the responsibilities and scope of this role...'}
                         />
                     </div>
                 </div>
 
                 {/* FOOTER */}
-                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
-                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
+                        <CheckCircle2 size={14} className="text-[var(--primary)] shrink-0" />
                         {isBn ? 'রোল তৈরির পর মডিউল পারমিশন নির্ধারণ করুন।' : 'Assign module permissions after creating the role.'}
                     </span>
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
                             onClick={() => navigate('/role-permissions')}
-                            className="h-8 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold shadow-none"
+                            className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
                         >
                             {t('cancel', 'Cancel')}
                         </button>
                         <button
                             type="submit"
                             disabled={loading}
-                            className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none"
+                            className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
                             <Save size={14} />
                             {loading ? t('processing', 'Processing...') : (isEditMode ? t('update_role', 'Update Role') : t('save_role', 'Save Role'))}
@@ -209,6 +202,27 @@ const RoleForm = () => {
                     </div>
                 </div>
             </form>
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-role-form h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-role-form p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-role-form label {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-role-form input,
+                    .neu-role-form select,
+                    .neu-role-form textarea {
+                        font-size: 0.92rem !important;
+                    }
+                    .neu-role-form button {
+                        font-size: 0.84rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

@@ -66,7 +66,7 @@ const EmployeeAttendance = () => {
             borderRadius: "6px",
             fontSize: "0.875rem",
             minHeight: "38px",
-            boxShadow: "none",
+            boxShadow: "var(--neu-inset-sm)",
             "&:hover": { borderColor: "var(--primary)" },
         }),
         menu: (base) => ({
@@ -468,7 +468,7 @@ const EmployeeAttendance = () => {
                                     type="button"
                                     onClick={() => handleMarkAll(opt.value)}
                                     disabled={rows.length === 0}
-                                    className="px-2.5 py-2 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-medium disabled:opacity-50"
+                                    className="px-2.5 py-2 rounded neu-btn text-[var(--text-primary)] text-xs font-medium disabled:opacity-50"
                                 >
                                     {opt.label}
                                 </button>

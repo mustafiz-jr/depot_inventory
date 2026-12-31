@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
-import { Building2, Save, ArrowLeft } from "lucide-react";
+import { Building2, Save, ArrowLeft, Check, Layers } from "lucide-react";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
 import { ALL_PERMISSION_NAMES } from "./PermissionData";
@@ -225,32 +225,32 @@ const DepotPermissionsPage = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.875rem",
-            minHeight: "36px",
-            height: "36px",
-            boxShadow: state.isFocused ? "0 0 0 2px var(--focus-ring)" : "none",
+            minHeight: "40px",
+            height: "40px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
         valueContainer: (base) => ({ ...base, padding: "0 10px" }),
-        indicatorsContainer: (base) => ({ ...base, height: "34px" }),
+        indicatorsContainer: (base) => ({ ...base, height: "38px" }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
-        input: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
         placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
-        indicatorSeparator: (base) => ({ ...base, backgroundColor: "var(--border)" }),
-        dropdownIndicator: (base) => ({
-            ...base,
-            color: "var(--text-muted)",
-            "&:hover": { color: "var(--primary)" },
-        }),
         menu: (base) => ({
             ...base,
             zIndex: 9999,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
         }),
         menuPortal: (base) => ({
             ...base,
@@ -259,11 +259,12 @@ const DepotPermissionsPage = () => {
         option: (base, state) => ({
             ...base,
             fontSize: "0.85rem",
+            borderRadius: "9px",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
                     ? "var(--bg-hover)"
-                    : "var(--bg-card)",
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
@@ -415,27 +416,37 @@ const DepotPermissionsPage = () => {
     };
 
     return (
-        <div className="p-3 sm:p-4 lg:p-5 space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
-                <div>
-                    <h2 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] flex items-center gap-2">
-                        <Building2 size={18} className="text-[var(--primary)]" />
-                        {t("depot_permissions_title", "Depot Permissions")}
-                        {selectedDepot?.label && (
-                            <span className="text-sm font-medium text-[var(--primary)]">— {selectedDepot.label}</span>
-                        )}
-                    </h2>
-                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                        {isBn
-                            ? "প্রতিটি ডিপোর জন্য প্যাকেজ নির্বাচন করুন অথবা ১৪টি ফ্লো আলাদাভাবে চালু/বন্ধ করুন।"
-                            : "Select a package or toggle any of the 14 flows on/off for this depot."}
-                    </p>
+        <div className="neu-depot-perms w-full p-2.5 sm:p-3 space-y-3">
+            {/* HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3">
+                    <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <Building2 size={18} />
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight">
+                                {t("depot_permissions_title", "Depot Permissions")}
+                                {selectedDepot?.label && (
+                                    <span className="text-[var(--primary)]"> — {selectedDepot.label}</span>
+                                )}
+                            </h1>
+                            <span className="neu-chip px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
+                                {enabledFlowCount}/{FLOW_ITEMS.length} {isBn ? "ফ্লো" : "Flows"}
+                            </span>
+                        </div>
+                        <p className="text-xs text-[var(--text-muted)]">
+                            {isBn
+                                ? "প্রতিটি ডিপোর জন্য প্যাকেজ নির্বাচন করুন অথবা ১৪টি ফ্লো আলাদাভাবে চালু/বন্ধ করুন।"
+                                : "Select a package or toggle any of the 14 flows on/off for this depot."}
+                        </p>
+                    </div>
                 </div>
-                <div className="flex items-center gap-2 w-fit">
+                <div className="flex flex-wrap items-center gap-2 w-fit">
                     <button
                         type="button"
                         onClick={() => navigate("/depot-management")}
-                        className="h-9 px-3.5 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5"
+                        className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                         <ArrowLeft size={14} />
                         {isBn ? "ডিপো তালিকা" : "Depot List"}
@@ -444,7 +455,7 @@ const DepotPermissionsPage = () => {
                         type="button"
                         onClick={handleSave}
                         disabled={!selectedDepot || saving || loading}
-                        className="h-9 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-2 w-fit disabled:opacity-50"
+                        className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center gap-2 w-fit disabled:opacity-50 cursor-pointer"
                     >
                         <Save size={14} />
                         {saving
@@ -455,10 +466,10 @@ const DepotPermissionsPage = () => {
             </div>
 
             {/* Depot Selector + Summary */}
-            <div className="tvx-card !rounded-md !shadow-none p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="neu-card rounded-2xl p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                 {!routeDepotId ? (
                     <div className="w-full sm:w-80">
-                        <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
+                        <label className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
                             <Building2 size={13} className="text-[var(--primary)]" />
                             {isBn ? "ডিপো নির্ধারণ করুন" : "Select Depot"}
                         </label>
@@ -470,22 +481,25 @@ const DepotPermissionsPage = () => {
                             menuPosition="fixed"
                             placeholder={isBn ? "ডিপো নির্ধারণ করুন..." : "Select Depot..."}
                             styles={customSelectStyles}
+                            classNamePrefix="react-select"
                         />
                     </div>
                 ) : (
                     <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                        <Building2 size={15} className="text-[var(--primary)]" />
+                        <span className="neu-well-inline w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--primary)] shrink-0">
+                            <Building2 size={15} />
+                        </span>
                         <span>{selectedDepot?.label || (isBn ? "লোড হচ্ছে..." : "Loading...")}</span>
                     </div>
                 )}
 
                 <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                    <span className="h-9 px-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-xs text-[var(--text-secondary)] inline-flex items-center gap-1 tabular-nums">
+                    <span className="neu-well-inline h-9 px-3 rounded-xl border border-[var(--neu-bevel)] text-xs text-[var(--text-secondary)] inline-flex items-center gap-1 tabular-nums">
                         {isBn ? "চালু ফ্লো:" : "Active Flows:"}{" "}
                         <strong className="text-[var(--text-primary)]">{enabledFlowCount}</strong>/{FLOW_ITEMS.length}
                     </span>
                     {activePackageKey === "custom" && (
-                        <div className="flex items-center gap-1.5 h-9 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-xs">
+                        <div className="neu-well-inline flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[var(--neu-bevel)] text-xs">
                             <span className="text-[var(--text-secondary)]">৳/{isBn ? "মাস" : "mo"}</span>
                             <input
                                 type="number"
@@ -493,16 +507,16 @@ const DepotPermissionsPage = () => {
                                 step="50"
                                 value={monthlyPrice}
                                 onChange={(e) => setMonthlyPrice(e.target.value)}
-                                className="w-20 bg-transparent text-[var(--text-primary)] font-semibold tabular-nums focus:outline-none"
+                                className="w-20 !bg-transparent !border-0 !shadow-none !p-0 text-[var(--text-primary)] font-semibold tabular-nums focus:outline-none"
                                 aria-label="Custom monthly price"
                             />
                         </div>
                     )}
                     <span
-                        className="h-9 px-3 text-xs font-semibold rounded border inline-flex items-center tabular-nums"
+                        className="neu-chip h-9 px-3.5 text-xs font-semibold rounded-xl border inline-flex items-center tabular-nums"
                         style={{
                             backgroundColor: "var(--primary-soft)",
-                            borderColor: "var(--primary)",
+                            borderColor: "color-mix(in srgb, var(--primary) 35%, var(--neu-bevel))",
                             color: "var(--primary)",
                         }}
                     >
@@ -520,88 +534,127 @@ const DepotPermissionsPage = () => {
                             key={pkg.key}
                             type="button"
                             onClick={() => applyPackage(pkg)}
-                            className="text-left p-3.5 rounded-lg border transition"
+                            className="text-left px-3.5 py-3 rounded-2xl border transition-all duration-150 cursor-pointer flex items-start justify-between gap-3"
                             style={{
-                                backgroundColor: isActive ? "var(--primary-soft)" : "var(--bg-card)",
-                                borderColor: isActive ? "var(--primary)" : "var(--border)",
+                                background: isActive
+                                    ? "color-mix(in srgb, var(--primary) 11%, var(--neu-surface))"
+                                    : "var(--neu-surface)",
+                                borderColor: isActive
+                                    ? "color-mix(in srgb, var(--primary) 38%, var(--neu-bevel))"
+                                    : "var(--neu-bevel)",
+                                boxShadow: isActive ? "var(--neu-inset-sm)" : "var(--neu-shadow-sm)",
                             }}
                         >
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm font-bold text-[var(--text-primary)]">{pkg.name}</span>
-                                <span className="text-xs font-bold text-[var(--primary)] tabular-nums">
-                                    ৳{pkg.price.toLocaleString()}/{isBn ? "মাস" : "mo"}
-                                </span>
+                            <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-xs sm:text-[13px] font-bold text-[var(--text-primary)]">{pkg.name}</span>
+                                    <span className="neu-chip px-2 py-0.5 rounded-full text-[11px] font-bold text-[var(--primary)] tabular-nums">
+                                        ৳{pkg.price.toLocaleString()}/{isBn ? "মাস" : "mo"}
+                                    </span>
+                                </div>
+                                <div className="text-[11px] text-[var(--text-muted)] mt-1 leading-snug">
+                                    {isBn ? pkg.subtitleBn : pkg.subtitle}
+                                </div>
                             </div>
-                            <div className="text-[11px] text-[var(--text-secondary)] mt-1">
-                                {isBn ? pkg.subtitleBn : pkg.subtitle}
-                            </div>
+                            <span
+                                aria-hidden="true"
+                                className="w-5 h-5 rounded-lg inline-flex items-center justify-center shrink-0 mt-0.5 transition-all duration-150"
+                                style={{
+                                    background: isActive
+                                        ? "linear-gradient(145deg, color-mix(in srgb, var(--primary) 90%, #ffffff), var(--primary-dark))"
+                                        : "var(--neu-surface-deep)",
+                                    boxShadow: isActive
+                                        ? "2px 2px 5px color-mix(in srgb, var(--primary) 38%, transparent)"
+                                        : "var(--neu-inset-sm)",
+                                    color: "#ffffff",
+                                }}
+                            >
+                                {isActive && <Check size={11} strokeWidth={3} />}
+                            </span>
                         </button>
                     );
                 })}
             </div>
 
-            {/* 13 Flow Toggles */}
+            {/* 14 Flow Toggles (Ultra-Compact Soft UI Dock) */}
             {loading ? (
-                <div className="tvx-card p-8 text-center text-sm text-[var(--text-muted)]">
+                <div className="neu-card rounded-2xl p-8 text-center text-sm text-[var(--text-muted)]">
                     {isBn ? "ডিপো পারমিশন লোড হচ্ছে..." : "Loading depot permissions..."}
                 </div>
             ) : (
-                <div className="tvx-card overflow-hidden">
-                    <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between">
-                        <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                            {isBn ? "সিস্টেম ফ্লোসমূহ (১৪টি)" : "System Flows (14)"}
-                        </span>
-                        <span className="text-[11px] text-[var(--text-muted)]">
+                <div className="neu-card rounded-2xl overflow-hidden">
+                    <div className="px-3.5 py-2 border-b border-[var(--neu-bevel)] flex flex-wrap items-center justify-between gap-2" style={{ background: "var(--neu-surface-deep)" }}>
+                        <div className="flex items-center gap-2">
+                            <span className="neu-well-inline w-6 h-6 rounded-lg inline-flex items-center justify-center text-[var(--primary)] shrink-0">
+                                <Layers size={12} />
+                            </span>
+                            <span className="text-xs font-bold text-[var(--text-primary)]">
+                                {isBn ? "সিস্টেম ফ্লোসমূহ (১৪টি)" : "System Flows (14)"}
+                            </span>
+                        </div>
+                        <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                             {isBn
                                 ? `মোট চালু পারমিশন: ${activeSet.size}/${ALL_PERMISSION_NAMES.length}`
                                 : `Enabled permissions: ${activeSet.size}/${ALL_PERMISSION_NAMES.length}`}
                             {presetDiffCount > 0 && (
-                                <span className="ml-2 px-1.5 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)] font-semibold">
+                                <span className="ml-2 neu-chip px-2 py-0.5 rounded-full text-[var(--primary)] font-semibold">
                                     {isBn ? `${presetDiffCount}টি কাস্টম লক` : `${presetDiffCount} custom`}
                                 </span>
                             )}
                         </span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 p-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1.5 p-2.5">
                         {FLOW_ITEMS.map((flow, index) => {
                             const on = isFlowEnabled(flow);
                             const enabledInFlow = flow.permissions.filter((p) => activeSet.has(p)).length;
                             return (
                                 <div
                                     key={flow.key}
-                                    className="flex items-center justify-between gap-3 p-3 rounded-lg border transition"
+                                    onClick={() => toggleFlow(flow)}
+                                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border transition-all duration-150 cursor-pointer hover:-translate-y-[0.5px]"
                                     style={{
-                                        backgroundColor: on ? "var(--primary-soft)" : "var(--bg-card)",
-                                        borderColor: on ? "var(--primary)" : "var(--border)",
+                                        background: on
+                                            ? "color-mix(in srgb, var(--primary) 10%, var(--neu-surface))"
+                                            : "var(--neu-surface)",
+                                        borderColor: on
+                                            ? "color-mix(in srgb, var(--primary) 30%, var(--neu-bevel))"
+                                            : "var(--neu-bevel)",
+                                        boxShadow: on ? "var(--neu-inset-sm)" : "var(--neu-shadow-xs)",
                                     }}
                                 >
-                                    <div className="min-w-0">
-                                        <div className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] truncate flex items-center gap-1.5">
+                                    <div className="min-w-0 flex-1">
+                                        <div className="text-[11.5px] font-semibold text-[var(--text-primary)] truncate flex items-center gap-1">
                                             <span className="truncate">{index + 1}. {isBn ? flow.bn : flow.name}</span>
-                                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-secondary)] tabular-nums shrink-0">
+                                        </div>
+                                        <div className="flex items-center gap-1.5 mt-0.5">
+                                            <span className="neu-chip px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold text-[var(--text-secondary)] tabular-nums shrink-0 leading-none">
                                                 {enabledInFlow}/{flow.permissions.length}
                                             </span>
-                                        </div>
-                                        <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-                                            {isBn ? flow.descBn : flow.desc}
+                                            <span className="text-[10px] text-[var(--text-muted)] truncate">
+                                                {isBn ? flow.descBn : flow.desc}
+                                            </span>
                                         </div>
                                     </div>
                                     <button
                                         type="button"
                                         role="switch"
                                         aria-checked={on}
-                                        onClick={() => toggleFlow(flow)}
-                                        className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            toggleFlow(flow);
+                                        }}
+                                        className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors"
                                         style={{
-                                            backgroundColor: on ? "var(--primary)" : "var(--bg-subtle)",
-                                            borderColor: on ? "var(--primary)" : "var(--border)",
+                                            backgroundColor: on ? "var(--primary)" : "var(--neu-surface-deep)",
+                                            borderColor: on ? "var(--primary)" : "var(--neu-bevel)",
+                                            boxShadow: on ? "none" : "var(--neu-inset-sm)",
                                         }}
                                         title={on ? (isBn ? "চালু আছে" : "ON") : (isBn ? "বন্ধ আছে" : "OFF")}
                                     >
                                         <span
-                                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
-                                                on ? "translate-x-5" : "translate-x-1"
+                                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                                                on ? "translate-x-4" : "translate-x-0.5"
                                             }`}
                                         />
                                     </button>
@@ -612,25 +665,36 @@ const DepotPermissionsPage = () => {
                 </div>
             )}
 
-            {/* Granular Depot Permissions Matrix (same matrix as Role Permissions) */}
+            {/* Granular Depot Permissions Matrix */}
             {!loading && (
-                <div className="tvx-card !rounded-md !shadow-none p-3 sm:p-3.5">
-                    <PermissionMatrix
-                        activePermissions={activePermissions}
-                        onChange={setActivePermissions}
-                        title={
-                            isBn
-                                ? `ডিপো ভিত্তিক বিস্তারিত পারমিশন (${activeSet.size}/${ALL_PERMISSION_NAMES.length})`
-                                : `Detailed Depot Permissions (${activeSet.size}/${ALL_PERMISSION_NAMES.length})`
-                        }
-                        subtitle={
-                            isBn
-                                ? "রোল পারমিশনের মতোই এই ডিপোর জন্য প্রতিটি আলাদা ফিচার চালু/বন্ধ করুন। কার্যকর অ্যাক্সেস = রোল পারমিশন ∩ ডিপো পারমিশন।"
-                                : "Toggle individual features for this depot using the same controls as Role Permissions. Effective access = Role ∩ Depot."
-                        }
-                    />
-                </div>
+                <PermissionMatrix
+                    activePermissions={activePermissions}
+                    onChange={setActivePermissions}
+                    title={
+                        isBn
+                            ? `ডিপো ভিত্তিক বিস্তারিত পারমিশন (${activeSet.size}/${ALL_PERMISSION_NAMES.length})`
+                            : `Detailed Depot Permissions (${activeSet.size}/${ALL_PERMISSION_NAMES.length})`
+                    }
+                    subtitle={
+                        isBn
+                            ? "রোল পারমিশনের মতোই এই ডিপোর জন্য প্রতিটি আলাদা ফিচার চালু/বন্ধ করুন। কার্যকর অ্যাক্সেস = রোল পারমিশন ∩ ডিপো পারমিশন।"
+                            : "Toggle individual features for this depot using the same controls as Role Permissions. Effective access = Role ∩ Depot."
+                    }
+                />
             )}
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-depot-perms h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-depot-perms .text-xs {
+                        font-size: 0.83rem !important;
+                    }
+                    .neu-depot-perms button {
+                        font-size: 0.83rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

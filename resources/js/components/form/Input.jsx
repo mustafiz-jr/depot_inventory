@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Eye, EyeOff, DollarSign } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { BarLoader } from "react-spinners";
 
 const Input = ({
@@ -15,17 +15,18 @@ const Input = ({
     icon: Icon = null,
     required = false,
     loading = false,
+    autoComplete = undefined,
 }) => {
     const [showPassword, setShowPassword] = useState(false);
     const inputType = type === "password" && showPassword ? "text" : type;
 
     return (
-        <div className="form-group" style={{ width: "100%", minWidth: 0 }}>
+        <div className="form-group neu-input-group" style={{ width: "100%", minWidth: 0 }}>
             {label && (
                 <label
                     htmlFor={name}
-                    className="form-label text-label"
-                    style={{ display: "flex", alignItems: "center", gap: "5px" }}
+                    className="form-label text-label neu-input-label"
+                    style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "4px", maxWidth: "100%", overflowWrap: "anywhere" }}
                 >
                     {label}{" "}
                     {required && (
@@ -34,36 +35,41 @@ const Input = ({
                 </label>
             )}
 
-            <div style={{ position: "relative", display: "flex", alignItems: "center", width: "100%", minWidth: 0 }}>
+            <div className="neu-input-field" style={{ position: "relative", display: "flex", alignItems: "center", width: "100%", minWidth: 0 }}>
                 {Icon && !loading && (
                     <span
+                        className="neu-input-icon"
                         style={{
                             position: "absolute",
-                            left: "10px",
+                            left: "9px",
                             display: "flex",
                             alignItems: "center",
+                            justifyContent: "center",
+                            width: "24px",
+                            height: "24px",
+                            borderRadius: "8px",
                             color: "var(--text-secondary)",
                             pointerEvents: "none",
+                            zIndex: 2,
                         }}
                     >
-                        <Icon size={16} strokeWidth={2.25} />
+                        <Icon size={14} strokeWidth={2.2} />
                     </span>
                 )}
 
                 {loading ? (
                     <div
-                        className={`form-control ${className}`}
+                        className={`form-control neu-input-loading ${className}`}
                         style={{
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
                             width: "100%",
-                            height: "36px",
-                            minHeight: "36px",
-                            paddingLeft: Icon ? "36px" : "10px",
-                            paddingRight: type === "password" ? "36px" : "10px",
-                            backgroundColor: "var(--bg-subtle)",
-                            borderColor: "var(--border)",
+                            height: "40px",
+                            minHeight: "40px",
+                            paddingLeft: Icon ? "40px" : "12px",
+                            paddingRight: type === "password" ? "40px" : "12px",
+                            borderRadius: "12px",
                             cursor: "default",
                         }}
                     >
@@ -85,21 +91,20 @@ const Input = ({
                         readOnly={readOnly}
                         disabled={disabled}
                         required={required}
-                        className={`form-control ${className}`}
+                        autoComplete={autoComplete}
+                        className={`form-control neu-input-control ${className}`}
                         style={{
                             width: "100%",
                             minWidth: 0,
                             boxSizing: "border-box",
-                            height: "36px",
-                            minHeight: "36px",
-                            borderRadius: "4px",
-                            backgroundColor: disabled ? "var(--bg-subtle)" : "var(--bg-card)",
+                            height: "40px",
+                            minHeight: "40px",
+                            borderRadius: "12px",
                             color: "var(--text-primary)",
-                            borderColor: "var(--border)",
-                            opacity: disabled ? 0.72 : 1,
+                            opacity: disabled ? 0.68 : 1,
                             cursor: disabled ? "not-allowed" : undefined,
-                            paddingLeft: Icon ? "34px" : "10px",
-                            paddingRight: type === "password" ? "36px" : "10px",
+                            paddingLeft: Icon ? "40px" : "13px",
+                            paddingRight: type === "password" ? "40px" : "13px",
                         }}
                     />
                 )}
@@ -109,10 +114,10 @@ const Input = ({
                         type="button"
                         aria-label={showPassword ? "Hide password" : "Show password"}
                         onClick={() => setShowPassword(!showPassword)}
+                        className="neu-input-toggle"
                         style={{
                             position: "absolute",
                             right: "6px",
-                            background: "none",
                             border: "none",
                             cursor: "pointer",
                             display: "flex",
@@ -120,11 +125,13 @@ const Input = ({
                             justifyContent: "center",
                             width: "28px",
                             height: "28px",
+                            borderRadius: "8px",
                             color: "var(--text-secondary)",
                             padding: 0,
+                            zIndex: 2,
                         }}
                     >
-                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                     </button>
                 )}
             </div>

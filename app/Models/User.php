@@ -12,13 +12,23 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
-    protected $guarded = [];
+    protected $fillable = [
+        'depot_id', 'role_id', 'name', 'email', 'password', 'password_encrypted', 'status', 'deactivation_scheduled_at',
+    ];
 
     protected $hidden = [
         'password',
         'password_encrypted',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
+
+    public function isSuperAdmin(): bool
+    {
+        return ((int) $this->role_id === 1)
+            || (optional($this->role)->name && strtolower(trim($this->role->name)) === 'super-admin');
+    }
 
     protected function casts(): array
     {

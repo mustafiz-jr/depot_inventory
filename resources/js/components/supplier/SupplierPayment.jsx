@@ -17,6 +17,7 @@ import Select from "react-select";
 import { toWords } from "number-to-words";
 import SweetAlert from "../form/SweetAlert";
 import { useLanguage } from "../../context/LanguageContext";
+import BalanceBadge from "../BalanceBadge";
 import { usePermissions } from "../permission/PermissionContext";
 
 const PAYMENT_METHODS = [
@@ -199,13 +200,13 @@ const SupplierPayment = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "color-mix(in srgb, var(--primary) 55%, transparent)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.875rem",
-            minHeight: "36px",
-            boxShadow: state.isFocused ? "0 0 0 2px var(--focus-ring)" : "none",
-            "&:hover": { borderColor: "var(--primary)" },
+            minHeight: "40px",
+            boxShadow: state.isFocused ? "var(--neu-inset-sm), 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent)" : "var(--neu-inset-sm)",
+            "&:hover": { borderColor: "color-mix(in srgb, var(--primary) 45%, transparent)" },
         }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
         input: (base) => ({ ...base, color: "var(--text-primary)" }),
@@ -213,8 +214,12 @@ const SupplierPayment = () => {
         menu: (base) => ({
             ...base,
             zIndex: 9999,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            padding: "4px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
         }),
         menuPortal: (base) => ({
             ...base,
@@ -223,12 +228,14 @@ const SupplierPayment = () => {
         option: (base, state) => ({
             ...base,
             fontSize: "0.85rem",
+            borderRadius: "9px",
+            margin: "2px 0",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "var(--bg-hover)"
-                    : "var(--bg-card)",
-            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
+                    ? "color-mix(in srgb, var(--primary) 12%, var(--neu-surface, var(--bg-card)))"
+                    : "transparent",
+            color: state.isSelected ? "#ffffff" : state.isFocused ? "var(--primary)" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -659,11 +666,11 @@ const SupplierPayment = () => {
     };
 
     return (
-        <div className="p-3 sm:p-4 lg:p-5 w-full space-y-2.5">
+        <div className="neu-supplier-payment p-3 sm:p-4 lg:p-5 w-full space-y-2.5">
             {/* Voucher Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
                 <div className="flex items-center gap-2.5">
-                    <span className="w-10 h-10 rounded bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                    <span className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
                         <Wallet size={19} />
                     </span>
                     <div>
@@ -678,28 +685,37 @@ const SupplierPayment = () => {
                 <button
                     type="button"
                     onClick={() => navigate("/supplier-list")}
-                    className="h-9 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0"
                 >
                     <ArrowLeft size={14} /> {isBn ? "সাপ্লায়ার তালিকা" : "Supplier List"}
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden">
                 {/* VOUCHER TYPE BAR */}
                 <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)]">
                         {isBn ? "১. সাপ্লায়ার অ্যাকাউন্টের বিবরণ" : "1. Supplier Account Details"}
                     </span>
-                    <div className="inline-flex p-0.5 rounded border border-[var(--border)] bg-[var(--bg-card)]">
+                    <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
                         <button
                             type="button"
                             disabled={isEditMode}
                             onClick={() => handleToggleType("payment")}
-                            className="px-3.5 py-1.5 rounded-sm text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60"
-                            style={{
-                                backgroundColor: isPayment ? "#15803D" : "transparent",
-                                color: isPayment ? "#ffffff" : "var(--text-secondary)",
-                            }}
+                            className="neu-tab-btn px-3.5 py-1.5 min-h-[36px] sm:min-h-[32px] rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                            style={
+                                isPayment
+                                    ? {
+                                        background: "linear-gradient(145deg, color-mix(in srgb, var(--success) 88%, #ffffff), var(--success))",
+                                        color: "#ffffff",
+                                        borderColor: "color-mix(in srgb, var(--success) 45%, transparent)",
+                                        boxShadow: "2.5px 3px 8px color-mix(in srgb, var(--success) 42%, var(--neu-dark)), -1.5px -1.5px 4px var(--neu-light)",
+                                    }
+                                    : {
+                                        background: "transparent",
+                                        color: "var(--text-secondary)",
+                                    }
+                            }
                         >
                             <ArrowUpRight size={14} /> {t("post_payment", "Payment")}
                         </button>
@@ -707,11 +723,20 @@ const SupplierPayment = () => {
                             type="button"
                             disabled={isEditMode}
                             onClick={() => handleToggleType("adjustment")}
-                            className="px-3.5 py-1.5 rounded-sm text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60"
-                            style={{
-                                backgroundColor: !isPayment ? "#B91C1C" : "transparent",
-                                color: !isPayment ? "#ffffff" : "var(--text-secondary)",
-                            }}
+                            className="neu-tab-btn px-3.5 py-1.5 min-h-[36px] sm:min-h-[32px] rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                            style={
+                                !isPayment
+                                    ? {
+                                        background: "linear-gradient(145deg, color-mix(in srgb, var(--danger) 88%, #ffffff), var(--danger))",
+                                        color: "#ffffff",
+                                        borderColor: "color-mix(in srgb, var(--danger) 45%, transparent)",
+                                        boxShadow: "2.5px 3px 8px color-mix(in srgb, var(--danger) 42%, var(--neu-dark)), -1.5px -1.5px 4px var(--neu-light)",
+                                    }
+                                    : {
+                                        background: "transparent",
+                                        color: "var(--text-secondary)",
+                                    }
+                            }
                         >
                             <SlidersHorizontal size={14} /> {t("adjustment_tab", "Adjustment")}
                         </button>
@@ -785,26 +810,34 @@ const SupplierPayment = () => {
                                     </span>
                                 )}
                             </label>
-                            <div className="p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] space-y-1 text-xs tabular-nums">
-                                <div className="flex justify-between">
-                                    <span className="text-[var(--text-secondary)]">{isBn ? "বর্তমান" : "Current"}</span>
-                                    <span className="font-medium text-[var(--text-primary)]">
-                                        {presentBalance === null ? "৳0.00" : `${money(presentBalance)} ${presentBalance < 0 ? (isBn ? "প্রদেয়" : "Pay") : (isBn ? "অগ্রিম" : "Adv")}`}
-                                    </span>
+                            <div className="neu-well-inline p-3 rounded-2xl border border-[var(--neu-bevel)] space-y-1.5 text-xs lg:text-[13px] tabular-nums">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[var(--text-muted)] font-medium">{isBn ? "বর্তমান" : "Current"}</span>
+                                    <BalanceBadge
+                                        entity="supplier"
+                                        value={presentBalance === null ? 0 : presentBalance}
+                                        isBn={isBn}
+                                        showAmount
+                                        compact
+                                    />
                                 </div>
-                                <div className="flex justify-between">
-                                    <span className="text-[var(--text-secondary)]">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[var(--text-muted)] font-medium">
                                         {isPayment ? (isBn ? "পরিশোধিত" : "Paid Amount") : (isBn ? "সমন্বয়" : "Payable Adj.")}
                                     </span>
-                                    <span className="font-semibold" style={{ color: isPayment ? "var(--success)" : "var(--danger)" }}>
+                                    <span className="font-bold whitespace-nowrap" style={{ color: isPayment ? "var(--success)" : "var(--danger)" }}>
                                         {isPayment ? "+" : "-"}{money(enteredAmount)}
                                     </span>
                                 </div>
-                                <div className="flex justify-between pt-1 border-t border-[var(--border)] font-bold">
+                                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)] font-bold">
                                     <span className="text-[var(--text-primary)]">{isBn ? "সর্বশেষ" : "Closing"}</span>
-                                    <span style={{ color: projectedBalance !== null && projectedBalance < 0 ? "var(--danger)" : "var(--success)" }}>
-                                        {projectedBalance === null ? "৳0.00" : `${money(projectedBalance)} ${projectedBalance < 0 ? (isBn ? "প্রদেয়" : "Pay") : (isBn ? "অগ্রিম" : "Adv")}`}
-                                    </span>
+                                    <BalanceBadge
+                                        entity="supplier"
+                                        value={projectedBalance === null ? 0 : projectedBalance}
+                                        isBn={isBn}
+                                        showAmount
+                                        compact
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -1038,14 +1071,14 @@ const SupplierPayment = () => {
                         <button
                             type="button"
                             onClick={() => navigate(-1)}
-                            className="h-10 px-4 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold"
+                            className="h-10 px-4 rounded neu-btn text-[var(--text-primary)] text-xs font-semibold"
                         >
                             {t("cancel", "Cancel")}
                         </button>
                         <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="h-10 px-5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                            className="h-10 px-5 rounded neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
                         >
                             <Save size={15} />
                             {isSubmitting
@@ -1059,6 +1092,43 @@ const SupplierPayment = () => {
                     </div>
                 </div>
             </form>
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-supplier-payment h1 {
+                        font-size: 1.45rem !important;
+                    }
+                    .neu-supplier-payment p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-supplier-payment label {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-supplier-payment .text-\\[11px\\] {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-supplier-payment .text-xs {
+                        font-size: 0.85rem !important;
+                    }
+                    .neu-supplier-payment .text-sm {
+                        font-size: 0.96rem !important;
+                    }
+                    .neu-supplier-payment input,
+                    .neu-supplier-payment select,
+                    .neu-supplier-payment textarea,
+                    .neu-supplier-payment .form-control {
+                        font-size: 0.94rem !important;
+                    }
+                    .neu-supplier-payment button {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-supplier-payment .react-select__control {
+                        font-size: 0.94rem !important;
+                    }
+                    .neu-supplier-payment .tabular-nums {
+                        font-size: 0.94rem;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

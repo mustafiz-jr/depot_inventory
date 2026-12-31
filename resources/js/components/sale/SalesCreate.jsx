@@ -28,6 +28,10 @@ const SalesCreate = () => {
     const [loading, setLoading] = useState(Boolean(customerId || employeeId || editSaleId));
     const [items, setItems] = useState([]);
     const [users, setUsers] = useState([]);
+    const [salesByOptions, setSalesByOptions] = useState([]);
+    const [salesByLockInfo, setSalesByLockInfo] = useState(null);
+    const [overrideReason, setOverrideReason] = useState("");
+    const [recalculateSnapshot, setRecalculateSnapshot] = useState(false);
     const [invoiceNo, setInvoiceNo] = useState("");
 
     const [stagedItem, setStagedItem] = useState({
@@ -48,6 +52,7 @@ const SalesCreate = () => {
         paid_amount: "0",
         payment_method: "cash",
         approved_by: null,
+        sales_by_employee_id: null,
         depot_id: depotId,
         note: "",
     });
@@ -55,17 +60,20 @@ const SalesCreate = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.8125rem",
-            minHeight: "36px",
-            height: "36px",
-            boxShadow: "none",
+            minHeight: "38px",
+            height: "38px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        valueContainer: (base) => ({ ...base, height: "34px", padding: "0 8px" }),
-        indicatorsContainer: (base) => ({ ...base, height: "34px" }),
+        valueContainer: (base) => ({ ...base, height: "36px", padding: "0 10px" }),
+        indicatorsContainer: (base) => ({ ...base, height: "36px" }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
         input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
         placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
@@ -73,17 +81,22 @@ const SalesCreate = () => {
         menu: (base) => ({
             ...base,
             zIndex: 9999,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
         }),
         option: (base, state) => ({
             ...base,
             fontSize: "0.8125rem",
+            borderRadius: "9px",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
                     ? "var(--bg-hover)"
-                    : "var(--bg-card)",
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
@@ -123,6 +136,19 @@ const SalesCreate = () => {
                         }
                     });
                     setUsers(combinedOptions);
+                    setSalesByOptions(
+                        (data.employees || []).map((emp) => ({
+                            value: emp.id,
+                            label: `${emp.name}${emp.designation ? ` (${emp.designation})` : ""}${emp.salary_type === "commission" ? ` • ${emp.commission_rate}%` : ""}`,
+                        }))
+                    );
+
+                    const empOpts = (res.data.employees || []).map((emp) => ({
+                        value: emp.id,
+                        label: `${emp.name}${emp.designation ? ` (${emp.designation})` : ""}${emp.salary_type === "commission" ? ` • ${emp.commission_rate}%` : ""}`,
+                    }));
+                    setSalesByOptions(empOpts);
+                    setSalesByLockInfo(res.data.sales_by_lock_info || null);
 
                     setFormData((prev) => ({
                         ...prev,
@@ -132,6 +158,9 @@ const SalesCreate = () => {
                         paid_amount: String(sale.paid_amount ?? 0),
                         depot_id: sale.depot_id,
                         note: sale.note || "",
+                        sales_by_employee_id: sale.sales_by_employee_id
+                            ? empOpts.find((o) => o.value === sale.sales_by_employee_id) || null
+                            : null,
                         approved_by: sale.approved_by_name
                             ? { value: sale.approved_by_name, label: sale.approved_by_name }
                             : combinedOptions[0] || null,
@@ -223,6 +252,12 @@ const SalesCreate = () => {
                         }
                     });
                     setUsers(combinedOptions);
+                    setSalesByOptions(
+                        (data.employees || []).map((emp) => ({
+                            value: emp.id,
+                            label: `${emp.name}${emp.designation ? ` (${emp.designation})` : ""}${emp.salary_type === "commission" ? ` • ${emp.commission_rate}%` : ""}`,
+                        }))
+                    );
 
                     const productOptions = data.products
                         .filter((p) => parseFloat(p.stock_in_pcs) > 0)
@@ -236,6 +271,7 @@ const SalesCreate = () => {
                     setFormData((prev) => ({
                         ...prev,
                         approved_by: null,
+        sales_by_employee_id: null,
                     }));
                 })
                 .catch(() =>
@@ -414,6 +450,9 @@ const SalesCreate = () => {
             items: items,
             customer_id: isEmployeeSale ? null : (effectiveCustomerId || customerId),
             employee_id: isEmployeeSale ? (effectiveEmployeeId || employeeId) : null,
+            sales_by_employee_id: isEmployeeSale ? null : (formData.sales_by_employee_id?.value || null),
+            override_reason: overrideReason.trim() || undefined,
+            recalculate_snapshot: recalculateSnapshot,
             subtotal_amount: subtotal,
             total_amount: afterDiscount,
             discount_amount: parseNumber(formData.discount_amount),
@@ -490,15 +529,19 @@ const SalesCreate = () => {
             align: "text-right font-black",
         },
         {
-            header: "X",
+            header: "Action",
+            align: "text-center",
             render: (_, index) => (
-                <Trash2
-                    size={16}
-                    className="text-red-500 cursor-pointer"
+                <button
+                    type="button"
                     onClick={() =>
                         setItems(items.filter((_, i) => i !== index))
                     }
-                />
+                    className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-red-600 hover:!bg-red-800 hover:![background-image:none] hover:!text-white cursor-pointer transition"
+                    title="Remove Item"
+                >
+                    <Trash2 size={15} />
+                </button>
             ),
         },
     ];
@@ -511,7 +554,7 @@ const SalesCreate = () => {
         );
 
     return (
-        <div className="relative min-h-[70vh] w-full p-2.5 sm:p-3 space-y-2.5 text-xs sm:text-[13px] lg:text-sm">
+        <div className="neu-sale-create relative min-h-[70vh] w-full p-2.5 sm:p-3 space-y-2.5 text-xs sm:text-[13px] lg:text-sm">
             {loading && (
                 <div className="absolute inset-0 z-9999 flex flex-col items-center justify-center gap-3 bg-[var(--bg-main)]/75 backdrop-blur-sm">
                     <BeatLoader color="var(--primary)" size={15} margin={2} />
@@ -523,24 +566,20 @@ const SalesCreate = () => {
 
             {/* PAGE HEADER */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-3">
                     <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
+                        className="neu-well-inline w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ color: "var(--primary)" }}
                     >
-                        <ShoppingBag size={16} />
+                        <ShoppingBag size={19} />
                     </div>
                     <div>
-                        <h1 className="text-sm sm:text-base lg:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                        <h1 className="text-base sm:text-lg lg:text-xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                             {isEditMode
                                 ? (isBn ? "সেলস অর্ডার সম্পাদনা" : "Edit Sales Order")
                                 : t("sales_order", "Sales Order")}
                         </h1>
-                        <p className="text-[11px] sm:text-xs text-[var(--text-muted)]">
+                        <p className="text-xs text-[var(--text-muted)] mt-0.5">
                             {isBn
                                 ? "কাস্টমারের জন্য প্রোডাক্ট যোগ, ছাড় নির্ধারণ ও বিক্রয় ইনভয়েস সংরক্ষণ করুন।"
                                 : "Add sold products, apply discounts, and confirm the customer invoice."}
@@ -551,27 +590,27 @@ const SalesCreate = () => {
                 <button
                     type="button"
                     onClick={handleBack}
-                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer transition"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer transition"
                 >
                     <ArrowLeft size={14} /> {isBn ? "ফিরে যান" : "Back"}
                 </button>
             </div>
 
             {/* CUSTOMER INFO & PRODUCT ENTRY CARD */}
-            <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
-                <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
-                    <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <ShoppingBag size={13} className="text-[var(--primary)]" />
+            <div className="neu-card rounded-2xl overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <ShoppingBag size={14} className="text-[var(--primary)]" />
                         {isBn ? "কাস্টমার তথ্য ও প্রোডাক্ট এন্ট্রি" : "Customer Info & Product Entry"}
                     </span>
-                    <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                    <span className="neu-well-inline px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
                         {items.length} {isBn ? "টি আইটেম" : "items"}
                     </span>
                 </div>
 
                 <div className="p-3 sm:p-3.5 space-y-3">
                     {/* Customer Summary Strip */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)]">
+                    <div className="neu-well-inline grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 p-3 sm:p-3.5 rounded-2xl border border-[var(--neu-bevel)]">
                         <div>
                             <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
                                 {isBn ? "কাস্টমার" : "Customer"}
@@ -610,7 +649,7 @@ const SalesCreate = () => {
                             </span>
                             <p
                                 className={`text-xs sm:text-sm lg:text-[15px] font-bold tabular-nums ${
-                                    prevBalance < 0 ? "text-red-500" : "text-emerald-500"
+                                    prevBalance < 0 ? "text-red-800 dark:text-red-400" : "text-emerald-500"
                                 }`}
                             >
                                 {isBn ? "৳" : "BDT "} {prevBalance.toLocaleString()}
@@ -644,82 +683,82 @@ const SalesCreate = () => {
                         />
 
                         {selectedProduct && (
-                            <div className="mt-3 p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] space-y-2.5">
-                                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                            <div className="neu-well-inline mt-3 p-3 rounded-2xl border border-[var(--neu-bevel)] space-y-3">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
                                     <div>
-                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                                             {isBn ? "কার্টন পরিমাণ" : "Ctn Qty"}
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            className="w-full h-9 px-2.5 rounded-xl border border-[var(--neu-bevel)] bg-[var(--neu-surface,var(--bg-card))] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                             value={stagedItem.carton_qty}
                                             onChange={(e) => updateStagedItem("carton_qty", e.target.value)}
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                                             {isBn ? "পিস পরিমাণ" : "Pcs Qty"}
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            className="w-full h-9 px-2.5 rounded-xl border border-[var(--neu-bevel)] bg-[var(--neu-surface,var(--bg-card))] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                             value={stagedItem.piece_qty}
                                             onChange={(e) => updateStagedItem("piece_qty", e.target.value)}
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                                             {isBn ? "মূল্য/কার্টন" : "Price/Ctn"}
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            className="w-full h-9 px-2.5 rounded-xl border border-[var(--neu-bevel)] bg-[var(--neu-surface,var(--bg-card))] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                             value={stagedItem.carton_price}
                                             onChange={(e) => updateStagedItem("carton_price", e.target.value)}
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                                             {isBn ? "মূল্য/পিস" : "Price/Pcs"}
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            className="w-full h-9 px-2.5 rounded-xl border border-[var(--neu-bevel)] bg-[var(--neu-surface,var(--bg-card))] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                             value={stagedItem.piece_price}
                                             onChange={(e) => updateStagedItem("piece_price", e.target.value)}
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                                             {isBn ? "বোনাস" : "Bonus"}
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            className="w-full h-9 px-2.5 rounded-xl border border-[var(--neu-bevel)] bg-[var(--neu-surface,var(--bg-card))] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                             value={stagedItem.bonus_piece}
                                             onChange={(e) => updateStagedItem("bonus_piece", e.target.value)}
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                                             {isBn ? "ছাড়/কার্টন" : "Disc/Ctn"}
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full h-[36px] px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
+                                            className="w-full h-9 px-2.5 rounded-xl border border-[var(--neu-bevel)] bg-[var(--neu-surface,var(--bg-card))] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                             value={stagedItem.discount_per_ctn}
                                             onChange={(e) => updateStagedItem("discount_per_ctn", e.target.value)}
                                         />
                                     </div>
                                     <div>
-                                        <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
+                                        <label className="text-[11px] font-semibold text-[var(--text-secondary)] block mb-1">
                                             {isBn ? "মোট" : "Total"}
                                         </label>
                                         <input
                                             type="text"
                                             disabled
-                                            className="w-full h-[36px] px-2 rounded border border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-bold text-xs sm:text-sm text-center tabular-nums"
+                                            className="w-full h-9 px-2.5 rounded-xl border border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-bold text-xs sm:text-sm text-center tabular-nums"
                                             value={stagedItem.total}
                                         />
                                     </div>
@@ -728,9 +767,9 @@ const SalesCreate = () => {
                                     <button
                                         type="button"
                                         onClick={addItem}
-                                        className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition shadow-none"
+                                        className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
                                     >
-                                        <PlusCircle size={14} /> {isBn ? "কার্টে যোগ করুন" : "Add Item"}
+                                        <PlusCircle size={15} /> {isBn ? "কার্টে যোগ করুন" : "Add Item"}
                                     </button>
                                 </div>
                             </div>
@@ -743,16 +782,16 @@ const SalesCreate = () => {
             <Table columns={columns} data={items} loading={loading} />
 
             {/* BOTTOM 2-COLUMN WORKSPACE: NOTE LEFT, SUMMARY RIGHT */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
-                <div className="md:col-span-8 tvx-card !rounded-md !shadow-none overflow-hidden flex flex-col">
-                    <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)]">
-                        <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)]">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-stretch">
+                <div className="md:col-span-8 neu-card rounded-2xl overflow-hidden flex flex-col">
+                    <div className="px-4 py-2.5 border-b border-[var(--border-subtle)]">
+                        <span className="text-xs font-bold text-[var(--text-secondary)]">
                             {t("note_remarks", "Note / Remarks")}
                         </span>
                     </div>
-                    <div className="p-3 flex-grow flex">
+                    <div className="p-3.5 flex-grow flex">
                         <textarea
-                            className="w-full min-h-[220px] p-2.5 text-xs sm:text-sm outline-none bg-[var(--bg-card)] text-[var(--text-primary)] flex-grow rounded border border-[var(--border)] focus:border-[var(--primary)]"
+                            className="w-full min-h-[220px] p-3 text-xs sm:text-sm outline-none bg-[var(--neu-surface-deep,var(--bg-subtle))] text-[var(--text-primary)] flex-grow rounded-xl border border-[var(--neu-bevel)] focus:border-[var(--primary)] transition"
                             placeholder={isBn ? "অতিরিক্ত তথ্য লিখুন..." : "Enter additional details..."}
                             value={formData.note}
                             onChange={(e) =>
@@ -765,7 +804,7 @@ const SalesCreate = () => {
                     </div>
                 </div>
 
-                <div className="md:col-span-4 space-y-2.5 p-3.5 tvx-card !rounded-md !shadow-none">
+                <div className="md:col-span-4 space-y-3 p-4 neu-card rounded-2xl">
                     <div className="grid grid-cols-1 gap-2 border-b border-[var(--border)] pb-3">
                         <div className="flex flex-col gap-1">
                             <Input
@@ -803,13 +842,78 @@ const SalesCreate = () => {
                                 menuPosition="fixed"
                             />
                         </div>
+                        {!isEmployeeSale && (
+                            <div className="flex flex-col gap-1">
+                                <label className="text-[12px] sm:text-[13px] font-medium text-[var(--text-secondary)]">
+                                    {isBn ? "সেলস বাই (কমিশন কর্মচারী)" : "Sale By (Commission Employee)"}
+                                </label>
+                                <Select
+                                    options={salesByOptions}
+                                    value={formData.sales_by_employee_id}
+                                    onChange={(opt) =>
+                                        setFormData({
+                                            ...formData,
+                                            sales_by_employee_id: opt,
+                                        })
+                                    }
+                                    placeholder={isBn ? "কর্মচারী নির্বাচন করুন (ঐচ্ছিক)" : "Select employee (optional)..."}
+                                    className="text-sm"
+                                    isSearchable
+                                    isClearable
+                                    styles={customSelectStyles}
+                                    menuPortalTarget={document.body}
+                                    menuPosition="fixed"
+                                />
+                                {isEditMode && salesByLockInfo?.has_snapshot && (
+                                    <div
+                                        className="mt-2 p-2.5 rounded-xl border space-y-2 text-[11px]"
+                                        style={{
+                                            backgroundColor: "var(--warning-bg)",
+                                            borderColor: "var(--warning-border, var(--border))",
+                                            color: "var(--warning)",
+                                        }}
+                                    >
+                                        <div className="font-semibold">
+                                            {salesByLockInfo.is_paid_locked
+                                                ? (isBn
+                                                    ? "Paid Closed Month — পরিবর্তন করলে পরবর্তী মাসে Adjustment তৈরি হবে।"
+                                                    : "Paid closed month — changes will create a next-month Commission Adjustment.")
+                                                : (isBn
+                                                    ? "জেনারেটেড স্ন্যাপশট আছে — অ্যাডমিন ওভাররাইডের কারণ লিখুন।"
+                                                    : "Salary snapshot exists — Admin override reason required.")}
+                                        </div>
+                                        <input
+                                            type="text"
+                                            value={overrideReason}
+                                            onChange={(e) => setOverrideReason(e.target.value)}
+                                            placeholder={isBn ? "ওভাররাইডের কারণ লিখুন (বাধ্যতামূলক)" : "Override reason (required)..."}
+                                            className="w-full h-8 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs outline-none"
+                                        />
+                                        {!salesByLockInfo.is_paid_locked && (
+                                            <label className="inline-flex items-center gap-1.5 text-[var(--text-primary)] cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={recalculateSnapshot}
+                                                    onChange={(e) => setRecalculateSnapshot(e.target.checked)}
+                                                />
+                                                <span>{isBn ? "স্ন্যাপশট পুনরায় হিসাব করুন" : "Recalculate unlocked snapshot"}</span>
+                                            </label>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     <div className="flex justify-between items-center text-xs sm:text-[13px] border-b border-[var(--border-subtle)] pb-2 pt-1">
                         <span className="text-[var(--text-secondary)]">
                             {t("ledger_balance", "Ledger Balance")}:
                         </span>
-                        <span className="font-semibold tabular-nums">
+                        <span
+                            className={`font-semibold tabular-nums ${
+                                prevBalance < 0 ? "text-red-800 dark:text-red-400" : ""
+                            }`}
+                        >
                             {prevBalance.toFixed(2)}
                         </span>
                     </div>
@@ -863,13 +967,53 @@ const SalesCreate = () => {
                     <button
                         onClick={handleSave}
                         disabled={loading}
-                        className="w-full h-9 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shadow-none"
+                        className="w-full h-10 rounded-xl neu-btn-primary text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer transition"
                     >
                         <Save size={16} />{" "}
                         {loading ? t("processing", "Processing...") : t("confirm_sale", "Confirm Sale")}
                     </button>
                 </div>
             </div>
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-sale-create h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-sale-create p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-sale-create label {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-sale-create .text-\\[11px\\] {
+                        font-size: 0.78rem !important;
+                    }
+                    .neu-sale-create .text-xs {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-sale-create .text-\\[13px\\] {
+                        font-size: 0.88rem !important;
+                    }
+                    .neu-sale-create .text-sm {
+                        font-size: 0.92rem !important;
+                    }
+                    .neu-sale-create input,
+                    .neu-sale-create select,
+                    .neu-sale-create textarea,
+                    .neu-sale-create .react-select__control {
+                        font-size: 0.9rem !important;
+                    }
+                    .neu-sale-create button {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-sale-create .ui-table th {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-sale-create .ui-table td {
+                        font-size: 0.88rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

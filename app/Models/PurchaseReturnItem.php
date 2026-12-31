@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PurchaseReturnItem extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'purchase_return_id', 'product_id', 'quantity', 'unit_price', 'total_price',
+    ];
 
 
     public function purchaseReturn(): BelongsTo

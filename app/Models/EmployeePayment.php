@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class EmployeePayment extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'employee_id', 'depot_id', 'month', 'base_salary', 'bonus', 'deduction', 'net_salary',
+        'payment_date', 'payment_type', 'payment_channel', 'transaction_ref',
+        'daily_transaction_id', 'status', 'note',
+    ];
 
 
     public function employee(): BelongsTo
@@ -19,6 +23,11 @@ class EmployeePayment extends Model
     public function depot(): BelongsTo
     {
         return $this->belongsTo(Depot::class);
+    }
+
+    public function dailyTransaction(): BelongsTo
+    {
+        return $this->belongsTo(DailyTransactionFlow::class, 'daily_transaction_id');
     }
 
     public function ledgers(): HasMany

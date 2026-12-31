@@ -26,6 +26,13 @@ return [
                 'exclude' => [
                     base_path('vendor'),
                     base_path('node_modules'),
+                    base_path('.env'),
+                    base_path('.env.backup'),
+                    base_path('.env.production'),
+                    base_path('.git'),
+                    base_path('storage/logs'),
+                    base_path('error_log'),
+                    base_path('mysql-torvexpo_depot_inventory.sql'),
                 ],
 
                 /*

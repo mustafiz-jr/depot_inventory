@@ -101,12 +101,12 @@ const EntityInfoSection = ({ type, entityInfo, startDate, endDate, authUserName 
     };
 
     return (
-        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-3 mb-6">
+        <div className="neu-well rounded-2xl p-4 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-3 mb-6">
             <div className="space-y-1 w-full sm:max-w-[60%]">
                 {renderLeftContent()}
             </div>
 
-            <div className="text-right text-xs space-y-1">
+            <div className="text-left sm:text-right text-xs space-y-1 text-[var(--text-secondary)]">
                 <div className="">
                 <strong>Period:</strong> {startDate || 'Start'} → {endDate || 'End'}
                 </div>

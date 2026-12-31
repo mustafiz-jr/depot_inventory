@@ -8,7 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class EmployeeLedger extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'employee_id', 'depot_id', 'reference_no', 'salary_id', 'description', 'debit', 'credit', 'date',
+    ];
 
 
     public function employee(): BelongsTo

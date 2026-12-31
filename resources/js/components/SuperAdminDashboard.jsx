@@ -280,34 +280,38 @@ const SuperAdminDashboard = () => {
     return (
         <div className="p-3 sm:p-4 lg:p-5 space-y-4">
             {/* Top Strip */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
-                <div>
-                    <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--text-primary)] flex items-center gap-2">
-                        <Building2 size={18} className="text-[var(--primary)]" />
-                        {t("super_admin_control_center", "Super Admin Control Center")}
-                    </h1>
-                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                        {isBn
-                            ? "প্রিপেইড ডিপো ক্লায়েন্ট, প্যাকেজ সাবস্ক্রিপশন, কনট্রাক্ট নবায়ন এবং অ্যাক্সেস কন্ট্রোল।"
-                            : "Prepaid depot clients, package subscriptions, contract renewals & access control."}
-                    </p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-[var(--neu-bevel)]">
+                <div className="flex items-center gap-3">
+                    <span className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <Building2 size={19} />
+                    </span>
+                    <div>
+                        <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--text-primary)] leading-tight">
+                            {t("super_admin_control_center", "Super Admin Control Center")}
+                        </h1>
+                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                            {isBn
+                                ? "প্রিপেইড ডিপো ক্লায়েন্ট, প্যাকেজ সাবস্ক্রিপশন, কনট্রাক্ট নবায়ন এবং অ্যাক্সেস কন্ট্রোল।"
+                                : "Prepaid depot clients, package subscriptions, contract renewals & access control."}
+                        </p>
+                    </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-2 px-2.5 h-9 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] text-xs w-full sm:w-56">
-                        <Search size={14} className="text-[var(--text-muted)]" />
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="neu-well-inline flex items-center gap-2 px-3 h-9 rounded-xl text-xs w-full sm:w-56">
+                        <Search size={14} className="text-[var(--text-muted)] shrink-0" />
                         <input
                             type="text"
                             placeholder={isBn ? "ডিপো, মালিক, ফোন সার্চ..." : "Search depot, owner, phone..."}
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                            className="w-full !bg-transparent !border-0 !shadow-none !p-0 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
                         />
                     </div>
                     <button
                         type="button"
                         onClick={fetchDashboard}
                         disabled={loading}
-                        className="h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] text-xs font-medium inline-flex items-center gap-1.5"
+                        className="neu-btn h-9 px-3.5 rounded-xl text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5"
                     >
                         <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
                         {isBn ? "রিফ্রেশ" : "Refresh"}
@@ -315,7 +319,7 @@ const SuperAdminDashboard = () => {
                     <button
                         type="button"
                         onClick={() => navigate("/depot-create")}
-                        className="h-9 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                        className="neu-btn-primary h-9 px-3.5 rounded-xl text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                         <Plus size={14} /> {isBn ? "নতুন ডিপো" : "New Depot"}
                     </button>
@@ -323,64 +327,63 @@ const SuperAdminDashboard = () => {
             </div>
 
             {/* KPI Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
-                <div className="tvx-card p-3.5 sm:p-4 h-full flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs text-[var(--text-secondary)]">{t("total_depots", "Total Depots")}</span>
-                        <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
-                            <Building2 size={16} />
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3.5">
+                <div className="neu-card neu-card--subtle dr-kpi-lift dr-stagger-1 p-3.5 sm:p-4 h-full flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[var(--text-secondary)]">{t("total_depots", "Total Depots")}</span>
+                        <span className="neu-icon-well neu-icon-well--primary w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+                            <Building2 size={15} />
                         </span>
                     </div>
-                    <div className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-2">
+                    <div className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-2.5">
                         {summary.total_depots}
                     </div>
                 </div>
 
-                <div className="tvx-card p-3.5 sm:p-4 h-full flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs text-[var(--text-secondary)]">{t("active_clients", "Active Clients")}</span>
-                        <span className="w-8 h-8 rounded-lg bg-[var(--success-bg)] text-[var(--success)] flex items-center justify-center">
-                            <CheckCircle2 size={16} />
+                <div className="neu-card neu-card--subtle dr-kpi-lift dr-stagger-1 p-3.5 sm:p-4 h-full flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[var(--text-secondary)]">{t("active_clients", "Active Clients")}</span>
+                        <span className="neu-icon-well w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--success-bg)", color: "var(--success)" }}>
+                            <CheckCircle2 size={15} />
                         </span>
                     </div>
-                    <div className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-2">
+                    <div className="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tabular-nums mt-2.5">
                         {summary.active_depots}
                     </div>
                 </div>
 
-                <div className="tvx-card p-3.5 sm:p-4 h-full flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs text-[var(--text-secondary)]">{t("expiring_15d", "Expiring (≤15d)")}</span>
-                        <span className="w-8 h-8 rounded-lg bg-[var(--warning-bg)] text-[var(--warning)] flex items-center justify-center">
-                            <AlertTriangle size={16} />
+                <div className="neu-card neu-card--subtle dr-kpi-lift dr-stagger-1 p-3.5 sm:p-4 h-full flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[var(--text-secondary)]">{t("expiring_15d", "Expiring (≤15d)")}</span>
+                        <span className="neu-icon-well w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--warning-bg)", color: "var(--warning)" }}>
+                            <AlertTriangle size={15} />
                         </span>
                     </div>
-                    <div className="text-xl sm:text-2xl font-bold text-[var(--warning)] tabular-nums mt-2">
+                    <div className="text-xl sm:text-2xl font-bold text-[var(--warning)] tabular-nums mt-2.5">
                         {summary.expiring_soon}
                     </div>
                 </div>
 
-                <div className="tvx-card p-3.5 sm:p-4 h-full flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs text-[var(--text-secondary)]">{t("expired_locked", "Expired / Locked")}</span>
-                        <span className="w-8 h-8 rounded-lg bg-[var(--danger-bg)] text-[var(--danger)] flex items-center justify-center">
-                            <XCircle size={16} />
+                <div className="neu-card neu-card--subtle dr-kpi-lift dr-stagger-1 p-3.5 sm:p-4 h-full flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-[var(--text-secondary)]">{t("expired_locked", "Expired / Locked")}</span>
+                        <span className="neu-icon-well w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--danger-bg)", color: "var(--danger)" }}>
+                            <XCircle size={15} />
                         </span>
                     </div>
-                    <div className="text-xl sm:text-2xl font-bold text-[var(--danger)] tabular-nums mt-2">
+                    <div className="text-xl sm:text-2xl font-bold text-[var(--danger)] tabular-nums mt-2.5">
                         {summary.expired_depots}
                     </div>
                 </div>
 
-                <div
-                    className="tvx-card p-3.5 sm:p-4 h-full flex flex-col justify-between col-span-2 sm:col-span-1"
-                    style={{ borderColor: "var(--primary)", backgroundColor: "var(--primary-soft)" }}
-                >
-                    <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-[var(--primary)]">{isBn ? "মাসিক আয়" : "Monthly Revenue"}</span>
-                        <DollarSign size={16} className="text-[var(--primary)]" />
+                <div className="neu-card neu-card--hero dr-summary-glow dr-stagger-5 p-3.5 sm:p-4 h-full flex flex-col justify-between col-span-2 sm:col-span-1">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[var(--primary)]">{isBn ? "মাসিক আয়" : "Monthly Revenue"}</span>
+                        <span className="neu-icon-well neu-icon-well--primary w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+                            <DollarSign size={15} />
+                        </span>
                     </div>
-                    <div className="mt-2">
+                    <div className="mt-2.5">
                         <div className="text-xl sm:text-2xl font-bold text-[var(--primary)] tabular-nums truncate">
                             ৳{formatMoney(summary.monthly_revenue)}
                         </div>
@@ -392,7 +395,7 @@ const SuperAdminDashboard = () => {
             </div>
 
             {/* Package Filter Chips */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <div className="neu-tab-track flex flex-wrap sm:inline-flex items-center gap-1.5 overflow-x-auto max-w-full">
                 {[
                     { key: "all", label: `${isBn ? "সব" : "All"} (${summary.total_depots})` },
                     { key: "half_inventory", label: `${isBn ? "হাফ ইনভেন্টরি" : "Half Inventory"} ৳1,000/${isBn ? "মাস" : "mo"} (${packageCounts.half_inventory || 0})` },
@@ -403,14 +406,9 @@ const SuperAdminDashboard = () => {
                         key={chip.key}
                         type="button"
                         onClick={() => setPackageFilter(chip.key)}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition"
-                        style={{
-                            backgroundColor:
-                                packageFilter === chip.key ? "var(--primary)" : "var(--bg-card)",
-                            color: packageFilter === chip.key ? "#ffffff" : "var(--text-secondary)",
-                            borderColor:
-                                packageFilter === chip.key ? "var(--primary)" : "var(--border)",
-                        }}
+                        className={`neu-tab-btn px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap ${
+                            packageFilter === chip.key ? "neu-tab-btn--active" : ""
+                        }`}
                     >
                         {chip.label}
                     </button>
@@ -418,7 +416,7 @@ const SuperAdminDashboard = () => {
             </div>
 
             {/* Client Subscription Table */}
-            <div className="tvx-card overflow-x-auto">
+            <div className="neu-card dr-card-mist overflow-x-auto">
                 <table className="w-full text-[13px] border-collapse">
                     <thead>
                         <tr className="bg-[var(--bg-subtle)] border-b border-[var(--border)] text-[11px] tracking-wider text-[var(--text-secondary)]">
@@ -499,18 +497,18 @@ const SuperAdminDashboard = () => {
                                     </td>
                                     <td className="px-3.5 py-2.5 text-center">{statusBadge(client.billing_status)}</td>
                                     <td className="px-3.5 py-2.5 text-center">
-                                        <div className="flex items-center justify-center gap-1.5">
+                                        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 min-w-[160px]">
                                             <button
                                                 type="button"
                                                 onClick={() => openRenewModal(client)}
-                                                className="h-8 px-2.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-medium"
+                                                className="neu-btn-primary h-8 px-3 rounded-xl text-white text-xs font-semibold cursor-pointer"
                                             >
                                                 {isBn ? "নবায়ন" : "Renew"}
                                             </button>
                                             <button
                                                 type="button"
                                                 onClick={() => openHistoryModal(client)}
-                                                className="h-8 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-medium inline-flex items-center gap-1"
+                                                className="neu-btn h-8 px-2.5 rounded-xl text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1"
                                                 title={isBn ? "পেমেন্ট হিস্ট্রি ও মেয়াদ এডিট" : "Payment history & edit dates"}
                                             >
                                                 <History size={13} /> {isBn ? "মেমো" : "Memo"}
@@ -518,7 +516,7 @@ const SuperAdminDashboard = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => navigate(`/permissions/depots?depot=${client.id}`)}
-                                                className="h-8 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-medium inline-flex items-center gap-1"
+                                                className="neu-btn h-8 px-2.5 rounded-xl text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1"
                                             >
                                                 <ShieldCheck size={13} /> {isBn ? "অ্যাক্সেস" : "Access"}
                                             </button>
@@ -534,11 +532,11 @@ const SuperAdminDashboard = () => {
             {/* CONTRACT RENEW MODAL */}
             {renewClient && createPortal(
                 <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-3 sm:p-4 overflow-y-auto"
+                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/45 backdrop-blur-[3px] p-3 sm:p-4 overflow-y-auto"
                     onClick={() => setRenewClient(null)}
                 >
                     <div
-                        className="tvx-card w-full max-w-lg !rounded-md overflow-hidden shadow-xl max-h-[90vh] flex flex-col my-auto"
+                        className="neu-modal-surface w-full max-w-[min(32rem,calc(100vw-24px))] overflow-hidden max-h-[90vh] flex flex-col my-auto"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="px-4 py-3 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between shrink-0">
@@ -688,7 +686,7 @@ const SuperAdminDashboard = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => setRenewManualExpiry(false)}
-                                                className="text-[10px] font-semibold text-[var(--primary)] hover:underline"
+                                                className="text-[11px] font-semibold text-[var(--primary)] hover:underline"
                                             >
                                                 {isBn ? "অটো" : "Auto"}
                                             </button>
@@ -754,11 +752,11 @@ const SuperAdminDashboard = () => {
             {/* PAYMENT HISTORY & EDIT DATES MODAL */}
             {historyClient && createPortal(
                 <div
-                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-3 sm:p-4 overflow-y-auto"
+                    className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/45 backdrop-blur-[3px] p-3 sm:p-4 overflow-y-auto"
                     onClick={() => setHistoryClient(null)}
                 >
                     <div
-                        className="tvx-card w-full max-w-2xl !rounded-md overflow-hidden shadow-xl max-h-[90vh] flex flex-col my-auto"
+                        className="neu-modal-surface w-full max-w-[min(42rem,calc(100vw-24px))] overflow-hidden max-h-[90vh] flex flex-col my-auto"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="px-4 py-3 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between shrink-0">

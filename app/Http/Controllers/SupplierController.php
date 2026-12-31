@@ -176,12 +176,12 @@ class SupplierController extends Controller
         $this->validateDepotAccess($request->depot_id);
 
         $validated = $request->validate([
-            'supplier_id'    => 'required|exists:suppliers,id',
-            'amount'         => 'required|numeric|min:0.01',
+            'supplier_id'    => 'required|integer|exists:suppliers,id',
+            'amount'         => 'required|numeric|min:0.01|max:99999999.99',
             'payment_date'   => 'required|date',
-            'note'           => 'nullable|string',
-            'payment_method' => 'required|string',
-            'depot_id'       => 'required|exists:depots,id',
+            'note'           => 'nullable|string|max:1000',
+            'payment_method' => 'required|in:cash,bank,cheque,card,discount,gift,other',
+            'depot_id'       => 'required|integer|exists:depots,id',
         ]);
 
         $supplier = Supplier::where('depot_id', $validated['depot_id'])->find($validated['supplier_id']);
@@ -215,7 +215,7 @@ class SupplierController extends Controller
                 'approved_at'      => $validated['payment_date'],
             ]);
 
-            SupplierLedger::create([
+            $ledger = SupplierLedger::create([
                 'depot_id'     => $depotId,
                 'supplier_id'  => $supplierId,
                 'payment_id'   => $payment->id,
@@ -225,6 +225,21 @@ class SupplierController extends Controller
                 'credit'       => 0.00,
                 'date'         => $validated['payment_date'],
             ]);
+
+            app(\App\Services\AccountingVoucherService::class)->syncSupplierPaymentFromPayment(
+                $payment,
+                $ledger,
+                $request->only([
+                    'payment_channel',
+                    'bank_name',
+                    'cheque_no',
+                    'cheque_date',
+                    'cheque_status',
+                    'transaction_ref',
+                    'handled_by_employee_id',
+                    'handled_by_user_id',
+                ])
+            );
 
             return response()->json([
                 'status'       => 'success',
@@ -311,18 +326,18 @@ class SupplierController extends Controller
     public function updatePayment(Request $request, $id)
     {
         $validated = $request->validate([
-            'amount'         => 'required|numeric|min:0',
+            'amount'         => 'required|numeric|min:0.01|max:99999999.99',
             'payment_date'   => 'required|date',
             'payment_method' => 'required|in:cash,bank,cheque,card,discount,gift,other',
-            'note'           => 'nullable|string',
+            'note'           => 'nullable|string|max:1000',
         ]);
 
         try {
             return DB::transaction(function () use ($validated, $id) {
                 $user = auth()->user();
-                $payment = SupplierPayment::findOrFail($id);
+                $payment = SupplierPayment::lockForUpdate()->findOrFail($id);
 
-                if (!$this->isSuperAdmin($user) && $payment->depot_id != $user->depot_id) {
+                if (!$this->isSuperAdmin($user) && (int) $payment->depot_id !== (int) $user->depot_id) {
                     return response()->json(['status' => 'error', 'message' => 'You cannot update payment from another depot.'], 403);
                 }
                 if ($payment->transaction_type !== 'payment') {
@@ -332,26 +347,53 @@ class SupplierController extends Controller
                     ], 400);
                 }
 
-                $ledger = SupplierLedger::where('payment_id', $id)->first();
-                $oldRef = $ledger ? $ledger->reference_no : null;
-
-                $payment->update($validated);
-
-                SupplierLedger::where('payment_id', $id)->update([
-                    'debit'  => $validated['amount'],
-                    'credit' => 0.00,
-                    'date'   => $validated['payment_date'],
+                $payment->update([
+                    'amount'         => round((float) $validated['amount'], 2),
+                    'payment_date'   => $validated['payment_date'],
+                    'payment_method' => $validated['payment_method'],
+                    'note'           => $validated['note'] ?? $payment->note,
                 ]);
+
+                $ledger = SupplierLedger::where('payment_id', $id)
+                    ->where('depot_id', $payment->depot_id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($ledger) {
+                    $ledger->update([
+                        'debit'  => round((float) $validated['amount'], 2),
+                        'credit' => 0.00,
+                        'date'   => $validated['payment_date'],
+                    ]);
+                }
+
+                if ($ledger && ($payment->daily_transaction_id || request()->hasAny(['payment_channel', 'bank_name', 'cheque_no', 'cheque_date', 'cheque_status', 'transaction_ref']))) {
+                    app(\App\Services\AccountingVoucherService::class)->syncSupplierPaymentFromPayment(
+                        $payment->fresh(),
+                        $ledger->fresh(),
+                        request()->only([
+                            'payment_channel',
+                            'bank_name',
+                            'cheque_no',
+                            'cheque_date',
+                            'cheque_status',
+                            'transaction_ref',
+                            'handled_by_employee_id',
+                            'handled_by_user_id',
+                        ])
+                    );
+                }
 
                 return response()->json([
                     'status'  => 'success',
                     'message' => 'Payment updated successfully',
                 ]);
             });
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            Log::error('Supplier updatePayment failed: ' . $e->getMessage());
             return response()->json([
                 'status'  => 'error',
-                'message' => $e->getMessage(),
+                'message' => 'Failed to update payment. Please try again.',
             ], 500);
         }
     }
@@ -359,17 +401,17 @@ class SupplierController extends Controller
     public function updateAdjustment(Request $request, $id)
     {
         $validated = $request->validate([
-            'amount'       => 'required|numeric|min:0',
+            'amount'       => 'required|numeric|min:0.01|max:99999999.99',
             'payment_date' => 'required|date',
-            'note'         => 'nullable|string',
+            'note'         => 'nullable|string|max:1000',
         ]);
 
         try {
             return DB::transaction(function () use ($validated, $id) {
                 $user = auth()->user();
-                $payment = SupplierPayment::findOrFail($id);
+                $payment = SupplierPayment::lockForUpdate()->findOrFail($id);
 
-                if (!$this->isSuperAdmin($user) && $payment->depot_id != $user->depot_id) {
+                if (!$this->isSuperAdmin($user) && (int) $payment->depot_id !== (int) $user->depot_id) {
                     return response()->json(['status' => 'error', 'message' => 'You cannot update adjustment from another depot.'], 403);
                 }
                 if ($payment->transaction_type !== 'adjustment') {
@@ -379,26 +421,30 @@ class SupplierController extends Controller
                     ], 400);
                 }
 
-                $ledger = SupplierLedger::where('payment_id', $id)->first();
-                $oldRef = $ledger ? $ledger->reference_no : null;
-
-                $payment->update($validated);
-
-                SupplierLedger::where('payment_id', $id)->update([
-                    'debit'  => 0.00,
-                    'credit' => $validated['amount'],
-                    'date'   => $validated['payment_date'],
+                $payment->update([
+                    'amount'       => round((float) $validated['amount'], 2),
+                    'payment_date' => $validated['payment_date'],
+                    'note'         => $validated['note'] ?? $payment->note,
                 ]);
+
+                SupplierLedger::where('payment_id', $id)
+                    ->where('depot_id', $payment->depot_id)
+                    ->update([
+                        'debit'  => 0.00,
+                        'credit' => round((float) $validated['amount'], 2),
+                        'date'   => $validated['payment_date'],
+                    ]);
 
                 return response()->json([
                     'status'  => 'success',
                     'message' => 'Adjustment updated successfully',
                 ]);
             });
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            Log::error('Supplier updateAdjustment failed: ' . $e->getMessage());
             return response()->json([
                 'status'  => 'error',
-                'message' => $e->getMessage(),
+                'message' => 'Failed to update adjustment. Please try again.',
             ], 500);
         }
     }
@@ -423,9 +469,13 @@ class SupplierController extends Controller
             ->selectRaw('SUM(debit) - SUM(credit) as balance')
             ->value('balance') ?? 0;
 
+        $displayBalance = \App\Support\BalanceSignFormatter::normalizeFromRaw('supplier', (float) $balance, 'debit-credit');
+
         return response()->json([
-            'status'  => 'success',
-            'balance' => (float) $balance,
+            'status'          => 'success',
+            'balance'         => (float) $balance,
+            'display_balance' => $displayBalance,
+            'balance_meta'    => \App\Support\BalanceSignFormatter::describe('supplier', $displayBalance),
         ]);
     }
 
@@ -433,52 +483,53 @@ class SupplierController extends Controller
     {
         $user = auth()->user();
 
-        $ledger = SupplierLedger::findOrFail($id);
+        return DB::transaction(function () use ($id, $request, $user) {
+            $ledger = SupplierLedger::lockForUpdate()->findOrFail($id);
 
-        $supplierId = $request->query('supplier_id');
-        $depotId    = $request->query('depot_id');
-        $paymentId  = $request->query('payment_id');
+            $supplierId = $request->query('supplier_id');
+            $depotId    = $request->query('depot_id');
+            $paymentId  = $request->query('payment_id');
 
-        if (!$this->isSuperAdmin($user) && $ledger->depot_id != $user->depot_id) {
-            return response()->json(['message' => 'You are not authorized to delete this entry.'], 403);
-        }
-
-        if ($depotId && $ledger->depot_id != $depotId) {
-            return response()->json(['message' => 'Depot ID mismatch.'], 400);
-        }
-
-        if ($supplierId && $ledger->supplier_id != $supplierId) {
-            return response()->json(['message' => 'Supplier ID mismatch.'], 400);
-        }
-
-        if ($ledger->payment_id) {
-            if (!$paymentId || $ledger->payment_id != $paymentId) {
-                return response()->json(['message' => 'Payment ID mismatch or missing.'], 400);
+            if (!$this->isSuperAdmin($user) && (int) $ledger->depot_id !== (int) $user->depot_id) {
+                return response()->json(['message' => 'You are not authorized to delete this entry.'], 403);
             }
-            $payment = SupplierPayment::find($ledger->payment_id);
-            if (!$payment) {
-                return response()->json(['message' => 'Associated payment not found.'], 404);
-            }
-        } else {
-            if ($paymentId) {
-                return response()->json(['message' => 'Payment ID provided but ledger has no payment.'], 400);
-            }
-        }
 
-        if ($ledger->payment_id) {
-            $payment = SupplierPayment::find($ledger->payment_id);
-            $ledger->delete();
-            if ($payment) {
-                $payment->delete();
+            if (!in_array(strtolower(trim((string) $ledger->type)), ['payment', 'adjustment'], true)) {
+                return response()->json(['message' => 'Purchase and return ledger entries cannot be deleted directly.'], 422);
             }
-        } else {
-            $ledger->delete();
-        }
 
-        return response()->json([
-            'status'  => 'success',
-            'message' => 'Entry deleted successfully.',
-        ]);
+            if ($depotId && (int) $ledger->depot_id !== (int) $depotId) {
+                return response()->json(['message' => 'Depot ID mismatch.'], 400);
+            }
+
+            if ($supplierId && (int) $ledger->supplier_id !== (int) $supplierId) {
+                return response()->json(['message' => 'Supplier ID mismatch.'], 400);
+            }
+
+            if ($ledger->payment_id) {
+                if (!$paymentId || (int) $ledger->payment_id !== (int) $paymentId) {
+                    return response()->json(['message' => 'Payment ID mismatch or missing.'], 400);
+                }
+                $payment = SupplierPayment::where('id', $ledger->payment_id)
+                    ->where('depot_id', $ledger->depot_id)
+                    ->lockForUpdate()
+                    ->first();
+                if (!$payment) {
+                    return response()->json(['message' => 'Associated payment not found.'], 404);
+                }
+                app(\App\Services\AccountingVoucherService::class)->deleteLinkedSupplierPayment(null, $payment, $ledger);
+            } else {
+                if ($paymentId) {
+                    return response()->json(['message' => 'Payment ID provided but ledger has no payment.'], 400);
+                }
+                $ledger->delete();
+            }
+
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Entry deleted successfully.',
+            ]);
+        });
     }
 
     public function ledgerShow(Request $request)
@@ -605,6 +656,23 @@ class SupplierController extends Controller
                     ->orWhere('email', 'like', $like)
                     ->orWhere('address', 'like', $like);
             });
+        }
+
+        if ($request->has('ids')) {
+            $rawIds = trim((string) $request->get('ids', ''));
+            if ($rawIds === '') {
+                $query->whereRaw('1 = 0');
+            } else {
+                $ids = array_values(array_unique(array_filter(
+                    array_map('intval', explode(',', $rawIds)),
+                    fn ($id) => $id > 0
+                )));
+                if (empty($ids)) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereIn('id', $ids);
+                }
+            }
         }
 
         $parties = $query->orderBy('company_name')->get();

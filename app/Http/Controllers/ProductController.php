@@ -34,17 +34,37 @@ class ProductController extends Controller
 
         $products = $query->latest()->get();
 
-        // Enforce buy/sale price visibility in the Product List screen without breaking Sale/Purchase dropdowns
-        if (!$isSuperAdmin && $request->query('context') === 'list') {
+        // Enforce buy/sale price visibility unconditionally on the server
+        if (!$isSuperAdmin) {
             $rolePermNames = DB::table('role_permissions')
                 ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
                 ->where('role_permissions.role_id', $user->role_id)
-                ->whereIn('permissions.name', ['products.view_buy_price', 'products.view_sale_price'])
+                ->whereIn('permissions.name', [
+                    'products.view_buy_price',
+                    'products.view_sale_price',
+                    'purchase.create',
+                    'purchase.edit',
+                    'purchase_return.create',
+                    'sales.create',
+                    'sales.edit',
+                    'sales_return.create',
+                ])
                 ->pluck('permissions.name')
                 ->all();
 
-            $canViewBuyPrice = in_array('products.view_buy_price', $rolePermNames, true);
-            $canViewSalePrice = in_array('products.view_sale_price', $rolePermNames, true);
+            $isListContext = $request->query('context') === 'list';
+            $canViewBuyPrice = in_array('products.view_buy_price', $rolePermNames, true)
+                || (!$isListContext && (
+                    in_array('purchase.create', $rolePermNames, true)
+                    || in_array('purchase.edit', $rolePermNames, true)
+                    || in_array('purchase_return.create', $rolePermNames, true)
+                ));
+            $canViewSalePrice = in_array('products.view_sale_price', $rolePermNames, true)
+                || (!$isListContext && (
+                    in_array('sales.create', $rolePermNames, true)
+                    || in_array('sales.edit', $rolePermNames, true)
+                    || in_array('sales_return.create', $rolePermNames, true)
+                ));
 
             if (!$canViewBuyPrice || !$canViewSalePrice) {
                 $products->transform(function ($product) use ($canViewBuyPrice, $canViewSalePrice) {
@@ -645,7 +665,7 @@ class ProductController extends Controller
                 $neededPerms = ['reports.profit_margin'];
             } elseif ($reportType === 'master-price-list') {
                 $neededPerms = ['reports.pricing'];
-            } elseif (in_array($reportType, ['buy-price', 'sale-price'], true)) {
+            } elseif (in_array($reportType, ['buy-price', 'sale-price', 'stock-price-list'], true)) {
                 $neededPerms = ['reports.pricing', 'products.report_price'];
             }
 

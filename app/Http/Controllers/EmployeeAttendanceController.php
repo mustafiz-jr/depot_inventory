@@ -96,8 +96,8 @@ class EmployeeAttendanceController extends Controller
     {
         $validated = $request->validate([
             'attendance_date'           => 'required|date',
-            'attendances'               => 'required|array|min:1',
-            'attendances.*.employee_id' => 'required|exists:employees,id',
+            'attendances'               => 'required|array|min:1|max:500',
+            'attendances.*.employee_id' => 'required|integer|exists:employees,id',
             'attendances.*.status'      => 'required|in:full_day,half_day,absent,leave',
             'attendances.*.note'        => 'nullable|string|max:255',
         ]);
@@ -114,6 +114,9 @@ class EmployeeAttendanceController extends Controller
             foreach ($validated['attendances'] as $entry) {
                 $employee = Employee::findOrFail($entry['employee_id']);
                 $this->validateDepotAccess($employee->depot_id);
+                if ($employee->status !== 'active') {
+                    continue;
+                }
 
                 $status = $entry['status'];
                 $note = $entry['note'] ?? null;

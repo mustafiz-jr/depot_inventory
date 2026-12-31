@@ -7,11 +7,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Depot extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'name', 'username', 'owner_name', 'phone', 'address', 'status',
+        'opening_bank_balance', 'opening_mobile_bank_balance', 'opening_cash_balance',
+        'accounting_spine_cutoff_date',
+        'deactivation_scheduled_at',
+    ];
 
     protected $casts = [
         'opening_bank_balance' => 'decimal:2',
         'opening_mobile_bank_balance' => 'decimal:2',
+        'opening_cash_balance' => 'decimal:2',
+        'accounting_spine_cutoff_date' => 'date:Y-m-d',
     ];
 
     public function scopeActive($query)

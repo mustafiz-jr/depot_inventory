@@ -131,8 +131,8 @@
 }
 
 .ui-table thead {
-    background: var(--primary);
-    color: #ffffff;
+    background: transparent;
+    color: var(--text-secondary);
 }
 
 .ui-table th,

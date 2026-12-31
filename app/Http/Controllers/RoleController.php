@@ -23,9 +23,12 @@ class RoleController extends Controller
             return $guard;
         }
 
+        $trimmedName = trim((string) $request->input('name', ''));
+        $request->merge(['name' => $trimmedName]);
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255|unique:roles,name',
-            'description' => 'nullable|string',
+            'description' => 'nullable|string|max:1000',
             'is_active' => 'boolean'
         ]);
 
@@ -37,10 +40,17 @@ class RoleController extends Controller
             ], 422);
         }
 
+        if (in_array(strtolower($trimmedName), ['super-admin', 'super admin', 'superadmin'], true)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'This role name is reserved for system administrators.',
+            ], 422);
+        }
+
         $role = Role::create([
-            'name' => $request->name,
+            'name' => $trimmedName,
             'description' => $request->description,
-            'is_active' => $request->is_active ?? true,
+            'is_active' => $request->boolean('is_active', true),
         ]);
 
         return response()->json([
@@ -53,6 +63,10 @@ class RoleController extends Controller
     // ==================== SHOW ====================
     public function show($id)
     {
+        if (!auth()->user()?->isSuperAdmin()) {
+            return response()->json(['status' => 'error', 'message' => 'Unauthorized.'], 403);
+        }
+
         $role = Role::find($id);
         if (!$role) {
             return response()->json(['status' => 'error', 'message' => 'Role not found'], 404);
@@ -72,14 +86,29 @@ class RoleController extends Controller
             return response()->json(['message' => 'Role not found'], 404);
         }
 
+        $trimmedName = trim((string) $request->input('name', ''));
+        $request->merge(['name' => $trimmedName]);
+
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:roles,name,' . $id,
-            'description' => 'nullable|string',
+            'name' => 'required|string|max:255|unique:roles,name,' . (int) $id,
+            'description' => 'nullable|string|max:1000',
             'is_active' => 'boolean'
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $isSystemRole = in_array((int) $id, [1, 2, 3], true);
+        if ($isSystemRole) {
+            if (strtolower($trimmedName) !== strtolower(trim($role->name))) {
+                return response()->json(['message' => 'System role names cannot be changed.'], 403);
+            }
+            if ($request->has('is_active') && !$request->boolean('is_active')) {
+                return response()->json(['message' => 'System roles cannot be deactivated.'], 403);
+            }
+        } elseif (in_array(strtolower($trimmedName), ['super-admin', 'super admin', 'superadmin'], true)) {
+            return response()->json(['message' => 'This role name is reserved for system administrators.'], 422);
         }
 
         $role->update($validator->validated());
@@ -103,7 +132,7 @@ class RoleController extends Controller
             return response()->json(['message' => 'Role not found'], 404);
         }
 
-        if (in_array($id, [1, 2, 3])) {
+        if (in_array((int) $id, [1, 2, 3], true)) {
             return response()->json(['message' => 'System roles cannot be deleted.'], 403);
         }
 

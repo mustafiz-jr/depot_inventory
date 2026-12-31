@@ -16,3 +16,9 @@ docker-compose.yml
 Dockerfile
 README.md
 tests
+*.sql
+*.zip
+*.bak
+error_log
+resources/js/pdf-service
+public/manifest.json

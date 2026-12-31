@@ -66,25 +66,29 @@ const DateWiseSalesReport = ({ selectedDepot }) => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
-            fontSize: "0.8125rem",
-            minHeight: "36px",
-            height: "36px",
-            boxShadow: "none",
-            "&:hover": { borderColor: "var(--primary)" },
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "color-mix(in srgb, var(--primary) 55%, transparent)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
+            fontSize: "0.85rem",
+            minHeight: "40px",
+            height: "40px",
+            boxShadow: state.isFocused ? "var(--neu-inset-sm), 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent)" : "var(--neu-inset-sm)",
+            "&:hover": { borderColor: "color-mix(in srgb, var(--primary) 45%, transparent)" },
         }),
-        valueContainer: (base) => ({ ...base, height: "34px", padding: "0 8px" }),
-        indicatorsContainer: (base) => ({ ...base, height: "34px" }),
+        valueContainer: (base) => ({ ...base, height: "38px", padding: "0 10px" }),
+        indicatorsContainer: (base) => ({ ...base, height: "38px" }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
         input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
         placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
         menu: (base) => ({
             ...base,
             zIndex: 9999,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            padding: "4px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
         }),
         menuPortal: (base) => ({
             ...base,
@@ -92,13 +96,15 @@ const DateWiseSalesReport = ({ selectedDepot }) => {
         }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.8125rem",
+            fontSize: "0.85rem",
+            borderRadius: "9px",
+            margin: "2px 0",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "var(--bg-hover)"
-                    : "var(--bg-card)",
-            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
+                    ? "color-mix(in srgb, var(--primary) 12%, var(--neu-surface, var(--bg-card)))"
+                    : "transparent",
+            color: state.isSelected ? "#ffffff" : state.isFocused ? "var(--primary)" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -133,7 +139,7 @@ const DateWiseSalesReport = ({ selectedDepot }) => {
     };
 
     return (
-        <form onSubmit={generateReport} className="tvx-card !rounded-md !shadow-none overflow-hidden">
+        <form onSubmit={generateReport} className="tvx-card overflow-hidden">
             <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center gap-1.5">
                 <FileText size={13} className="text-[var(--primary)]" />
                 <span className="text-xs font-semibold text-[var(--text-secondary)]">
@@ -146,7 +152,7 @@ const DateWiseSalesReport = ({ selectedDepot }) => {
                     <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1.5">
                         {t("report_type", "Report Type")}
                     </label>
-                    <div className="grid grid-cols-2 gap-1.5">
+                    <div className="neu-tab-track grid grid-cols-1 min-[340px]:grid-cols-2 gap-1 p-1 rounded-xl">
                         {reportOptions.map((opt) => {
                             const active = reportType === opt.value;
                             return (
@@ -154,12 +160,9 @@ const DateWiseSalesReport = ({ selectedDepot }) => {
                                     key={opt.value}
                                     type="button"
                                     onClick={() => setReportType(opt.value)}
-                                    className="h-9 px-3 rounded border text-xs font-semibold inline-flex items-center justify-center transition cursor-pointer"
-                                    style={{
-                                        backgroundColor: active ? "var(--primary)" : "var(--bg-card)",
-                                        color: active ? "#ffffff" : "var(--text-secondary)",
-                                        borderColor: active ? "var(--primary)" : "var(--border)",
-                                    }}
+                                    className={`neu-tab-btn min-h-[38px] sm:min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center transition cursor-pointer ${
+                                        active ? "neu-tab-btn--active" : ""
+                                    }`}
                                 >
                                     {opt.label}
                                 </button>
@@ -207,7 +210,7 @@ const DateWiseSalesReport = ({ selectedDepot }) => {
                             value={startDate}
                             onChange={(e) => setStartDate(e.target.value)}
                             required
-                            className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                            className="w-full h-[36px] px-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
                         />
                     </div>
                     <div>
@@ -220,7 +223,7 @@ const DateWiseSalesReport = ({ selectedDepot }) => {
                             value={endDate}
                             onChange={(e) => setEndDate(e.target.value)}
                             required
-                            className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                            className="w-full h-[36px] px-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
                         />
                     </div>
                 </div>
@@ -229,7 +232,7 @@ const DateWiseSalesReport = ({ selectedDepot }) => {
             <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex justify-end">
                 <button
                     type="submit"
-                    className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none cursor-pointer"
+                    className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                     <Eye size={14} /> {t("view_report", "View Report")}
                 </button>

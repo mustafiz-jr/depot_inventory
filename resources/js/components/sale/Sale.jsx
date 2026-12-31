@@ -36,7 +36,7 @@ const Sale = ({ onNext }) => {
             fontSize: '0.8125rem',
             minHeight: '36px',
             height: '36px',
-            boxShadow: 'none',
+            boxShadow: "var(--neu-inset-sm)",
             '&:hover': { borderColor: 'var(--primary)' },
         }),
         valueContainer: (base) => ({ ...base, height: '34px', padding: '0 8px' }),
@@ -145,19 +145,14 @@ const Sale = ({ onNext }) => {
     };
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-sale-page w-full p-2.5 sm:p-3 space-y-2.5">
             {/* HEADER */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
                 <div className="flex items-center gap-2.5">
                     <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: 'var(--accent-soft)',
-                            borderColor: 'var(--border)',
-                            color: 'var(--primary)',
-                        }}
+                        className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                     >
-                        <ShoppingBag size={16} />
+                        <ShoppingBag size={18} />
                     </div>
                     <div>
                         <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
@@ -173,20 +168,7 @@ const Sale = ({ onNext }) => {
                     <button
                         type="button"
                         onClick={() => navigate('/sale-list')}
-                        className="h-8 px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none cursor-pointer transition"
-                        style={{
-                            backgroundColor: 'var(--primary-soft)',
-                            borderColor: 'var(--primary)',
-                            color: 'var(--primary)',
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = 'var(--primary)';
-                            e.currentTarget.style.color = '#ffffff';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = 'var(--primary-soft)';
-                            e.currentTarget.style.color = 'var(--primary)';
-                        }}
+                        className="neu-btn h-9 px-3.5 rounded-xl text-[var(--primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer"
                     >
                         <List size={14} />
                         {t('view_sale_list', 'View Sale List')}
@@ -196,7 +178,7 @@ const Sale = ({ onNext }) => {
 
             {/* CUSTOMER / EMPLOYEE SELECTION CARD */}
             {canCreateSale && (
-            <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
+            <div className="tvx-card overflow-hidden">
                 <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
                         <UserCircle size={13} className="text-[var(--primary)]" />
@@ -204,32 +186,28 @@ const Sale = ({ onNext }) => {
                             ? (isBn ? '১. কর্মচারী নির্বাচন করুন (অগ্রিম বিক্রয়)' : '1. Select Active Employee (Advance Sale)')
                             : t('select_customer_account', '1. Select Customer Account')}
                     </span>
-                    <div className="flex items-center gap-2">
-                        <div className="inline-flex p-0.5 rounded border border-[var(--border)] bg-[var(--bg-card)] gap-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
                             <button
                                 type="button"
                                 onClick={() => handleTargetChange('customer')}
-                                className="px-2.5 py-1 rounded-sm text-[11px] font-semibold transition cursor-pointer"
-                                style={{
-                                    backgroundColor: saleTarget === 'customer' ? 'var(--primary)' : 'transparent',
-                                    color: saleTarget === 'customer' ? '#ffffff' : 'var(--text-secondary)',
-                                }}
+                                className={`neu-tab-btn px-3 py-1.5 min-h-[36px] sm:min-h-[30px] rounded-lg text-xs font-semibold transition cursor-pointer ${
+                                    saleTarget === 'customer' ? 'neu-tab-btn--active' : ''
+                                }`}
                             >
                                 {isBn ? 'কাস্টমার' : 'Customer'}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => handleTargetChange('employee')}
-                                className="px-2.5 py-1 rounded-sm text-[11px] font-semibold transition cursor-pointer"
-                                style={{
-                                    backgroundColor: saleTarget === 'employee' ? 'var(--primary)' : 'transparent',
-                                    color: saleTarget === 'employee' ? '#ffffff' : 'var(--text-secondary)',
-                                }}
+                                className={`neu-tab-btn px-3 py-1.5 min-h-[36px] sm:min-h-[30px] rounded-lg text-xs font-semibold transition cursor-pointer ${
+                                    saleTarget === 'employee' ? 'neu-tab-btn--active' : ''
+                                }`}
                             >
                                 {isBn ? 'কর্মচারী' : 'Employee'}
                             </button>
                         </div>
-                        <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                        <span className="neu-chip px-2.5 py-1 rounded-full text-xs text-[var(--text-muted)] tabular-nums">
                             {saleTarget === 'employee'
                                 ? `${employees.length} ${isBn ? 'জন কর্মচারী' : 'Employees'}`
                                 : `${customers.length} ${t('customers_count', 'Customers')}`}
@@ -265,7 +243,7 @@ const Sale = ({ onNext }) => {
                     </div>
 
                     {selectedOption && saleTarget === 'customer' && (
-                        <div className="p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        <div className="neu-well-inline p-3 rounded-2xl border border-[var(--neu-bevel)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs lg:text-[13px]">
                             <div>
                                 <span className="text-[var(--text-muted)] block">{isBn ? 'প্রতিষ্ঠান / মালিক' : 'Organization / Owner'}</span>
                                 <span className="font-semibold text-[var(--text-primary)]">
@@ -292,7 +270,7 @@ const Sale = ({ onNext }) => {
                     )}
 
                     {selectedOption && saleTarget === 'employee' && (
-                        <div className="p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        <div className="neu-well-inline p-3 rounded-2xl border border-[var(--neu-bevel)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs lg:text-[13px]">
                             <div>
                                 <span className="text-[var(--text-muted)] block">{isBn ? 'কর্মচারীর নাম' : 'Employee Name'}</span>
                                 <span className="font-semibold text-[var(--text-primary)]">
@@ -332,13 +310,47 @@ const Sale = ({ onNext }) => {
                         type="button"
                         onClick={handleProceed}
                         disabled={!selectedOption}
-                        className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none cursor-pointer"
+                        className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                     >
                         {t('go_to_sale', 'Go to Sale')} <ArrowRight size={14} />
                     </button>
                 </div>
             </div>
             )}
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-sale-page h1 {
+                        font-size: 1.45rem !important;
+                    }
+                    .neu-sale-page p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-sale-page label {
+                        font-size: 0.88rem !important;
+                    }
+                    .neu-sale-page .text-\\[11px\\] {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-sale-page .text-xs {
+                        font-size: 0.85rem !important;
+                    }
+                    .neu-sale-page .text-\\[13px\\] {
+                        font-size: 0.9rem !important;
+                    }
+                    .neu-sale-page .text-sm {
+                        font-size: 0.96rem !important;
+                    }
+                    .neu-sale-page button {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-sale-page .react-select__control {
+                        font-size: 0.94rem !important;
+                    }
+                    .neu-sale-page .tabular-nums {
+                        font-size: 0.85rem;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

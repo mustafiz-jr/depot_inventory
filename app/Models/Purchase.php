@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Purchase extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'depot_id', 'supplier_id', 'invoice_no', 'date',
+        'subtotal_amount', 'discount_percent', 'discount_amount', 'total_amount',
+        'paid_amount', 'due_amount', 'note', 'approved_by',
+    ];
 
     protected $casts = [
         'date' => 'date',

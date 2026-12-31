@@ -13,7 +13,11 @@ class Sale extends Model
         'date' => 'date',
     ];
 
-    protected $guarded = [];
+    protected $fillable = [
+        'depot_id', 'customer_id', 'employee_id', 'sales_by_employee_id', 'invoice_no', 'date',
+        'subtotal_amount', 'discount_percent', 'discount_amount', 'total_amount',
+        'paid_amount', 'due_amount', 'note',
+    ];
 
     public function depot(): BelongsTo
     {
@@ -28,6 +32,11 @@ class Sale extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    public function salesByEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'sales_by_employee_id');
     }
 
     public function items(): HasMany

@@ -29,12 +29,12 @@
         @page {
             header: pageHeader;
             footer: pageFooter;
-            margin-top: 30mm;
-            margin-bottom: 27mm;
-            margin-left: 14mm;
-            margin-right: 14mm;
-            margin-header: 9mm;
-            margin-footer: 8mm;
+            margin-top: {{ $type === 'loan' ? '26mm' : '30mm' }};
+            margin-bottom: {{ $type === 'loan' ? '22mm' : '27mm' }};
+            margin-left: {{ $type === 'loan' ? '8mm' : '14mm' }};
+            margin-right: {{ $type === 'loan' ? '8mm' : '14mm' }};
+            margin-header: {{ $type === 'loan' ? '6mm' : '9mm' }};
+            margin-footer: {{ $type === 'loan' ? '6mm' : '8mm' }};
         }
         body {
             margin: 0;
@@ -192,89 +192,221 @@
         </tr>
     </table>
 
-    <table class="data-table">
+    <div style="margin-bottom:8px; padding:5px 8px; border:0.5px solid #cbd5e1; background-color:#f8fafc; font-size:8.2pt; color:#334155;">
+        <strong>{{ $t('Sign Guide:', 'চিহ্নের অর্থ:') }}</strong>
+        <span style="color:#0f766e; font-weight:bold;">(+)</span> {{ $t('Total Receivable / Advance Given (Coming to Depot)', 'মোট পাওনা / অগ্রিম দেওয়া (ডিপোতে আসবে)') }}
+        &nbsp;|&nbsp;
+        <span style="color:#991b1b; font-weight:bold;">(-)</span> {{ $t('Total Payable / Due Owed (To Be Paid by Depot)', 'মোট প্রদেয় / বকেয়া (ডিপোকে দিতে হবে)') }}
+    </div>
+
+    <table class="data-table" style="{{ $type === 'loan' ? 'font-size:7.6pt;' : '' }}">
         <thead>
             <tr>
-                <th style="width:5%;">{{ $t('#', 'ক্রমিক') }}</th>
-                @if ($type == 'customer')
-                    <th style="width:30%;" class="text-left">{{ $t('Organization', 'প্রতিষ্ঠান') }}</th>
-                    <th style="width:30%;" class="text-left">{{ $t('Owner', 'মালিক') }}</th>
-                    <th style="width:20%;">{{ $t('Phone', 'ফোন') }}</th>
-                @elseif($type == 'supplier')
-                    <th style="width:30%;" class="text-left">{{ $t('Company', 'কোম্পানি') }}</th>
-                    <th style="width:30%;" class="text-left">{{ $t('Agent', 'প্রতিনিধি') }}</th>
-                    <th style="width:20%;">{{ $t('Phone', 'ফোন') }}</th>
-                @elseif($type == 'employee')
-                    <th style="width:30%;" class="text-left">{{ $t('Name', 'নাম') }}</th>
-                    <th style="width:30%;" class="text-left">{{ $t('Designation', 'পদবি') }}</th>
-                    <th style="width:20%;">{{ $t('Phone', 'ফোন') }}</th>
-                @elseif($type == 'loan')
-                    <th style="width:20%;" class="text-left">{{ $t('Lender', 'ঋণদাতা') }}</th>
-                    <th style="width:20%;" class="text-left">{{ $t('Type', 'ধরন') }}</th>
-                    <th style="width:20%;" class="text-center">{{ $t('Phone', 'ফোন') }}</th>
-                    <th style="width:20%;" class="text-right">{{ $t('Principal', 'মূল টাকা') }}</th>
+                @if ($type == 'loan')
+                    <th style="width:3.5%;">{{ $t('SL', 'ক্র.') }}</th>
+                    <th style="width:15%;" class="text-left">{{ $t('Loan Code & Lender', 'কোড ও ঋণদাতা') }}</th>
+                    <th style="width:8.5%;">{{ $t('Phone', 'ফোন') }}</th>
+                    <th style="width:10.5%;">{{ $t('Rate & Mode', 'সুদের হার ও ধরন') }}</th>
+                    <th style="width:8.5%;" class="text-right">{{ $t('Opening + Top-Up', 'আসল + টপ-আপ') }}</th>
+                    <th style="width:8.5%;" class="text-right">{{ $t('Rem. Principal', 'বাকি আসল') }}</th>
+                    <th style="width:7.5%;" class="text-right">{{ $t('Unpaid Int.', 'বাকি সুদ') }}</th>
+                    <th style="width:6.5%;" class="text-right">{{ $t('Charges', 'চার্জ') }}</th>
+                    <th style="width:11%;" class="text-right">{{ $t('Balance / Payable', 'ব্যালেন্স / প্রদেয়') }}</th>
+                    <th style="width:7.5%;">{{ $t('Next Due', 'পরবর্তী কিস্তি') }}</th>
+                    <th style="width:6.5%;">{{ $t('Overdue', 'মেয়াদোত্তীর্ণ') }}</th>
+                    <th style="width:6.5%;">{{ $t('Status', 'অবস্থা') }}</th>
+                @else
+                    <th style="width:5%;">{{ $t('#', 'ক্রমিক') }}</th>
+                    @if ($type == 'customer')
+                        <th style="width:30%;" class="text-left">{{ $t('Organization', 'প্রতিষ্ঠান') }}</th>
+                        <th style="width:30%;" class="text-left">{{ $t('Owner', 'মালিক') }}</th>
+                        <th style="width:20%;">{{ $t('Phone', 'ফোন') }}</th>
+                    @elseif($type == 'supplier')
+                        <th style="width:30%;" class="text-left">{{ $t('Company', 'কোম্পানি') }}</th>
+                        <th style="width:30%;" class="text-left">{{ $t('Agent', 'প্রতিনিধি') }}</th>
+                        <th style="width:20%;">{{ $t('Phone', 'ফোন') }}</th>
+                    @elseif($type == 'employee')
+                        <th style="width:30%;" class="text-left">{{ $t('Name', 'নাম') }}</th>
+                        <th style="width:30%;" class="text-left">{{ $t('Designation', 'পদবি') }}</th>
+                        <th style="width:20%;">{{ $t('Phone', 'ফোন') }}</th>
+                    @endif
+                    <th style="width:15%;" class="text-right">{{ $t('Balance', 'ব্যালেন্স') }}</th>
                 @endif
-                <th style="width:15%;" class="text-right">{{ $t('Balance', 'ব্যালেন্স') }}</th>
             </tr>
         </thead>
         <tbody>
-            @forelse($rows as $index => $row)
-                <tr class="{{ $index % 2 === 1 ? 'row-alt' : '' }}">
-                    <td class="text-center muted">{{ $bnNum($index + 1) }}</td>
-                    @if ($type == 'customer')
-                        <td class="text-left">{{ $row['organization'] ?? '' }}</td>
-                        <td class="text-left">{{ $row['owner'] ?? '' }}</td>
-                        <td>{{ $bnNum($row['phone'] ?? '') }}</td>
-                    @elseif($type == 'supplier')
-                        <td class="text-left">{{ $row['company'] ?? '' }}</td>
-                        <td class="text-left">{{ $row['agent'] ?? '' }}</td>
-                        <td>{{ $bnNum($row['phone'] ?? '') }}</td>
-                    @elseif($type == 'employee')
-                        <td class="text-left">{{ $row['name'] ?? '' }}</td>
-                        <td class="text-left">{{ $row['designation'] ?? '' }}</td>
-                        <td>{{ $bnNum($row['phone'] ?? '') }}</td>
-                    @elseif($type == 'loan')
-                        <td class="text-left">{{ $row['lender'] ?? '' }}</td>
-                        <td class="text-left">{{ $tv(str_replace('_', ' ', $row['type'] ?? '')) }}</td>
-                        <td class="text-center">{{ $bnNum($row['lender_phone'] ?? '') }}</td>
-                        <td class="text-right">{{ $n($row['principal'] ?? 0, 2) }}</td>
-                    @endif
-                    <td class="text-right">{{ $n($row['balance'], 2) }}</td>
-                </tr>
-            @empty
-                <tr>
-                    <td colspan="{{ $type == 'loan' ? 6 : 5 }}" class="text-center muted" style="font-style:italic; padding:12px;">
-                        {{ $t('No records found.', 'কোনো তথ্য পাওয়া যায়নি।') }}
-                    </td>
-                </tr>
-            @endforelse
+            @if ($type == 'loan')
+                @php
+                    $statusLabels = [
+                        'active' => $t('Active', 'চালু'),
+                        'overdue' => $t('Overdue', 'বকেয়া'),
+                        'paid_off' => $t('Paid Off', 'পরিশোধিত'),
+                        'early_settled' => $t('Early Settled', 'আগাম নিষ্পত্তি'),
+                        'renewed' => $t('Renewed', 'নবায়নকৃত'),
+                        'completed' => $t('Completed', 'সম্পন্ন'),
+                        'inactive' => $t('Inactive', 'বন্ধ'),
+                    ];
+                @endphp
+                @forelse($rows as $index => $row)
+                    <tr class="{{ $index % 2 === 1 ? 'row-alt' : '' }}">
+                        <td class="text-center muted">{{ $bnNum($index + 1) }}</td>
+                        <td class="text-left">
+                            <strong>{{ $row['loan_code_display'] ?? '' }}</strong>
+                            @if(!empty($row['is_legacy']))
+                                <span style="font-size:6.4pt; color:#64748b; border:0.4px solid #cbd5e1; padding:0 2px;">{{ $t('Old Mode', 'পুরোনো') }}*</span>
+                            @endif
+                            <br>{{ $row['lender'] ?? '' }}
+                            <br><span style="font-size:6.7pt; color:#64748b;">{{ ($row['type'] ?? '') === 'bank' ? $t('Bank', 'ব্যাংক') : $t('Private', 'প্রাইভেট') }}</span>
+                        </td>
+                        <td class="text-center">{{ $bnNum($row['lender_phone'] ?? '—') }}</td>
+                        <td class="text-center">
+                            {{ $n($row['rate'] ?? 0, 2) }}% / {{ ($row['rate_period'] ?? 'annual') === 'monthly' ? $t('mo', 'মাস') : $t('yr', 'বছর') }}
+                            <br><span style="font-size:6.6pt; color:#475569;">
+                                {{ ($row['type'] ?? '') === 'private_investor' ? $t('Full-Mo', 'পূর্ণ-মাস') : ucfirst($row['interest_type'] ?? 'reducing') }}
+                                · {{ ($row['accrual_trigger'] ?? '') === 'auto_on_due_day' ? $t('Auto', 'অটো') : $t('Manual', 'ম্যানুয়াল') }}
+                            </span>
+                        </td>
+                        <td class="text-right">{{ $n($row['opening_topup'] ?? 0, 2) }}</td>
+                        <td class="text-right">{{ $n($row['rem_principal'] ?? 0, 2) }}</td>
+                        <td class="text-right">{{ $n($row['unpaid_interest'] ?? 0, 2) }}</td>
+                        <td class="text-right">{{ $n($row['unpaid_charges'] ?? 0, 2) }}</td>
+                        <td class="text-right" style="color:{{ ($row['balance'] < 0) ? '#991b1b' : (($row['balance'] > 0) ? '#0f766e' : '#334155') }}; font-weight:bold;">
+                            {{ $n($row['balance'], 2) }}
+                            @if(!empty($row['balance_meta']))
+                                <br><span style="font-size:6.5pt; font-weight:normal;">{{ $isBn ? $row['balance_meta']['label_bn'] : $row['balance_meta']['label_en'] }}</span>
+                            @endif
+                        </td>
+                        <td class="text-center">{{ !empty($row['next_due_date']) ? $d($row['next_due_date'], 'd-m-Y') : '—' }}</td>
+                        <td class="text-center" style="{{ ($row['overdue_days'] ?? 0) > 0 ? 'color:#991b1b; font-weight:bold;' : 'color:#64748b;' }}">
+                            @if(($row['overdue_days'] ?? 0) > 0)
+                                {{ $bnNum($row['overdue_days']) }}{{ $t('d', 'দিন') }}<br>{{ $n($row['overdue_amount'] ?? 0, 0) }}
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td class="text-center" style="font-weight:bold; font-size:6.9pt; color:{{ ($row['status_key'] ?? '') === 'overdue' ? '#991b1b' : (in_array($row['status_key'] ?? '', ['paid_off', 'early_settled', 'completed'], true) ? '#0f766e' : '#334155') }};">
+                            {{ $statusLabels[$row['status_key'] ?? 'active'] ?? ucfirst($row['status_key'] ?? 'active') }}
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="12" class="text-center muted" style="font-style:italic; padding:12px;">
+                            {{ $t('No loan records found for selected filters.', 'নির্বাচিত ফিল্টারে কোনো লোন পাওয়া যায়নি।') }}
+                        </td>
+                    </tr>
+                @endforelse
+                @if (count($rows) > 0)
+                    <tr class="row-subtotal">
+                        <td colspan="8" class="text-right">{{ $t('Total Overpaid (+):', 'মোট অতিরিক্ত পরিশোধ (+):') }}</td>
+                        <td class="text-right" style="color:#0f766e;">{{ $n($totalDue, 2) }}</td>
+                        <td colspan="3"></td>
+                    </tr>
+                    <tr class="row-subtotal">
+                        <td colspan="8" class="text-right">{{ $t('Total Loan Payable (-):', 'মোট লোন প্রদেয় (-):') }}</td>
+                        <td class="text-right" style="color:#991b1b;">{{ $n($totalPayable, 2) }}</td>
+                        <td colspan="3"></td>
+                    </tr>
+                @endif
+            @else
+                @forelse($rows as $index => $row)
+                    <tr class="{{ $index % 2 === 1 ? 'row-alt' : '' }}">
+                        <td class="text-center muted">{{ $bnNum($index + 1) }}</td>
+                        @if ($type == 'customer')
+                            <td class="text-left">{{ $row['organization'] ?? '' }}</td>
+                            <td class="text-left">{{ $row['owner'] ?? '' }}</td>
+                            <td>{{ $bnNum($row['phone'] ?? '') }}</td>
+                        @elseif($type == 'supplier')
+                            <td class="text-left">{{ $row['company'] ?? '' }}</td>
+                            <td class="text-left">{{ $row['agent'] ?? '' }}</td>
+                            <td>{{ $bnNum($row['phone'] ?? '') }}</td>
+                        @elseif($type == 'employee')
+                            <td class="text-left">{{ $row['name'] ?? '' }}</td>
+                            <td class="text-left">{{ $row['designation'] ?? '' }}</td>
+                            <td>{{ $bnNum($row['phone'] ?? '') }}</td>
+                        @endif
+                        <td class="text-right" style="color:{{ ($row['balance'] < 0) ? '#991b1b' : (($row['balance'] > 0) ? '#0f766e' : '#334155') }}; font-weight:bold;">
+                            {{ $n($row['balance'], 2) }}
+                            @if(!empty($row['balance_meta']))
+                                <br><span style="font-size:7.2pt; font-weight:normal;">{{ $isBn ? $row['balance_meta']['label_bn'] : $row['balance_meta']['label_en'] }}</span>
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="5" class="text-center muted" style="font-style:italic; padding:12px;">
+                            {{ $t('No records found.', 'কোনো তথ্য পাওয়া যায়নি।') }}
+                        </td>
+                    </tr>
+                @endforelse
 
-            @if (count($rows) > 0)
-                <tr class="row-subtotal">
-                    <td colspan="{{ $type == 'loan' ? 5 : 4 }}" class="text-right">{{ $t('Total Due:', 'মোট পাওনা (বাকি):') }}</td>
-                    <td class="text-right">{{ $n($totalDue, 2) }}</td>
-                </tr>
-                <tr class="row-subtotal">
-                    <td colspan="{{ $type == 'loan' ? 5 : 4 }}" class="text-right">{{ $t('Total Payable:', 'মোট প্রদেয়:') }}</td>
-                    <td class="text-right">{{ $n($totalPayable, 2) }}</td>
-                </tr>
+                @if (count($rows) > 0)
+                    <tr class="row-subtotal">
+                        <td colspan="4" class="text-right">{{ $t('Total Receivable / Advance (+):', 'মোট পাওনা / অগ্রিম (+):') }}</td>
+                        <td class="text-right" style="color:#0f766e;">{{ $n($totalDue, 2) }}</td>
+                    </tr>
+                    <tr class="row-subtotal">
+                        <td colspan="4" class="text-right">{{ $t('Total Payable (-):', 'মোট প্রদেয় / দিতে হবে (-):') }}</td>
+                        <td class="text-right" style="color:#991b1b;">{{ $n($totalPayable, 2) }}</td>
+                    </tr>
+                @endif
             @endif
         </tbody>
     </table>
 
-    @if (count($rows) > 0)
+    @if ($type == 'loan' && !empty($loanSplitSummary) && count($rows) > 0)
+        <table class="data-table" style="margin-top:12px; font-size:7.8pt;">
+            <thead>
+                <tr>
+                    <th class="text-left" style="width:18%;">{{ $t('Lender Category Split', 'ঋণদাতার ধরনভিত্তিক সারসংক্ষেপ') }}</th>
+                    <th style="width:7%;">{{ $t('Count', 'সংখ্যা') }}</th>
+                    <th class="text-right" style="width:12%;">{{ $t('Opening + Top-Up', 'আসল + টপ-আপ') }}</th>
+                    <th class="text-right" style="width:12%;">{{ $t('Rem. Principal', 'বাকি আসল') }}</th>
+                    <th class="text-right" style="width:10%;">{{ $t('Unpaid Int.', 'বাকি সুদ') }}</th>
+                    <th class="text-right" style="width:9%;">{{ $t('Charges', 'চার্জ') }}</th>
+                    <th class="text-right" style="width:11%;">{{ $t('Total Payable (-)', 'মোট প্রদেয় (-)') }}</th>
+                    <th class="text-right" style="width:10%;">{{ $t('Overpaid (+)', 'অতিরিক্ত (+)') }}</th>
+                    <th class="text-right" style="width:11%;">{{ $t('Net Balance', 'নিট ব্যালেন্স') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach([
+                    'bank' => $t('Bank Loans', 'ব্যাংক লোন'),
+                    'private_investor' => $t('Private Investors', 'প্রাইভেট ইনভেস্টর'),
+                    'grand_total' => $t('Grand Total', 'সর্বমোট'),
+                ] as $bk => $bkLabel)
+                    @php $s = $loanSplitSummary[$bk]; @endphp
+                    <tr class="{{ $bk === 'grand_total' ? 'row-subtotal' : '' }}">
+                        <td class="text-left"><strong>{{ $bkLabel }}</strong></td>
+                        <td class="text-center">{{ $bnNum($s['count']) }}</td>
+                        <td class="text-right">{{ $n($s['opening_topup'], 2) }}</td>
+                        <td class="text-right">{{ $n($s['rem_principal'], 2) }}</td>
+                        <td class="text-right">{{ $n($s['unpaid_interest'], 2) }}</td>
+                        <td class="text-right">{{ $n($s['unpaid_charges'], 2) }}</td>
+                        <td class="text-right" style="color:#991b1b;">{{ $n($s['payable'], 2) }}</td>
+                        <td class="text-right" style="color:#0f766e;">{{ $n($s['overpaid'], 2) }}</td>
+                        <td class="text-right" style="font-weight:bold; color:{{ $s['net'] < 0 ? '#991b1b' : '#0f766e' }};">{{ $n($s['net'], 2) }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+        @if(!empty($loanSplitSummary['has_legacy']))
+            <p style="font-size:7.2pt; color:#64748b; margin-top:6px;">
+                * {{ $t('Old Mode (legacy_total) loans show inferred Principal/Interest splits for reference without altering legacy ledger balances. Use Renew to upgrade them to Monthly Tracked mode.', 'পুরোনো মোডের (legacy_total) লোনগুলোতে আসল/সুদের বিভাজন আনুমানিকভাবে দেখানো হয়েছে; মূল লেজার ব্যালেন্স অপরিবর্তিত রাখা হয়েছে।') }}
+            </p>
+        @endif
+    @elseif (count($rows) > 0)
         <table class="summary-table">
             <tr>
-                <td class="text-left" style="width:55%;">{{ $t('Total Account Receivables (Due)', 'মোট পাওনা হিসাব (বাকি)') }}</td>
-                <td class="text-right" style="width:45%;">{{ $n($totalDue, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                <td class="text-left" style="width:58%;">{{ $t('Total Receivable / Advance (+)', 'মোট পাওনা / অগ্রিম (+)') }}</td>
+                <td class="text-right" style="width:42%; color:#0f766e; font-weight:bold;">{{ $n($totalDue, 2) }} {{ $t('TK', 'টাকা') }}</td>
             </tr>
             <tr>
-                <td class="text-left">{{ $t('Total Account Payables', 'মোট প্রদেয় হিসাব') }}</td>
-                <td class="text-right">{{ $n($totalPayable, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                <td class="text-left">{{ $t('Total Payable / To Be Paid (-)', 'মোট প্রদেয় / দিতে হবে (-)') }}</td>
+                <td class="text-right" style="color:#991b1b; font-weight:bold;">{{ $n($totalPayable, 2) }} {{ $t('TK', 'টাকা') }}</td>
             </tr>
             <tr class="summary-closing">
                 <td class="text-left">{{ $t('Net Standing Balance', 'নিট স্থিতি ব্যালেন্স') }}</td>
-                <td class="text-right">{{ $n($totalDue - $totalPayable, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                <td class="text-right" style="color:{{ (($totalDue - $totalPayable) < 0) ? '#991b1b' : '#0f766e' }};">{{ $n($totalDue - $totalPayable, 2) }} {{ $t('TK', 'টাকা') }}</td>
             </tr>
         </table>
     @endif

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -151,6 +152,18 @@ class UserController extends Controller
 
         $validated = $validator->validated();
 
+        $wasSuperAdmin = (int) $targetUser->role_id === 1 && (int) $targetUser->status === 1;
+        $willRemainActiveSuperAdmin = (int) $validated['role_id'] === 1 && (int) $validated['status'] === 1;
+        if ($wasSuperAdmin && !$willRemainActiveSuperAdmin) {
+            $otherActiveSupers = User::where('role_id', 1)->where('status', 1)->where('id', '!=', $targetUser->id)->count();
+            if ($otherActiveSupers === 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot deactivate or demote the last active Super Admin account.',
+                ], 422);
+            }
+        }
+
         $data = [
             'name'     => $validated['name'],
             'email'    => $validated['email'],
@@ -159,12 +172,20 @@ class UserController extends Controller
             'status'   => $validated['status'],
         ];
 
+        $invalidateSessions = ((int) $validated['status'] === 0);
         if (!empty($validated['password'])) {
             $data['password'] = Hash::make($validated['password']);
             $data['password_encrypted'] = Crypt::encryptString($validated['password']);
+            if ((int) $user->id !== (int) $targetUser->id) {
+                $invalidateSessions = true;
+            }
         }
 
         $targetUser->update($data);
+
+        if ($invalidateSessions && config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))->where('user_id', $targetUser->id)->delete();
+        }
 
         return response()->json([
             'success' => true,
@@ -184,14 +205,25 @@ class UserController extends Controller
 
         $targetUser = User::findOrFail($id);
 
-        if ($user->id == $id) {
+        if ((int) $user->id === (int) $id) {
             return response()->json([
                 'success' => false,
                 'message' => 'You cannot delete your own account.'
             ], 403);
         }
 
+        if ((int) $targetUser->role_id === 1 && User::where('role_id', 1)->where('status', 1)->where('id', '!=', $targetUser->id)->count() === 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot delete the last active Super Admin account.'
+            ], 422);
+        }
+
+        $targetUserId = $targetUser->id;
         $targetUser->delete();
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))->where('user_id', $targetUserId)->delete();
+        }
 
         return response()->json([
             'success' => true,

@@ -55,7 +55,8 @@ class AuthController extends Controller
     {
         $credentials = $request->validate([
             'email'    => 'required|email',
-            'password' => 'required',
+            'password' => 'required|string',
+            'remember' => 'sometimes|boolean',
         ]);
 
         if (!Auth::attempt(
@@ -64,7 +65,7 @@ class AuthController extends Controller
                 'password' => $credentials['password'],
                 'status'   => 1,
             ],
-            $request->remember
+            $request->boolean('remember')
         )) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials do not match or your account is inactive.'],
@@ -93,12 +94,20 @@ class AuthController extends Controller
             ]);
         }
 
-        $request->session()->regenerate();
+        if ($user->role && isset($user->role->is_active) && !$user->role->is_active) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            throw ValidationException::withMessages([
+                'email' => ['Your role has been deactivated. Please contact administrator.'],
+            ]);
+        }
 
         $allowedRoles = ['super-admin', 'admin', 'manager'];
         $userRole = strtolower(trim($user->role->slug ?? $user->role->name ?? ''));
+        $isSuper = $this->isSuperAdmin($user);
 
-        if (!in_array($userRole, $allowedRoles)) {
+        if (!$isSuper && !in_array($userRole, $allowedRoles, true)) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -108,13 +117,15 @@ class AuthController extends Controller
             ]);
         }
 
-     
+        $request->session()->regenerate();
         $request->session()->put('last_activity_at_ts', now()->timestamp);
 
-      
-        $redirectUrl = ($userRole === 'super-admin' || !$user->depot || !$user->depot->username)
+        $safeUsername = ($user->depot && $user->depot->username && preg_match('/^[a-z0-9][a-z0-9_-]*$/', $user->depot->username))
+            ? $user->depot->username
+            : null;
+        $redirectUrl = ($isSuper || !$safeUsername)
             ? '/dashboard'
-            : '/' . $user->depot->username . '/dashboard';
+            : '/' . $safeUsername . '/dashboard';
 
         return response()->json([
             'status'   => 'success',

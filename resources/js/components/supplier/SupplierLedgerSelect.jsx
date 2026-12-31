@@ -27,7 +27,7 @@ const SupplierLedgerSelect = ({ selectedDepot }) => {
             borderRadius: "6px",
             fontSize: "0.875rem",
             minHeight: "38px",
-            boxShadow: "none",
+            boxShadow: "var(--neu-inset-sm)",
             "&:hover": { borderColor: "var(--primary)" },
         }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),

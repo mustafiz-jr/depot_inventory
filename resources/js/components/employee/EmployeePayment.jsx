@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import Select from "react-select";
 import { useLanguage } from "../../context/LanguageContext";
+import BalanceBadge from "../BalanceBadge";
 
 const ENTRY_TYPES = [
     { value: "salary pay", label: "Salary", bn: "বেতন" },
@@ -65,7 +66,7 @@ const EmployeePayment = () => {
             borderRadius: "4px",
             fontSize: "0.875rem",
             minHeight: "36px",
-            boxShadow: state.isFocused ? "0 0 0 2px var(--focus-ring)" : "none",
+            boxShadow: state.isFocused ? "var(--neu-inset-sm), 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent)" : "var(--neu-inset-sm)",
             "&:hover": { borderColor: "var(--primary)" },
         }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
@@ -322,11 +323,11 @@ const EmployeePayment = () => {
     };
 
     return (
-        <div className="p-3 sm:p-4 lg:p-5 w-full space-y-2.5">
+        <div className="neu-employee-payment p-3 sm:p-4 lg:p-5 w-full space-y-2.5">
             {/* Voucher Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
                 <div className="flex items-center gap-2.5">
-                    <span className="w-10 h-10 rounded bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                    <span className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
                         <Wallet size={19} />
                     </span>
                     <div>
@@ -341,19 +342,19 @@ const EmployeePayment = () => {
                 <button
                     type="button"
                     onClick={() => navigate("/employee-portal")}
-                    className="h-9 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0"
                 >
                     <ArrowLeft size={14} /> {isBn ? "কর্মচারী পোর্টাল" : "Employee Portal"}
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden">
                 {/* VOUCHER TYPE BAR */}
                 <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)]">
                         {isBn ? "১. কর্মচারী ও মাসের বিবরণ" : "1. Employee & Period Details"}
                     </span>
-                    <div className="inline-flex flex-wrap p-0.5 rounded border border-[var(--border)] bg-[var(--bg-card)] gap-0.5">
+                    <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
                         {ENTRY_TYPES.map((t) => {
                             const active = formData.payment_type === t.value;
                             return (
@@ -362,11 +363,9 @@ const EmployeePayment = () => {
                                     type="button"
                                     disabled={isEditMode}
                                     onClick={() => setFormData((prev) => ({ ...prev, payment_type: t.value }))}
-                                    className="px-3 py-1.5 rounded-sm text-xs font-semibold transition disabled:opacity-60"
-                                    style={{
-                                        backgroundColor: active ? "var(--primary)" : "transparent",
-                                        color: active ? "#ffffff" : "var(--text-secondary)",
-                                    }}
+                                    className={`neu-tab-btn px-3.5 py-1.5 min-h-[36px] sm:min-h-[32px] rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                                        active ? "neu-tab-btn--active" : ""
+                                    }`}
                                 >
                                     {isBn ? t.bn : t.label}
                                 </button>
@@ -433,7 +432,7 @@ const EmployeePayment = () => {
                                 value={formData.month}
                                 onChange={handleChange}
                                 required
-                                className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
+                                className="w-full h-[36px] px-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
                             />
                         </div>
 
@@ -447,52 +446,26 @@ const EmployeePayment = () => {
                                 value={formData.payment_date}
                                 onChange={handleChange}
                                 required
-                                className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
+                                className="w-full h-[36px] px-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
                             />
                         </div>
 
                         <div className={userRole === "super-admin" ? "lg:col-span-2" : "lg:col-span-4"}>
-                            <div
-                                className="h-[36px] px-3 rounded border flex items-center justify-between gap-2"
-                                style={{
-                                    backgroundColor:
-                                        currentBalance === null
-                                            ? "var(--bg-subtle)"
-                                            : currentBalance < 0
-                                                ? "var(--danger-bg)"
-                                                : "var(--success-bg)",
-                                    borderColor:
-                                        currentBalance === null
-                                            ? "var(--border)"
-                                            : currentBalance < 0
-                                                ? "var(--danger-border)"
-                                                : "var(--success-border)",
-                                }}
-                            >
-                                <span className="text-[11px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
-                                    {isBalanceLoading
-                                        ? (isBn ? "যাচাই হচ্ছে..." : "Checking...")
-                                        : currentBalance === null
-                                            ? (isBn ? "ব্যালেন্স" : "Balance")
-                                            : currentBalance > 0
-                                                ? (isBn ? "প্রদেয়" : "Payable")
-                                                : currentBalance < 0
-                                                    ? (isBn ? "অগ্রিম" : "Advance")
-                                                    : (isBn ? "পরিশোধিত" : "Settled")}
+                            <div className="neu-well-inline h-10 px-3.5 rounded-xl border border-[var(--neu-bevel)] flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-[var(--text-muted)] whitespace-nowrap">
+                                    {isBalanceLoading ? (isBn ? "যাচাই হচ্ছে..." : "Checking...") : (isBn ? "ব্যালেন্স" : "Balance")}
                                 </span>
-                                <span
-                                    className="text-sm font-bold tabular-nums truncate"
-                                    style={{
-                                        color:
-                                            currentBalance === null
-                                                ? "var(--text-muted)"
-                                                : currentBalance > 0
-                                                    ? "var(--danger)"
-                                                    : "var(--success)",
-                                    }}
-                                >
-                                    {currentBalance === null ? "৳0.00" : money(currentBalance)}
-                                </span>
+                                {currentBalance === null ? (
+                                    <span className="text-xs font-semibold text-[var(--text-muted)]">৳0.00</span>
+                                ) : (
+                                    <BalanceBadge
+                                        entity="employee"
+                                        value={-currentBalance}
+                                        isBn={isBn}
+                                        showAmount
+                                        compact
+                                    />
+                                )}
                             </div>
                         </div>
                     </div>
@@ -513,7 +486,7 @@ const EmployeePayment = () => {
                                 </span>
                             ) : monthlySummary ? (
                                 <span
-                                    className="text-[10px] font-semibold px-2 py-0.5 rounded border"
+                                    className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border"
                                     style={{
                                         backgroundColor: monthlySummary.is_salary_generated
                                             ? "var(--success-bg)"
@@ -534,53 +507,53 @@ const EmployeePayment = () => {
                         </div>
 
                         {monthlySummary && (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                                <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
-                                    <div className="text-[10px] text-[var(--text-muted)]">
+                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                                <div className="neu-well-inline p-2.5 rounded-xl border border-[var(--neu-bevel)]">
+                                    <div className="text-[11px] font-medium text-[var(--text-muted)]">
                                         {isBn ? "মূল বেতন" : "Basic Salary"}
                                     </div>
-                                    <div className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
+                                    <div className="text-sm lg:text-[15px] font-bold tabular-nums text-[var(--text-primary)] mt-0.5">
                                         {money(monthlySummary.calculation?.base_salary)}
                                     </div>
-                                    <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                                         {isBn
                                             ? `শুক্রবার: ${monthlySummary.calculation?.worked_fridays ?? 0}/${monthlySummary.calculation?.mandatory_fridays ?? 0}`
                                             : `Fri: ${monthlySummary.calculation?.worked_fridays ?? 0}/${monthlySummary.calculation?.mandatory_fridays ?? 0}`}
                                     </div>
                                 </div>
 
-                                <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
-                                    <div className="text-[10px] text-[var(--text-muted)]">
+                                <div className="neu-well-inline p-2.5 rounded-xl border border-[var(--neu-bevel)]">
+                                    <div className="text-[11px] font-medium text-[var(--text-muted)]">
                                         {isBn ? "ফ্রাইডে বোনাস (+)" : "Friday Bonus (+)"}
                                     </div>
-                                    <div className="text-xs font-bold tabular-nums" style={{ color: "var(--success)" }}>
+                                    <div className="text-sm lg:text-[15px] font-bold tabular-nums mt-0.5" style={{ color: "var(--success)" }}>
                                         +{money(monthlySummary.calculation?.friday_bonus)}
                                     </div>
                                 </div>
 
-                                <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
-                                    <div className="text-[10px] text-[var(--text-muted)]">
+                                <div className="neu-well-inline p-2.5 rounded-xl border border-[var(--neu-bevel)]">
+                                    <div className="text-[11px] font-medium text-[var(--text-muted)]">
                                         {isBn ? "কর্তন (-)" : "Deduction (-)"}
                                     </div>
-                                    <div className="text-xs font-bold tabular-nums" style={{ color: "var(--danger)" }}>
+                                    <div className="text-sm lg:text-[15px] font-bold tabular-nums mt-0.5" style={{ color: "var(--danger)" }}>
                                         -{money(monthlySummary.calculation?.deduction)}
                                     </div>
-                                    <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                                         {isBn
                                             ? `শুক্র: ${monthlySummary.calculation?.friday_deduction ?? 0} | অনু: ${monthlySummary.calculation?.regular_deduction ?? 0}`
                                             : `Fri: ${monthlySummary.calculation?.friday_deduction ?? 0} | Reg: ${monthlySummary.calculation?.regular_deduction ?? 0}`}
                                     </div>
                                 </div>
 
-                                <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
-                                    <div className="text-[10px] text-[var(--text-muted)]">
+                                <div className="neu-well-inline p-2.5 rounded-xl border border-[var(--neu-bevel)]">
+                                    <div className="text-[11px] font-medium text-[var(--text-muted)]">
                                         {isBn ? "মোট অর্জিত + টিএ/ডিএ" : "Earned + TA/DA"}
                                     </div>
-                                    <div className="text-xs font-bold tabular-nums text-[var(--primary)]">
+                                    <div className="text-sm lg:text-[15px] font-bold tabular-nums text-[var(--primary)] mt-0.5">
                                         {money(monthlySummary.total_payable_month)}
                                     </div>
                                     {monthlySummary.ta_da_generated > 0 && (
-                                        <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                                        <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                                             {isBn
                                                 ? `টিএ/ডিএ: +${monthlySummary.ta_da_generated}`
                                                 : `TA/DA: +${monthlySummary.ta_da_generated}`}
@@ -588,38 +561,22 @@ const EmployeePayment = () => {
                                     )}
                                 </div>
 
-                                <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
-                                    <div className="text-[10px] text-[var(--text-muted)]">
+                                <div className="neu-well-inline p-2.5 rounded-xl border border-[var(--neu-bevel)]">
+                                    <div className="text-[11px] font-medium text-[var(--text-muted)]">
                                         {isBn ? "ইতিমধ্যে প্রদান / অগ্রিম" : "Paid / Advance"}
                                     </div>
-                                    <div className="text-xs font-bold tabular-nums text-[var(--text-primary)]">
+                                    <div className="text-sm lg:text-[15px] font-bold tabular-nums text-[var(--text-primary)] mt-0.5">
                                         -{money(monthlySummary.total_paid_month)}
                                     </div>
-                                    <div className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
                                         {isBn
                                             ? `অগ্রিম: ${monthlySummary.total_advance_paid ?? 0}`
                                             : `Adv: ${monthlySummary.total_advance_paid ?? 0}`}
                                     </div>
                                 </div>
 
-                                <div
-                                    className="p-2 rounded border"
-                                    style={{
-                                        backgroundColor:
-                                            monthlySummary.month_net_difference > 0
-                                                ? "var(--primary-soft)"
-                                                : monthlySummary.month_net_difference < 0
-                                                    ? "var(--success-bg)"
-                                                    : "var(--bg-card)",
-                                        borderColor:
-                                            monthlySummary.month_net_difference > 0
-                                                ? "var(--primary)"
-                                                : monthlySummary.month_net_difference < 0
-                                                    ? "var(--success-border)"
-                                                    : "var(--border)",
-                                    }}
-                                >
-                                    <div className="text-[10px] font-medium text-[var(--text-secondary)]">
+                                <div className="neu-well-inline p-2.5 rounded-xl border border-[var(--neu-bevel)]">
+                                    <div className="text-[11px] font-medium text-[var(--text-muted)]">
                                         {monthlySummary.month_net_difference > 0
                                             ? (isBn ? "অবশিষ্ট প্রদেয়" : "Remaining Payable")
                                             : monthlySummary.month_net_difference < 0
@@ -627,7 +584,7 @@ const EmployeePayment = () => {
                                                 : (isBn ? "সমন্বিত" : "Settled")}
                                     </div>
                                     <div
-                                        className="text-sm font-bold tabular-nums"
+                                        className="text-sm lg:text-[15px] font-bold tabular-nums mt-0.5"
                                         style={{
                                             color:
                                                 monthlySummary.month_net_difference > 0
@@ -695,16 +652,12 @@ const EmployeePayment = () => {
                             />
                         </div>
                         <div>
-                            <label className="text-xs font-medium text-[var(--primary)] block mb-1.5">
+                            <label className="text-xs font-semibold text-[var(--primary)] block mb-1.5">
                                 {isBn ? "নিট প্রদেয়" : "Net Payable"}
                             </label>
                             <div
-                                className="w-full h-11 px-3 rounded border flex items-center text-lg font-bold tabular-nums"
-                                style={{
-                                    backgroundColor: "var(--primary-soft)",
-                                    borderColor: "var(--primary)",
-                                    color: "var(--primary)",
-                                }}
+                                className="neu-well-inline w-full h-11 px-3.5 rounded-xl border border-[var(--neu-bevel)] flex items-center text-lg font-bold tabular-nums"
+                                style={{ color: "var(--primary)" }}
                             >
                                 ৳{formatCurrency(netSalary.toFixed(2))}
                             </div>
@@ -739,14 +692,14 @@ const EmployeePayment = () => {
                         <button
                             type="button"
                             onClick={() => navigate(-1)}
-                            className="h-10 px-4 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold"
+                            className="h-10 px-4 rounded neu-btn text-[var(--text-primary)] text-xs font-semibold"
                         >
                             {tr("cancel", "Cancel")}
                         </button>
                         <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="h-10 px-5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                            className="h-10 px-5 rounded neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
                         >
                             <Save size={15} />
                             {isSubmitting ? tr("processing", "Posting...") : isEditMode ? tr("update_voucher", "Update Voucher") : tr("post_payment", "Post Payment")}
@@ -754,6 +707,43 @@ const EmployeePayment = () => {
                     </div>
                 </div>
             </form>
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-employee-payment h1 {
+                        font-size: 1.45rem !important;
+                    }
+                    .neu-employee-payment p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-employee-payment label {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-employee-payment .text-\\[11px\\] {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-employee-payment .text-xs {
+                        font-size: 0.85rem !important;
+                    }
+                    .neu-employee-payment .text-sm {
+                        font-size: 0.96rem !important;
+                    }
+                    .neu-employee-payment input,
+                    .neu-employee-payment select,
+                    .neu-employee-payment textarea,
+                    .neu-employee-payment .form-control {
+                        font-size: 0.94rem !important;
+                    }
+                    .neu-employee-payment button {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-employee-payment .react-select__control {
+                        font-size: 0.94rem !important;
+                    }
+                    .neu-employee-payment .tabular-nums {
+                        font-size: 0.94rem;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

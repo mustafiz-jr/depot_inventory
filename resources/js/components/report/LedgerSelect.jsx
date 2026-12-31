@@ -18,7 +18,7 @@ import SweetAlert from '../form/SweetAlert';
 import { usePermissions } from '../permission/PermissionContext';
 import { useLanguage } from '../../context/LanguageContext';
 
-const LedgerSelect = () => {
+const LedgerSelect = ({ lockedType = null, externalDepot = undefined }) => {
     const navigate = useNavigate();
     const { t, lang } = useLanguage();
     const userRole = localStorage.getItem('user_role');
@@ -27,7 +27,9 @@ const LedgerSelect = () => {
     const { hasPermission } = usePermissions();
 
     const [depots, setDepots] = useState([]);
-    const [selectedDepot, setSelectedDepot] = useState('');
+    const [internalDepot, setInternalDepot] = useState('');
+    const selectedDepot = externalDepot !== undefined ? (externalDepot || '') : internalDepot;
+    const isEmbedded = Boolean(lockedType);
 
     // Available ledger types filtered by RBAC permissions
     const ledgerTypes = useMemo(() => {
@@ -37,8 +39,9 @@ const LedgerSelect = () => {
             { key: 'employee', label: lang === 'bn' ? 'কর্মচারী' : 'Employee', icon: Briefcase, permission: 'employee_ledger.view' },
             { key: 'loan', label: lang === 'bn' ? 'লোন' : 'Loan', icon: Landmark, permission: 'loans.view' },
         ];
-        return all.filter((item) => hasPermission(item.permission));
-    }, [hasPermission, lang]);
+        const filtered = all.filter((item) => hasPermission(item.permission));
+        return lockedType ? filtered.filter((item) => item.key === lockedType) : filtered;
+    }, [hasPermission, lang, lockedType]);
 
     const dueTypes = useMemo(() => {
         const all = [
@@ -47,8 +50,9 @@ const LedgerSelect = () => {
             { key: 'employee', label: lang === 'bn' ? 'কর্মচারী বাকি' : 'Employee Due', permission: 'employee_ledger.view', reportPerm: 'reports.due_loan_employee' },
             { key: 'loan', label: lang === 'bn' ? 'প্রদেয় লোন' : 'Payable Loan', permission: 'loans.view', reportPerm: 'reports.due_loan_employee' },
         ];
-        return all.filter((item) => hasPermission(item.permission) && hasPermission(item.reportPerm));
-    }, [hasPermission, lang]);
+        const filtered = all.filter((item) => hasPermission(item.permission) && hasPermission(item.reportPerm));
+        return lockedType ? filtered.filter((item) => item.key === lockedType) : filtered;
+    }, [hasPermission, lang, lockedType]);
 
     const [ledgerType, setLedgerType] = useState('');
     const [dueType, setDueType] = useState('');
@@ -72,7 +76,7 @@ const LedgerSelect = () => {
     }, [dueTypes, dueType]);
 
     useEffect(() => {
-        if (isSuperAdmin) {
+        if (isSuperAdmin && externalDepot === undefined) {
             axios
                 .get('/api/depot-list')
                 .then((res) => setDepots(res.data || []))
@@ -81,7 +85,7 @@ const LedgerSelect = () => {
                     SweetAlert.error('Oops...', 'Failed to load depots. Please try again later.');
                 });
         }
-    }, [isSuperAdmin]);
+    }, [isSuperAdmin, externalDepot]);
 
     // Fetch party/account list whenever ledgerType or selectedDepot changes
     useEffect(() => {
@@ -183,25 +187,29 @@ const LedgerSelect = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: 'var(--bg-card)',
-            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
-            borderRadius: '4px',
-            fontSize: '0.8125rem',
-            minHeight: '36px',
-            height: '36px',
-            boxShadow: 'none',
-            '&:hover': { borderColor: 'var(--primary)' },
+            backgroundColor: 'var(--neu-surface, var(--bg-card))',
+            borderColor: state.isFocused ? 'color-mix(in srgb, var(--primary) 55%, transparent)' : 'var(--neu-bevel, var(--border))',
+            borderRadius: '12px',
+            fontSize: '0.85rem',
+            minHeight: '40px',
+            height: '40px',
+            boxShadow: state.isFocused ? 'var(--neu-inset-sm), 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent)' : 'var(--neu-inset-sm)',
+            '&:hover': { borderColor: 'color-mix(in srgb, var(--primary) 45%, transparent)' },
         }),
-        valueContainer: (base) => ({ ...base, height: '34px', padding: '0 8px' }),
-        indicatorsContainer: (base) => ({ ...base, height: '34px' }),
+        valueContainer: (base) => ({ ...base, height: '38px', padding: '0 10px' }),
+        indicatorsContainer: (base) => ({ ...base, height: '38px' }),
         singleValue: (base) => ({ ...base, color: 'var(--text-primary)' }),
         input: (base) => ({ ...base, color: 'var(--text-primary)', margin: 0, padding: 0 }),
         placeholder: (base) => ({ ...base, color: 'var(--text-muted)' }),
         menu: (base) => ({
             ...base,
             zIndex: 9999,
-            backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border)',
+            backgroundColor: 'var(--neu-surface, var(--bg-card))',
+            border: '1px solid var(--neu-bevel, var(--border))',
+            borderRadius: '14px',
+            padding: '4px',
+            boxShadow: 'var(--neu-shadow-lg)',
+            overflow: 'hidden',
         }),
         menuPortal: (base) => ({
             ...base,
@@ -209,13 +217,15 @@ const LedgerSelect = () => {
         }),
         option: (base, state) => ({
             ...base,
-            fontSize: '0.8125rem',
+            fontSize: '0.85rem',
+            borderRadius: '9px',
+            margin: '2px 0',
             backgroundColor: state.isSelected
                 ? 'var(--primary)'
                 : state.isFocused
-                    ? 'var(--bg-hover)'
-                    : 'var(--bg-card)',
-            color: state.isSelected ? '#ffffff' : 'var(--text-primary)',
+                    ? 'color-mix(in srgb, var(--primary) 12%, var(--neu-surface, var(--bg-card)))'
+                    : 'transparent',
+            color: state.isSelected ? '#ffffff' : state.isFocused ? 'var(--primary)' : 'var(--text-primary)',
             cursor: 'pointer',
         }),
     };
@@ -227,23 +237,23 @@ const LedgerSelect = () => {
 
     const activeLedgerMeta = ledgerTypes.find((t) => t.key === ledgerType);
 
+    if (isEmbedded && ledgerTypes.length === 0 && dueTypes.length === 0) {
+        return null;
+    }
+
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-3">
+        <div className={isEmbedded ? 'w-full space-y-3' : 'w-full p-2.5 sm:p-3 space-y-3'}>
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
+            {!isEmbedded && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--neu-bevel)]">
                 <div className="flex items-center gap-2.5">
                     <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: 'var(--accent-soft)',
-                            borderColor: 'var(--border)',
-                            color: 'var(--primary)',
-                        }}
+                        className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                     >
-                        <BookOpen size={16} />
+                        <BookOpen size={18} />
                     </div>
                     <div>
-                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                        <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                             {t('ledger_due_reports', 'Ledger & Due Reports')}
                         </h1>
                         <p className="text-xs text-[var(--text-muted)]">
@@ -252,14 +262,14 @@ const LedgerSelect = () => {
                     </div>
                 </div>
 
-                {isSuperAdmin && (
+                {isSuperAdmin && externalDepot === undefined && (
                     <div className="flex items-center gap-2 w-full sm:w-64 shrink-0">
                         <Building2 size={14} className="text-[var(--primary)] shrink-0" />
                         <div className="flex-1">
                             <Select
                                 options={depotOptions}
                                 value={depotOptions.find((opt) => opt.value === parseInt(selectedDepot, 10)) || null}
-                                onChange={(selected) => setSelectedDepot(selected ? selected.value : '')}
+                                onChange={(selected) => setInternalDepot(selected ? selected.value : '')}
                                 isClearable
                                 placeholder="Filter by depot..."
                                 classNamePrefix="react-select"
@@ -271,6 +281,7 @@ const LedgerSelect = () => {
                     </div>
                 )}
             </div>
+            )}
 
             {/* MAIN 2-COLUMN WORKSPACE */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
@@ -282,7 +293,7 @@ const LedgerSelect = () => {
                             dueTypes.length > 0
                                 ? 'lg:col-span-7'
                                 : 'lg:col-span-12'
-                        } tvx-card !rounded-md !shadow-none overflow-hidden`}
+                        } tvx-card overflow-hidden`}
                     >
                         <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
@@ -297,12 +308,13 @@ const LedgerSelect = () => {
                         </div>
 
                         <div className="p-3 sm:p-3.5 space-y-3">
-                            {/* Step 1: Ledger Type */}
+                            {/* Step 1: Ledger Type (hidden when locked to one department) */}
+                            {!isEmbedded && (
                             <div>
                                 <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1.5">
                                     {t('select_ledger_type', '1. Select Ledger Type')}
                                 </label>
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                                <div className="neu-tab-track grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl">
                                     {ledgerTypes.map((item) => {
                                         const Icon = item.icon;
                                         const active = ledgerType === item.key;
@@ -311,12 +323,9 @@ const LedgerSelect = () => {
                                                 key={item.key}
                                                 type="button"
                                                 onClick={() => setLedgerType(item.key)}
-                                                className="h-9 px-2.5 rounded border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
-                                                style={{
-                                                    backgroundColor: active ? 'var(--primary)' : 'var(--bg-card)',
-                                                    color: active ? '#ffffff' : 'var(--text-secondary)',
-                                                    borderColor: active ? 'var(--primary)' : 'var(--border)',
-                                                }}
+                                                className={`neu-tab-btn min-h-[36px] px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                                                    active ? 'neu-tab-btn--active' : ''
+                                                }`}
                                             >
                                                 <Icon size={13} />
                                                 {item.label}
@@ -325,6 +334,7 @@ const LedgerSelect = () => {
                                     })}
                                 </div>
                             </div>
+                            )}
 
                             {/* Step 2: Account / Party Select */}
                             <div>
@@ -366,7 +376,7 @@ const LedgerSelect = () => {
                                         value={startDate}
                                         onChange={(e) => setStartDate(e.target.value)}
                                         required
-                                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                                        className="w-full h-[36px] px-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
                                     />
                                 </div>
                                 <div>
@@ -379,7 +389,7 @@ const LedgerSelect = () => {
                                         value={endDate}
                                         onChange={(e) => setEndDate(e.target.value)}
                                         required
-                                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                                        className="w-full h-[36px] px-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
                                     />
                                 </div>
                             </div>
@@ -388,7 +398,7 @@ const LedgerSelect = () => {
                         <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex justify-end">
                             <button
                                 type="submit"
-                                className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none cursor-pointer"
+                                className="h-9 px-4 rounded neu-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Eye size={14} /> {t('view_ledger', 'View Ledger')}
                             </button>
@@ -401,7 +411,7 @@ const LedgerSelect = () => {
                     <div
                         className={`${
                             ledgerTypes.length > 0 ? 'lg:col-span-5' : 'lg:col-span-12'
-                        } tvx-card !rounded-md !shadow-none overflow-hidden`}
+                        } tvx-card overflow-hidden`}
                     >
                         <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center gap-1.5">
                             <FileBarChart size={13} className="text-[var(--primary)]" />
@@ -411,11 +421,18 @@ const LedgerSelect = () => {
                         </div>
 
                         <div className="p-3 sm:p-3.5 space-y-3">
+                            {isEmbedded ? (
+                                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                                    {lang === 'bn'
+                                        ? `${dueTypes[0]?.label || ''} এর হালনাগাদ বকেয়া তালিকা PDF আকারে প্রিন্ট বা ডাউনলোড করুন।`
+                                        : `Download or print the latest ${dueTypes[0]?.label || 'due'} summary report as PDF.`}
+                                </p>
+                            ) : (
                             <div>
                                 <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1.5">
                                     {t('select_due_report_type', 'Select Due Report Type')}
                                 </label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                <div className="neu-tab-track grid grid-cols-1 sm:grid-cols-2 gap-1 p-1 rounded-xl">
                                     {dueTypes.map((d) => {
                                         const active = dueType === d.key;
                                         return (
@@ -423,12 +440,9 @@ const LedgerSelect = () => {
                                                 key={d.key}
                                                 type="button"
                                                 onClick={() => setDueType(d.key)}
-                                                className="h-9 px-3 rounded border text-xs font-semibold inline-flex items-center justify-center transition cursor-pointer"
-                                                style={{
-                                                    backgroundColor: active ? 'var(--primary)' : 'var(--bg-card)',
-                                                    color: active ? '#ffffff' : 'var(--text-secondary)',
-                                                    borderColor: active ? 'var(--primary)' : 'var(--border)',
-                                                }}
+                                                className={`neu-tab-btn min-h-[36px] px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center transition cursor-pointer ${
+                                                    active ? 'neu-tab-btn--active' : ''
+                                                }`}
                                             >
                                                 {d.label}
                                             </button>
@@ -436,13 +450,14 @@ const LedgerSelect = () => {
                                     })}
                                 </div>
                             </div>
+                            )}
                         </div>
 
                         <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex justify-end">
                             <button
                                 type="button"
                                 onClick={handleViewDueReport}
-                                className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none cursor-pointer"
+                                className="h-9 px-4 rounded neu-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                             >
                                 <Printer size={14} /> {t('view_report', 'View Report')}
                             </button>

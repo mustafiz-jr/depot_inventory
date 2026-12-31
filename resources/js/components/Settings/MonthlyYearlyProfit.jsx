@@ -1,33 +1,59 @@
 import React, { memo, useState, useEffect } from 'react';
-import { ArrowRight, DollarSignIcon } from "lucide-react";
+import { ArrowRight, DollarSignIcon, Lock } from "lucide-react";
 import Input from '../form/Input';
 import SweetAlert from '../form/SweetAlert';
 import axios from 'axios';
 import { useLanguage } from '../../context/LanguageContext';
 
-const MonthlyYearlyProfit = () => {
+const MonthlyYearlyProfit = ({ externalDepot = undefined, requirePassword = false }) => {
     const { t, lang } = useLanguage();
     const isBn = lang === 'bn';
     const [depots, setDepots] = useState([]);
-    const [selectedDepot, setSelectedDepot] = useState('');
+    const [internalDepot, setInternalDepot] = useState('');
+    const userRole = localStorage.getItem('user_role') || 'admin';
+    const authDepotId = localStorage.getItem('depot_id') || '';
+    const selectedDepot = userRole !== 'super-admin'
+        ? authDepotId
+        : (externalDepot !== undefined ? (externalDepot || '') : internalDepot);
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [viewMode, setViewMode] = useState('invoice');
-
-    const userRole = localStorage.getItem('user_role') || 'admin';
+    const [verifying, setVerifying] = useState(false);
 
     useEffect(() => {
-        if (userRole === 'super-admin') {
+        if (userRole === 'super-admin' && externalDepot === undefined) {
             axios.get('/api/depot-list')
-                .then(res => setDepots(res.data))
-                .catch(err => {
+                .then((res) => setDepots(res.data || []))
+                .catch((err) => {
                     console.error("Error fetching depots:", err);
                     SweetAlert.error('Oops...', 'Failed to load depots. Please try again later.');
                 });
         }
-    }, [userRole]);
+    }, [userRole, externalDepot]);
 
-    const handleGenerateReport = (e) => {
+    const verifyPassword = async () => {
+        const password = await SweetAlert.passwordPrompt(
+            isBn ? "পাসওয়ার্ড যাচাই" : "Protected Report",
+            isBn
+                ? "মাসিক/বার্ষিক লাভের রিপোর্ট দেখতে পাসওয়ার্ড দিন।"
+                : "Enter your account password to view the profit report."
+        );
+        if (password === undefined) return false;
+        setVerifying(true);
+        try {
+            const res = await axios.post("/api/checkPass", { password });
+            if (res.data?.success) return true;
+            SweetAlert.toast(res.data?.message || (isBn ? "পাসওয়ার্ড মেলেনি!" : "Password mismatched!"), "error");
+            return false;
+        } catch (error) {
+            SweetAlert.toast(error.response?.data?.message || (isBn ? "পাসওয়ার্ড যাচাই ব্যর্থ হয়েছে।" : "Password verification failed."), "error");
+            return false;
+        } finally {
+            setVerifying(false);
+        }
+    };
+
+    const handleGenerateReport = async (e) => {
         e.preventDefault();
         if (userRole === 'super-admin' && !selectedDepot) {
             SweetAlert.warning(
@@ -43,6 +69,10 @@ const MonthlyYearlyProfit = () => {
             );
             return;
         }
+        if (requirePassword) {
+            const ok = await verifyPassword();
+            if (!ok) return;
+        }
         const params = new URLSearchParams({
             start_date: startDate,
             end_date: endDate,
@@ -50,46 +80,53 @@ const MonthlyYearlyProfit = () => {
             lang: isBn ? 'bn' : 'en',
             ...(selectedDepot && { depot_id: selectedDepot })
         });
-        window.open(`/api/monthly-yearly-profit-report?${params.toString()}`, '_blank');
+        window.open(`/api/monthly-yearly-profit-report?${params.toString()}`, '_blank', 'noopener,noreferrer');
     };
 
-    const depotOptions = depots.map((d) => ({
-        value: d.id,
-        label: d.name,
-    }));
+    const depotOptions = depots.map((d) => ({ value: d.id, label: d.name }));
 
     return (
-        <div className="p-1">
-            <div className="flex justify-between items-center mb-3">
-                <h2 className="text-sm font-semibold text-[var(--text-primary)] flex items-center gap-2">
-                    <DollarSignIcon size={16} className="text-[var(--primary)]" />
+        <form onSubmit={handleGenerateReport} className="tvx-card overflow-hidden">
+            <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)] border-b border-[var(--neu-bevel)] flex items-center justify-between gap-2">
+                <h2 className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-2">
+                    <DollarSignIcon size={15} className="text-[var(--primary)]" />
                     {t('monthly_yearly_profit', 'Monthly/Yearly Profit')}
                 </h2>
+                {requirePassword && (
+                    <span
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
+                        style={{ backgroundColor: "var(--warning-bg)", color: "var(--warning)", boxShadow: "var(--neu-shadow-xs)" }}
+                    >
+                        <Lock size={11} /> {isBn ? "সুরক্ষিত" : "Protected"}
+                    </span>
+                )}
             </div>
-            <form onSubmit={handleGenerateReport} className="space-y-3">
-                {userRole === 'super-admin' && depots.length > 0 && (
+
+            <div className="p-3.5 space-y-3">
+                {userRole === 'super-admin' && externalDepot === undefined && depots.length > 0 && (
                     <div>
                         <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
                             {t('select_depot', 'Select Depot')}
                         </label>
                         <select
-                            className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                            className="w-full h-10 px-3 rounded-xl text-[var(--text-primary)] text-sm focus:outline-none"
                             value={selectedDepot}
-                            onChange={(e) => setSelectedDepot(e.target.value)}
+                            onChange={(e) => setInternalDepot(e.target.value)}
                         >
                             <option value="">{isBn ? '-- ডিপো নির্বাচন করুন --' : '-- Select Depot --'}</option>
-                            {depotOptions.map(opt => (
+                            {depotOptions.map((opt) => (
                                 <option key={opt.value} value={opt.value}>{opt.label}</option>
                             ))}
                         </select>
                     </div>
                 )}
+
                 <div>
                     <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
                         {isBn ? 'রিপোর্টের ধরন' : 'View By'}
                     </label>
                     <select
-                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)]"
+                        className="w-full h-10 px-3 rounded-xl text-[var(--text-primary)] text-sm focus:outline-none"
                         value={viewMode}
                         onChange={(e) => setViewMode(e.target.value)}
                     >
@@ -97,42 +134,30 @@ const MonthlyYearlyProfit = () => {
                         <option value="product">{isBn ? 'পণ্যভিত্তিক লাভ (সারাংশ)' : 'Product-wise Profit (Summary)'}</option>
                     </select>
                 </div>
-                <div>
-                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
-                        {t('start_date', 'Start Date')}
-                    </label>
-                    <Input
-                        type="date"
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                        required
-                    />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <Input label={t('start_date', 'Start Date')} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
+                    <Input label={t('end_date', 'End Date')} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
                 </div>
-                <div>
-                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
-                        {t('end_date', 'End Date')}
-                    </label>
-                    <Input
-                        type="date"
-                        value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        required
-                    />
-                </div>
+
+                <p className="text-[11px] text-[var(--text-muted)]">
+                    {isBn
+                        ? '* মাসিক বা বার্ষিক লাভ রিপোর্টের জন্য তারিখের সীমা নির্ধারণ করুন।'
+                        : '* Select date range for monthly or yearly profit report.'}
+                </p>
+            </div>
+
+            <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)] border-t border-[var(--neu-bevel)] flex justify-end">
                 <button
                     type="submit"
-                    className="w-full h-9 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-none"
+                    disabled={verifying}
+                    className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer"
                 >
-                    {t('view_report', 'View Report')}
-                    <ArrowRight size={15} />
+                    {verifying ? (isBn ? "যাচাই হচ্ছে..." : "Verifying...") : t('view_report', 'View Report')}
+                    <ArrowRight size={14} />
                 </button>
-            </form>
-            <p className="text-xs text-[var(--text-muted)] mt-2.5">
-                {isBn
-                    ? '* মাসিক বা বার্ষিক লাভ রিপোর্টের জন্য তারিখের সীমা নির্ধারণ করুন।'
-                    : '* Select date range for monthly or yearly profit report.'}
-            </p>
-        </div>
+            </div>
+        </form>
     );
 };
 

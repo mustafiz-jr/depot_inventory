@@ -60,33 +60,43 @@ class GeneralController extends Controller
             return $guard;
         }
 
-        $generatedUsername = Str::lower(str_replace(' ', '_', $request->name));
+        $generatedUsername = Str::lower(Str::slug((string) $request->name, '_'));
+        if ($generatedUsername === '' || in_array($generatedUsername, ['login', 'logout', 'api', 'sanctum', 'dashboard', 'up'], true)) {
+            $generatedUsername = 'depot_' . Str::lower(Str::random(6));
+        }
         $request->merge(['username' => $generatedUsername]);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'username' => 'required|string|max:255|unique:depots,username',
+            'username' => [
+                'required',
+                'string',
+                'max:100',
+                'regex:/^[a-z0-9][a-z0-9_-]*$/',
+                Rule::notIn(['login', 'logout', 'api', 'sanctum', 'dashboard', 'up']),
+                'unique:depots,username',
+            ],
             'owner_name' => 'required|string|max:255',
             'phone' => 'required|string|max:20',
             'email' => 'required|email|max:255|unique:users,email',
             'password' => 'required|string|min:6|confirmed',
-            'address' => 'nullable|string',
+            'address' => 'nullable|string|max:1000',
             'package_key' => 'nullable|in:half_inventory,full,custom',
-            'monthly_price' => 'nullable|numeric|min:1',
-            'initial_paid_amount' => 'required|numeric|min:1',
+            'monthly_price' => 'nullable|numeric|min:1|max:9999999.99',
+            'initial_paid_amount' => 'required|numeric|min:1|max:99999999.99',
             'payment_date' => 'nullable|date',
             'payment_method' => 'nullable|string|max:30',
             'expiry_date' => 'nullable|date|after_or_equal:payment_date',
             'note' => 'nullable|string|max:500',
         ]);
 
-        return DB::transaction(function () use ($validated, $request) {
+        return DB::transaction(function () use ($validated) {
             $depot = Depot::create([
                 'name' => $validated['name'],
                 'username' => $validated['username'],
                 'owner_name' => $validated['owner_name'],
                 'phone' => $validated['phone'],
-                'address' => $request->address ?? null,
+                'address' => $validated['address'] ?? null,
                 'status' => 1,
             ]);
 
@@ -194,17 +204,21 @@ class GeneralController extends Controller
 
         $depot = Depot::findOrFail($id);
 
+        $request->merge(['username' => strtolower(trim((string) $request->input('username', '')))]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'username' => [
                 'required',
                 'string',
-                'max:255',
+                'max:100',
+                'regex:/^[a-z0-9][a-z0-9_-]*$/',
+                Rule::notIn(['login', 'logout', 'api', 'sanctum', 'dashboard', 'up']),
                 Rule::unique('depots', 'username')->ignore($depot->id),
             ],
             'owner_name' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:20',
-            'address' => 'nullable|string',
+            'address' => 'nullable|string|max:1000',
 
         ]);
 
@@ -236,11 +250,12 @@ class GeneralController extends Controller
         $depot->status = !$depot->status;
         $depot->save();
 
-
-        $depotUser = User::where('depot_id', $id)->first();
-        if ($depotUser) {
-            $depotUser->status = $depot->status ? 1 : 0;
-            $depotUser->save();
+        $depotUserIds = User::where('depot_id', $id)->pluck('id')->all();
+        if (!empty($depotUserIds)) {
+            User::whereIn('id', $depotUserIds)->update(['status' => $depot->status ? 1 : 0]);
+            if (!$depot->status && config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))->whereIn('user_id', $depotUserIds)->delete();
+            }
         }
 
         return response()->json([
@@ -325,23 +340,24 @@ class GeneralController extends Controller
         $user = $request->user();
         $depot = Depot::where('id', $user->depot_id)->firstOrFail();
 
+        $request->merge(['username' => strtolower(trim((string) $request->input('username', '')))]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'username' => [
                 'required',
                 'string',
-                'max:255',
+                'max:100',
+                'regex:/^[a-z0-9][a-z0-9_-]*$/',
+                Rule::notIn(['login', 'logout', 'api', 'sanctum', 'dashboard', 'up']),
                 Rule::unique('depots', 'username')->ignore($depot->id),
             ],
             'owner_name' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:20',
-            'address' => 'nullable|string',
+            'address' => 'nullable|string|max:1000',
         ]);
 
         $depot->update($validated);
-
-        $user->name = $validated['name'];
-        $user->save();
 
         return response()->json([
             'status' => 'success',

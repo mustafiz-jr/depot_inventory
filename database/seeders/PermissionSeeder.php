@@ -84,6 +84,7 @@ class PermissionSeeder extends Seeder
 
             // Employees, Attendance & Payroll
             ['module' => 'employees', 'name' => 'employees.view', 'label' => 'View Employee Portal / List'],
+            ['module' => 'employees', 'name' => 'employees.performance', 'label' => 'View Employee Performance & Analysis'],
             ['module' => 'employees', 'name' => 'employees.create', 'label' => 'Create Employee'],
             ['module' => 'employees', 'name' => 'employees.edit', 'label' => 'Edit Employee'],
             ['module' => 'employees', 'name' => 'employees.delete', 'label' => 'Delete Employee'],
@@ -104,6 +105,8 @@ class PermissionSeeder extends Seeder
             ['module' => 'loans', 'name' => 'loans.interest_generate', 'label' => 'Generate Private Investor Interest'],
             ['module' => 'loans', 'name' => 'loan_ledger.edit', 'label' => 'Edit Loan Payment Entry'],
             ['module' => 'loans', 'name' => 'loan_ledger.delete', 'label' => 'Delete Loan Ledger Entry'],
+            ['module' => 'loans', 'name' => 'loans.settle_renew', 'label' => 'Early Settle, Top-Up, Renew & Adjust Loan'],
+            ['module' => 'loans', 'name' => 'loans.performance', 'label' => 'View Loan Performance & Schedule Summary'],
 
             // Daily Transaction (Cash & Bank)
             ['module' => 'daily_transaction', 'name' => 'daily_transaction.view', 'label' => 'View Daily Transaction List'],

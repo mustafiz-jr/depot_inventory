@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ExecutiveAnalyticsController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\DailyTransactionController;
+use App\Http\Controllers\EmployeeAnalysisController;
 use App\Http\Controllers\EmployeeAttendanceController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\GeneralController;
@@ -26,7 +27,7 @@ use App\Http\Controllers\SuperAdminDashboardController;
 use App\Http\Controllers\UserController;
 
 
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
@@ -60,6 +61,7 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
 
     // Loan Management Routes
     Route::get('/loan-list', [LoanController::class, 'loanList'])->middleware('permission:loans.view|loans.payment');
+    Route::post('/loan-schedule-preview', [LoanController::class, 'previewSchedule'])->middleware('permission:loans.view|loans.create');
     Route::post('/loan-store', [LoanController::class, 'loanStore'])->middleware('permission:loans.create');
     Route::get('/loan-show/{id}', [LoanController::class, 'loanShow'])->middleware('permission:loans.view|loans.edit');
     Route::put('/loan-update/{id}', [LoanController::class, 'loanUpdate'])->middleware('permission:loans.edit');
@@ -71,6 +73,15 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::post('/loan-payment-update/{id}', [LoanController::class, 'updatePayment'])->middleware('permission:loan_ledger.edit');
     Route::delete('/loan-ledger-delete/{id}', [LoanController::class, 'destroyLedger'])->middleware('permission:loan_ledger.delete');
     Route::get('/loan-payment-details/{id}', [LoanController::class, 'showPaymentDetails'])->middleware('permission:loan_ledger.edit|loans.view');
+    Route::post('/loan-accrue/{id}', [LoanController::class, 'accrueMonth'])->middleware('permission:loans.interest_generate');
+    Route::post('/loan-charge/{id}', [LoanController::class, 'addCharge'])->middleware('permission:loans.settle_renew');
+    Route::post('/loan-top-up/{id}', [LoanController::class, 'topUp'])->middleware('permission:loans.settle_renew');
+    Route::post('/loan-renew/{id}', [LoanController::class, 'renew'])->middleware('permission:loans.settle_renew');
+    Route::post('/loan-rate-change/{id}', [LoanController::class, 'rateChange'])->middleware('permission:loans.settle_renew');
+    Route::post('/loan-settle/{id}', [LoanController::class, 'settle'])->middleware('permission:loans.settle_renew');
+    Route::get('/loan-history/{id}', [LoanController::class, 'loanHistory'])->middleware('permission:loans.view|loans.performance');
+    Route::get('/loan-schedule-pdf/{id}', [LoanController::class, 'schedulePdf'])->middleware('permission:loans.view|loans.performance');
+    Route::get('/loan-closure-certificate-pdf/{id}', [LoanController::class, 'closureCertificatePdf'])->middleware('permission:loans.view|loans.settle_renew');
 
 
     // Product Routes
@@ -103,6 +114,8 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/employee-current-balance/{id}', [EmployeeController::class, 'getCurrentBalance'])->middleware('permission:salary.pay|employee_ledger.view|employee_ledger.edit');
     Route::get('/employee-monthly-summary', [EmployeeController::class, 'monthlySummary'])->middleware('permission:salary.pay|salary.generate|employee_ledger.view');
     Route::get('/employee-salary-memo', [EmployeeController::class, 'salaryMemoPdf'])->middleware('permission:salary.pay|salary.generate|employee_ledger.view');
+    Route::get('/employee-analysis/{id}', [EmployeeAnalysisController::class, 'analysis'])->middleware('permission:employees.performance');
+    Route::get('/employee-commission-leaderboard', [EmployeeAnalysisController::class, 'leaderboard'])->middleware('permission:employees.performance');
 
     // Employee Attendance Routes
     Route::get('/employee-attendance', [EmployeeAttendanceController::class, 'index'])->middleware('permission:attendance.manage|attendance.report');
@@ -201,7 +214,9 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/date-wise-product-sales-report', [SalePurchaseReportController::class, 'dateWiseSalesReport'])->middleware('permission:reports.date_wise_sales');
     Route::get('/date-invoice-wise-sales-report', [SalePurchaseReportController::class, 'dateInvoiceWiseSalesReport'])->middleware('permission:reports.invoice_wise_sales');
     Route::get('/customer-profit-report', [SalePurchaseReportController::class, 'customerProfitReport'])->middleware('permission:reports.customer_profit');
-    Route::get('/executive-analytics', [ExecutiveAnalyticsController::class, 'summary'])->middleware('permission:settings.view|reports.monthly_profit|reports.profit_margin');
+    Route::get('/executive-analytics', [ExecutiveAnalyticsController::class, 'summary'])->middleware('permission:reports.monthly_profit|reports.profit_margin');
+    Route::get('/loan-survival', [ExecutiveAnalyticsController::class, 'survival'])->middleware('permission:loans.performance');
+    Route::get('/loan-survival-pdf', [ExecutiveAnalyticsController::class, 'survivalPdf'])->middleware('permission:loans.performance');
 
     // daily transactions flow
     Route::get('/daily-transactions', [DailyTransactionController::class, 'index'])->middleware('permission:daily_transaction.view');
@@ -214,6 +229,9 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::get('/daily-transaction-opening-balances', [DailyTransactionController::class, 'getOpeningBalances'])->middleware('permission:daily_transaction.view|daily_transaction.opening_bank_balance');
     Route::put('/daily-transaction-opening-balances', [DailyTransactionController::class, 'updateOpeningBalances'])->middleware('permission:daily_transaction.opening_bank_balance');
     Route::post('/daily-transactions/contra-transfer', [DailyTransactionController::class, 'contraTransfer'])->middleware('permission:daily_transaction.create');
+    Route::get('/daily-transactions/form-options', [DailyTransactionController::class, 'formOptions'])->middleware('permission:daily_transaction.view|daily_transaction.create');
+    Route::post('/daily-transactions/preview-impact', [DailyTransactionController::class, 'previewImpact'])->middleware('permission:daily_transaction.view|daily_transaction.create');
+    Route::post('/daily-transactions/linked-voucher', [DailyTransactionController::class, 'storeLinkedVoucher'])->middleware('permission:daily_transaction.create');
 
     // Dynamic RBAC Permissions
     Route::get('/permissions', [PermissionController::class, 'index']);
@@ -230,7 +248,7 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::put('/super-admin/depots/{depotId}/subscription-dates', [SuperAdminDashboardController::class, 'updateDates']);
     Route::get('/super-admin/subscription-payments/{paymentId}/memo-pdf', [SuperAdminDashboardController::class, 'memoPdf']);
 
-    Route::post('/checkPass', [AuthController::class, 'checkPass']);
+    Route::post('/checkPass', [AuthController::class, 'checkPass'])->middleware('throttle:password-check');
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);
     Route::post('/logout', [AuthController::class, 'logout']);
 });

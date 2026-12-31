@@ -58,9 +58,13 @@ class DailyTransactionFlow extends Model
         'customer_adjustment',
         'supplier_adjustment',
         'loan_payment',
+        'Loan Payment',
         'loan_creation',
         'employee_payment',
         'Advance Pay to Employee',
+        'Owner Drawings',
+        'owner_drawings',
+        'Product Sale Advance (Non-Cash)',
         'Bank Deposit',
         'Bank Withdraw',
     ];
@@ -69,21 +73,48 @@ class DailyTransactionFlow extends Model
         'depot_id',
         'date',
         'type',
+        'flow_kind',
         'payment_method',
+        'payment_channel',
+        'bank_name',
+        'cheque_no',
+        'cheque_date',
+        'cheque_status',
+        'transaction_ref',
+        'handled_by_employee_id',
+        'handled_by_user_id',
         'transfer_group_id',
+        'source_type',
+        'source_id',
+        'is_linked',
+        'affects_cash_balance',
         'amount',
         'category',
+        'system_category_key',
         'reference_no',
         'note',
     ];
 
     protected $casts = [
         'date' => 'date:Y-m-d',
+        'cheque_date' => 'date:Y-m-d',
         'amount' => 'decimal:2',
+        'is_linked' => 'boolean',
+        'affects_cash_balance' => 'boolean',
     ];
 
     public function depot()
     {
         return $this->belongsTo(Depot::class);
+    }
+
+    public function handledByEmployee()
+    {
+        return $this->belongsTo(Employee::class, 'handled_by_employee_id');
+    }
+
+    public function handledByUser()
+    {
+        return $this->belongsTo(User::class, 'handled_by_user_id');
     }
 }

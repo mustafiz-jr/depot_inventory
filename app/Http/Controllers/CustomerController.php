@@ -6,6 +6,8 @@ use App\Models\Customer;
 use App\Models\CustomerLedger;
 use App\Models\CustomerPayment;
 use App\Models\Depot;
+use App\Models\Employee;
+use App\Services\AccountingVoucherService;
 use App\Support\PdfGenerator;
 use App\Traits\DepotAccessTrait;
 use App\Traits\ReferenceNumberGenerator;
@@ -137,42 +139,58 @@ class CustomerController extends Controller
     public function collection(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'customer_id'      => 'required|exists:customers,id',
-            'depot_id'         => 'required|exists:depots,id',
-            'transaction_type' => 'required|in:payment,adjustment',
-            'payment_date'     => 'required|date',
-            'amount'           => 'required|numeric|min:0.01',
-            'payment_method'   => 'required|in:cash,bank,cheque,card,discount,gift,other',
-            'note'             => 'nullable|string',
+            'customer_id'              => 'required|integer|exists:customers,id',
+            'depot_id'                 => 'required|integer|exists:depots,id',
+            'transaction_type'         => 'nullable|in:payment',
+            'payment_date'             => 'required|date',
+            'amount'                   => 'required|numeric|min:0.01|max:99999999.99',
+            'payment_method'           => 'required|in:cash,bank,cheque,card,discount,gift,other',
+            'collected_by_employee_id' => 'nullable|integer|exists:employees,id',
+            'collection_method'        => 'nullable|in:cash,mobile_bank,corporate_bank',
+            'note'                     => 'nullable|string|max:1000',
         ]);
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $this->validateDepotAccess($request->depot_id);
+        $validated = $validator->validated();
+        $this->validateDepotAccess((int) $validated['depot_id']);
 
-        $customer = Customer::findOrFail($request->customer_id);
-        if ($customer->depot_id != $request->depot_id) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Customer does not belong to the selected depot.'
-            ], 400);
-        }
+        return DB::transaction(function () use ($validated) {
+            $customer = Customer::lockForUpdate()->findOrFail($validated['customer_id']);
+            if ((int) $customer->depot_id !== (int) $validated['depot_id']) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Customer does not belong to the selected depot.'
+                ], 403);
+            }
 
-        return DB::transaction(function () use ($request) {
             $user = auth()->user();
-            $depotId = $request->depot_id;
-            $customerId = $request->customer_id;
+            $depotId = (int) $validated['depot_id'];
+            $customerId = (int) $validated['customer_id'];
 
+            $collectedByEmployeeId = null;
+            if (!empty($validated['collected_by_employee_id'])) {
+                $collector = Employee::where('depot_id', $depotId)->findOrFail($validated['collected_by_employee_id']);
+                $collectedByEmployeeId = $collector->id;
+            }
+
+            $collectionMethod = $validated['collection_method'] ?? match ($validated['payment_method']) {
+                'cash' => 'cash',
+                'bank', 'cheque', 'card' => 'corporate_bank',
+                default => null,
+            };
+
+            // Always record collection endpoint entries strictly as 'payment' (credit)
             $payment = CustomerPayment::create([
                 'depot_id'         => $depotId,
                 'customer_id'      => $customerId,
-                'transaction_type' => $request->transaction_type,
-                'payment_date'     => $request->payment_date,
-                'payment_method'   => $request->payment_method,
-                'amount'           => $request->amount,
-                'note'             => $request->note,
+                'transaction_type' => 'payment',
+                'payment_date'     => $validated['payment_date'],
+                'payment_method'   => $validated['payment_method'],
+                'amount'           => round((float) $validated['amount'], 2),
+                'note'             => $validated['note'] ?? null,
                 'approved_by'      => $user->id,
             ]);
 
@@ -183,16 +201,33 @@ class CustomerController extends Controller
                 'CL'
             );
 
-            CustomerLedger::create([
-                'depot_id'     => $depotId,
-                'customer_id'  => $customerId,
-                'payment_id'   => $payment->id,
-                'type'         => ucfirst($request->transaction_type),
-                'date'         => $request->payment_date,
-                'reference_no' => $referenceNo,
-                'debit'        => 0,
-                'credit'       => $request->amount,
+            $ledger = CustomerLedger::create([
+                'depot_id'                 => $depotId,
+                'customer_id'              => $customerId,
+                'payment_id'               => $payment->id,
+                'collected_by_employee_id' => $collectedByEmployeeId,
+                'collection_method'        => $collectionMethod,
+                'type'                     => 'Payment',
+                'date'                     => $validated['payment_date'],
+                'reference_no'             => $referenceNo,
+                'debit'                    => 0,
+                'credit'                   => round((float) $validated['amount'], 2),
             ]);
+
+            app(AccountingVoucherService::class)->syncCustomerCollectionFromPayment(
+                $payment,
+                $ledger,
+                request()->only([
+                    'payment_channel',
+                    'bank_name',
+                    'cheque_no',
+                    'cheque_date',
+                    'cheque_status',
+                    'transaction_ref',
+                    'handled_by_employee_id',
+                    'handled_by_user_id',
+                ])
+            );
 
             return response()->json([
                 'status'       => 'success',
@@ -207,13 +242,11 @@ class CustomerController extends Controller
     public function adjustment(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'customer_id'      => 'required|exists:customers,id',
-            'depot_id'         => 'required|exists:depots,id',
-            'transaction_type' => 'required|in:payment,adjustment',
+            'customer_id'      => 'required|integer|exists:customers,id',
+            'depot_id'         => 'required|integer|exists:depots,id',
             'payment_date'     => 'required|date',
-            'amount'           => 'required|numeric|min:0.01',
-            'payment_method'   => 'required|in:cash,bank,cheque,card,discount,gift,other',
-            'note'             => 'nullable|string',
+            'amount'           => 'required|numeric|min:0.01|max:99999999.99',
+            'note'             => 'nullable|string|max:1000',
         ]);
 
         if ($validator->fails()) {
@@ -288,34 +321,89 @@ class CustomerController extends Controller
         }
 
         $validated = $request->validate([
-            'amount'         => 'required|numeric|min:0.01',
-            'payment_date'   => 'required|date',
-            'payment_method' => 'required|in:cash,bank,cheque,card,discount,gift,other',
-            'note'           => 'nullable|string',
+            'amount'                   => 'required|numeric|min:0.01|max:99999999.99',
+            'payment_date'             => 'required|date',
+            'payment_method'           => 'required|in:cash,bank,cheque,card,discount,gift,other',
+            'collected_by_employee_id' => 'nullable|integer|exists:employees,id',
+            'collection_method'        => 'nullable|in:cash,mobile_bank,corporate_bank',
+            'note'                     => 'nullable|string|max:1000',
         ]);
 
-        return DB::transaction(function () use ($validated, $payment) {
-            $ledger = CustomerLedger::where('payment_id', $payment->id)->firstOrFail();
-            $referenceNo = $ledger->reference_no;
+        try {
+            return DB::transaction(function () use ($request, $validated, $id) {
+                $payment = CustomerPayment::lockForUpdate()->findOrFail($id);
+                $this->validateDepotAccess($payment->depot_id);
+                $ledger = CustomerLedger::where('payment_id', $payment->id)
+                    ->where('depot_id', $payment->depot_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $payment->update([
-                'payment_date'   => $validated['payment_date'],
-                'payment_method' => $validated['payment_method'],
-                'amount'         => $validated['amount'],
-                'note'           => $validated['note'] ?? $payment->note,
-            ]);
+                $voucherService = app(AccountingVoucherService::class);
+                $voucherService->assertCollectorSnapshotUnlocked((int) $payment->depot_id, $ledger->collected_by_employee_id, $ledger->date);
 
-            $ledger->update([
-                'date'   => $validated['payment_date'],
-                'credit' => $validated['amount'],
-                'debit'  => 0.00,
-            ]);
+                $collectedByEmployeeId = $ledger->collected_by_employee_id;
+                if ($request->has('collected_by_employee_id')) {
+                    if (!empty($validated['collected_by_employee_id'])) {
+                        $collector = Employee::where('depot_id', $payment->depot_id)->findOrFail($validated['collected_by_employee_id']);
+                        $collectedByEmployeeId = $collector->id;
+                    } else {
+                        $collectedByEmployeeId = null;
+                    }
+                }
 
-            return response()->json([
-                'status'  => 'success',
-                'message' => 'Collection updated successfully!'
-            ]);
-        });
+                $voucherService->assertCollectorSnapshotUnlocked((int) $payment->depot_id, $collectedByEmployeeId, $validated['payment_date']);
+
+                $collectionMethod = $ledger->collection_method;
+                if ($request->has('collection_method')) {
+                    $collectionMethod = $validated['collection_method'] ?? null;
+                } elseif ($collectionMethod === null) {
+                    $collectionMethod = match ($validated['payment_method']) {
+                        'cash' => 'cash',
+                        'bank', 'cheque', 'card' => 'corporate_bank',
+                        default => null,
+                    };
+                }
+
+                $payment->update([
+                    'payment_date'   => $validated['payment_date'],
+                    'payment_method' => $validated['payment_method'],
+                    'amount'         => round((float) $validated['amount'], 2),
+                    'note'           => $validated['note'] ?? $payment->note,
+                ]);
+
+                $ledger->update([
+                    'date'                     => $validated['payment_date'],
+                    'collected_by_employee_id' => $collectedByEmployeeId,
+                    'collection_method'        => $collectionMethod,
+                    'credit'                   => round((float) $validated['amount'], 2),
+                    'debit'                    => 0.00,
+                ]);
+
+                if ($payment->daily_transaction_id || $request->hasAny(['payment_channel', 'bank_name', 'cheque_no', 'cheque_date', 'cheque_status', 'transaction_ref'])) {
+                    $voucherService->syncCustomerCollectionFromPayment(
+                        $payment->fresh(),
+                        $ledger->fresh(),
+                        $request->only([
+                            'payment_channel',
+                            'bank_name',
+                            'cheque_no',
+                            'cheque_date',
+                            'cheque_status',
+                            'transaction_ref',
+                            'handled_by_employee_id',
+                            'handled_by_user_id',
+                        ])
+                    );
+                }
+
+                return response()->json([
+                    'status'  => 'success',
+                    'message' => 'Collection updated successfully!'
+                ]);
+            });
+        } catch (\DomainException $e) {
+            return response()->json(['status' => 'error', 'message' => $e->getMessage()], 422);
+        }
     }
 
     // ==================== UPDATE ADJUSTMENT ====================
@@ -334,24 +422,28 @@ class CustomerController extends Controller
         }
 
         $validated = $request->validate([
-            'amount'       => 'required|numeric|min:0.01',
+            'amount'       => 'required|numeric|min:0.01|max:99999999.99',
             'payment_date' => 'required|date',
-            'note'         => 'nullable|string',
+            'note'         => 'nullable|string|max:1000',
         ]);
 
-        return DB::transaction(function () use ($validated, $payment) {
-            $ledger = CustomerLedger::where('payment_id', $payment->id)->firstOrFail();
-            $referenceNo = $ledger->reference_no;
+        return DB::transaction(function () use ($validated, $id) {
+            $payment = CustomerPayment::lockForUpdate()->findOrFail($id);
+            $this->validateDepotAccess($payment->depot_id);
+            $ledger = CustomerLedger::where('payment_id', $payment->id)
+                ->where('depot_id', $payment->depot_id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
             $payment->update([
                 'payment_date' => $validated['payment_date'],
-                'amount'       => $validated['amount'],
+                'amount'       => round((float) $validated['amount'], 2),
                 'note'         => $validated['note'] ?? $payment->note,
             ]);
 
             $ledger->update([
                 'date'   => $validated['payment_date'],
-                'debit'  => $validated['amount'],
+                'debit'  => round((float) $validated['amount'], 2),
                 'credit' => 0.00,
             ]);
 
@@ -426,9 +518,13 @@ class CustomerController extends Controller
             ->selectRaw('SUM(credit - debit) as balance')
             ->value('balance') ?? 0;
 
+        $displayBalance = \App\Support\BalanceSignFormatter::normalizeFromRaw('customer', (float) $balance, 'credit-debit');
+
         return response()->json([
-            'status'  => 'success',
-            'balance' => (float) $balance,
+            'status'          => 'success',
+            'balance'         => (float) $balance,
+            'display_balance' => $displayBalance,
+            'balance_meta'    => \App\Support\BalanceSignFormatter::describe('customer', $displayBalance),
         ]);
     }
 
@@ -500,20 +596,37 @@ class CustomerController extends Controller
 
     public function destroyLedger($id)
     {
-        $ledger = CustomerLedger::findOrFail($id);
+        return DB::transaction(function () use ($id) {
+            $ledger = CustomerLedger::lockForUpdate()->findOrFail($id);
+            $this->validateDepotAccess($ledger->depot_id);
 
-        $this->validateDepotAccess($ledger->depot_id);
+            $type = strtolower(trim((string) $ledger->type));
+            if (!in_array($type, ['payment', 'adjustment'], true)) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Invoice and return ledger entries cannot be deleted directly.',
+                ], 422);
+            }
 
-        if ($ledger->payment_id) {
-            CustomerPayment::find($ledger->payment_id)?->delete();
-        }
+            $payment = null;
+            if ($ledger->payment_id) {
+                $payment = CustomerPayment::where('id', $ledger->payment_id)
+                    ->where('depot_id', $ledger->depot_id)
+                    ->lockForUpdate()
+                    ->first();
+            }
 
-        $ledger->delete();
+            try {
+                app(AccountingVoucherService::class)->deleteLinkedCustomerCollection(null, $payment, $ledger);
+            } catch (\DomainException $e) {
+                return response()->json(['status' => 'error', 'message' => $e->getMessage()], 422);
+            }
 
-        return response()->json([
-            'status'  => 'success',
-            'message' => 'Entry deleted successfully.'
-        ]);
+            return response()->json([
+                'status'  => 'success',
+                'message' => 'Entry deleted successfully.'
+            ]);
+        });
     }
 
     // ==================== GET COLLECTION DETAILS (for edit) ====================
@@ -524,7 +637,16 @@ class CustomerController extends Controller
 
         $this->validateDepotAccess($payment->depot_id);
 
-        return response()->json($payment);
+        $ledger = CustomerLedger::where('payment_id', $payment->id)
+            ->where('depot_id', $payment->depot_id)
+            ->select('collected_by_employee_id', 'collection_method')
+            ->first();
+
+        $payload = $payment->toArray();
+        $payload['collected_by_employee_id'] = $ledger?->collected_by_employee_id;
+        $payload['collection_method'] = $ledger?->collection_method;
+
+        return response()->json($payload);
     }
 
     // ==================== PRINT CUSTOMER LIST PDF ====================
@@ -569,6 +691,23 @@ class CustomerController extends Controller
                     ->orWhere('email', 'like', $like)
                     ->orWhere('address', 'like', $like);
             });
+        }
+
+        if ($request->has('ids')) {
+            $rawIds = trim((string) $request->get('ids', ''));
+            if ($rawIds === '') {
+                $query->whereRaw('1 = 0');
+            } else {
+                $ids = array_values(array_unique(array_filter(
+                    array_map('intval', explode(',', $rawIds)),
+                    fn ($id) => $id > 0
+                )));
+                if (empty($ids)) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereIn('id', $ids);
+                }
+            }
         }
 
         $parties = $query->orderBy('organization_name')->get();

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Auth;
 
 class CheckDashboardAccess
 {
-    private const IDLE_TIMEOUT_MINUTES = 32;
+    private const IDLE_TIMEOUT_MINUTES = 30;
     private const CONTRACT_EXPIRED_MESSAGE = 'Your contract is expired. Please pay the subscription fee to the software owner to renew your contract.';
 
     public function handle(Request $request, Closure $next): Response
@@ -21,7 +21,7 @@ class CheckDashboardAccess
             'login', 'logout', 'register',
             'password/reset', 'password/email', 'password/confirm',
         ];
-        if ($request->is($publicRoutes) || $request->is('/')) {
+        if ($request->is($publicRoutes)) {
             return $next($request);
         }
 
@@ -39,10 +39,15 @@ class CheckDashboardAccess
         }
 
       
+        if ($user->role && isset($user->role->is_active) && !$user->role->is_active) {
+            return $this->sessionInvalid($request, 'Your role has been deactivated.');
+        }
+
         $allowedRoles = ['super-admin', 'admin', 'manager'];
         $userRole = strtolower(trim($user->role?->slug ?? $user->role?->name ?? ''));
+        $isSuperAdmin = ((int) $user->role_id === 1) || ($userRole === 'super-admin');
 
-        if (!in_array($userRole, $allowedRoles)) {
+        if (!$isSuperAdmin && !in_array($userRole, $allowedRoles, true)) {
             return $this->sessionInvalid($request, 'Access Denied! Unauthorized role.');
         }
 

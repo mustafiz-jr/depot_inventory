@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SalesItem extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'sale_id', 'product_id', 'quantity', 'free_quantity', 'unit_price',
+        'discount_percent', 'discount_amount', 'net_unit_price',
+        'cost_price_small_unit', 'total_price',
+    ];
 
     public function sale(): BelongsTo
     {

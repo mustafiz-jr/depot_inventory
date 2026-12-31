@@ -43,31 +43,42 @@ const CustomerForm = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.875rem",
-            minHeight: "36px",
-            boxShadow: "none",
+            minHeight: "40px",
+            height: "40px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
+        valueContainer: (base) => ({ ...base, padding: "0 10px" }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
-        input: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
         placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
+        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
         menu: (base) => ({
             ...base,
-            zIndex: 50,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            zIndex: 9999,
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
         }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.85rem",
+            fontSize: "0.875rem",
+            borderRadius: "9px",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
                     ? "var(--bg-hover)"
-                    : "var(--bg-card)",
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
@@ -178,27 +189,20 @@ const CustomerForm = () => {
     };
 
     const inputClass =
-        "w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition shadow-none";
+        "neu-well-inline w-full h-10 px-3 rounded-xl border border-[var(--neu-bevel)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition";
     const labelClass =
-        "text-[13px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1";
+        "text-xs sm:text-[13px] font-semibold text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5";
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-customer-form w-full p-2.5 sm:p-3 space-y-3">
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                    <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
-                    >
-                        <Users size={16} />
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="flex items-center gap-3">
+                    <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <Users size={18} />
                     </div>
                     <div>
-                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                        <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                             {isEditMode ? t("modify_customer_record", "Modify Customer Record") : t("new_customer_registration", "New Customer Registration")}
                         </h1>
                         <p className="text-xs text-[var(--text-muted)]">
@@ -209,25 +213,25 @@ const CustomerForm = () => {
                 <button
                     type="button"
                     onClick={() => navigate("/customer-list")}
-                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer"
                 >
                     <ArrowLeft size={14} /> {isBn ? "কাস্টমার তালিকা" : "Customer List"}
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+            <form onSubmit={handleSubmit} className="neu-card rounded-2xl overflow-hidden">
                 {/* SECTION 1: BASIC INFORMATION */}
-                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
+                <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <Building2 size={13} className="text-[var(--primary)]" />
+                        <Building2 size={14} className="text-[var(--primary)]" />
                         {t("organization_details", "1. Organization Details")}
                     </span>
-                    <span className="text-xs text-[var(--text-muted)]">
+                    <span className="neu-chip px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
                         {isEditMode ? (isBn ? `কাস্টমার আইডি #${id}` : `Customer ID #${id}`) : (isBn ? "নতুন রেকর্ড" : "New Record")}
                     </span>
                 </div>
 
-                <div className="p-3 sm:p-3.5 border-b border-[var(--border)] space-y-2.5">
+                <div className="p-3.5 sm:p-4 border-b border-[var(--border-subtle)] space-y-3.5">
                     {isSuperAdmin && (
                         <div>
                             <label className={labelClass}>
@@ -243,11 +247,13 @@ const CustomerForm = () => {
                                 isSearchable
                                 isClearable
                                 classNamePrefix="react-select"
+                                menuPortalTarget={document.body}
+                                menuPosition="fixed"
                             />
                         </div>
                     )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
                             <label className={labelClass}>
                                 <Building2 size={13} className="text-[var(--primary)]" />
@@ -283,15 +289,15 @@ const CustomerForm = () => {
                 </div>
 
                 {/* SECTION 2: CONTACT & ADDRESS */}
-                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)]">
+                <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)]">
                     <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <Phone size={13} className="text-[var(--primary)]" />
+                        <Phone size={14} className="text-[var(--primary)]" />
                         {t("contact_address", "2. Contact & Address")}
                     </span>
                 </div>
 
-                <div className="p-3 sm:p-3.5 space-y-2.5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-3.5 sm:p-4 space-y-3.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
                             <label className={labelClass}>
                                 <Mail size={13} className="text-[var(--primary)]" />
@@ -334,33 +340,33 @@ const CustomerForm = () => {
                             value={formData.address}
                             onChange={handleChange}
                             placeholder={isBn ? "রাস্তা, এলাকা, শহর ও পোস্টাল কোড..." : "Street, Area, City and Postal Code..."}
-                            className="w-full px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm resize-none focus:outline-none focus:border-[var(--primary)] shadow-none"
+                            className="neu-well-inline w-full px-3 py-2.5 rounded-xl border border-[var(--neu-bevel)] text-[var(--text-primary)] text-sm resize-none focus:outline-none focus:border-[var(--primary)] transition"
                         />
                     </div>
                 </div>
 
                 {/* FOOTER */}
-                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
-                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
+                        <CheckCircle2 size={14} className="text-[var(--primary)] shrink-0" />
                         {isBn ? "তালিকায় সংরক্ষণের আগে কাস্টমারের তথ্য যাচাই করে নিন।" : "Verify customer details before saving to the registry."}
                     </span>
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
                             onClick={() => navigate("/customer-list")}
-                            className="h-8 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold shadow-none"
+                            className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
                         >
                             {t("cancel", "Cancel")}
                         </button>
                         <button
                             type="submit"
                             disabled={loading}
-                            className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none"
+                            className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
                             <Save size={14} />
                             {loading
-                                ? "Processing..."
+                                ? (isBn ? "প্রসেসিং..." : "Processing...")
                                 : isEditMode
                                     ? t("update_customer", "Update Customer")
                                     : t("save_customer", "Save Customer")}
@@ -368,6 +374,27 @@ const CustomerForm = () => {
                     </div>
                 </div>
             </form>
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-customer-form h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-customer-form p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-customer-form label {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-customer-form input,
+                    .neu-customer-form textarea,
+                    .neu-customer-form .react-select__control {
+                        font-size: 0.92rem !important;
+                    }
+                    .neu-customer-form button {
+                        font-size: 0.84rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

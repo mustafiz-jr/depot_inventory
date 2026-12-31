@@ -57,17 +57,20 @@ const PurchaseCreate = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.8125rem",
-            minHeight: "36px",
-            height: "36px",
-            boxShadow: "none",
+            minHeight: "38px",
+            height: "38px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        valueContainer: (base) => ({ ...base, height: "34px", padding: "0 8px" }),
-        indicatorsContainer: (base) => ({ ...base, height: "34px" }),
+        valueContainer: (base) => ({ ...base, height: "36px", padding: "0 10px" }),
+        indicatorsContainer: (base) => ({ ...base, height: "36px" }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
         input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
         placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
@@ -75,17 +78,22 @@ const PurchaseCreate = () => {
         menu: (base) => ({
             ...base,
             zIndex: 9999,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
         }),
         option: (base, state) => ({
             ...base,
             fontSize: "0.8125rem",
+            borderRadius: "9px",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
                     ? "var(--bg-hover)"
-                    : "var(--bg-card)",
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
@@ -448,15 +456,19 @@ const PurchaseCreate = () => {
             align: "text-right font-black",
         },
         {
-            header: "X",
+            header: "Action",
+            align: "text-center",
             render: (_, index) => (
-                <Trash2
-                    size={16}
-                    className="text-red-500 cursor-pointer"
+                <button
+                    type="button"
                     onClick={() =>
                         setItems(items.filter((_, i) => i !== index))
                     }
-                />
+                    className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-red-500 hover:!bg-red-500 hover:!text-white cursor-pointer transition"
+                    title="Remove Item"
+                >
+                    <Trash2 size={15} />
+                </button>
             ),
         },
     ];
@@ -469,27 +481,23 @@ const PurchaseCreate = () => {
         );
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5 text-xs sm:text-[13px] lg:text-sm">
+        <div className="neu-purchase-create w-full p-2.5 sm:p-3 space-y-2.5 text-xs sm:text-[13px] lg:text-sm">
             {/* PAGE HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
-                <div className="flex items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+                <div className="flex items-center gap-3">
                     <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
+                        className="neu-well-inline w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ color: "var(--primary)" }}
                     >
-                        <ShoppingCart size={16} />
+                        <ShoppingCart size={19} />
                     </div>
                     <div>
-                        <h1 className="text-sm sm:text-base lg:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                        <h1 className="text-base sm:text-lg lg:text-xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                             {isEditMode
                                 ? (isBn ? "পারচেজ অর্ডার সম্পাদনা" : "Edit Purchase Order")
                                 : t("purchase_order", "Purchase Order")}
                         </h1>
-                        <p className="text-[11px] sm:text-xs text-[var(--text-muted)]">
+                        <p className="text-xs text-[var(--text-muted)] mt-0.5">
                             {isBn
                                 ? "সাপ্লায়ার নির্বাচন, প্রোডাক্ট যোগ ও ক্রয় ইনভয়েস সংরক্ষণ করুন।"
                                 : "Add purchased products, adjust discounts, and confirm the supplier invoice."}
@@ -500,7 +508,7 @@ const PurchaseCreate = () => {
                 <button
                     type="button"
                     onClick={handleCancel}
-                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer transition"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer transition"
                 >
                     <ArrowLeft size={14} />
                     {isBn ? "ফিরে যান" : "Back"}
@@ -508,20 +516,20 @@ const PurchaseCreate = () => {
             </div>
 
             {/* SUPPLIER INFO & PRODUCT ENTRY CARD */}
-            <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
-                <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
-                    <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <ShoppingCart size={13} className="text-[var(--primary)]" />
+            <div className="neu-card rounded-2xl overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <ShoppingCart size={14} className="text-[var(--primary)]" />
                         {isBn ? "সাপ্লায়ার তথ্য ও প্রোডাক্ট এন্ট্রি" : "Supplier Info & Product Entry"}
                     </span>
-                    <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                    <span className="neu-well-inline px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
                         {items.length} {isBn ? "টি আইটেম" : "items"}
                     </span>
                 </div>
 
-                <div className="p-3 sm:p-3.5 space-y-3">
+                <div className="p-3.5 space-y-3">
                     {/* Supplier Summary Strip */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)]">
+                    <div className="neu-well-inline grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 p-3 sm:p-3.5 rounded-2xl border border-[var(--neu-bevel)]">
                         <div>
                             <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
                                 {isBn ? "সাপ্লায়ার" : "Supplier"}
@@ -577,8 +585,8 @@ const PurchaseCreate = () => {
                         />
 
                         {selectedProduct && (
-                            <div className="mt-3 p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] space-y-2.5">
-                                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+                            <div className="neu-well-inline mt-3 p-3 rounded-2xl border border-[var(--neu-bevel)] space-y-3">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
                                     <div>
                                         <label className="text-[11px] font-medium text-[var(--text-secondary)] block mb-1">
                                             {isBn ? "কার্টন পরিমাণ" : "Ctn Qty"}
@@ -672,9 +680,9 @@ const PurchaseCreate = () => {
                                     <button
                                         type="button"
                                         onClick={addItem}
-                                        className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition shadow-none"
+                                        className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
                                     >
-                                        <PlusCircle size={14} /> {isBn ? "কার্টে যোগ করুন" : "Add Item"}
+                                        <PlusCircle size={15} /> {isBn ? "কার্টে যোগ করুন" : "Add Item"}
                                     </button>
                                 </div>
                             </div>
@@ -696,16 +704,16 @@ const PurchaseCreate = () => {
             />
 
             {/* BOTTOM 2-COLUMN WORKSPACE: NOTE LEFT, SUMMARY RIGHT */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-stretch">
-                <div className="md:col-span-8 tvx-card !rounded-md !shadow-none overflow-hidden flex flex-col">
-                    <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)]">
-                        <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)]">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-stretch">
+                <div className="md:col-span-8 neu-card rounded-2xl overflow-hidden flex flex-col">
+                    <div className="px-4 py-2.5 border-b border-[var(--border-subtle)]">
+                        <span className="text-xs font-bold text-[var(--text-secondary)]">
                             {t("note_remarks", "Note / Remarks")}
                         </span>
                     </div>
-                    <div className="p-3 flex-grow flex">
+                    <div className="p-3.5 flex-grow flex">
                         <textarea
-                            className="w-full min-h-[220px] p-2.5 text-xs sm:text-sm outline-none bg-[var(--bg-card)] text-[var(--text-primary)] flex-grow rounded border border-[var(--border)] focus:border-[var(--primary)]"
+                            className="w-full min-h-[220px] p-3 text-xs sm:text-sm outline-none bg-[var(--neu-surface-deep,var(--bg-subtle))] text-[var(--text-primary)] flex-grow rounded-xl border border-[var(--neu-bevel)] focus:border-[var(--primary)] transition"
                             placeholder={isBn ? "অতিরিক্ত তথ্য বা মন্তব্য লিখুন..." : "Enter additional details or remarks here..."}
                             value={formData.note}
                             onChange={(e) =>
@@ -718,7 +726,7 @@ const PurchaseCreate = () => {
                         </div>
                     </div>
 
-                    <div className="md:col-span-4 space-y-2.5 p-3.5 tvx-card !rounded-md !shadow-none">
+                    <div className="md:col-span-4 space-y-3 p-4 neu-card rounded-2xl">
                         <div className="grid grid-cols-1 gap-2 border-b border-[var(--border)] pb-3">
                             <div className="flex flex-col gap-1">
                                 <Input
@@ -823,13 +831,53 @@ const PurchaseCreate = () => {
                         <button
                             onClick={handleSave}
                             disabled={loading}
-                            className="w-full h-9 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs sm:text-[13px] font-semibold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shadow-none"
+                            className="w-full h-10 rounded-xl neu-btn-primary text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer transition"
                         >
                             <Save size={16} />{" "}
                             {loading ? t("processing", "Processing...") : t("confirm_purchase", "Confirm Purchase")}
                         </button>
                     </div>
                 </div>
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-purchase-create h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-purchase-create p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-purchase-create label {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-purchase-create .text-\\[11px\\] {
+                        font-size: 0.78rem !important;
+                    }
+                    .neu-purchase-create .text-xs {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-purchase-create .text-\\[13px\\] {
+                        font-size: 0.88rem !important;
+                    }
+                    .neu-purchase-create .text-sm {
+                        font-size: 0.92rem !important;
+                    }
+                    .neu-purchase-create input,
+                    .neu-purchase-create select,
+                    .neu-purchase-create textarea,
+                    .neu-purchase-create .react-select__control {
+                        font-size: 0.9rem !important;
+                    }
+                    .neu-purchase-create button {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-purchase-create .ui-table th {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-purchase-create .ui-table td {
+                        font-size: 0.88rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

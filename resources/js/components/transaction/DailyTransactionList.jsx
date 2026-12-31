@@ -39,6 +39,8 @@ const EMPTY_SUMMARY = {
     mobile_bank_closing_balance: 0,
     total_bank_closing: 0,
     total_liquid_balance: 0,
+    operational_income: 0,
+    operational_expense: 0,
 };
 
 const DailyTransactionList = () => {
@@ -56,6 +58,7 @@ const DailyTransactionList = () => {
     const [selectedDate, setSelectedDate] = useState(today);
     const [typeFilter, setTypeFilter] = useState("");
     const [methodFilter, setMethodFilter] = useState("");
+    const [flowFilter, setFlowFilter] = useState("all");
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage, setItemsPerPage] = useState(10);
 
@@ -81,12 +84,15 @@ const DailyTransactionList = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.875rem",
-            minHeight: "36px",
-            boxShadow: "none",
+            minHeight: "40px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
@@ -94,18 +100,23 @@ const DailyTransactionList = () => {
         placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
         menu: (base) => ({
             ...base,
-            zIndex: 50,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            zIndex: 60,
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
         }),
         option: (base, state) => ({
             ...base,
             fontSize: "0.875rem",
+            borderRadius: "9px",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
                     ? "var(--bg-hover)"
-                    : "var(--bg-card)",
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
@@ -164,6 +175,7 @@ const DailyTransactionList = () => {
             if (selectedDate) params.date = selectedDate;
             if (typeFilter) params.type = typeFilter;
             if (methodFilter) params.payment_method = methodFilter;
+            if (flowFilter && flowFilter !== "all") params.flow_filter = flowFilter;
             if (isSuperAdmin && selectedDepot && selectedDepot !== "all") {
                 params.depot_id = selectedDepot;
             }
@@ -186,7 +198,7 @@ const DailyTransactionList = () => {
         } finally {
             setLoading(false);
         }
-    }, [searchTerm, selectedDate, typeFilter, methodFilter, selectedDepot, isSuperAdmin, isBn]);
+    }, [searchTerm, selectedDate, typeFilter, methodFilter, flowFilter, selectedDepot, isSuperAdmin, isBn]);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -377,9 +389,25 @@ const DailyTransactionList = () => {
     };
 
     const handleDelete = async (id) => {
+        const target = transactions.find((r) => r.id === id);
+        if (target?.flow_kind === "non_cash_memo") {
+            SweetAlert.warning(
+                isBn ? "মুছে ফেলা যাবে না" : "Cannot Delete Directly",
+                isBn
+                    ? "এটি বিক্রয় ইনভয়েস থেকে তৈরি নন-ক্যাশ মেমো। সংশ্লিষ্ট ইনভয়েস থেকে পরিবর্তন করুন।"
+                    : "This is a non-cash memo linked to a Sale invoice. Edit or delete it from the Sale invoice."
+            );
+            return;
+        }
+
+        const isLinked = Boolean(target?.is_linked);
         const result = await SweetAlert.confirm(
             isBn ? "এন্ট্রি মুছে ফেলবেন?" : "Delete Entry?",
-            isBn ? "এটি আর ফিরিয়ে আনা যাবে না।" : "This action cannot be undone."
+            isLinked
+                ? (isBn
+                    ? "সতর্কতা: এটি মুছলে সংযুক্ত মডিউলের (কাস্টমার/সাপ্লায়ার/কর্মচারী/লোন) পেমেন্টও মুছে যাবে!"
+                    : "Warning: Deleting this will also reverse/delete the linked module entry!")
+                : (isBn ? "এটি আর ফিরিয়ে আনা যাবে না।" : "This action cannot be undone.")
         );
         if (result.isConfirmed) {
             try {
@@ -442,45 +470,98 @@ const DailyTransactionList = () => {
         {
             header: isBn ? "তারিখ" : "Date",
             width: "10%",
-            render: (row) => <span className="text-xs sm:text-sm font-medium tabular-nums">{row.date}</span>,
+            render: (row) => <span className="text-xs sm:text-sm font-medium tabular-nums whitespace-nowrap">{row.date}</span>,
         },
         {
-            header: isBn ? "মাধ্যম" : "Method",
-            width: "12%",
+            header: isBn ? "মাধ্যম ও চ্যানেল" : "Method / Channel",
+            width: "14%",
             render: (row) => {
                 const method = row.payment_method || "cash";
+                const channel = row.payment_channel
+                    ? String(row.payment_channel).replace(/_/g, " ").toUpperCase()
+                    : null;
+                const chqStatus = row.cheque_status;
                 return (
-                    <span className="text-[11px] sm:text-xs font-medium px-2 py-0.5 rounded-sm bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border)]">
-                        {methodLabel(method)}
-                    </span>
+                    <div className="flex flex-col gap-1 items-start">
+                        <span className="neu-well-inline text-[11px] font-semibold px-2.5 py-0.5 rounded-full text-[var(--text-primary)] whitespace-nowrap">
+                            {methodLabel(method)}
+                        </span>
+                        <div className="flex flex-wrap gap-1">
+                            {channel && channel !== "HAND CASH" && (
+                                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-500/10 text-[var(--text-secondary)] whitespace-nowrap">
+                                    {channel}{row.cheque_no ? ` #${row.cheque_no}` : ""}
+                                </span>
+                            )}
+                            {chqStatus === "pending" && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                                    {isBn ? "পেন্ডিং" : "Pending"}
+                                </span>
+                            )}
+                            {chqStatus === "bounced" && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/15 text-red-700 dark:text-red-300">
+                                    {isBn ? "বাউন্সড" : "Bounced"}
+                                </span>
+                            )}
+                        </div>
+                    </div>
                 );
             },
         },
         {
             header: isBn ? "ধরন" : "Type",
-            width: "11%",
+            width: "13%",
             render: (row) => {
-                const isContra = Boolean(row.transfer_group_id);
+                const isContra = Boolean(row.transfer_group_id) || row.flow_kind === "contra";
                 if (isContra) {
                     return (
-                        <span
-                            className="text-[11px] sm:text-xs font-semibold px-2 py-0.5 rounded-sm border whitespace-nowrap"
-                            style={{
-                                backgroundColor: "var(--primary-soft)",
-                                borderColor: "var(--primary)",
-                                color: "var(--primary)",
-                            }}
-                        >
-                            {row.type === "income"
-                                ? (isBn ? "কন্ট্রা ইন" : "Contra In")
-                                : (isBn ? "কন্ট্রা আউট" : "Contra Out")}
+                        <span className="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap" style={{ backgroundColor: "var(--primary-soft)", borderColor: "var(--primary)", color: "var(--primary)" }}>
+                            {row.type === "income" ? (isBn ? "ট্রান্সফার ইন" : "Transfer In") : (isBn ? "ট্রান্সফার আউট" : "Transfer Out")}
                         </span>
                     );
                 }
+                if (row.flow_kind === "non_cash_memo") {
+                    return (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                            🔒 {isBn ? "নন-ক্যাশ মেমো" : "Non-Cash Memo"}
+                        </span>
+                    );
+                }
+                if (row.flow_kind === "owner_capital" || row.system_category_key === "owner_capital") {
+                    return (
+                        <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-700 dark:text-teal-300 whitespace-nowrap">
+                            {isBn ? "মূলধন জমা" : "Owner Capital"}
+                        </span>
+                    );
+                }
+                if (row.flow_kind === "owner_drawings" || row.system_category_key === "owner_drawings") {
+                    return (
+                        <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-700 dark:text-orange-300 whitespace-nowrap">
+                            {isBn ? "মালিকের উত্তোলন" : "Owner Drawings"}
+                        </span>
+                    );
+                }
+                const isIncome = row.type === "income";
                 return (
-                    <span className={`text-[11px] sm:text-xs ${row.type === "income" ? "active-badge" : "inactive-badge"}`}>
-                        {row.type === "income" ? (isBn ? "আয়" : "Income") : (isBn ? "ব্যয়" : "Expense")}
-                    </span>
+                    <div className="flex flex-col gap-1 items-start">
+                        <span
+                            className="inline-flex items-center text-[11px] font-semibold px-2.5 py-0.5 rounded-full border whitespace-nowrap"
+                            style={{
+                                backgroundColor: isIncome ? "var(--success-bg)" : "var(--danger-bg)",
+                                borderColor: isIncome ? "var(--success-border)" : "var(--danger-border)",
+                                color: isIncome ? "var(--success)" : "var(--danger)",
+                            }}
+                        >
+                            {isIncome ? (isBn ? "আয়" : "Income") : (isBn ? "ব্যয়" : "Expense")}
+                        </span>
+                        {row.is_linked && (
+                            <span
+                                title={row.source_type || "Linked"}
+                                className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--primary)]/12 text-[var(--primary)] whitespace-nowrap"
+                            >
+                                🔗 {isBn ? "লিংকড" : "Linked"}
+                            </span>
+                        )}
+                    </div>
                 );
             },
         },
@@ -489,7 +570,7 @@ const DailyTransactionList = () => {
             width: "14%",
             align: "text-right",
             render: (row) => (
-                <span className={`text-xs sm:text-sm font-bold tabular-nums ${row.type === "income" ? "text-green-600" : "text-red-600"}`}>
+                <span className={`text-xs sm:text-sm font-bold tabular-nums whitespace-nowrap ${row.type === "income" ? "text-green-600" : "text-red-600"}`}>
                     {row.type === "income" ? "+" : "-"} {formatAmount(row.amount)} {currencySuffix}
                 </span>
             ),
@@ -497,22 +578,36 @@ const DailyTransactionList = () => {
         {
             header: isBn ? "ক্যাটাগরি" : "Category",
             width: "17%",
-            render: (row) => <span className="text-xs sm:text-sm">{row.category || "—"}</span>,
+            render: (row) => <span className="text-xs sm:text-sm font-medium text-[var(--text-primary)]">{row.category || "—"}</span>,
         },
         {
             header: isBn ? "রেফারেন্স" : "Reference",
             width: "12%",
-            render: (row) => (
-                <span className="font-mono text-[11px] sm:text-[13px]">{row.reference_no || "—"}</span>
+            render: (row) => row.reference_no ? (
+                <span className="neu-well-inline px-2 py-0.5 rounded-lg text-xs font-mono font-semibold text-[var(--primary)] whitespace-nowrap">
+                    {row.reference_no}
+                </span>
+            ) : (
+                <span className="text-xs text-[var(--text-muted)]">—</span>
             ),
         },
         {
-            header: isBn ? "নোট" : "Note",
+            header: isBn ? "নোট ও মাধ্যম ব্যক্তি" : "Note / Handler",
             width: "",
             render: (row) => (
-                <span className="text-[11.5px] sm:text-[13px] text-[var(--text-muted)] break-words whitespace-normal">
-                    {row.note || "—"}
-                </span>
+                <div className="space-y-1">
+                    <span className="text-xs text-[var(--text-muted)] break-words whitespace-normal leading-snug block">
+                        {row.note || "—"}
+                    </span>
+                    {row.handled_by_employee && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-500/10 text-[var(--text-secondary)]">
+                            {row.handled_by_employee.name}
+                            <span className={`px-1 rounded ${row.handled_by_employee.salary_type === "commission" ? "bg-purple-500/20 text-purple-600 dark:text-purple-300" : "bg-slate-500/20"}`}>
+                                {row.handled_by_employee.salary_type === "commission" ? (isBn ? "কমিশন" : "Comm") : (isBn ? "ফিক্সড" : "Fixed")}
+                            </span>
+                        </span>
+                    )}
+                </div>
             ),
         },
     ];
@@ -521,21 +616,31 @@ const DailyTransactionList = () => {
         <div className="p-3 sm:p-4 space-y-3.5">
             {/* HEADER */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div>
-                    <h2 className="page-title flex items-center gap-2 text-[var(--text-primary)]">
-                        <DollarSign size={18} className="text-[var(--primary)]" />
-                        {isBn ? "দৈনিক লেনদেন (ক্যাশ ও ব্যাংক)" : "Daily Transactions (Cash & Bank)"}
-                    </h2>
-                    <p className="text-xs sm:text-sm mt-1 text-[var(--text-secondary)]">
-                        {selectedDate
-                            ? (isBn ? `তারিখ: ${selectedDate}` : `Date: ${selectedDate}`)
-                            : (isBn ? "সকল তারিখ" : "All Dates")}{" "}
-                        • {isBn ? "মোট এন্ট্রি" : "Total Entries"}:{" "}
-                        <span className="font-bold text-[var(--primary)]">{filteredData.length}</span>
-                    </p>
+                <div className="flex items-center gap-3 min-w-0">
+                    <div
+                        className="neu-well-inline w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ color: "var(--primary)" }}
+                    >
+                        <DollarSign size={19} />
+                    </div>
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h2 className="text-lg sm:text-xl lg:text-2xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
+                                {isBn ? "দৈনিক লেনদেন (ক্যাশ ও ব্যাংক)" : "Daily Transactions (Cash & Bank)"}
+                            </h2>
+                            <span className="neu-well-inline px-2.5 py-0.5 rounded-full text-[var(--text-secondary)] text-xs lg:text-[13px] font-semibold tabular-nums">
+                                {filteredData.length}
+                            </span>
+                        </div>
+                        <p className="text-xs sm:text-sm mt-0.5 text-[var(--text-muted)]">
+                            {selectedDate
+                                ? (isBn ? `তারিখ: ${selectedDate}` : `Date: ${selectedDate}`)
+                                : (isBn ? "সকল তারিখ" : "All Dates")}
+                        </p>
+                    </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <div className="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-xs sm:text-sm">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="neu-well-inline px-3.5 py-1.5 rounded-xl border border-[var(--neu-bevel)] text-xs sm:text-sm">
                         <span className="text-[var(--text-muted)]">
                             {isBn ? "মোট লিকুইড ব্যালেন্স:" : "Total Liquid Balance:"}
                         </span>{" "}
@@ -548,16 +653,16 @@ const DailyTransactionList = () => {
                             <button
                                 type="button"
                                 onClick={handleContraTransfer}
-                                className="h-8 sm:h-9 px-3 rounded border border-[var(--primary)] bg-[var(--primary-soft)] hover:bg-[var(--primary)] text-[var(--primary)] hover:text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 transition cursor-pointer shadow-none"
+                                className="h-9 lg:h-10 px-4 rounded-xl neu-btn text-[var(--primary)] text-xs lg:text-sm font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
                             >
-                                <ArrowLeftRight size={14} /> {isBn ? "কন্ট্রা ট্রান্সফার" : "Contra Transfer"}
+                                <ArrowLeftRight size={15} /> {isBn ? "কন্ট্রা ট্রান্সফার" : "Contra Transfer"}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => navigate("/daily-transaction/create")}
-                                className="h-8 sm:h-9 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 shadow-none"
+                                className="h-9 lg:h-10 px-4 rounded-xl neu-btn-primary text-white text-xs lg:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
                             >
-                                <Plus size={14} /> {isBn ? "নতুন লেনদেন" : "New Transaction"}
+                                <Plus size={15} /> {isBn ? "নতুন লেনদেন" : "New Transaction"}
                             </button>
                         </>
                     )}
@@ -570,12 +675,12 @@ const DailyTransactionList = () => {
                 style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 360px), 1fr))" }}
             >
                 {/* 1. HAND CASH (Cumulative Auto-Opening + Physical Gap Check) */}
-                <div className="tvx-card !rounded-md !shadow-none p-3 sm:p-3.5 min-w-0 flex flex-col">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border)]">
+                <div className="neu-card rounded-2xl p-3 sm:p-3.5 min-w-0 flex flex-col">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm lg:text-[15px] font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border-subtle)]">
                         <span className="inline-flex items-center gap-1.5 min-w-0">
                             <Banknote size={16} className="shrink-0" /> {isBn ? "হ্যান্ড ক্যাশ" : "Hand Cash"}
                         </span>
-                        <span className="text-[10px] sm:text-[11px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] shrink-0">
+                        <span className="neu-well-inline text-[11px] font-semibold px-2.5 py-0.5 rounded-full text-[var(--text-muted)] shrink-0">
                             {isBn ? "ক্রমবর্ধমান" : "Cumulative"}
                         </span>
                     </div>
@@ -583,45 +688,45 @@ const DailyTransactionList = () => {
                         className="grid gap-2"
                         style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 118px), 1fr))" }}
                     >
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
-                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ওপেনিং" : "Opening"}</div>
+                        <div className="neu-well-inline border border-[var(--neu-bevel)] rounded-xl p-2.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] text-[var(--text-muted)] font-medium truncate">{isBn ? "ওপেনিং" : "Opening"}</div>
                             <div
                                 className="font-bold text-[var(--text-primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.cash_opening_balance)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
-                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ক্যাশ আয়" : "Cash In"}</div>
+                        <div className="neu-well-inline border border-[var(--neu-bevel)] rounded-xl p-2.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] text-[var(--text-muted)] font-medium truncate">{isBn ? "ক্যাশ আয়" : "Cash In"}</div>
                             <div
                                 className="font-bold text-green-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.cash_inflow)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
-                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ক্যাশ খরচ" : "Cash Out"}</div>
+                        <div className="neu-well-inline border border-[var(--neu-bevel)] rounded-xl p-2.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] text-[var(--text-muted)] font-medium truncate">{isBn ? "ক্যাশ খরচ" : "Cash Out"}</div>
                             <div
                                 className="font-bold text-red-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.cash_outflow)}
                             </div>
                         </div>
-                        <div className="border border-[var(--primary)] rounded-sm p-2 min-w-0 overflow-hidden" style={{ backgroundColor: "var(--primary-soft)" }}>
-                            <div className="text-[10.5px] sm:text-xs text-[var(--primary)] font-semibold truncate">{isBn ? "ক্লোজিং" : "Closing"}</div>
+                        <div className="border border-[var(--primary)]/40 rounded-xl p-2.5 min-w-0 overflow-hidden" style={{ backgroundColor: "var(--primary-soft)" }}>
+                            <div className="text-[11px] text-[var(--primary)] font-semibold truncate">{isBn ? "ক্লোজিং" : "Closing"}</div>
                             <div
                                 className="font-bold text-[var(--primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.cash_closing_balance ?? summary.cash_in_hand)}
                             </div>
                         </div>
                     </div>
                     <div className="mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 flex-1 min-w-[160px]">
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full sm:w-auto sm:flex-1 min-w-0 sm:min-w-[160px]">
                             <label className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] whitespace-nowrap">
                                 {isBn ? "হাতে থাকা ক্যাশ:" : "Physical Cash:"}
                             </label>
@@ -638,7 +743,7 @@ const DailyTransactionList = () => {
                                     setPhysicalCashInput(v);
                                 }}
                                 placeholder="0.00"
-                                className="h-7 sm:h-8 px-2 w-24 sm:w-32 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-[13px] font-semibold text-right tabular-nums focus:outline-none focus:border-[var(--primary)]"
+                                className="neu-well-inline h-8 px-2.5 w-28 sm:w-32 rounded-xl border border-[var(--neu-bevel)] text-[var(--text-primary)] text-xs sm:text-[13px] font-semibold text-right tabular-nums focus:outline-none focus:border-[var(--primary)]"
                             />
                         </div>
                         {physicalCashInput !== "" && (() => {
@@ -668,12 +773,12 @@ const DailyTransactionList = () => {
                 </div>
 
                 {/* 2. CORPORATE BANK (Cumulative) */}
-                <div className="tvx-card !rounded-md !shadow-none p-3 sm:p-3.5 min-w-0 flex flex-col">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border)]">
+                <div className="neu-card rounded-2xl p-3 sm:p-3.5 min-w-0 flex flex-col">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm lg:text-[15px] font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border-subtle)]">
                         <span className="inline-flex items-center gap-1.5 min-w-0">
                             <Landmark size={16} className="shrink-0" /> {isBn ? "কর্পোরেট ব্যাংক" : "Corporate Bank"}
                         </span>
-                        <span className="text-[10px] sm:text-[11px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] shrink-0">
+                        <span className="neu-well-inline text-[11px] font-semibold px-2.5 py-0.5 rounded-full text-[var(--text-muted)] shrink-0">
                             {isBn ? "ক্রমবর্ধমান" : "Cumulative"}
                         </span>
                     </div>
@@ -681,38 +786,38 @@ const DailyTransactionList = () => {
                         className="grid gap-2"
                         style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 118px), 1fr))" }}
                     >
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
-                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ওপেনিং" : "Opening"}</div>
+                        <div className="neu-well-inline border border-[var(--neu-bevel)] rounded-xl p-2.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] text-[var(--text-muted)] font-medium truncate">{isBn ? "ওপেনিং" : "Opening"}</div>
                             <div
                                 className="font-bold text-[var(--text-primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.bank_opening_balance)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
-                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ইনফ্লো" : "Inflow"}</div>
+                        <div className="neu-well-inline border border-[var(--neu-bevel)] rounded-xl p-2.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] text-[var(--text-muted)] font-medium truncate">{isBn ? "ইনফ্লো" : "Inflow"}</div>
                             <div
                                 className="font-bold text-green-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.bank_inflow)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
-                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "আউটফ্লো" : "Outflow"}</div>
+                        <div className="neu-well-inline border border-[var(--neu-bevel)] rounded-xl p-2.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] text-[var(--text-muted)] font-medium truncate">{isBn ? "আউটফ্লো" : "Outflow"}</div>
                             <div
                                 className="font-bold text-red-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.bank_outflow)}
                             </div>
                         </div>
-                        <div className="border border-[var(--primary)] rounded-sm p-2 min-w-0 overflow-hidden" style={{ backgroundColor: "var(--primary-soft)" }}>
-                            <div className="text-[10.5px] sm:text-xs text-[var(--primary)] font-semibold truncate">{isBn ? "ক্লোজিং" : "Closing"}</div>
+                        <div className="border border-[var(--primary)]/40 rounded-xl p-2.5 min-w-0 overflow-hidden" style={{ backgroundColor: "var(--primary-soft)" }}>
+                            <div className="text-[11px] text-[var(--primary)] font-semibold truncate">{isBn ? "ক্লোজিং" : "Closing"}</div>
                             <div
                                 className="font-bold text-[var(--primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.bank_closing_balance)}
                             </div>
@@ -721,12 +826,12 @@ const DailyTransactionList = () => {
                 </div>
 
                 {/* 3. MOBILE BANKING (Cumulative) */}
-                <div className="tvx-card !rounded-md !shadow-none p-3 sm:p-3.5 min-w-0 flex flex-col">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border)]">
+                <div className="neu-card rounded-2xl p-3 sm:p-3.5 min-w-0 flex flex-col">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm lg:text-[15px] font-bold text-[var(--primary)] mb-2 pb-1.5 border-b border-[var(--border-subtle)]">
                         <span className="inline-flex items-center gap-1.5 min-w-0">
                             <Smartphone size={16} className="shrink-0" /> {isBn ? "মোবাইল ব্যাংকিং" : "Mobile Banking"}
                         </span>
-                        <span className="text-[10px] sm:text-[11px] font-medium px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] shrink-0">
+                        <span className="neu-well-inline text-[11px] font-semibold px-2.5 py-0.5 rounded-full text-[var(--text-muted)] shrink-0">
                             {isBn ? "ক্রমবর্ধমান" : "Cumulative"}
                         </span>
                     </div>
@@ -734,38 +839,38 @@ const DailyTransactionList = () => {
                         className="grid gap-2"
                         style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 118px), 1fr))" }}
                     >
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
-                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ওপেনিং" : "Opening"}</div>
+                        <div className="neu-well-inline border border-[var(--neu-bevel)] rounded-xl p-2.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] text-[var(--text-muted)] font-medium truncate">{isBn ? "ওপেনিং" : "Opening"}</div>
                             <div
                                 className="font-bold text-[var(--text-primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.mobile_bank_opening_balance)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
-                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "ইনফ্লো" : "Inflow"}</div>
+                        <div className="neu-well-inline border border-[var(--neu-bevel)] rounded-xl p-2.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] text-[var(--text-muted)] font-medium truncate">{isBn ? "ইনফ্লো" : "Inflow"}</div>
                             <div
                                 className="font-bold text-green-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.mobile_bank_inflow)}
                             </div>
                         </div>
-                        <div className="bg-[var(--bg-subtle)] border border-[var(--border)] rounded-sm p-2 min-w-0 overflow-hidden">
-                            <div className="text-[10.5px] sm:text-xs text-[var(--text-muted)] truncate">{isBn ? "আউটফ্লো" : "Outflow"}</div>
+                        <div className="neu-well-inline border border-[var(--neu-bevel)] rounded-xl p-2.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] text-[var(--text-muted)] font-medium truncate">{isBn ? "আউটফ্লো" : "Outflow"}</div>
                             <div
                                 className="font-bold text-red-600 tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.mobile_bank_outflow)}
                             </div>
                         </div>
-                        <div className="border border-[var(--primary)] rounded-sm p-2 min-w-0 overflow-hidden" style={{ backgroundColor: "var(--primary-soft)" }}>
-                            <div className="text-[10.5px] sm:text-xs text-[var(--primary)] font-semibold truncate">{isBn ? "ক্লোজিং" : "Closing"}</div>
+                        <div className="border border-[var(--primary)]/40 rounded-xl p-2.5 min-w-0 overflow-hidden" style={{ backgroundColor: "var(--primary-soft)" }}>
+                            <div className="text-[11px] text-[var(--primary)] font-semibold truncate">{isBn ? "ক্লোজিং" : "Closing"}</div>
                             <div
                                 className="font-bold text-[var(--primary)] tabular-nums mt-0.5 leading-snug [overflow-wrap:anywhere]"
-                                style={{ fontSize: "clamp(0.8rem, 0.72rem + 0.3vw, 0.95rem)" }}
+                                style={{ fontSize: "clamp(0.88rem, 0.78rem + 0.38vw, 1.12rem)" }}
                             >
                                 {formatAmount(summary.mobile_bank_closing_balance)}
                             </div>
@@ -778,7 +883,7 @@ const DailyTransactionList = () => {
             {canManageOpening && (
                 <form
                     onSubmit={handleSaveOpeningBalances}
-                    className="tvx-card !rounded-md !shadow-none p-3"
+                    className="neu-card rounded-2xl p-3.5 sm:p-4"
                 >
                     <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
                         <div className="space-y-1">
@@ -861,7 +966,7 @@ const DailyTransactionList = () => {
                                 <button
                                     type="submit"
                                     disabled={savingOpening}
-                                    className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                                    className="h-9 px-4 rounded neu-btn-primary text-white text-xs sm:text-[13px] font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
                                 >
                                     <Save size={14} />
                                     {savingOpening
@@ -874,41 +979,57 @@ const DailyTransactionList = () => {
                 </form>
             )}
 
-            {/* METHOD TABS */}
-            <div className="flex flex-wrap items-center gap-2">
-                {[
-                    { value: "", label: isBn ? "সকল মাধ্যম" : "All Methods" },
-                    { value: "cash", label: isBn ? "হ্যান্ড ক্যাশ" : "Hand Cash" },
-                    { value: "bank", label: isBn ? "কর্পোরেট ব্যাংক" : "Corporate Bank" },
-                    { value: "mobile_bank", label: isBn ? "মোবাইল ব্যাংকিং" : "Mobile Banking" },
-                ].map((tab) => (
-                    <button
-                        key={tab.value || "all"}
-                        type="button"
-                        onClick={() => {
-                            setMethodFilter(tab.value);
-                            setCurrentPage(1);
-                        }}
-                        className="px-3 py-1.5 rounded text-xs font-semibold border transition"
-                        style={{
-                            backgroundColor: methodFilter === tab.value ? "var(--primary)" : "var(--bg-card)",
-                            color: methodFilter === tab.value ? "#ffffff" : "var(--text-primary)",
-                            borderColor: methodFilter === tab.value ? "var(--primary)" : "var(--border)",
-                        }}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
+            {/* FLOW FILTER CHIPS + OPERATIONAL TOTALS */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
+                    {[
+                        { value: "all", label: isBn ? "সব" : "All" },
+                        { value: "cash", label: isBn ? "নগদ ক্যাশ" : "Cash" },
+                        { value: "bank", label: isBn ? "ব্যাংক" : "Bank" },
+                        { value: "mobile_bank", label: isBn ? "মোবাইল ব্যাংক" : "Mobile Bank" },
+                        { value: "linked", label: isBn ? "লিংকড" : "Linked" },
+                        { value: "owner_equity", label: isBn ? "মূলধন/উত্তোলন" : "Owner Equity" },
+                        { value: "non_cash_memo", label: isBn ? "নন-ক্যাশ মেমো" : "Non-Cash Memo" },
+                    ].map((tab) => (
+                        <button
+                            key={tab.value}
+                            type="button"
+                            onClick={() => {
+                                setFlowFilter(tab.value);
+                                setMethodFilter(
+                                    ["cash", "bank", "mobile_bank"].includes(tab.value) ? tab.value : ""
+                                );
+                                setCurrentPage(1);
+                            }}
+                            className={`neu-tab-btn px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold cursor-pointer transition ${
+                                flowFilter === tab.value ? "neu-tab-btn--active" : ""
+                            }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="neu-well-inline px-3 py-1.5 rounded-xl border border-[var(--neu-bevel)] tabular-nums">
+                        <span className="text-[var(--text-muted)]">{isBn ? "দৈনন্দিন আয়:" : "Op. Income:"}</span>{" "}
+                        <b className="text-teal-700 dark:text-teal-300">{formatAmount(summary.operational_income)}</b>
+                    </span>
+                    <span className="neu-well-inline px-3 py-1.5 rounded-xl border border-[var(--neu-bevel)] tabular-nums">
+                        <span className="text-[var(--text-muted)]">{isBn ? "দৈনন্দিন খরচ:" : "Op. Expense:"}</span>{" "}
+                        <b className="text-red-800 dark:text-red-400">{formatAmount(summary.operational_expense)}</b>
+                    </span>
+                </div>
             </div>
 
             {/* FILTERS */}
-            <div className="flex flex-wrap items-end gap-2.5">
-                <div className="flex items-center gap-2 w-full sm:w-64 px-2.5 h-[36px] border border-[var(--border)] rounded text-sm bg-[var(--bg-card)]">
-                    <Search size={15} className="text-[var(--text-muted)] shrink-0" />
+            <div className="neu-card rounded-2xl p-2.5 sm:p-3 flex flex-wrap items-end gap-2.5">
+                <div className="neu-well-inline flex items-center gap-2 w-full sm:w-64 px-3 h-10 rounded-xl border border-[var(--neu-bevel)] transition">
+                    <Search size={16} className="text-[var(--text-muted)] shrink-0" />
                     <input
                         type="text"
                         placeholder={isBn ? "ক্যাটাগরি, রেফারেন্স বা নোট খুঁজুন..." : "Search category, reference, note..."}
-                        className="w-full bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs focus:outline-0"
+                        className="w-full h-full !bg-transparent !border-0 !shadow-none !p-0 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs focus:outline-0"
                         value={searchTerm}
                         onChange={(e) => {
                             setSearchTerm(e.target.value);
@@ -930,16 +1051,18 @@ const DailyTransactionList = () => {
                             isSearchable={true}
                             isClearable={true}
                             placeholder={isBn ? "ডিপো ফিল্টার" : "Filter by Depot"}
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
                         />
                     </div>
                 )}
 
                 <div className="flex flex-col">
-                    <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
                         {isBn ? "ধরন" : "Type"}
                     </label>
                     <select
-                        className="h-[36px] border border-[var(--border)] rounded px-2.5 text-xs bg-[var(--bg-card)] text-[var(--text-primary)] focus:outline-none w-full sm:w-auto sm:min-w-[120px]"
+                        className="neu-well-inline h-10 border border-[var(--neu-bevel)] rounded-xl px-3 text-xs font-medium text-[var(--text-primary)] focus:outline-none w-full sm:w-auto sm:min-w-[125px]"
                         value={typeFilter}
                         onChange={(e) => {
                             setTypeFilter(e.target.value);
@@ -953,12 +1076,12 @@ const DailyTransactionList = () => {
                 </div>
 
                 <div className="flex flex-col">
-                    <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-1">
+                    <label className="text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
                         {isBn ? "তারিখ" : "Date"}
                     </label>
                     <input
                         type="date"
-                        className="h-[36px] border border-[var(--border)] rounded px-2.5 text-xs bg-[var(--bg-card)] text-[var(--text-primary)] focus:outline-none"
+                        className="neu-well-inline h-10 border border-[var(--neu-bevel)] rounded-xl px-3 text-xs text-[var(--text-primary)] focus:outline-none"
                         value={selectedDate}
                         onChange={(e) => {
                             setSelectedDate(e.target.value);
@@ -975,7 +1098,7 @@ const DailyTransactionList = () => {
                                 setSelectedDate("");
                                 setCurrentPage(1);
                             }}
-                            className="text-xs text-red-500 hover:text-red-700 underline"
+                            className="text-xs font-semibold text-red-500 hover:text-red-700 underline cursor-pointer"
                         >
                             {isBn ? "তারিখ মুছুন" : "Clear Date"}
                         </button>
@@ -985,7 +1108,7 @@ const DailyTransactionList = () => {
                         <button
                             type="button"
                             onClick={() => handlePrintSummary(methodFilter || "all")}
-                            className="h-[36px] px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none"
+                            className="h-10 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
                         >
                             <Printer size={15} />
                             {isBn ? "PDF রিপোর্ট প্রিন্ট" : "Print Report (PDF)"}
@@ -997,6 +1120,7 @@ const DailyTransactionList = () => {
             <Table
                 columns={columns}
                 data={paginatedData}
+                rowAnimation="dr-row-slide-right"
                 onEdit={hasPermission("daily_transaction.edit") ? (row) => navigate(`/daily-transaction/${row.id}`) : null}
                 onDelete={hasPermission("daily_transaction.delete") ? handleDelete : null}
                 currentPage={currentPage}

@@ -5,12 +5,13 @@ namespace App\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 
 abstract class Controller
 {
     /**
      * Enforce Super Admin role + current password re-authentication for sensitive mutations
-     * (User, Depot, and Role changes).
+     * (User, Depot, and Role changes), with rate limiting against brute-force attempts.
      */
     protected function requireSuperAdminPassword(Request $request): ?JsonResponse
     {
@@ -28,7 +29,20 @@ abstract class Controller
             ], 403);
         }
 
-        $adminPassword = $request->input('admin_password') ?: $request->header('X-Admin-Password');
+        $throttleKey = 'admin-pw:' . $user->id . '|' . $request->ip();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            return response()->json([
+                'success' => false,
+                'status'  => 'error',
+                'message' => "Too many failed attempts. Please try again in {$seconds} seconds.",
+            ], 429);
+        }
+
+        $bodyPassword = $request->request->get('admin_password')
+            ?? (is_array($request->json()->all()) ? ($request->json()->all()['admin_password'] ?? null) : null);
+        $adminPassword = $bodyPassword ?: $request->header('X-Admin-Password');
+
         if (empty($adminPassword) || !is_string($adminPassword)) {
             return response()->json([
                 'success' => false,
@@ -38,6 +52,7 @@ abstract class Controller
         }
 
         if (!Hash::check($adminPassword, $user->password)) {
+            RateLimiter::hit($throttleKey, 60);
             return response()->json([
                 'success' => false,
                 'status'  => 'error',
@@ -45,6 +60,7 @@ abstract class Controller
             ], 403);
         }
 
+        RateLimiter::clear($throttleKey);
         return null;
     }
 }

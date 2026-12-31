@@ -35,7 +35,10 @@ class CheckPermission
         // Support pipe-separated OR permissions (e.g. permission:customers.view|sales.create)
         $candidates = array_values(array_filter(array_map('trim', explode('|', $permission))));
         if (empty($candidates)) {
-            return $next($request);
+            return response()->json([
+                'message' => 'Permission configuration is missing.',
+                'code' => 'PERMISSION_CONFIG_MISSING',
+            ], 403);
         }
 
         $permIdsByName = DB::table('permissions')
@@ -43,9 +46,12 @@ class CheckPermission
             ->pluck('id', 'name')
             ->all();
 
-        // If none of the referenced permissions exist in the table yet, fail open so routes don't break pre-seed
+        // Fail closed when referenced permissions do not exist in the table
         if (empty($permIdsByName)) {
-            return $next($request);
+            return response()->json([
+                'message' => 'Permission denied.',
+                'code' => 'PERMISSION_CONFIG_MISSING',
+            ], 403);
         }
 
         $permIds = array_values($permIdsByName);
@@ -91,7 +97,7 @@ class CheckPermission
             } elseif ($fallbackAllowedSet !== null) {
                 $isDepotEnabled = isset($fallbackAllowedSet[$permName]);
             } else {
-                $isDepotEnabled = true;
+                $isDepotEnabled = !$hasDepotRows;
             }
 
             if ($isDepotEnabled) {

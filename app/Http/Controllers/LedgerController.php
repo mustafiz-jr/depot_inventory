@@ -14,6 +14,7 @@ use App\Models\Sale;
 use App\Models\SalesItem;
 use App\Models\Supplier;
 use App\Models\SupplierLedger;
+use App\Support\BalanceSignFormatter;
 use App\Support\DepotPackageCatalog;
 use App\Traits\DepotAccessTrait;
 use App\Support\PdfGenerator;
@@ -151,8 +152,10 @@ class LedgerController extends Controller
                 $viewData,
                 'Ledger_Report_' . date('Ymd_His') . '.pdf',
                 'A4',
-                'P',
-                ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+                $type === 'loan' ? 'L' : 'P',
+                $type === 'loan'
+                    ? ['top' => 28, 'right' => 8, 'bottom' => 22, 'left' => 8, 'header' => 6, 'footer' => 6]
+                    : ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
                 $depot->name ?? 'Company',
                 0.08
             );
@@ -164,7 +167,7 @@ class LedgerController extends Controller
             return response()->json(['error' => 'Entity not found.'], 404);
         } catch (\Exception $e) {
             Log::error('Ledger print error: ' . $e->getMessage());
-            return response()->json(['error' => 'Failed to generate ledger report: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Failed to generate ledger report. Please try again.'], 500);
         }
     }
 
@@ -198,11 +201,11 @@ class LedgerController extends Controller
                     ->where('depot_id', $depotId)
                     ->firstOrFail();
 
-                $openingBalance = CustomerLedger::where('customer_id', $entityId)
+                $openingBalance = (float) (CustomerLedger::where('customer_id', $entityId)
                     ->where('depot_id', $depotId)
                     ->where('date', '<', $startDate)
-                    ->selectRaw('SUM(credit - debit) as balance')
-                    ->value('balance') ?? 0;
+                    ->selectRaw('COALESCE(SUM(debit - credit), 0) as balance')
+                    ->value('balance') ?? 0);
 
                 $entries = CustomerLedger::with(['payment', 'sale', 'salesReturn'])
                     ->where('customer_id', $entityId)
@@ -215,7 +218,7 @@ class LedgerController extends Controller
                 $entityInfo = $entity->only(['id', 'organization_name', 'owner_name', 'phone', 'email', 'address']);
                 $debitLabel = 'Debit (Sale / Due)';
                 $creditLabel = 'Credit (Collection)';
-                $balanceFormula = 'credit - debit';
+                $balanceFormula = 'debit - credit';
 
                 $particularsBuilder = function ($entry) {
                     $parts = [];
@@ -348,27 +351,57 @@ class LedgerController extends Controller
                     ->orderBy('id', 'asc')
                     ->get();
 
-                $entityInfo = $entity->only(['id', 'lender_name', 'lender_type', 'lender_phone', 'principal_amount', 'annual_interest_rate', 'loan_duration_value', 'loan_duration_unit', 'start_date', 'end_date', 'note']);
-                $debitLabel = 'Debit (Interest)';
-                $creditLabel = 'Credit (Payment)';
+                $scheduleService = app(\App\Services\LoanScheduleService::class);
+                $allLoanLedgers = LoanLedger::where('loan_id', $entityId)->where('depot_id', $depotId)->get();
+                $allLoanPayments = \App\Models\LoanPayment::where('loan_id', $entityId)->where('depot_id', $depotId)->get();
+                $allLoanSchedules = $entity->schedules()->where('depot_id', $depotId)->get();
+                $loanBreakdown = $scheduleService->getLoanBreakdown($entity, $allLoanLedgers, $allLoanPayments, $allLoanSchedules);
+
+                // Batch-prefetch linked DTF rows for cheque/channel/ref metadata (no N+1)
+                $dtfIds = $entries->map(fn($e) => $e->payment?->daily_transaction_id)->filter()->unique()->values()->all();
+                $dtfMap = !empty($dtfIds)
+                    ? DB::table('daily_transaction_flows')
+                        ->where('depot_id', $depotId)
+                        ->whereIn('id', $dtfIds)
+                        ->get(['id', 'payment_method', 'payment_channel', 'bank_name', 'cheque_no', 'transaction_ref'])
+                        ->keyBy('id')
+                    : collect();
+
+                $entityInfo = $entity->only([
+                    'id', 'loan_code', 'lender_name', 'lender_type', 'lender_phone',
+                    'principal_amount', 'annual_interest_rate', 'rate_period',
+                    'interest_type', 'accrual_mode', 'accrual_trigger', 'due_day',
+                    'loan_duration_value', 'loan_duration_unit', 'start_date', 'end_date',
+                    'status', 'closure_type', 'closed_at', 'note',
+                ]);
+                $entityInfo['loan_code_display'] = $loanBreakdown['loan_code_display'] ?? $scheduleService->loanCodeDisplay($entity);
+
+                $debitLabel = 'Debit (+Owed)';
+                $creditLabel = 'Credit (-Owed)';
                 $balanceFormula = 'credit - debit';
 
-                $particularsBuilder = function ($entry) {
+                $particularsBuilder = function ($entry) use ($dtfMap) {
                     $parts = [];
-                    $type = strtolower($entry->type ?? '');
-
                     if ($entry->payment) {
-                        $parts[] = 'Loan Payment';
-                        if ($entry->payment->note) $parts[] = $entry->payment->note;
-                        if ($entry->payment->payment_method) $parts[] = $entry->payment->payment_method;
+                        $pm = $entry->payment;
+                        $dtf = $pm->daily_transaction_id ? $dtfMap->get($pm->daily_transaction_id) : null;
+                        $method = $dtf->payment_method ?? $pm->payment_method;
+                        if ($method) $parts[] = ucfirst(str_replace('_', ' ', (string) $method));
+                        $channel = $dtf->payment_channel ?? $pm->payment_channel;
+                        if ($channel) $parts[] = ucfirst(str_replace('_', ' ', (string) $channel));
+                        if (!empty($dtf?->cheque_no)) $parts[] = 'Chq #' . $dtf->cheque_no;
+                        $trxRef = $dtf->transaction_ref ?? $pm->transaction_ref;
+                        if ($trxRef) $parts[] = 'Ref: ' . $trxRef;
+                        if ($pm->note) $parts[] = $pm->note;
                         $details = [];
-                        if ($entry->payment->principal_paid) $details[] = 'P ' . number_format($entry->payment->principal_paid, 2);
-                        if ($entry->payment->interest_paid) $details[] = 'I ' . number_format($entry->payment->interest_paid, 2);
-                        if ($details) $parts[] = implode(' | ', $details);
-                    } else {
-                        $parts[] = ucfirst($type);
+                        if ((float) ($pm->principal_paid ?? 0) > 0) $details[] = 'P ' . number_format((float) $pm->principal_paid, 2);
+                        if ((float) ($pm->interest_paid ?? 0) > 0) $details[] = 'I ' . number_format((float) $pm->interest_paid, 2);
+                        if ((float) ($pm->charge_paid ?? 0) > 0) $details[] = 'Chg ' . number_format((float) $pm->charge_paid, 2);
+                        if ($details) $parts[] = implode(', ', $details);
                     }
-
+                    if (!empty($entry->reference_note)) {
+                        $parts[] = $entry->reference_note;
+                    }
                     return implode(' | ', array_filter($parts)) ?: '—';
                 };
                 break;
@@ -377,37 +410,52 @@ class LedgerController extends Controller
                 abort(400, 'Invalid ledger type');
         }
 
-        $runningBalance = $openingBalance;
+        $runningBalance = BalanceSignFormatter::normalizeFromRaw($type, (float) $openingBalance, $balanceFormula);
+        $openingBalance = $runningBalance;
         $rows = [];
         foreach ($entries as $entry) {
             $debit = (float) ($entry->debit ?? 0);
             $credit = (float) ($entry->credit ?? 0);
 
-            if ($balanceFormula === 'credit - debit') {
-                $runningBalance = $runningBalance + $credit - $debit;
-            } else {
-                $runningBalance = $runningBalance + $debit - $credit;
-            }
+            $runningBalance = BalanceSignFormatter::runningBalanceAfterRow($type, $runningBalance, $debit, $credit);
+            $rowMeta = BalanceSignFormatter::describe($type, $runningBalance);
 
-            $rows[] = [
+            $rowArr = [
                 'date'          => $entry->date ?? optional($entry->created_at)->toDateString() ?? $startDate,
                 'reference_no'  => $entry->reference_no ?? '—',
                 'particulars'   => $particularsBuilder($entry),
                 'debit'         => $debit,
                 'credit'        => $credit,
                 'balance'       => $runningBalance,
+                'balance_meta'  => $rowMeta,
             ];
+
+            if ($type === 'loan') {
+                $inferred = $scheduleService->inferLegacyLedgerMeta($entry, $entry->payment);
+                $rowArr['entry_type_display'] = $inferred['entry_type_display'];
+                $rowArr['entry_label_en'] = $inferred['entry_label_en'];
+                $rowArr['entry_label_bn'] = $inferred['entry_label_bn'];
+                $rowArr['principal_delta'] = $entry->principal_delta !== null ? (float) $entry->principal_delta : null;
+                $rowArr['interest_delta'] = $entry->interest_delta !== null ? (float) $entry->interest_delta : null;
+                $rowArr['charge_delta'] = $entry->charge_delta !== null ? (float) $entry->charge_delta : null;
+            }
+
+            $rows[] = $rowArr;
         }
 
+        $closingMeta = BalanceSignFormatter::describe($type, $runningBalance);
         $depot = $entity->depot ?? null;
 
         return [
             'opening_balance' => $openingBalance,
+            'closing_balance' => $runningBalance,
+            'balance_meta'    => $closingMeta,
             'rows'            => $rows,
             'entityInfo'      => $entityInfo,
             'depot'           => $depot,
             'debitLabel'      => $debitLabel,
             'creditLabel'     => $creditLabel,
+            'loanBreakdown'   => $type === 'loan' ? ($loanBreakdown ?? null) : null,
         ];
     }
 
@@ -455,15 +503,17 @@ class LedgerController extends Controller
                 }
             }
 
-            $data = $this->prepareDueData($type, $depotId);
+            $data = $this->prepareDueData($type, $depotId, $request);
 
             return PdfGenerator::stream(
                 'pdf.due_report',
                 $data,
                 $type . '_due_list_' . date('Ymd_His') . '.pdf',
                 'A4',
-                'P',
-                ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
+                $type === 'loan' ? 'L' : 'P',
+                $type === 'loan'
+                    ? ['top' => 28, 'right' => 8, 'bottom' => 22, 'left' => 8, 'header' => 6, 'footer' => 6]
+                    : ['top' => 30, 'right' => 10, 'bottom' => 26, 'left' => 10, 'header' => 7, 'footer' => 7],
                 $data['depot']->name ?? 'Company',
                 0.08
             );
@@ -480,12 +530,14 @@ class LedgerController extends Controller
     }
 
 
-    private function prepareDueData($type, $depotId)
+    private function prepareDueData($type, $depotId, ?Request $request = null)
     {
         $depot = Depot::findOrFail($depotId);
         $rows = [];
         $totalDue = 0;
         $totalPayable = 0;
+        $loanSplitSummary = null;
+        $appliedFilters = [];
 
         switch ($type) {
             case 'customer':
@@ -498,16 +550,22 @@ class LedgerController extends Controller
 
                 foreach ($entities as $entity) {
                     $rowSum = $sums->get($entity->id);
-                    $balance = (float) ($rowSum->total_credit ?? 0) - (float) ($rowSum->total_debit ?? 0);
+                    $balance = BalanceSignFormatter::computeDisplayBalance(
+                        'customer',
+                        (float) ($rowSum->total_debit ?? 0),
+                        (float) ($rowSum->total_credit ?? 0)
+                    );
+                    $meta = BalanceSignFormatter::describe('customer', $balance);
                     $rows[] = [
                         'organization' => e($entity->organization_name),
                         'owner'        => e($entity->owner_name),
                         'phone'        => e($entity->phone),
                         'email'        => e($entity->email),
                         'balance'      => $balance,
+                        'balance_meta' => $meta,
                     ];
-                    if ($balance < 0) $totalDue += $balance;
-                    if ($balance > 0) $totalPayable += abs($balance);
+                    if ($balance > 0) $totalDue += $balance;
+                    if ($balance < 0) $totalPayable += abs($balance);
                 }
                 break;
 
@@ -521,13 +579,19 @@ class LedgerController extends Controller
 
                 foreach ($entities as $entity) {
                     $rowSum = $sums->get($entity->id);
-                    $balance = (float) ($rowSum->total_debit ?? 0) - (float) ($rowSum->total_credit ?? 0);
+                    $balance = BalanceSignFormatter::computeDisplayBalance(
+                        'supplier',
+                        (float) ($rowSum->total_debit ?? 0),
+                        (float) ($rowSum->total_credit ?? 0)
+                    );
+                    $meta = BalanceSignFormatter::describe('supplier', $balance);
                     $rows[] = [
-                        'company' => e($entity->company_name),
-                        'agent'   => e($entity->agent_name),
-                        'phone'   => e($entity->phone),
-                        'email'   => e($entity->email),
-                        'balance' => $balance,
+                        'company'      => e($entity->company_name),
+                        'agent'        => e($entity->agent_name),
+                        'phone'        => e($entity->phone),
+                        'email'        => e($entity->email),
+                        'balance'      => $balance,
+                        'balance_meta' => $meta,
                     ];
                     if ($balance > 0) $totalDue += $balance;
                     if ($balance < 0) $totalPayable += abs($balance);
@@ -544,14 +608,20 @@ class LedgerController extends Controller
 
                 foreach ($entities as $entity) {
                     $rowSum = $sums->get($entity->id);
-                    $balance = (float) ($rowSum->total_debit ?? 0) - (float) ($rowSum->total_credit ?? 0);
+                    $balance = BalanceSignFormatter::computeDisplayBalance(
+                        'employee',
+                        (float) ($rowSum->total_debit ?? 0),
+                        (float) ($rowSum->total_credit ?? 0)
+                    );
+                    $meta = BalanceSignFormatter::describe('employee', $balance);
                     $rows[] = [
-                        'name'        => e($entity->name),
-                        'designation' => e($entity->designation),
-                        'salary'      => $entity->salary,
-                        'phone'       => e($entity->phone),
-                        'email'       => e($entity->email),
-                        'balance'     => $balance,
+                        'name'         => e($entity->name),
+                        'designation'  => e($entity->designation),
+                        'salary'       => $entity->salary,
+                        'phone'        => e($entity->phone),
+                        'email'        => e($entity->email),
+                        'balance'      => $balance,
+                        'balance_meta' => $meta,
                     ];
                     if ($balance > 0) $totalDue += $balance;
                     if ($balance < 0) $totalPayable += abs($balance);
@@ -559,23 +629,162 @@ class LedgerController extends Controller
                 break;
 
             case 'loan':
-                $entities = Loan::where('depot_id', $depotId)->get(['id', 'lender_name', 'lender_type', 'principal_amount', 'lender_phone']);
-                $sums = LoanLedger::where('depot_id', $depotId)
-                    ->selectRaw('loan_id, SUM(debit) as total_debit, SUM(credit) as total_credit')
-                    ->groupBy('loan_id')
-                    ->get()
-                    ->keyBy('loan_id');
+                $lenderTypeFilter = strtolower(trim((string) ($request?->query('lender_type', 'all'))));
+                $statusFilter = strtolower(trim((string) ($request?->query('status', 'all'))));
+                $accrualModeFilter = strtolower(trim((string) ($request?->query('accrual_mode', 'all'))));
+
+                if (!in_array($lenderTypeFilter, ['all', 'bank', 'private_investor'], true)) {
+                    $lenderTypeFilter = 'all';
+                }
+                if (!in_array($statusFilter, ['all', 'active', 'completed', 'inactive'], true)) {
+                    $statusFilter = 'all';
+                }
+                if (!in_array($accrualModeFilter, ['all', 'principal_only', 'legacy_total'], true)) {
+                    $accrualModeFilter = 'all';
+                }
+
+                $appliedFilters = [
+                    'lender_type' => $lenderTypeFilter,
+                    'status' => $statusFilter,
+                    'accrual_mode' => $accrualModeFilter,
+                ];
+
+                $loanQuery = Loan::where('depot_id', $depotId);
+                if ($lenderTypeFilter !== 'all') {
+                    $loanQuery->where('lender_type', $lenderTypeFilter);
+                }
+                if ($statusFilter !== 'all') {
+                    $loanQuery->where('status', $statusFilter);
+                }
+                if ($accrualModeFilter !== 'all') {
+                    if ($accrualModeFilter === 'legacy_total') {
+                        $loanQuery->where(function ($q) {
+                            $q->where('accrual_mode', 'legacy_total')->orWhereNull('accrual_mode');
+                        });
+                    } else {
+                        $loanQuery->where('accrual_mode', $accrualModeFilter);
+                    }
+                }
+
+                $entities = $loanQuery->orderBy('id', 'asc')->get();
+                $loanIds = $entities->pluck('id')->all();
+
+                $allLedgers = !empty($loanIds)
+                    ? LoanLedger::where('depot_id', $depotId)->whereIn('loan_id', $loanIds)->get()->groupBy('loan_id')
+                    : collect();
+                $allPayments = !empty($loanIds)
+                    ? \App\Models\LoanPayment::where('depot_id', $depotId)->whereIn('loan_id', $loanIds)->get()->groupBy('loan_id')
+                    : collect();
+                $allSchedules = !empty($loanIds)
+                    ? \App\Models\LoanSchedule::where('depot_id', $depotId)->whereIn('loan_id', $loanIds)->get()->groupBy('loan_id')
+                    : collect();
+
+                $scheduleService = app(\App\Services\LoanScheduleService::class);
+                $today = \Carbon\Carbon::now('Asia/Dhaka')->startOfDay();
+
+                $splitTemplate = fn() => [
+                    'count' => 0,
+                    'opening_topup' => 0.0,
+                    'rem_principal' => 0.0,
+                    'unpaid_interest' => 0.0,
+                    'unpaid_charges' => 0.0,
+                    'payable' => 0.0,
+                    'overpaid' => 0.0,
+                    'net' => 0.0,
+                ];
+                $loanSplitSummary = [
+                    'bank' => $splitTemplate(),
+                    'private_investor' => $splitTemplate(),
+                    'grand_total' => $splitTemplate(),
+                    'has_legacy' => false,
+                ];
 
                 foreach ($entities as $entity) {
-                    $rowSum = $sums->get($entity->id);
-                    $balance = (float) ($rowSum->total_credit ?? 0) - (float) ($rowSum->total_debit ?? 0);
+                    $lLedgers = $allLedgers->get($entity->id, collect())->values();
+                    $lPayments = $allPayments->get($entity->id, collect())->values();
+                    $lSchedules = $allSchedules->get($entity->id, collect())->values();
+
+                    $bd = $scheduleService->getLoanBreakdown($entity, $lLedgers, $lPayments, $lSchedules);
+                    $balance = (float) ($bd['display_balance'] ?? 0);
+                    $meta = BalanceSignFormatter::describe('loan', $balance);
+
+                    $isLegacy = ($entity->accrual_mode === 'legacy_total' || empty($entity->accrual_mode));
+                    if ($isLegacy) {
+                        $loanSplitSummary['has_legacy'] = true;
+                        $openingTopUp = (float) $entity->principal_amount;
+                    } else {
+                        $openingTopUp = (float) $lLedgers
+                            ->filter(fn($lg) => in_array($lg->entry_type, ['loan_opening', 'top_up'], true))
+                            ->sum('principal_delta');
+                        if ($openingTopUp <= 0) {
+                            $openingTopUp = (float) $entity->principal_amount;
+                        }
+                    }
+
+                    $activeSchedules = $lSchedules
+                        ->filter(fn($s) => in_array($s->status, ['pending', 'partial', 'overdue'], true))
+                        ->sortBy('due_date')
+                        ->values();
+                    $nextDueSched = $activeSchedules->first();
+                    $nextDueDate = $nextDueSched?->due_date ? \Carbon\Carbon::parse($nextDueSched->due_date)->toDateString() : null;
+
+                    $overdueDays = 0;
+                    $overdueAmount = 0.0;
+                    foreach ($activeSchedules as $s) {
+                        $sd = \Carbon\Carbon::parse($s->due_date, 'Asia/Dhaka')->startOfDay();
+                        if ($sd->lt($today)) {
+                            $diff = $sd->diffInDays($today);
+                            if ($diff > $overdueDays) $overdueDays = $diff;
+                            $overdueAmount += max(0.0, (float) $s->expected_total - (float) $s->paid_total);
+                        }
+                    }
+
+                    $statusKey = $entity->status;
+                    if ($entity->status === 'completed') {
+                        $statusKey = $entity->closure_type ?: 'paid_off';
+                    } elseif ($overdueDays > 0) {
+                        $statusKey = 'overdue';
+                    }
+
+                    $remP = (float) ($bd['remaining_principal'] ?? 0);
+                    $uInt = (float) ($bd['unpaid_interest'] ?? 0);
+                    $uChg = (float) ($bd['unpaid_charges'] ?? 0);
+
                     $rows[] = [
-                        'lender'       => e($entity->lender_name),
-                        'type'         => e($entity->lender_type),
-                        'principal'    => $entity->principal_amount,
-                        'lender_phone' => e($entity->lender_phone),
-                        'balance'      => $balance,
+                        'loan_code_display' => $bd['loan_code_display'] ?? $scheduleService->loanCodeDisplay($entity),
+                        'lender'            => $entity->lender_name,
+                        'type'              => $entity->lender_type,
+                        'is_legacy'         => $isLegacy,
+                        'lender_phone'      => $entity->lender_phone ?? '',
+                        'rate'              => (float) $entity->annual_interest_rate,
+                        'rate_period'       => $entity->rate_period ?: 'annual',
+                        'interest_type'     => $entity->interest_type ?: 'reducing',
+                        'accrual_trigger'   => $entity->accrual_trigger ?: 'manual_review',
+                        'opening_topup'     => round($openingTopUp, 2),
+                        'principal'         => (float) $entity->principal_amount,
+                        'rem_principal'     => round($remP, 2),
+                        'unpaid_interest'   => round($uInt, 2),
+                        'unpaid_charges'    => round($uChg, 2),
+                        'balance'           => $balance,
+                        'balance_meta'      => $meta,
+                        'next_due_date'     => $nextDueDate,
+                        'overdue_days'      => $overdueDays,
+                        'overdue_amount'    => round($overdueAmount, 2),
+                        'status_key'        => $statusKey,
                     ];
+
+                    $bucket = ($entity->lender_type === 'bank') ? 'bank' : 'private_investor';
+                    foreach ([$bucket, 'grand_total'] as $bk) {
+                        $loanSplitSummary[$bk]['count']++;
+                        $loanSplitSummary[$bk]['opening_topup'] += $openingTopUp;
+                        $loanSplitSummary[$bk]['rem_principal'] += $remP;
+                        $loanSplitSummary[$bk]['unpaid_interest'] += $uInt;
+                        $loanSplitSummary[$bk]['unpaid_charges'] += $uChg;
+                        if ($balance < 0) $loanSplitSummary[$bk]['payable'] += abs($balance);
+                        if ($balance > 0) $loanSplitSummary[$bk]['overpaid'] += $balance;
+                        $loanSplitSummary[$bk]['net'] += $balance;
+                    }
+
                     if ($balance > 0) $totalDue += $balance;
                     if ($balance < 0) $totalPayable += abs($balance);
                 }
@@ -588,11 +797,13 @@ class LedgerController extends Controller
         usort($rows, fn($a, $b) => $b['balance'] <=> $a['balance']);
 
         return [
-            'type'          => $type,
-            'depot'         => $depot,
-            'rows'          => $rows,
-            'totalDue'      => $totalDue,
-            'totalPayable'  => $totalPayable,
+            'type'             => $type,
+            'depot'            => $depot,
+            'rows'             => $rows,
+            'totalDue'         => $totalDue,
+            'totalPayable'     => $totalPayable,
+            'loanSplitSummary' => $loanSplitSummary,
+            'appliedFilters'   => $appliedFilters,
         ];
     }
 
@@ -775,7 +986,7 @@ class LedgerController extends Controller
             throw $e;
         } catch (\Exception $e) {
             Log::error('Profit report error: ' . $e->getMessage());
-            return response()->json(['error' => 'Failed to generate profit report: ' . $e->getMessage()], 500);
+            return response()->json(['error' => 'Failed to generate profit report. Please try again.'], 500);
         }
     }
 }

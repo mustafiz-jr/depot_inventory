@@ -584,3 +584,1043 @@ html, body {
 .tvx-marquee-wrap:hover .tvx-marquee-track {
     animation-play-state: paused;
 }
+
+/* =========================================================================
+   Futuristic 3D Login Stage — Cinematic Depth, Glassmorphism & Motion
+   (Strictly GPU-accelerated transform/opacity; supports Light/Dark +
+    EN/BN + Mobile + prefers-reduced-motion)
+   ========================================================================= */
+
+.login-3d-stage {
+    position: relative;
+    min-height: 100vh;
+    width: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px;
+    background:
+        radial-gradient(ellipse 80% 55% at 15% 15%, rgba(56, 189, 248, 0.22), transparent 62%),
+        radial-gradient(ellipse 75% 60% at 88% 82%, rgba(20, 184, 166, 0.2), transparent 60%),
+        radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.82), transparent 68%),
+        linear-gradient(155deg, #f3f9fc 0%, #e4eff5 44%, #d5e6ed 100%);
+    transition: background 0.45s ease;
+}
+
+:root[data-theme="dark"] .login-3d-stage {
+    background:
+        radial-gradient(ellipse 75% 55% at 16% 18%, rgba(45, 212, 191, 0.16), transparent 60%),
+        radial-gradient(ellipse 70% 60% at 86% 82%, rgba(56, 189, 248, 0.14), transparent 58%),
+        radial-gradient(circle at 52% 48%, rgba(16, 48, 62, 0.55), transparent 72%),
+        linear-gradient(160deg, #03090d 0%, #07141c 48%, #040d13 100%);
+}
+
+@media (min-width: 640px) {
+    .login-3d-stage {
+        padding: 32px 24px;
+    }
+}
+
+.login-3d-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* Volumetric Ambient Aurora & Light Beams */
+.login-3d-aurora {
+    position: fixed;
+    pointer-events: none;
+    border-radius: 9999px;
+    filter: blur(78px);
+    z-index: 0;
+    will-change: transform, opacity;
+}
+
+.login-3d-aurora--a {
+    width: 520px;
+    height: 520px;
+    top: -160px;
+    left: -120px;
+    background: radial-gradient(circle, rgba(59, 130, 178, 0.34), rgba(45, 212, 191, 0.18) 55%, transparent 75%);
+    animation: login3dAuroraFloatA 16s ease-in-out infinite alternate;
+}
+
+.login-3d-aurora--b {
+    width: 560px;
+    height: 560px;
+    bottom: -200px;
+    right: -130px;
+    background: radial-gradient(circle, rgba(20, 184, 166, 0.3), rgba(91, 164, 207, 0.16) 58%, transparent 78%);
+    animation: login3dAuroraFloatB 19s ease-in-out infinite alternate;
+}
+
+.login-3d-aurora--c {
+    width: 340px;
+    height: 340px;
+    top: 38%;
+    left: 46%;
+    opacity: 0.42;
+    background: radial-gradient(circle, rgba(94, 234, 212, 0.25), transparent 70%);
+    animation: login3dAuroraPulse 11s ease-in-out infinite;
+}
+
+:root[data-theme="dark"] .login-3d-aurora--a {
+    background: radial-gradient(circle, rgba(45, 212, 191, 0.28), rgba(14, 116, 144, 0.16) 55%, transparent 75%);
+}
+
+:root[data-theme="dark"] .login-3d-aurora--b {
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.22), rgba(15, 118, 110, 0.18) 58%, transparent 78%);
+}
+
+:root[data-theme="dark"] .login-3d-aurora--c {
+    opacity: 0.34;
+    background: radial-gradient(circle, rgba(45, 212, 191, 0.3), transparent 72%);
+}
+
+.login-3d-beam {
+    position: fixed;
+    pointer-events: none;
+    z-index: 1;
+    top: -18%;
+    left: 50%;
+    width: 72vw;
+    height: 55vh;
+    transform: translateX(-50%) rotate(-12deg);
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.35) 0%,
+        rgba(94, 234, 212, 0.08) 45%,
+        transparent 100%
+    );
+    filter: blur(42px);
+    opacity: 0.55;
+}
+
+:root[data-theme="dark"] .login-3d-beam {
+    background: linear-gradient(
+        180deg,
+        rgba(94, 234, 212, 0.14) 0%,
+        rgba(56, 189, 248, 0.06) 48%,
+        transparent 100%
+    );
+    opacity: 0.7;
+}
+
+.login-3d-vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    background: radial-gradient(circle at 50% 48%, transparent 45%, rgba(16, 32, 44, 0.12) 100%);
+}
+
+:root[data-theme="dark"] .login-3d-vignette {
+    background: radial-gradient(circle at 50% 48%, transparent 38%, rgba(2, 7, 10, 0.68) 100%);
+}
+
+/* Distant ambient floating glass prisms outside the card */
+.login-3d-ambient-cubes {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    perspective: 1100px;
+    overflow: hidden;
+}
+
+.login-3d-bg-cube-slot {
+    position: absolute;
+    transform-style: preserve-3d;
+    display: none;
+}
+
+@media (min-width: 1024px) {
+    .login-3d-bg-cube-slot {
+        display: block;
+    }
+}
+
+.login-3d-bg-cube-slot--1 {
+    top: 15%;
+    left: 7%;
+    animation: login3dDriftA 13s ease-in-out infinite;
+}
+
+.login-3d-bg-cube-slot--2 {
+    bottom: 16%;
+    right: 8%;
+    animation: login3dDriftB 15s ease-in-out infinite;
+}
+
+.login-3d-bg-cube-slot--3 {
+    top: 19%;
+    right: 11%;
+    animation: login3dDriftC 11s ease-in-out infinite;
+}
+
+/* Floating Glass Pills (Language & Theme) */
+.login-3d-ctrl-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    border-radius: 9999px;
+    cursor: pointer;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(59, 110, 140, 0.22);
+    background: rgba(255, 255, 255, 0.72);
+    color: var(--text-primary);
+    box-shadow:
+        0 10px 26px -12px rgba(15, 23, 42, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease, box-shadow 0.24s ease, background-color 0.24s ease;
+}
+
+:root[data-theme="dark"] .login-3d-ctrl-pill {
+    border-color: rgba(94, 234, 212, 0.2);
+    background: rgba(10, 26, 35, 0.68);
+    color: #d6eceb;
+    box-shadow:
+        0 12px 28px -10px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.login-3d-ctrl-pill:hover {
+    transform: translateY(-2px);
+    border-color: rgba(58, 154, 138, 0.55);
+    box-shadow:
+        0 14px 30px -10px rgba(45, 212, 191, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="dark"] .login-3d-ctrl-pill:hover {
+    border-color: rgba(94, 234, 212, 0.55);
+    box-shadow:
+        0 14px 32px -10px rgba(45, 212, 191, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.login-3d-ctrl-pill:active {
+    transform: translateY(0) scale(0.96);
+}
+
+/* Perspective Tilt Wrapper & Main Split Glass Card */
+.login-3d-tilt-wrap {
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    max-width: 960px;
+    perspective: 1450px;
+    animation: login3dStageEntrance 0.78s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.login-3d-card {
+    --rx: 0deg;
+    --ry: 0deg;
+    --mx: 50%;
+    --my: 50%;
+    position: relative;
+    width: 100%;
+    border-radius: 26px;
+    padding: 1.5px;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    will-change: transform;
+    background: linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.92) 0%,
+        rgba(59, 110, 140, 0.28) 38%,
+        rgba(45, 212, 191, 0.34) 68%,
+        rgba(255, 255, 255, 0.78) 100%
+    );
+    box-shadow:
+        0 38px 90px -28px rgba(15, 36, 52, 0.28),
+        0 14px 36px -18px rgba(59, 110, 140, 0.2),
+        0 0 0 1px rgba(255, 255, 255, 0.45);
+    transition: box-shadow 0.4s ease, opacity 0.4s ease;
+}
+
+:root[data-theme="dark"] .login-3d-card {
+    background: linear-gradient(
+        135deg,
+        rgba(94, 234, 212, 0.36) 0%,
+        rgba(56, 189, 248, 0.16) 35%,
+        rgba(15, 44, 56, 0.4) 65%,
+        rgba(94, 234, 212, 0.28) 100%
+    );
+    box-shadow:
+        0 45px 110px -24px rgba(0, 0, 0, 0.85),
+        0 0 65px -20px rgba(45, 212, 191, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.login-3d-card--entering {
+    animation: login3dLaunchOut 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.login-3d-card--shake {
+    animation: login3dErrorShake 0.46s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.login-3d-card--shake .login-3d-input-wrap input.form-control {
+    border-color: rgba(224, 92, 92, 0.72) !important;
+    box-shadow: 0 0 0 3px rgba(224, 92, 92, 0.16) !important;
+}
+
+.login-3d-card-inner {
+    position: relative;
+    border-radius: 24.5px;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 1fr;
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(26px) saturate(145%);
+    -webkit-backdrop-filter: blur(26px) saturate(145%);
+    transform-style: preserve-3d;
+}
+
+:root[data-theme="dark"] .login-3d-card-inner {
+    background: rgba(9, 22, 30, 0.76);
+}
+
+@media (min-width: 768px) {
+    .login-3d-card-inner {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+}
+
+/* Dynamic cursor-following specular spotlight across card */
+.login-3d-spotlight {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    border-radius: inherit;
+    background: radial-gradient(
+        460px circle at var(--mx) var(--my),
+        rgba(255, 255, 255, 0.35),
+        rgba(94, 234, 212, 0.08) 38%,
+        transparent 70%
+    );
+    mix-blend-mode: soft-light;
+    opacity: 0.9;
+}
+
+:root[data-theme="dark"] .login-3d-spotlight {
+    background: radial-gradient(
+        440px circle at var(--mx) var(--my),
+        rgba(94, 234, 212, 0.14),
+        rgba(56, 189, 248, 0.06) 36%,
+        transparent 68%
+    );
+    mix-blend-mode: screen;
+    opacity: 0.85;
+}
+
+/* Soft moving top edge reflection */
+.login-3d-card-sheen {
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 60%;
+    height: 1.5px;
+    pointer-events: none;
+    z-index: 6;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), rgba(94, 234, 212, 0.9), transparent);
+    animation: login3dSheenSweep 6.5s ease-in-out infinite;
+}
+
+/* Left Cinematic 3D Hero Panel */
+.login-3d-hero {
+    position: relative;
+    display: none;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 40px 34px 32px;
+    overflow: hidden;
+    color: #ffffff;
+    transform-style: preserve-3d;
+    background:
+        radial-gradient(circle at 22% 18%, rgba(94, 234, 212, 0.28), transparent 46%),
+        radial-gradient(circle at 82% 85%, rgba(56, 189, 248, 0.26), transparent 48%),
+        linear-gradient(155deg, #2b6f8f 0%, #1d516a 38%, #103242 72%, #081c26 100%);
+}
+
+:root[data-theme="dark"] .login-3d-hero {
+    background:
+        radial-gradient(circle at 24% 20%, rgba(45, 212, 191, 0.26), transparent 46%),
+        radial-gradient(circle at 82% 84%, rgba(56, 189, 248, 0.2), transparent 48%),
+        linear-gradient(155deg, #164e5a 0%, #0f3644 40%, #081f29 74%, #041016 100%);
+}
+
+@media (min-width: 768px) {
+    .login-3d-hero {
+        display: flex;
+        grid-column: span 6 / span 6;
+    }
+}
+
+.login-3d-hero-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.14;
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.18) 1px, transparent 1px);
+    background-size: 32px 32px;
+    mask-image: radial-gradient(circle at 50% 42%, black 22%, transparent 78%);
+    -webkit-mask-image: radial-gradient(circle at 50% 42%, black 22%, transparent 78%);
+}
+
+.login-3d-hero-divider {
+    position: absolute;
+    top: 10%;
+    right: 0;
+    bottom: 10%;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, rgba(94, 234, 212, 0.45), rgba(56, 189, 248, 0.28), transparent);
+    pointer-events: none;
+}
+
+/* Central 3D Orbital Core & Brand Emblem */
+.login-3d-core-stage {
+    position: relative;
+    width: 230px;
+    height: 210px;
+    margin: 4px auto 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 900px;
+    transform-style: preserve-3d;
+}
+
+.login-3d-core-stage--mobile {
+    width: 148px;
+    height: 128px;
+    margin: 0 auto 10px;
+}
+
+.login-3d-core-glow {
+    position: absolute;
+    width: 158px;
+    height: 158px;
+    border-radius: 9999px;
+    background: radial-gradient(circle, rgba(94, 234, 212, 0.45), rgba(56, 189, 248, 0.16) 52%, transparent 72%);
+    filter: blur(18px);
+    animation: login3dCorePulse 4.8s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.login-3d-core-stage--mobile .login-3d-core-glow {
+    width: 106px;
+    height: 106px;
+}
+
+.login-3d-core-floor {
+    position: absolute;
+    bottom: 4px;
+    width: 142px;
+    height: 30px;
+    border-radius: 9999px;
+    background: radial-gradient(ellipse at center, rgba(2, 12, 18, 0.55) 0%, transparent 70%);
+    transform: rotateX(72deg);
+    animation: login3dShadowBreath 5.2s ease-in-out infinite;
+    pointer-events: none;
+}
+
+/* Real 3D Tilted Orbit Rings */
+.login-3d-orbit {
+    position: absolute;
+    border-radius: 9999px;
+    transform-style: preserve-3d;
+    pointer-events: none;
+}
+
+.login-3d-orbit--1 {
+    width: 192px;
+    height: 192px;
+    border: 1.5px solid rgba(94, 234, 212, 0.42);
+    box-shadow: 0 0 18px rgba(94, 234, 212, 0.16), inset 0 0 14px rgba(94, 234, 212, 0.1);
+    animation: login3dOrbitSpin1 12s linear infinite;
+}
+
+.login-3d-orbit--2 {
+    width: 158px;
+    height: 158px;
+    border: 1px dashed rgba(125, 211, 252, 0.48);
+    animation: login3dOrbitSpin2 16s linear infinite reverse;
+}
+
+.login-3d-core-stage--mobile .login-3d-orbit--1 {
+    width: 120px;
+    height: 120px;
+    border-color: rgba(38, 128, 146, 0.45);
+    box-shadow: 0 0 14px rgba(45, 212, 191, 0.22), inset 0 0 10px rgba(45, 212, 191, 0.14);
+}
+
+.login-3d-core-stage--mobile .login-3d-orbit--2 {
+    width: 98px;
+    height: 98px;
+    border-color: rgba(59, 110, 140, 0.42);
+}
+
+:root[data-theme="dark"] .login-3d-core-stage--mobile .login-3d-orbit--1 {
+    border-color: rgba(94, 234, 212, 0.45);
+    box-shadow: 0 0 18px rgba(94, 234, 212, 0.18), inset 0 0 14px rgba(94, 234, 212, 0.12);
+}
+
+:root[data-theme="dark"] .login-3d-core-stage--mobile .login-3d-orbit--2 {
+    border-color: rgba(125, 211, 252, 0.48);
+}
+
+.login-3d-orbit-dot {
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    border-radius: 9999px;
+    background: #99f6e4;
+    box-shadow: 0 0 14px 3px rgba(94, 234, 212, 0.85);
+}
+
+.login-3d-orbit-dot--secondary {
+    top: auto;
+    bottom: -3.5px;
+    width: 6.5px;
+    height: 6.5px;
+    margin-left: -3.25px;
+    background: #7dd3fc;
+    box-shadow: 0 0 12px 2px rgba(125, 211, 252, 0.8);
+}
+
+/* Floating Glass Plinth Holding Torvexpos Logo */
+.login-3d-emblem-pedestal {
+    position: relative;
+    z-index: 5;
+    width: 108px;
+    height: 108px;
+    border-radius: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06));
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow:
+        0 20px 38px -12px rgba(2, 12, 18, 0.58),
+        0 0 36px rgba(94, 234, 212, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    animation: login3dEmblemFloat 5.2s ease-in-out infinite;
+}
+
+.login-3d-core-stage--mobile .login-3d-emblem-pedestal {
+    width: 78px;
+    height: 78px;
+    border-radius: 20px;
+    padding: 9px;
+    background: linear-gradient(145deg, rgba(59, 110, 140, 0.16), rgba(45, 212, 191, 0.08));
+    border-color: rgba(59, 110, 140, 0.26);
+    box-shadow:
+        0 14px 30px -12px rgba(15, 36, 52, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+:root[data-theme="dark"] .login-3d-core-stage--mobile .login-3d-emblem-pedestal {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+    border-color: rgba(94, 234, 212, 0.32);
+    box-shadow:
+        0 16px 34px -10px rgba(0, 0, 0, 0.7),
+        0 0 26px rgba(45, 212, 191, 0.2);
+}
+
+/* Real 6-Face CSS 3D Isometric Glass Cubes */
+.login-3d-cube {
+    --cube-size: 32px;
+    position: relative;
+    width: var(--cube-size);
+    height: var(--cube-size);
+    transform-style: preserve-3d;
+    animation: login3dCubeRotate 14s linear infinite;
+}
+
+.login-3d-cube--sm {
+    --cube-size: 24px;
+    animation-duration: 11s;
+    animation-direction: reverse;
+}
+
+.login-3d-cube--lg {
+    --cube-size: 56px;
+    animation-duration: 24s;
+}
+
+.login-3d-cube--md {
+    --cube-size: 40px;
+    animation-duration: 19s;
+    animation-direction: reverse;
+}
+
+.login-3d-cube-face {
+    position: absolute;
+    width: var(--cube-size);
+    height: var(--cube-size);
+    border-radius: 5px;
+    border: 1px solid rgba(153, 246, 228, 0.45);
+    background: linear-gradient(135deg, rgba(94, 234, 212, 0.18), rgba(56, 189, 248, 0.06));
+    box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.14);
+    backface-visibility: visible;
+}
+
+.login-3d-cube--bg .login-3d-cube-face {
+    border-color: rgba(59, 110, 140, 0.28);
+    background: linear-gradient(135deg, rgba(91, 164, 207, 0.18), rgba(255, 255, 255, 0.12));
+    box-shadow: inset 0 0 14px rgba(255, 255, 255, 0.28);
+}
+
+:root[data-theme="dark"] .login-3d-cube--bg .login-3d-cube-face {
+    border-color: rgba(94, 234, 212, 0.26);
+    background: linear-gradient(135deg, rgba(45, 212, 191, 0.12), rgba(14, 116, 144, 0.06));
+    box-shadow: inset 0 0 16px rgba(94, 234, 212, 0.12);
+}
+
+.login-3d-cube-face--front  { transform: translateZ(calc(var(--cube-size) / 2)); }
+.login-3d-cube-face--back   { transform: rotateY(180deg) translateZ(calc(var(--cube-size) / 2)); }
+.login-3d-cube-face--right  { transform: rotateY(90deg) translateZ(calc(var(--cube-size) / 2)); }
+.login-3d-cube-face--left   { transform: rotateY(-90deg) translateZ(calc(var(--cube-size) / 2)); }
+.login-3d-cube-face--top    { transform: rotateX(90deg) translateZ(calc(var(--cube-size) / 2)); }
+.login-3d-cube-face--bottom { transform: rotateX(-90deg) translateZ(calc(var(--cube-size) / 2)); }
+
+.login-3d-mini-cube-slot--1 {
+    position: absolute;
+    top: 12px;
+    left: 14px;
+    transform-style: preserve-3d;
+    animation: login3dFloatSmallA 5.8s ease-in-out infinite;
+}
+
+.login-3d-mini-cube-slot--2 {
+    position: absolute;
+    bottom: 24px;
+    right: 16px;
+    transform-style: preserve-3d;
+    animation: login3dFloatSmallB 6.6s ease-in-out infinite;
+}
+
+/* Hero Typography & Status Chips */
+.login-3d-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 9999px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(240, 253, 250, 0.94);
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(153, 246, 228, 0.3);
+    backdrop-filter: blur(8px);
+}
+
+.login-3d-live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: #5eead4;
+    box-shadow: 0 0 10px #5eead4;
+    animation: login3dLiveBlink 2.2s ease-in-out infinite;
+}
+
+.login-3d-feature-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 500;
+    color: rgba(236, 254, 255, 0.92);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(8px);
+}
+
+/* Right Glass Form Panel */
+.login-3d-form-panel {
+    position: relative;
+    z-index: 5;
+    padding: 32px 24px 28px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    transform-style: preserve-3d;
+}
+
+@media (min-width: 640px) {
+    .login-3d-form-panel {
+        padding: 40px 38px 34px;
+    }
+}
+
+@media (min-width: 768px) {
+    .login-3d-form-panel {
+        grid-column: span 6 / span 6;
+        padding: 44px 42px 36px;
+    }
+}
+
+/* Scoped Tactical Glass Inputs (keeps global Input.jsx untouched) */
+.login-3d-input-wrap .form-group {
+    margin-bottom: 0;
+}
+
+.login-3d-input-wrap .form-label {
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: var(--text-primary);
+    letter-spacing: 0.01em;
+}
+
+.login-3d-input-wrap input.form-control {
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 12px !important;
+    padding-left: 40px !important;
+    font-size: 13.5px !important;
+    background: rgba(255, 255, 255, 0.82) !important;
+    border: 1.25px solid rgba(59, 110, 140, 0.22) !important;
+    color: #0f202c !important;
+    box-shadow:
+        inset 0 1px 2px rgba(15, 23, 42, 0.04),
+        0 4px 14px -8px rgba(15, 23, 42, 0.08);
+    transition: border-color 0.22s ease, box-shadow 0.22s ease, background-color 0.22s ease, transform 0.2s ease;
+}
+
+.login-3d-input-wrap input.form-control:hover {
+    border-color: rgba(59, 110, 140, 0.42) !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+}
+
+.login-3d-input-wrap input.form-control:focus {
+    outline: none !important;
+    border-color: #2f7d8b !important;
+    background: #ffffff !important;
+    box-shadow:
+        0 0 0 4px rgba(45, 212, 191, 0.18),
+        0 10px 24px -10px rgba(47, 125, 139, 0.28) !important;
+}
+
+:root[data-theme="dark"] .login-3d-input-wrap input.form-control {
+    background: rgba(5, 15, 21, 0.68) !important;
+    border: 1.25px solid rgba(94, 234, 212, 0.18) !important;
+    color: #e2f5f4 !important;
+    box-shadow:
+        inset 0 1px 3px rgba(0, 0, 0, 0.45),
+        0 4px 14px -8px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme="dark"] .login-3d-input-wrap input.form-control:hover {
+    border-color: rgba(94, 234, 212, 0.36) !important;
+    background: rgba(7, 20, 28, 0.82) !important;
+}
+
+:root[data-theme="dark"] .login-3d-input-wrap input.form-control:focus {
+    border-color: #5eead4 !important;
+    background: rgba(7, 22, 31, 0.92) !important;
+    box-shadow:
+        0 0 0 4px rgba(45, 212, 191, 0.16),
+        0 0 24px -6px rgba(94, 234, 212, 0.38) !important;
+}
+
+.login-3d-input-wrap > div > div > span {
+    left: 13px !important;
+    transition: color 0.22s ease, transform 0.22s ease;
+}
+
+.login-3d-input-wrap:focus-within > div > div > span {
+    color: #2f7d8b !important;
+    transform: scale(1.06);
+}
+
+:root[data-theme="dark"] .login-3d-input-wrap:focus-within > div > div > span {
+    color: #5eead4 !important;
+}
+
+.login-3d-input-wrap button[aria-label*="password"] {
+    right: 8px !important;
+    border-radius: 8px !important;
+    transition: background-color 0.2s ease, color 0.2s ease !important;
+}
+
+.login-3d-input-wrap button[aria-label*="password"]:hover {
+    background-color: rgba(59, 110, 140, 0.12) !important;
+    color: var(--primary) !important;
+}
+
+:root[data-theme="dark"] .login-3d-input-wrap button[aria-label*="password"]:hover {
+    background-color: rgba(94, 234, 212, 0.14) !important;
+    color: #5eead4 !important;
+}
+
+/* Luminous 3D Submit Button with Hover Shimmer */
+.login-3d-submit-btn {
+    position: relative;
+    overflow: hidden;
+    width: 11.5rem;
+    height: 44px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.015em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+    background: linear-gradient(135deg, #2b6f8f 0%, #1d576e 52%, #177870 100%);
+    box-shadow:
+        0 14px 28px -10px rgba(23, 120, 112, 0.55),
+        0 2px 6px rgba(15, 36, 52, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.4);
+    transition: box-shadow 0.25s ease, filter 0.25s ease, border-color 0.25s ease;
+    will-change: transform;
+}
+
+:root[data-theme="dark"] .login-3d-submit-btn {
+    background: linear-gradient(135deg, #2a8d82 0%, #1d6473 54%, #154d5f 100%);
+    border-color: rgba(153, 246, 228, 0.36);
+    box-shadow:
+        0 16px 34px -10px rgba(45, 212, 191, 0.45),
+        0 0 22px -8px rgba(94, 234, 212, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.login-3d-submit-btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.28) 50%, transparent 78%);
+    transform: translateX(-120%);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+
+.login-3d-submit-btn:hover:not(:disabled)::before {
+    transform: translateX(120%);
+}
+
+.login-3d-submit-btn:hover:not(:disabled) {
+    filter: brightness(1.08);
+    border-color: rgba(153, 246, 228, 0.62);
+    box-shadow:
+        0 18px 36px -8px rgba(20, 184, 166, 0.56),
+        0 0 28px -6px rgba(94, 234, 212, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.52);
+}
+
+.login-3d-submit-btn:disabled {
+    opacity: 0.72;
+    cursor: wait;
+}
+
+/* Staggered Cinematic Entrance Inside Card */
+.login-3d-enter-1 { animation: login3dContentRise 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both; }
+.login-3d-enter-2 { animation: login3dContentRise 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both; }
+.login-3d-enter-3 { animation: login3dContentRise 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.24s both; }
+.login-3d-enter-4 { animation: login3dContentRise 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.32s both; }
+.login-3d-enter-5 { animation: login3dContentRise 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.40s both; }
+
+/* Subtle Security Footer Line */
+.login-3d-footer-trust {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding-top: 14px;
+    margin-top: 6px;
+    border-top: 1px solid rgba(59, 110, 140, 0.14);
+    font-size: 11px;
+    line-height: 1.45;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+:root[data-theme="dark"] .login-3d-footer-trust {
+    border-top-color: rgba(94, 234, 212, 0.12);
+}
+
+/* Keyframes */
+@keyframes login3dAuroraFloatA {
+    0%   { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(55px, 42px, 0) scale(1.1); }
+}
+
+@keyframes login3dAuroraFloatB {
+    0%   { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(-48px, -38px, 0) scale(1.08); }
+}
+
+@keyframes login3dAuroraPulse {
+    0%, 100% { transform: translate3d(-50%, -50%, 0) scale(0.92); opacity: 0.28; }
+    50%      { transform: translate3d(-50%, -50%, 0) scale(1.14); opacity: 0.48; }
+}
+
+@keyframes login3dStageEntrance {
+    0%   { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.96); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes login3dContentRise {
+    0%   { opacity: 0; transform: translate3d(0, 14px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes login3dLaunchOut {
+    0%   { opacity: 1; transform: scale(1) translateZ(0); }
+    100% { opacity: 0; transform: scale(0.93) translateY(-10px); }
+}
+
+@keyframes login3dErrorShake {
+    0%, 100% { transform: rotateX(var(--rx)) rotateY(var(--ry)) translate3d(0, 0, 0); }
+    20%      { transform: rotateX(var(--rx)) rotateY(var(--ry)) translate3d(-9px, 0, 0); }
+    40%      { transform: rotateX(var(--rx)) rotateY(var(--ry)) translate3d(8px, 0, 0); }
+    60%      { transform: rotateX(var(--rx)) rotateY(var(--ry)) translate3d(-5px, 0, 0); }
+    80%      { transform: rotateX(var(--rx)) rotateY(var(--ry)) translate3d(4px, 0, 0); }
+}
+
+@keyframes login3dSheenSweep {
+    0%, 62% { left: -80%; opacity: 0; }
+    72%     { opacity: 1; }
+    100%    { left: 130%; opacity: 0; }
+}
+
+@keyframes login3dOrbitSpin1 {
+    0%   { transform: rotateX(68deg) rotateY(-18deg) rotateZ(0deg); }
+    100% { transform: rotateX(68deg) rotateY(-18deg) rotateZ(360deg); }
+}
+
+@keyframes login3dOrbitSpin2 {
+    0%   { transform: rotateX(72deg) rotateY(32deg) rotateZ(0deg); }
+    100% { transform: rotateX(72deg) rotateY(32deg) rotateZ(360deg); }
+}
+
+@keyframes login3dEmblemFloat {
+    0%, 100% { transform: translate3d(0, 0, 26px); }
+    50%      { transform: translate3d(0, -10px, 26px); }
+}
+
+@keyframes login3dShadowBreath {
+    0%, 100% { transform: rotateX(72deg) scale(1); opacity: 0.6; }
+    50%      { transform: rotateX(72deg) scale(0.82); opacity: 0.36; }
+}
+
+@keyframes login3dCorePulse {
+    0%, 100% { transform: scale(0.95); opacity: 0.72; }
+    50%      { transform: scale(1.12); opacity: 1; }
+}
+
+@keyframes login3dCubeRotate {
+    0%   { transform: rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
+    100% { transform: rotateX(360deg) rotateY(360deg) rotateZ(180deg); }
+}
+
+@keyframes login3dFloatSmallA {
+    0%, 100% { transform: translate3d(0, 0, 32px); }
+    50%      { transform: translate3d(4px, -11px, 32px); }
+}
+
+@keyframes login3dFloatSmallB {
+    0%, 100% { transform: translate3d(0, 0, 22px); }
+    50%      { transform: translate3d(-5px, -9px, 22px); }
+}
+
+@keyframes login3dDriftA {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50%      { transform: translate3d(12px, -22px, 0); }
+}
+
+@keyframes login3dDriftB {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50%      { transform: translate3d(-16px, -18px, 0); }
+}
+
+@keyframes login3dDriftC {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50%      { transform: translate3d(10px, 18px, 0); }
+}
+
+@keyframes login3dLiveBlink {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50%      { opacity: 0.52; transform: scale(0.84); }
+}
+
+/* Welcome Screen Subtle Orbital Halo Upgrade */
+.login-3d-welcome-orb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.login-3d-welcome-ring {
+    position: absolute;
+    width: 108px;
+    height: 108px;
+    border-radius: 9999px;
+    border: 1.5px solid rgba(94, 234, 212, 0.45);
+    animation: login3dOrbitSpin1 6s linear infinite;
+    pointer-events: none;
+}
+
+/* Accessibility: Reduce Motion */
+@media (prefers-reduced-motion: reduce) {
+    .login-3d-aurora,
+    .login-3d-tilt-wrap,
+    .login-3d-card-sheen,
+    .login-3d-core-glow,
+    .login-3d-core-floor,
+    .login-3d-orbit,
+    .login-3d-emblem-pedestal,
+    .login-3d-cube,
+    .login-3d-mini-cube-slot--1,
+    .login-3d-mini-cube-slot--2,
+    .login-3d-bg-cube-slot,
+    .login-3d-live-dot,
+    .login-3d-enter-1,
+    .login-3d-enter-2,
+    .login-3d-enter-3,
+    .login-3d-enter-4,
+    .login-3d-enter-5,
+    .login-3d-welcome-ring,
+    .login-3d-card--shake,
+    .login-3d-card--entering {
+        animation: none !important;
+    }
+
+    .login-3d-card {
+        transform: none !important;
+    }
+
+    .login-3d-submit-btn::before {
+        display: none;
+    }
+}

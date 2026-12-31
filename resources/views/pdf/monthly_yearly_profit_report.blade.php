@@ -343,6 +343,14 @@
                 </td>
             </tr>
         </table>
+        <div style="margin-top:8px; padding:5px 8px; border:0.5px solid #cbd5e1; background-color:#f8fafc; font-size:7.6pt; color:#475569;">
+            <strong>{{ $t('Accounting Note:', 'হিসাব নোট:') }}</strong>
+            @if(!$isBn)
+                Owner Capital, Owner Drawings, Loan Principal, Customer Collections, Supplier Payments, Employee Advances, and Contra Transfers are excluded from Profit &amp; Loss. Employee payroll is counted in the Generated month (never double-counted on cash payout).
+            @else
+                মালিকের মূলধন, উত্তোলন, লোনের আসল, কাস্টমার কালেকশন, সাপ্লায়ার পেমেন্ট, কর্মচারীর অগ্রিম ও কন্ট্রা ট্রান্সফার লাভ-ক্ষতিতে অন্তর্ভুক্ত নয়। কর্মচারীর বেতন জেনারেট হওয়া মাসে ধরা হয় (ক্যাশ পরিশোধের সময় পুনরায় হিসাব হয় না)।
+            @endif
+        </div>
         @else
         <table class="summary-table">
             <tr class="summary-closing">

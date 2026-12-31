@@ -1,11 +1,30 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import axios from 'axios';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Printer, ArrowLeft, EditIcon, Trash } from 'lucide-react';
-import { BeatLoader } from 'react-spinners';
+import {
+    Printer,
+    ArrowLeft,
+    EditIcon,
+    Trash2,
+    FileText,
+    Calendar,
+    Clock,
+    User,
+    Phone,
+    MapPin,
+    Building2,
+    Wallet,
+    ArrowUpRight,
+    ArrowDownLeft,
+    Scale,
+    RefreshCw,
+    Receipt,
+} from 'lucide-react';
 import SweetAlert from '../form/SweetAlert';
 import { useLanguage } from '../../context/LanguageContext';
 import { usePermissions, AccessDenied } from '../permission/PermissionContext';
+import { normalizeFromRaw } from '../../utils/balanceSign';
+import BalanceBadge from '../BalanceBadge';
 
 const DEPOT_COLORS = [
     '#019185', '#92400E', '#9D174D', '#C2410C', '#6D28D9', '#1D4ED8', '#166534', '#52525B',
@@ -147,10 +166,17 @@ const translateToken = (raw, isBn) => {
     return str.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
+const isReturnRow = (row) => {
+    const ref = String(row?.reference_no || '').toUpperCase();
+    const tType = String(row?.transaction_type || '').toLowerCase();
+    return ref.startsWith('SR') || ref.startsWith('PR') || ref.includes('RET') || tType.includes('return');
+};
+
 const UniversalLedger = () => {
     const { t, lang, isBangla } = useLanguage();
     const { hasPermission, loaded: permissionsLoaded } = usePermissions();
     const isBn = Boolean(isBangla || lang === 'bn');
+    const tk = isBn ? '৳' : 'BDT ';
     const location = useLocation();
     const navigate = useNavigate();
     const queryParams = new URLSearchParams(location.search);
@@ -190,7 +216,6 @@ const UniversalLedger = () => {
 
     const depotName = localStorage.getItem('depot_name');
     const storedDepotId = localStorage.getItem('depot_id');
-    const userRole = localStorage.getItem('user_role');
     const authUserName = localStorage.getItem('user_name') || (isBn ? 'সিস্টেম' : 'System');
 
     const effectiveDepotId = Number(depotId && depotId !== 'null' ? depotId : storedDepotId) || 1;
@@ -260,7 +285,7 @@ const UniversalLedger = () => {
                 api: '/api/loan-ledger-show',
                 idKey: 'loan_id',
                 title: isBn ? 'লোন লেজার বিবরণী' : 'Loan Ledger Statement',
-                debitLabel: isBn ? 'ডেবিট (সুদ)' : 'Debit (Interest)',
+                debitLabel: isBn ? 'ডেবিট (আসল / সুদ)' : 'Debit (Principal / Interest)',
                 creditLabel: isBn ? 'ক্রেডিট (পরিশোধ)' : 'Credit (Payment)',
                 deleteApi: '/api/loan-ledger-delete',
                 editPath: '/dashboard/loan-payment/edit',
@@ -292,7 +317,12 @@ const UniversalLedger = () => {
 
             if (response.data && response.data.status === 'success') {
                 setLedgerEntries(response.data.ledger_data || []);
-                setOpeningBalance(Number(response.data.opening_balance) || 0);
+                if (typeof response.data.display_opening_balance === 'number') {
+                    setOpeningBalance(response.data.display_opening_balance);
+                } else {
+                    const rawConv = type === 'customer' ? 'credit-debit' : 'debit-credit';
+                    setOpeningBalance(normalizeFromRaw(type, Number(response.data.opening_balance) || 0, rawConv));
+                }
                 setEntityInfo(response.data.meta?.[type] || null);
             } else {
                 throw new Error(response.data?.message || 'Invalid response format');
@@ -318,7 +348,7 @@ const UniversalLedger = () => {
             return;
         }
         fetchLedgerData();
-    }, [entityId, type, startDate, endDate, depotId, permissionsLoaded, canViewThisLedger]);
+    }, [entityId, type, startDate, endDate, depotId, permissionsLoaded, canViewThisLedger]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const rows = useMemo(() => {
         let running = openingBalance;
@@ -326,10 +356,10 @@ const UniversalLedger = () => {
             const debit = Number(entry.debit) || 0;
             const credit = Number(entry.credit) || 0;
 
-            if (type === 'supplier' || type === 'employee') {
-                running = running + debit - credit;
-            } else {
+            if (type === 'loan') {
                 running = running + credit - debit;
+            } else {
+                running = running + debit - credit;
             }
             return {
                 ...entry,
@@ -391,65 +421,83 @@ const UniversalLedger = () => {
         navigate(`${config.editPath}/${targetId}`);
     };
 
+    const handlePrintReport = () => {
+        const params = new URLSearchParams({
+            type,
+            id: entityId,
+            start_date: startDate,
+            end_date: endDate,
+            lang,
+        });
+        if (depotId && depotId !== 'null') {
+            params.append('depot_id', depotId);
+        }
+        window.open(`/api/ledger-print?${params.toString()}`, '_blank');
+    };
+
     const showActions = (canEditLedger || canDeleteLedger) && rows.some((r) => r.payment_id || r.salary_id);
     const totalDebit = rows.reduce((sum, r) => sum + r.debit, 0);
     const totalCredit = rows.reduce((sum, r) => sum + r.credit, 0);
     const finalBalance = rows.length > 0 ? rows[rows.length - 1].balance : openingBalance;
     const printedAt = useMemo(() => formatPrintedAt(isBn), [isBn]);
 
-    const renderEntityLeft = () => {
+    const entityFields = useMemo(() => {
         const na = isBn ? 'প্রযোজ্য নয়' : 'N/A';
         const phoneEmail = entityInfo?.phone && entityInfo?.email
             ? `${localizeText(entityInfo.phone, isBn)} / ${entityInfo.email}`
             : (entityInfo?.phone ? localizeText(entityInfo.phone, isBn) : (entityInfo?.email || na));
 
         if (type === 'customer') {
-            return (
-                <>
-                    <div><strong>{isBn ? 'কাস্টমার:' : 'Customer:'}</strong> <span className="ledger-entity-strong">{entityInfo?.organization_name || na}</span></div>
-                    <div><strong>{isBn ? 'মালিক:' : 'Owner:'}</strong> {entityInfo?.owner_name || na}</div>
-                    <div><strong>{isBn ? 'ফোন/ইমেইল:' : 'Phone/Email:'}</strong> {phoneEmail}</div>
-                    <div><strong>{isBn ? 'ঠিকানা:' : 'Address:'}</strong> {entityInfo?.address || na}</div>
-                </>
-            );
+            return [
+                { icon: Building2, label: isBn ? 'কাস্টমার' : 'Customer', value: entityInfo?.organization_name || na, primary: true },
+                { icon: User, label: isBn ? 'মালিক' : 'Owner', value: entityInfo?.owner_name || na },
+                { icon: Phone, label: isBn ? 'ফোন / ইমেইল' : 'Phone / Email', value: phoneEmail },
+                { icon: MapPin, label: isBn ? 'ঠিকানা' : 'Address', value: entityInfo?.address || na },
+            ];
         }
         if (type === 'supplier') {
-            return (
-                <>
-                    <div><strong>{isBn ? 'সাপ্লায়ার:' : 'Supplier:'}</strong> <span className="ledger-entity-strong">{entityInfo?.company_name || na}</span></div>
-                    <div><strong>{isBn ? 'প্রতিনিধি:' : 'Agent:'}</strong> {entityInfo?.agent_name || na}</div>
-                    <div><strong>{isBn ? 'ফোন/ইমেইল:' : 'Phone/Email:'}</strong> {phoneEmail}</div>
-                    <div><strong>{isBn ? 'ঠিকানা:' : 'Address:'}</strong> {entityInfo?.address || na}</div>
-                </>
-            );
+            return [
+                { icon: Building2, label: isBn ? 'সাপ্লায়ার' : 'Supplier', value: entityInfo?.company_name || na, primary: true },
+                { icon: User, label: isBn ? 'প্রতিনিধি' : 'Agent', value: entityInfo?.agent_name || na },
+                { icon: Phone, label: isBn ? 'ফোন / ইমেইল' : 'Phone / Email', value: phoneEmail },
+                { icon: MapPin, label: isBn ? 'ঠিকানা' : 'Address', value: entityInfo?.address || na },
+            ];
         }
         if (type === 'employee') {
-            return (
-                <>
-                    <div><strong>{isBn ? 'কর্মচারী:' : 'Employee:'}</strong> <span className="ledger-entity-strong">{entityInfo?.name || na}</span></div>
-                    <div><strong>{isBn ? 'পদবি:' : 'Designation:'}</strong> {entityInfo?.designation || na}</div>
-                    <div><strong>{isBn ? 'ফোন/ইমেইল:' : 'Phone/Email:'}</strong> {phoneEmail}</div>
-                    <div><strong>{isBn ? 'ঠিকানা:' : 'Address:'}</strong> {entityInfo?.address || na}</div>
-                </>
-            );
+            return [
+                { icon: User, label: isBn ? 'কর্মচারী' : 'Employee', value: entityInfo?.name || na, primary: true },
+                { icon: Building2, label: isBn ? 'পদবি' : 'Designation', value: entityInfo?.designation || na },
+                { icon: Phone, label: isBn ? 'ফোন / ইমেইল' : 'Phone / Email', value: phoneEmail },
+                { icon: MapPin, label: isBn ? 'ঠিকানা' : 'Address', value: entityInfo?.address || na },
+            ];
         }
         if (type === 'loan') {
-            return (
-                <>
-                    <div><strong>{isBn ? 'ঋণদাতা:' : 'Lender:'}</strong> <span className="ledger-entity-strong">{entityInfo?.lender_name || na}</span></div>
-                    <div><strong>{isBn ? 'ধরন:' : 'Type:'}</strong> {entityInfo?.lender_type ? translateToken(entityInfo.lender_type, isBn) : na}</div>
-                    <div><strong>{isBn ? 'মূল টাকা:' : 'Principal:'}</strong> {formatCurrency(entityInfo?.principal_amount || 0, isBn)}</div>
-                    {entityInfo?.note && <div><strong>{isBn ? 'নোট:' : 'Note:'}</strong> {localizeText(entityInfo.note, isBn)}</div>}
-                </>
-            );
+            const list = [
+                { icon: User, label: isBn ? 'ঋণদাতা' : 'Lender', value: entityInfo?.lender_name || na, primary: true },
+                { icon: Building2, label: isBn ? 'ধরন' : 'Type', value: entityInfo?.lender_type ? translateToken(entityInfo.lender_type, isBn) : na },
+                { icon: Wallet, label: isBn ? 'মূল টাকা' : 'Principal', value: formatCurrency(entityInfo?.principal_amount || 0, isBn) },
+            ];
+            if (entityInfo?.note) {
+                list.push({ icon: FileText, label: isBn ? 'নোট' : 'Note', value: localizeText(entityInfo.note, isBn) });
+            }
+            return list;
         }
-        return <div className="ledger-muted">{isBn ? 'কোনো তথ্য নেই' : 'No entity selected'}</div>;
-    };
+        return [];
+    }, [type, entityInfo, isBn]);
+
+    const entityDisplayName = entityFields.find((f) => f.primary)?.value;
 
     if (!permissionsLoaded || loading) {
         return (
-            <div className="flex justify-center items-center h-96">
-                <BeatLoader color={accentColor} />
+            <div className="w-full p-2.5 sm:p-3">
+                <div className="neu-card rounded-2xl p-10 flex flex-col items-center justify-center gap-3 text-center">
+                    <div className="neu-icon-well w-11 h-11 rounded-xl flex items-center justify-center text-[var(--primary)]">
+                        <RefreshCw size={18} className="animate-spin" />
+                    </div>
+                    <p className="text-sm font-medium text-[var(--text-muted)]">
+                        {isBn ? 'লেজার বিবরণী লোড হচ্ছে...' : 'Loading ledger statement...'}
+                    </p>
+                </div>
             </div>
         );
     }
@@ -469,432 +517,559 @@ const UniversalLedger = () => {
     const totalCols = showActions ? 8 : 7;
 
     return (
-        <div className="p-3 sm:p-5">
-            {/* Top action bar */}
-            <div className="flex justify-between items-center mb-4 print:hidden">
-                <button className="back-btn" onClick={() => navigate(-1)}>
-                    <ArrowLeft size={18} /> {t('back', isBn ? 'ফিরে যান' : 'Back')}
-                </button>
-                {hasPermission('reports.ledger_print') && (
-                    <button
-                        onClick={() => {
-                            const params = new URLSearchParams({
-                                type,
-                                id: entityId,
-                                start_date: startDate,
-                                end_date: endDate,
-                                lang,
-                            });
-                            if (depotId && depotId !== 'null') {
-                                params.append('depot_id', depotId);
-                            }
-                            window.open(`/api/ledger-print?${params.toString()}`, '_blank');
-                        }}
-                        className="btn btn-primary flex items-center gap-2"
-                    >
-                        <Printer size={16} /> {t('print_report', isBn ? 'প্রিন্ট রিপোর্ট' : 'Print Report')}
-                    </button>
-                )}
+        <div
+            className={`neu-ledger-page w-full p-2.5 sm:p-3 space-y-3 ${isBn ? 'is-bn-font' : ''}`}
+            style={{ '--ledger-accent': accentColor }}
+        >
+            {/* PAGE HEADER */}
+            <div className="neu-card rounded-2xl p-3 sm:p-3.5 print:hidden">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                        <button
+                            type="button"
+                            onClick={() => navigate(-1)}
+                            className="neu-btn w-9 h-9 rounded-xl inline-flex items-center justify-center text-[var(--text-primary)] shrink-0 cursor-pointer"
+                            title={t('back', isBn ? 'ফিরে যান' : 'Back')}
+                        >
+                            <ArrowLeft size={15} />
+                        </button>
+                        <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                            <FileText size={18} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h1 className="text-base sm:text-lg lg:text-xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
+                                    {config.title}
+                                </h1>
+                                <span className="neu-chip px-2 py-0.5 rounded-full text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
+                                    {localizeText(rows.length, isBn)}
+                                </span>
+                            </div>
+                            <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">
+                                {entityDisplayName && <span className="font-semibold text-[var(--text-secondary)]">{entityDisplayName}</span>}
+                                {entityDisplayName && depotName && <span> • </span>}
+                                {depotName || ''}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                        {hasPermission('reports.ledger_print') && (
+                            <button
+                                type="button"
+                                onClick={handlePrintReport}
+                                className="neu-btn-primary h-9 px-3.5 rounded-xl text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            >
+                                <Printer size={14} /> {t('print_report', isBn ? 'প্রিন্ট রিপোর্ট' : 'Print Report')}
+                            </button>
+                        )}
+                    </div>
+                </div>
             </div>
 
-            {/* Unified blade-style ledger sheet */}
-            <div
-                id="ledger-print-area"
-                className={`ledger-sheet ${isBn ? 'is-bn-font' : ''}`}
-                style={{ '--ledger-accent': accentColor }}
-            >
-                {depotName && (
-                    <div className="ledger-watermark" aria-hidden="true">
-                        {depotName}
+            {/* PRINT-ONLY FORMAL HEADER */}
+            <div className="hidden print:block mb-4 border-b-2 pb-2" style={{ borderColor: accentColor }}>
+                <div className="flex items-center justify-between gap-3">
+                    <div className="w-12" />
+                    <div className="text-center">
+                        <h1 className="text-xl font-bold" style={{ color: accentColor }}>
+                            {depotName || (isBn ? 'প্রতিষ্ঠানের নাম' : 'Company Name')}
+                        </h1>
+                        <div className="text-sm font-semibold text-gray-700">{config.title}</div>
                     </div>
-                )}
+                    <img src="/favicon/android-chrome-192x192.png" alt="Torvexpos" className="w-11 h-11 object-contain" />
+                </div>
+            </div>
 
-                <div className="ledger-content">
-                    {/* Center-aligned header with top-right brand logo */}
-                    <div className="ledger-hdr">
-                        <div className="ledger-hdr-spacer" />
-                        <div className="ledger-hdr-center">
-                            <h1 className="ledger-company-name">
-                                {depotName || (isBn ? 'প্রতিষ্ঠানের নাম' : 'Company Name')}
-                            </h1>
-                            <div className={`ledger-report-title ${isBn ? 'is-bn' : 'is-en'}`}>
-                                {config.title}
+            {/* ENTITY INFO & STATEMENT META */}
+            <div className="neu-card rounded-2xl p-3 sm:p-3.5">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                    <div className="lg:col-span-7 neu-well-inline rounded-2xl border border-[var(--neu-bevel)] p-3 sm:p-3.5">
+                        {entityFields.length > 0 ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                {entityFields.map((field) => (
+                                    <div key={field.label} className="min-w-0">
+                                        <span className="text-[11px] font-medium text-[var(--text-muted)] inline-flex items-center gap-1 mb-0.5">
+                                            <field.icon size={11} className="text-[var(--primary)] shrink-0" />
+                                            {field.label}
+                                        </span>
+                                        <div
+                                            className={`truncate ${
+                                                field.primary
+                                                    ? 'font-bold text-[var(--text-primary)] text-[13px]'
+                                                    : 'font-medium text-[var(--text-secondary)]'
+                                            }`}
+                                        >
+                                            {field.value}
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
-                        </div>
-                        <div className="ledger-hdr-logo">
-                            <img
-                                src="/favicon/android-chrome-192x192.png"
-                                alt="Torvexpos"
-                                className="ledger-logo-img"
-                            />
-                        </div>
+                        ) : (
+                            <div className="text-xs text-[var(--text-muted)]">
+                                {isBn ? 'কোনো তথ্য নেই' : 'No entity selected'}
+                            </div>
+                        )}
                     </div>
-                    <div className="ledger-hdr-rule" />
 
-                    {/* Borderless metadata section */}
-                    <div className="ledger-info-row">
-                        <div className="ledger-info-left">{renderEntityLeft()}</div>
-                        <div className="ledger-info-right">
-                            <div>
-                                <strong>{isBn ? 'সময়কাল:' : 'Period:'}</strong>{' '}
-                                {startDate ? formatDateDMY(startDate, isBn) : (isBn ? 'শুরু' : 'Start')} &rarr;{' '}
+                    <div className="lg:col-span-5 neu-well-inline rounded-2xl border border-[var(--neu-bevel)] p-3 sm:p-3.5 flex flex-col justify-center gap-2 text-xs">
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
+                            <span className="text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                                <Calendar size={12} className="text-[var(--primary)] shrink-0" />
+                                {isBn ? 'সময়কাল:' : 'Period:'}
+                            </span>
+                            <span className="font-semibold text-[var(--text-primary)] tabular-nums text-right">
+                                {startDate ? formatDateDMY(startDate, isBn) : (isBn ? 'শুরু' : 'Start')} →{' '}
                                 {endDate ? formatDateDMY(endDate, isBn) : (isBn ? 'শেষ' : 'End')}
-                            </div>
-                            <div>
-                                <strong>{isBn ? 'প্রিন্টের সময়:' : 'Printed At:'}</strong>{' '}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[var(--border-subtle)]">
+                            <span className="text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                                <Clock size={12} className="text-[var(--primary)] shrink-0" />
+                                {isBn ? 'প্রিন্টের সময়:' : 'Printed At:'}
+                            </span>
+                            <span className="font-medium text-[var(--text-secondary)] tabular-nums text-right">
                                 {printedAt}
-                            </div>
-                            <div>
-                                <strong>{isBn ? 'প্রস্তুতকারী:' : 'Generated By:'}</strong>{' '}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                                <User size={12} className="text-[var(--primary)] shrink-0" />
+                                {isBn ? 'প্রস্তুতকারী:' : 'Generated By:'}
+                            </span>
+                            <span className="font-medium text-[var(--text-secondary)] text-right truncate">
                                 {authUserName}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Data table */}
-                    <div className="overflow-x-auto">
-                        <table className="ledger-data-table">
-                            <thead>
-                                <tr>
-                                    <th className="text-center" style={{ width: '5%' }}>{isBn ? 'ক্রমিক' : 'SL'}</th>
-                                    <th className="text-center" style={{ width: '11%' }}>{isBn ? 'তারিখ' : 'Date'}</th>
-                                    <th className="text-center" style={{ width: '14%' }}>{isBn ? 'রেফারেন্স নং' : 'Reference No.'}</th>
-                                    <th className="text-left" style={{ width: showActions ? '25%' : '30%' }}>{isBn ? 'বিবরণ' : 'Particulars'}</th>
-                                    <th className="text-right" style={{ width: '12%' }}>{config.debitLabel}</th>
-                                    <th className="text-right" style={{ width: '12%' }}>{config.creditLabel}</th>
-                                    <th className="text-right" style={{ width: '13%' }}>{isBn ? 'ব্যালেন্স' : 'Balance'}</th>
-                                    {showActions && (
-                                        <th className="text-center print:hidden" style={{ width: '8%' }}>{isBn ? 'অ্যাকশন' : 'Actions'}</th>
-                                    )}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr className="ledger-row-subtotal">
-                                    <td colSpan={showActions ? 6 : 5} className="text-right">
-                                        {isBn ? 'প্রারম্ভিক ব্যালেন্স:' : 'Opening Balance:'}
-                                    </td>
-                                    <td className="text-right">{formatCurrency(openingBalance, isBn)}</td>
-                                    {showActions && <td className="print:hidden" />}
-                                </tr>
-
-                                {rows.length > 0 ? (
-                                    rows.map((row, index) => {
-                                        const hasId = !!(row.payment_id || row.salary_id);
-                                        return (
-                                            <tr key={row.id || index} className={index % 2 === 1 ? 'ledger-row-alt' : ''}>
-                                                <td className="text-center ledger-muted">{localizeText(row.sl, isBn)}</td>
-                                                <td className="text-center">{formatDateDMY(row.date, isBn)}</td>
-                                                <td className="text-center font-medium">{row.reference_no ? localizeText(row.reference_no, isBn) : '—'}</td>
-                                                <td className="text-left">{config.particularsBuilder(row)}</td>
-                                                <td className="text-right tabular-nums">{formatCurrency(row.debit, isBn)}</td>
-                                                <td className="text-right tabular-nums">{formatCurrency(row.credit, isBn)}</td>
-                                                <td className={`text-right tabular-nums font-medium ${row.balance >= 0 ? 'ledger-pos' : 'ledger-neg'}`}>
-                                                    {formatCurrency(row.balance, isBn)}
-                                                </td>
-                                                {showActions && (
-                                                    <td className="text-center print:hidden">
-                                                        {hasId ? (
-                                                            <div className="flex justify-center gap-1.5">
-                                                                {canEditLedger && (
-                                                                    <button
-                                                                        onClick={() => handleEdit(row)}
-                                                                        className="btn btn-edit btn-tiny"
-                                                                        title={isBn ? 'সম্পাদনা' : 'Edit'}
-                                                                    >
-                                                                        <EditIcon size={15} />
-                                                                    </button>
-                                                                )}
-                                                                {canDeleteLedger && (
-                                                                    <button
-                                                                        onClick={() => handleDelete(row)}
-                                                                        className="btn btn-delete btn-tiny"
-                                                                        title={isBn ? 'মুছুন' : 'Delete'}
-                                                                    >
-                                                                        <Trash size={15} />
-                                                                    </button>
-                                                                )}
-                                                            </div>
-                                                        ) : (
-                                                            <span className="ledger-muted">—</span>
-                                                        )}
-                                                    </td>
-                                                )}
-                                            </tr>
-                                        );
-                                    })
-                                ) : (
-                                    <tr>
-                                        <td colSpan={totalCols} className="text-center ledger-muted italic py-6">
-                                            {isBn
-                                                ? 'নির্বাচিত সময়ে কোনো লেনদেনের তথ্য পাওয়া যায়নি।'
-                                                : 'No transaction history found for this period.'}
-                                        </td>
-                                    </tr>
-                                )}
-
-                                {rows.length > 0 && (
-                                    <tr className="ledger-row-net">
-                                        <td colSpan={4} className="text-right">{isBn ? 'মোট:' : 'Total:'}</td>
-                                        <td className="text-right tabular-nums">{formatCurrency(totalDebit, isBn)}</td>
-                                        <td className="text-right tabular-nums">{formatCurrency(totalCredit, isBn)}</td>
-                                        <td className="text-right tabular-nums">{formatCurrency(finalBalance, isBn)}</td>
-                                        {showActions && <td className="print:hidden" />}
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* Right-aligned summary box matching blade report */}
-                    {rows.length > 0 && (
-                        <div className="ledger-summary-wrap">
-                            <table className="ledger-summary-table">
-                                <tbody>
-                                    <tr>
-                                        <td className="text-left">
-                                            {isBn ? 'মোট' : 'Total Accumulated'} {config.debitLabel}
-                                        </td>
-                                        <td className="text-right tabular-nums">
-                                            {formatCurrency(totalDebit, isBn)} {isBn ? 'টাকা' : 'TK'}
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td className="text-left">
-                                            {isBn ? 'মোট' : 'Total Accumulated'} {config.creditLabel}
-                                        </td>
-                                        <td className="text-right tabular-nums">
-                                            {formatCurrency(totalCredit, isBn)} {isBn ? 'টাকা' : 'TK'}
-                                        </td>
-                                    </tr>
-                                    <tr className="ledger-summary-closing">
-                                        <td className="text-left">
-                                            {isBn ? 'সর্বশেষ স্থিতি ব্যালেন্স' : 'Closing Standing Balance'}
-                                        </td>
-                                        <td className="text-right tabular-nums">
-                                            {formatCurrency(finalBalance, isBn)} {isBn ? 'টাকা' : 'TK'}
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-
-                    {/* Minimal footer with single signature */}
-                    <div className="ledger-footer">
-                        <div className="ledger-muted text-xs">{isBn ? 'পৃষ্ঠা ১ / ১' : 'Page 1 / 1'}</div>
-                        <div className="ledger-sig-line">
-                            {isBn ? 'অনুমোদিত স্বাক্ষর' : 'Authorized Signature'}
+                            </span>
                         </div>
                     </div>
                 </div>
             </div>
 
+            {/* 4 KPI SUMMARY CARDS */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                <div className="neu-card dr-kpi-pop dr-stagger-1 rounded-2xl p-3.5 sm:p-4 min-w-0 flex flex-col justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-semibold text-[var(--text-muted)] leading-snug">
+                            {isBn ? 'প্রারম্ভিক ব্যালেন্স' : 'Opening Balance'}
+                        </span>
+                        <div className="neu-icon-well w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-[var(--primary)]">
+                            <Wallet size={16} />
+                        </div>
+                    </div>
+                    <div
+                        className={`text-lg sm:text-xl font-bold tabular-nums tracking-tight break-words ${
+                            openingBalance < 0 ? 'text-red-800 dark:text-red-400' : 'text-[var(--text-primary)]'
+                        }`}
+                    >
+                        {tk}{formatCurrency(openingBalance, isBn)}
+                    </div>
+                    <div className="pt-1.5 border-t border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                        {startDate ? formatDateDMY(startDate, isBn) : (isBn ? 'শুরুর তারিখ' : 'Start of period')}
+                    </div>
+                </div>
+
+                <div className="neu-card rounded-2xl p-3.5 sm:p-4 min-w-0 flex flex-col justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-semibold text-[var(--text-muted)] leading-snug">
+                            {config.debitLabel}
+                        </span>
+                        <div className="neu-icon-well w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-red-800 dark:text-red-400">
+                            <ArrowUpRight size={16} />
+                        </div>
+                    </div>
+                    <div className="text-lg sm:text-xl font-bold tabular-nums tracking-tight break-words text-[var(--text-primary)]">
+                        {tk}{formatCurrency(totalDebit, isBn)}
+                    </div>
+                    <div className="pt-1.5 border-t border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                        {isBn ? 'মোট ডেবিট লেনদেন' : 'Total accumulated debit'}
+                    </div>
+                </div>
+
+                <div className="neu-card rounded-2xl p-3.5 sm:p-4 min-w-0 flex flex-col justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-semibold text-[var(--text-muted)] leading-snug">
+                            {config.creditLabel}
+                        </span>
+                        <div className="neu-icon-well w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ color: 'var(--success)' }}>
+                            <ArrowDownLeft size={16} />
+                        </div>
+                    </div>
+                    <div className="text-lg sm:text-xl font-bold tabular-nums tracking-tight break-words" style={{ color: 'var(--success)' }}>
+                        {tk}{formatCurrency(totalCredit, isBn)}
+                    </div>
+                    <div className="pt-1.5 border-t border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                        {isBn ? 'মোট ক্রেডিট লেনদেন' : 'Total accumulated credit'}
+                    </div>
+                </div>
+
+                <div className="neu-card rounded-2xl p-3.5 sm:p-4 min-w-0 flex flex-col justify-between gap-2">
+                    <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-semibold text-[var(--text-muted)] leading-snug">
+                            {isBn ? 'সর্বশেষ স্থিতি ব্যালেন্স' : 'Closing Balance'}
+                        </span>
+                        <div
+                            className={`neu-icon-well w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                                finalBalance < 0 ? 'text-red-800 dark:text-red-400' : ''
+                            }`}
+                            style={finalBalance >= 0 ? { color: 'var(--success)' } : undefined}
+                        >
+                            <Scale size={16} />
+                        </div>
+                    </div>
+                    <div
+                        className={`text-lg sm:text-xl font-bold tabular-nums tracking-tight break-words ${
+                            finalBalance < 0 ? 'text-red-800 dark:text-red-400' : ''
+                        }`}
+                        style={finalBalance >= 0 ? { color: 'var(--success)' } : undefined}
+                    >
+                        {tk}{formatCurrency(finalBalance, isBn)}
+                    </div>
+                    <div className="pt-1.5 border-t border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                        {localizeText(rows.length, isBn)} {isBn ? 'টি লেনদেন' : 'entries'}
+                    </div>
+                </div>
+            </div>
+
+            {/* STATEMENT TABLE CARD */}
+            <div className="neu-card rounded-2xl overflow-hidden">
+                <div className="px-3.5 py-2.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                        <div className="neu-icon-well w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-[var(--primary)]">
+                            <Receipt size={15} />
+                        </div>
+                        <span className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
+                            {isBn ? 'লেনদেনের বিবরণী' : 'Transaction Statement'}
+                        </span>
+                    </div>
+                    <span className="neu-well-inline px-2.5 py-1 rounded-lg border border-[var(--neu-bevel)] text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
+                        {isBn ? 'প্রারম্ভিক:' : 'Opening:'}{' '}
+                        <span className={openingBalance < 0 ? 'text-red-800 dark:text-red-400' : 'text-[var(--text-primary)]'}>
+                            {tk}{formatCurrency(openingBalance, isBn)}
+                        </span>
+                    </span>
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-xs">
+                        <thead>
+                            <tr className="text-[var(--text-secondary)] border-b border-[var(--border-subtle)] text-[11px] uppercase tracking-wider">
+                                <th className="py-2.5 px-3 text-center font-semibold" style={{ width: '5%' }}>{isBn ? 'ক্রমিক' : 'SL'}</th>
+                                <th className="py-2.5 px-3 text-center font-semibold" style={{ width: '11%' }}>{isBn ? 'তারিখ' : 'Date'}</th>
+                                <th className="py-2.5 px-3 text-center font-semibold" style={{ width: '14%' }}>{isBn ? 'রেফারেন্স নং' : 'Reference No.'}</th>
+                                <th className="py-2.5 px-3 text-left font-semibold" style={{ width: showActions ? '25%' : '30%' }}>{isBn ? 'বিবরণ' : 'Particulars'}</th>
+                                <th className="py-2.5 px-3 text-right font-semibold" style={{ width: '12%' }}>{config.debitLabel}</th>
+                                <th className="py-2.5 px-3 text-right font-semibold" style={{ width: '12%' }}>{config.creditLabel}</th>
+                                <th className="py-2.5 px-3.5 text-right font-semibold" style={{ width: '13%' }}>{isBn ? 'ব্যালেন্স' : 'Balance'}</th>
+                                {showActions && (
+                                    <th className="py-2.5 px-3 text-center font-semibold print:hidden" style={{ width: '8%' }}>{isBn ? 'অ্যাকশন' : 'Actions'}</th>
+                                )}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {/* Opening Balance Row */}
+                            <tr className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 font-semibold">
+                                <td colSpan={showActions ? 6 : 5} className="py-2.5 px-3 text-right text-[var(--text-secondary)]">
+                                    {isBn ? 'প্রারম্ভিক ব্যালেন্স:' : 'Opening Balance:'}
+                                </td>
+                                <td
+                                    className={`py-2.5 px-3.5 text-right tabular-nums ${
+                                        openingBalance < 0 ? 'text-red-800 dark:text-red-400' : 'text-[var(--text-primary)]'
+                                    }`}
+                                >
+                                    {formatCurrency(openingBalance, isBn)}
+                                </td>
+                                {showActions && <td className="print:hidden" />}
+                            </tr>
+
+                            {rows.length > 0 ? (
+                                rows.map((row, index) => {
+                                    const hasId = !!(row.payment_id || row.salary_id);
+                                    const isRet = isReturnRow(row);
+                                    return (
+                                        <tr
+                                            key={row.id || index}
+                                            className="dr-row-cascade border-b border-[var(--border-subtle)] last:border-0 hover:bg-[var(--bg-hover)]/60 transition-colors"
+                                            style={{ '--dr-i': Math.min(index, 11) }}
+                                        >
+                                            <td className="py-2.5 px-3 text-center text-[var(--text-muted)] tabular-nums">
+                                                {localizeText(row.sl, isBn)}
+                                            </td>
+                                            <td className="py-2.5 px-3 text-center whitespace-nowrap tabular-nums text-[var(--text-secondary)]">
+                                                {formatDateDMY(row.date, isBn)}
+                                            </td>
+                                            <td className="py-2.5 px-3 text-center">
+                                                {row.reference_no ? (
+                                                    <span
+                                                        className={`neu-well-inline px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold inline-block whitespace-nowrap ${
+                                                            isRet
+                                                                ? 'text-red-800 dark:text-red-400'
+                                                                : 'text-[var(--primary)]'
+                                                        }`}
+                                                    >
+                                                        {localizeText(row.reference_no, isBn)}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-[var(--text-muted)]">—</span>
+                                                )}
+                                            </td>
+                                            <td className="py-2.5 px-3 text-left text-[var(--text-primary)] leading-snug">
+                                                {config.particularsBuilder(row)}
+                                            </td>
+                                            <td
+                                                className={`py-2.5 px-3 text-right tabular-nums ${
+                                                    row.debit > 0
+                                                        ? 'font-semibold text-[var(--text-primary)]'
+                                                        : 'text-[var(--text-muted)]'
+                                                }`}
+                                            >
+                                                {formatCurrency(row.debit, isBn)}
+                                            </td>
+                                            <td
+                                                className={`py-2.5 px-3 text-right tabular-nums ${
+                                                    row.credit > 0
+                                                        ? 'font-semibold'
+                                                        : 'text-[var(--text-muted)]'
+                                                }`}
+                                                style={row.credit > 0 ? { color: 'var(--success)' } : undefined}
+                                            >
+                                                {formatCurrency(row.credit, isBn)}
+                                            </td>
+                                            <td
+                                                className={`py-2.5 px-3.5 text-right tabular-nums font-bold ${
+                                                    row.balance < 0 ? 'text-red-800 dark:text-red-400' : ''
+                                                }`}
+                                                style={row.balance >= 0 ? { color: 'var(--success)' } : undefined}
+                                            >
+                                                {formatCurrency(row.balance, isBn)}
+                                            </td>
+                                            {showActions && (
+                                                <td className="py-2.5 px-3 text-center print:hidden">
+                                                    {hasId ? (
+                                                        <div className="flex justify-center items-center gap-1.5">
+                                                            {canEditLedger && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleEdit(row)}
+                                                                    className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--primary)] cursor-pointer transition"
+                                                                    title={isBn ? 'সম্পাদনা' : 'Edit'}
+                                                                >
+                                                                    <EditIcon size={14} />
+                                                                </button>
+                                                            )}
+                                                            {canDeleteLedger && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDelete(row)}
+                                                                    className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-red-800 dark:text-red-400 hover:!bg-red-800 hover:!text-white cursor-pointer transition"
+                                                                    title={isBn ? 'মুছুন' : 'Delete'}
+                                                                >
+                                                                    <Trash2 size={14} />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    ) : (
+                                                        <span className="text-[var(--text-muted)]">—</span>
+                                                    )}
+                                                </td>
+                                            )}
+                                        </tr>
+                                    );
+                                })
+                            ) : (
+                                <tr>
+                                    <td colSpan={totalCols} className="text-center text-[var(--text-muted)] italic py-10">
+                                        {isBn
+                                            ? 'নির্বাচিত সময়ে কোনো লেনদেনের তথ্য পাওয়া যায়নি।'
+                                            : 'No transaction history found for this period.'}
+                                    </td>
+                                </tr>
+                            )}
+
+                            {rows.length > 0 && (
+                                <tr className="border-t-2 border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 font-bold text-[13px]">
+                                    <td colSpan={4} className="py-3 px-3 text-right text-[var(--text-primary)]">
+                                        {isBn ? 'মোট:' : 'Total:'}
+                                    </td>
+                                    <td className="py-3 px-3 text-right tabular-nums text-[var(--text-primary)]">
+                                        {formatCurrency(totalDebit, isBn)}
+                                    </td>
+                                    <td className="py-3 px-3 text-right tabular-nums" style={{ color: 'var(--success)' }}>
+                                        {formatCurrency(totalCredit, isBn)}
+                                    </td>
+                                    <td
+                                        className={`py-3 px-3.5 text-right tabular-nums ${
+                                            finalBalance < 0 ? 'text-red-800 dark:text-red-400' : ''
+                                        }`}
+                                        style={finalBalance >= 0 ? { color: 'var(--success)' } : undefined}
+                                    >
+                                        {formatCurrency(finalBalance, isBn)}
+                                    </td>
+                                    {showActions && <td className="print:hidden" />}
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* Mobile Cards */}
+                <div className="md:hidden p-2.5 space-y-2">
+                    {rows.length === 0 ? (
+                        <div className="py-8 text-center text-xs text-[var(--text-muted)] italic">
+                            {isBn
+                                ? 'নির্বাচিত সময়ে কোনো লেনদেনের তথ্য পাওয়া যায়নি।'
+                                : 'No transaction history found for this period.'}
+                        </div>
+                    ) : (
+                        rows.map((row, index) => {
+                            const hasId = !!(row.payment_id || row.salary_id);
+                            const isRet = isReturnRow(row);
+                            return (
+                                <div key={row.id || index} className="neu-well-inline rounded-xl border border-[var(--neu-bevel)] p-3 space-y-2">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0 flex flex-wrap items-center gap-1.5">
+                                            <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+                                                #{localizeText(row.sl, isBn)}
+                                            </span>
+                                            {row.reference_no && (
+                                                <span
+                                                    className={`font-mono text-[11px] font-semibold ${
+                                                        isRet ? 'text-red-800 dark:text-red-400' : 'text-[var(--primary)]'
+                                                    }`}
+                                                >
+                                                    {localizeText(row.reference_no, isBn)}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <span className="text-[11px] text-[var(--text-muted)] tabular-nums shrink-0">
+                                            {formatDateDMY(row.date, isBn)}
+                                        </span>
+                                    </div>
+                                    <div className="text-xs text-[var(--text-primary)] leading-snug">
+                                        {config.particularsBuilder(row)}
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2 pt-1.5 border-t border-[var(--border-subtle)] text-[11px]">
+                                        <div>
+                                            <span className="text-[var(--text-muted)] block">{isBn ? 'ডেবিট' : 'Debit'}</span>
+                                            <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                                                {formatCurrency(row.debit, isBn)}
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="text-[var(--text-muted)] block">{isBn ? 'ক্রেডিট' : 'Credit'}</span>
+                                            <span className="font-semibold tabular-nums" style={{ color: row.credit > 0 ? 'var(--success)' : 'var(--text-muted)' }}>
+                                                {formatCurrency(row.credit, isBn)}
+                                            </span>
+                                        </div>
+                                        <div className="text-right">
+                                            <span className="text-[var(--text-muted)] block">{isBn ? 'ব্যালেন্স' : 'Balance'}</span>
+                                            <span
+                                                className={`font-bold tabular-nums ${
+                                                    row.balance < 0 ? 'text-red-800 dark:text-red-400' : ''
+                                                }`}
+                                                style={row.balance >= 0 ? { color: 'var(--success)' } : undefined}
+                                            >
+                                                {formatCurrency(row.balance, isBn)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    {showActions && hasId && (
+                                        <div className="flex justify-end items-center gap-1.5 pt-1 print:hidden">
+                                            {canEditLedger && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleEdit(row)}
+                                                    className="neu-btn h-8 px-2.5 rounded-lg text-[11px] font-semibold text-[var(--primary)] inline-flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <EditIcon size={12} /> {isBn ? 'সম্পাদনা' : 'Edit'}
+                                                </button>
+                                            )}
+                                            {canDeleteLedger && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDelete(row)}
+                                                    className="neu-btn h-8 px-2.5 rounded-lg text-[11px] font-semibold text-red-800 dark:text-red-400 hover:!bg-red-800 hover:!text-white inline-flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <Trash2 size={12} /> {isBn ? 'মুছুন' : 'Delete'}
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
+            </div>
+
+            {/* CLOSING SUMMARY BOX */}
+            {rows.length > 0 && (
+                <div className="flex justify-end">
+                    <div className="neu-card dr-summary-glow rounded-2xl p-3.5 sm:p-4 w-full sm:max-w-md space-y-2 text-xs sm:text-[13px]">
+                        <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                            <span>{isBn ? 'মোট' : 'Total Accumulated'} {config.debitLabel}</span>
+                            <span className="font-semibold tabular-nums text-[var(--text-primary)] whitespace-nowrap">
+                                {formatCurrency(totalDebit, isBn)} {isBn ? 'টাকা' : 'TK'}
+                            </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-3 pb-2 border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                            <span>{isBn ? 'মোট' : 'Total Accumulated'} {config.creditLabel}</span>
+                            <span className="font-semibold tabular-nums whitespace-nowrap" style={{ color: 'var(--success)' }}>
+                                {formatCurrency(totalCredit, isBn)} {isBn ? 'টাকা' : 'TK'}
+                            </span>
+                        </div>
+                        <div className="neu-well-inline flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--neu-bevel)]">
+                            <span className="font-bold text-[var(--text-primary)]">
+                                {isBn ? 'সর্বশেষ স্থিতি ব্যালেন্স' : 'Closing Standing Balance'}
+                            </span>
+                            <span
+                                className={`text-sm sm:text-base font-bold tabular-nums whitespace-nowrap ${
+                                    finalBalance < 0 ? 'text-red-800 dark:text-red-400' : ''
+                                }`}
+                                style={finalBalance >= 0 ? { color: 'var(--success)' } : undefined}
+                            >
+                                {formatCurrency(finalBalance, isBn)} {isBn ? 'টাকা' : 'TK'}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* PRINT FOOTER SIGNATURE */}
+            <div className="hidden print:flex justify-between items-end mt-12 pt-4">
+                <div className="text-xs text-gray-500">{isBn ? 'পৃষ্ঠা ১ / ১' : 'Page 1 / 1'}</div>
+                <div className="w-48 border-t border-gray-600 pt-1 text-center text-xs font-bold text-gray-800">
+                    {isBn ? 'অনুমোদিত স্বাক্ষর' : 'Authorized Signature'}
+                </div>
+            </div>
+
             <style>{`
-                .ledger-sheet {
-                    position: relative;
-                    background: var(--bg-card);
-                    border: 1px solid var(--border);
-                    border-radius: 8px;
-                    padding: 28px 30px 24px;
-                    overflow: hidden;
-                    color: var(--text-primary);
-                    font-size: 13px;
-                    line-height: 1.45;
-                }
-                .ledger-sheet.is-bn-font {
+                .neu-ledger-page.is-bn-font {
                     font-family: 'Hind Siliguri', 'Kalpurush', 'Noto Sans Bengali', sans-serif;
                 }
-                .ledger-watermark {
-                    position: absolute;
-                    top: 50%;
-                    left: 50%;
-                    transform: translate(-50%, -50%) rotate(-32deg);
-                    font-size: clamp(32px, 5vw, 58px);
-                    font-weight: 700;
-                    color: var(--text-primary);
-                    opacity: 0.04;
-                    white-space: nowrap;
-                    pointer-events: none;
-                    user-select: none;
-                    z-index: 0;
+                @media (min-width: 1024px) {
+                    .neu-ledger-page h1 {
+                        font-size: 1.45rem !important;
+                    }
+                    .neu-ledger-page .text-\\[11px\\] {
+                        font-size: 0.78rem !important;
+                    }
+                    .neu-ledger-page .text-xs {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-ledger-page table th {
+                        font-size: 0.76rem !important;
+                    }
+                    .neu-ledger-page table td {
+                        font-size: 0.86rem !important;
+                    }
                 }
-                .ledger-content {
-                    position: relative;
-                    z-index: 1;
-                }
-                .ledger-hdr {
-                    display: grid;
-                    grid-template-columns: 60px 1fr 60px;
-                    align-items: center;
-                    gap: 8px;
-                }
-                .ledger-hdr-center {
-                    text-align: center;
-                }
-                .ledger-company-name {
-                    margin: 0;
-                    font-size: clamp(20px, 2.4vw, 24px);
-                    font-weight: 700;
-                    color: var(--ledger-accent);
-                    line-height: 1.15;
-                }
-                .ledger-report-title {
-                    margin-top: 3px;
-                    color: var(--text-secondary);
-                    font-weight: 700;
-                    letter-spacing: 0.2px;
-                }
-                .ledger-report-title.is-en {
-                    font-family: 'Segoe Script', 'Brush Script MT', cursive;
-                    font-size: 16.5px;
-                }
-                .ledger-report-title.is-bn {
-                    font-style: italic;
-                    font-size: 17px;
-                }
-                .ledger-hdr-logo {
-                    display: flex;
-                    justify-content: flex-end;
-                    align-items: center;
-                }
-                .ledger-logo-img {
-                    width: 46px;
-                    height: 46px;
-                    object-fit: contain;
-                }
-                .ledger-hdr-rule {
-                    margin-top: 8px;
-                    margin-bottom: 16px;
-                    border-bottom: 2px solid var(--ledger-accent);
-                }
-                .ledger-info-row {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: flex-start;
-                    gap: 16px;
-                    margin-bottom: 16px;
-                    font-size: 12.5px;
-                    color: var(--text-secondary);
-                    line-height: 1.6;
-                }
-                .ledger-info-right {
-                    text-align: right;
-                    white-space: nowrap;
-                }
-                .ledger-entity-strong {
-                    color: var(--text-primary);
-                    font-weight: 700;
-                }
-                .ledger-muted {
-                    color: var(--text-muted, var(--text-secondary));
-                }
-                .ledger-pos { color: #16a34a; }
-                .ledger-neg { color: #dc2626; }
-
-                .ledger-data-table {
-                    width: 100%;
-                    border-collapse: collapse;
-                    font-size: 12.5px;
-                }
-                .ledger-data-table thead th {
-                    background: color-mix(in srgb, var(--ledger-accent) 12%, var(--bg-card));
-                    color: var(--ledger-accent);
-                    font-weight: 700;
-                    padding: 8px 8px;
-                    border-top: 1px solid var(--border);
-                    border-bottom: 1px solid var(--ledger-accent);
-                    border-left: 1px solid var(--border);
-                    border-right: 1px solid var(--border);
-                    white-space: nowrap;
-                }
-                .ledger-data-table tbody td {
-                    border-bottom: 1px solid var(--border);
-                    border-left: 1px solid var(--border-subtle, var(--border));
-                    border-right: 1px solid var(--border-subtle, var(--border));
-                    padding: 7px 8px;
-                    vertical-align: middle;
-                    color: var(--text-primary);
-                }
-                .ledger-row-alt td {
-                    background: var(--bg-subtle, rgba(148, 163, 184, 0.06));
-                }
-                .ledger-row-subtotal td {
-                    background: var(--bg-subtle, rgba(148, 163, 184, 0.1));
-                    font-weight: 700;
-                    border-bottom: 1px solid var(--border);
-                    color: var(--text-primary);
-                }
-                .ledger-row-net td {
-                    background: color-mix(in srgb, var(--ledger-accent) 7%, var(--bg-card));
-                    font-weight: 700;
-                    font-size: 13px;
-                    color: var(--ledger-accent);
-                    padding: 8px 8px;
-                }
-                .ledger-data-table thead th.text-left,
-                .ledger-data-table tbody td.text-left { text-align: left; }
-                .ledger-data-table thead th.text-right,
-                .ledger-data-table tbody td.text-right { text-align: right; }
-                .ledger-data-table thead th.text-center,
-                .ledger-data-table tbody td.text-center { text-align: center; }
-
-                .ledger-summary-wrap {
-                    display: flex;
-                    justify-content: flex-end;
-                    margin-top: 16px;
-                }
-                .ledger-summary-table {
-                    width: 100%;
-                    max-width: 390px;
-                    border: 1px solid var(--border);
-                    border-collapse: collapse;
-                    font-size: 12.5px;
-                }
-                .ledger-summary-table td {
-                    padding: 7px 10px;
-                    border-bottom: 1px solid var(--border-subtle, var(--border));
-                    color: var(--text-secondary);
-                }
-                .ledger-summary-closing td {
-                    background: color-mix(in srgb, var(--ledger-accent) 8%, var(--bg-card));
-                    border-top: 1px solid var(--ledger-accent);
-                    border-bottom: 1px solid var(--ledger-accent);
-                    font-weight: 700;
-                    font-size: 13.5px;
-                    color: var(--ledger-accent);
-                    padding: 8px 10px;
-                }
-
-                .ledger-footer {
-                    display: flex;
-                    justify-content: space-between;
-                    align-items: flex-end;
-                    margin-top: 44px;
-                }
-                .ledger-sig-line {
-                    width: 190px;
-                    border-top: 1px solid var(--text-secondary);
-                    padding-top: 5px;
-                    text-align: center;
-                    font-size: 12px;
-                    font-weight: 700;
-                    color: var(--text-primary);
-                }
-
-                @media (max-width: 640px) {
-                    .ledger-sheet { padding: 18px 14px; }
-                    .ledger-hdr { grid-template-columns: 36px 1fr 36px; }
-                    .ledger-logo-img { width: 34px; height: 34px; }
-                    .ledger-info-row { flex-direction: column; gap: 10px; }
-                    .ledger-info-right { text-align: left; white-space: normal; }
-                    .ledger-summary-table { max-width: 100%; }
-                }
-
                 @media print {
-                    .ledger-sheet {
-                        border: none;
-                        padding: 0;
-                        border-radius: 0;
+                    .neu-ledger-page .neu-card,
+                    .neu-ledger-page .neu-well-inline {
+                        box-shadow: none !important;
+                        border: none !important;
+                        background: #ffffff !important;
                     }
                 }
             `}</style>

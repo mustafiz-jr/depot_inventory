@@ -15,7 +15,8 @@ import { usePermissions } from '../permission/PermissionContext';
 
 const Purchase = ({ onNext }) => {
     const navigate = useNavigate();
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
+    const isBn = lang === 'bn';
     const { hasPermission } = usePermissions();
     const canCreatePurchase = hasPermission('purchase.create');
     const canViewPurchaseList = hasPermission('purchase.view');
@@ -27,17 +28,20 @@ const Purchase = ({ onNext }) => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: 'var(--bg-card)',
-            borderColor: state.isFocused ? 'var(--primary)' : 'var(--border)',
-            borderRadius: '4px',
-            fontSize: '0.8125rem',
-            minHeight: '36px',
-            height: '36px',
-            boxShadow: 'none',
+            backgroundColor: 'var(--neu-surface, var(--bg-card))',
+            borderColor: state.isFocused ? 'var(--primary)' : 'var(--neu-bevel, var(--border))',
+            borderRadius: '12px',
+            fontSize: '0.875rem',
+            minHeight: '40px',
+            height: '40px',
+            boxShadow: state.isFocused
+                ? '0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent), var(--neu-inset-sm)'
+                : 'var(--neu-inset-sm)',
+            transition: 'all 150ms ease',
             '&:hover': { borderColor: 'var(--primary)' },
         }),
-        valueContainer: (base) => ({ ...base, height: '34px', padding: '0 8px' }),
-        indicatorsContainer: (base) => ({ ...base, height: '34px' }),
+        valueContainer: (base) => ({ ...base, height: '38px', padding: '0 10px' }),
+        indicatorsContainer: (base) => ({ ...base, height: '38px' }),
         singleValue: (base) => ({ ...base, color: 'var(--text-primary)' }),
         input: (base) => ({ ...base, color: 'var(--text-primary)', margin: 0, padding: 0 }),
         placeholder: (base) => ({ ...base, color: 'var(--text-muted)' }),
@@ -45,17 +49,22 @@ const Purchase = ({ onNext }) => {
         menu: (base) => ({
             ...base,
             zIndex: 9999,
-            backgroundColor: 'var(--bg-card)',
-            border: '1px solid var(--border)',
+            backgroundColor: 'var(--neu-surface, var(--bg-card))',
+            border: '1px solid var(--neu-bevel, var(--border))',
+            borderRadius: '14px',
+            boxShadow: 'var(--neu-shadow-lg)',
+            overflow: 'hidden',
+            padding: '4px',
         }),
         option: (base, state) => ({
             ...base,
-            fontSize: '0.8125rem',
+            fontSize: '0.875rem',
+            borderRadius: '9px',
             backgroundColor: state.isSelected
                 ? 'var(--primary)'
                 : state.isFocused
                     ? 'var(--bg-hover)'
-                    : 'var(--bg-card)',
+                    : 'transparent',
             color: state.isSelected ? '#ffffff' : 'var(--text-primary)',
             cursor: 'pointer',
         }),
@@ -110,25 +119,21 @@ const Purchase = ({ onNext }) => {
     };
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="w-full p-3 sm:p-4 space-y-3.5">
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
-                <div className="flex items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+                <div className="flex items-center gap-3">
                     <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: 'var(--accent-soft)',
-                            borderColor: 'var(--border)',
-                            color: 'var(--primary)',
-                        }}
+                        className="neu-well-inline w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ color: 'var(--primary)' }}
                     >
-                        <ShoppingCart size={16} />
+                        <ShoppingCart size={19} />
                     </div>
                     <div>
-                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                        <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                             {t('product_purchase', 'Product Purchase')}
                         </h1>
-                        <p className="text-xs text-[var(--text-muted)]">
+                        <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
                             {t('product_purchase_sub', 'Select a supplier account to start creating a new purchase invoice.')}
                         </p>
                     </div>
@@ -138,22 +143,9 @@ const Purchase = ({ onNext }) => {
                     <button
                         type="button"
                         onClick={() => navigate('/purchase-list')}
-                        className="h-8 px-3.5 rounded border text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none cursor-pointer transition"
-                        style={{
-                            backgroundColor: 'var(--primary-soft)',
-                            borderColor: 'var(--primary)',
-                            color: 'var(--primary)',
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = 'var(--primary)';
-                            e.currentTarget.style.color = '#ffffff';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = 'var(--primary-soft)';
-                            e.currentTarget.style.color = 'var(--primary)';
-                        }}
+                        className="h-9 lg:h-10 px-4 rounded-xl neu-btn text-[var(--primary)] text-xs lg:text-sm font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer transition"
                     >
-                        <List size={14} />
+                        <List size={15} />
                         {t('view_purchase_list', 'View Purchase List')}
                     </button>
                 )}
@@ -161,20 +153,20 @@ const Purchase = ({ onNext }) => {
 
             {/* SUPPLIER SELECTION CARD */}
             {canCreatePurchase && (
-            <div className="tvx-card !rounded-md !shadow-none overflow-hidden">
-                <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <UserCircle size={13} className="text-[var(--primary)]" />
+            <div className="neu-card rounded-2xl overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                    <span className="text-xs lg:text-sm font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <UserCircle size={15} className="text-[var(--primary)]" />
                         {t('select_supplier_account', '1. Select Supplier Account')}
                     </span>
-                    <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                    <span className="neu-well-inline px-2.5 py-0.5 rounded-full text-xs font-semibold text-[var(--text-muted)] tabular-nums">
                         {suppliers.length} {t('suppliers_count', 'Suppliers')}
                     </span>
                 </div>
 
-                <div className="p-3 sm:p-3.5 space-y-3">
+                <div className="p-4 space-y-3.5">
                     <div>
-                        <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                        <label className="text-[13px] lg:text-sm font-semibold text-[var(--text-secondary)] block mb-1.5">
                             {t('search_select_supplier', 'Search & Select Supplier')} <span style={{ color: 'var(--danger)' }}>*</span>
                         </label>
                         <Select
@@ -182,7 +174,7 @@ const Purchase = ({ onNext }) => {
                             value={selectedOption}
                             onChange={setSelectedOption}
                             isLoading={isLoading}
-                            placeholder="Type company or agent name..."
+                            placeholder={isBn ? 'কোম্পানি বা প্রতিনিধির নাম লিখুন...' : 'Type company or agent name...'}
                             isClearable
                             isSearchable
                             menuPortalTarget={document.body}
@@ -193,45 +185,47 @@ const Purchase = ({ onNext }) => {
                     </div>
 
                     {selectedOption && (
-                        <div className="p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        <div className="neu-well-inline p-3 rounded-2xl border border-[var(--neu-bevel)] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs lg:text-[13px]">
                             <div>
-                                <span className="text-[var(--text-muted)] block">Company / Agent</span>
+                                <span className="text-[var(--text-muted)] block">{isBn ? 'কোম্পানি / প্রতিনিধি' : 'Company / Agent'}</span>
                                 <span className="font-semibold text-[var(--text-primary)]">
                                     {selectedOption.company_name} ({selectedOption.agent_name})
                                 </span>
                             </div>
                             <div>
                                 <span className="text-[var(--text-muted)] flex items-center gap-1">
-                                    <Phone size={11} /> Contact
+                                    <Phone size={11} /> {isBn ? 'যোগাযোগ' : 'Contact'}
                                 </span>
-                                <span className="font-medium text-[var(--text-primary)]">
-                                    {selectedOption.phone || 'N/A'}
+                                <span className="font-medium text-[var(--text-primary)] tabular-nums">
+                                    {selectedOption.phone || (isBn ? 'প্রযোজ্য নয়' : 'N/A')}
                                 </span>
                             </div>
                             <div>
                                 <span className="text-[var(--text-muted)] flex items-center gap-1">
-                                    <MapPin size={11} /> Address
+                                    <MapPin size={11} /> {isBn ? 'ঠিকানা' : 'Address'}
                                 </span>
                                 <span className="font-medium text-[var(--text-primary)] truncate block">
-                                    {selectedOption.address || 'N/A'}
+                                    {selectedOption.address || (isBn ? 'প্রযোজ্য নয়' : 'N/A')}
                                 </span>
                             </div>
                         </div>
                     )}
                 </div>
 
-                <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
-                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
-                        Supplier products and purchase rates will auto-load on the next screen.
+                <div className="px-4 py-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <span className="text-xs lg:text-[13px] text-[var(--text-muted)] inline-flex items-center gap-1.5">
+                        <CheckCircle2 size={14} className="text-[var(--primary)] shrink-0" />
+                        {isBn
+                            ? 'পরবর্তী পেজে সাপ্লায়ারের পণ্য ও ক্রয়মূল্য স্বয়ংক্রিয়ভাবে লোড হবে।'
+                            : 'Supplier products and purchase rates will auto-load on the next screen.'}
                     </span>
                     <button
                         type="button"
                         onClick={handleProceed}
                         disabled={!selectedOption}
-                        className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none cursor-pointer"
+                        className="h-9 lg:h-10 px-5 rounded-xl neu-btn-primary text-white text-xs lg:text-sm font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer transition"
                     >
-                        {t('go_to_purchase', 'Go to Purchase')} <ArrowRight size={14} />
+                        {t('go_to_purchase', 'Go to Purchase')} <ArrowRight size={15} />
                     </button>
                 </div>
             </div>

@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class PurchaseItem extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'purchase_id', 'product_id', 'quantity', 'free_quantity', 'unit_price',
+        'discount_amount', 'net_unit_price', 'total_price',
+    ];
 
 
     public function purchase(): BelongsTo

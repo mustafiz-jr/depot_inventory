@@ -12,12 +12,17 @@ import {
     FileText,
     RefreshCw,
     CalendarCheck,
+    List,
+    BarChart3,
 } from "lucide-react";
 import axios from "axios";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
+import { escapeHtml } from "../../utils/security";
 import Table from "../table/Table";
 import ListImportExport from "../ListImportExport";
+import LedgerSelect from "../report/LedgerSelect";
+import EmployeeLeaderboard from "./EmployeeLeaderboard";
 import { useLanguage } from "../../context/LanguageContext";
 import { usePermissions } from "../permission/PermissionContext";
 
@@ -25,6 +30,10 @@ const EmployeeList = () => {
     const navigate = useNavigate();
     const { t, lang } = useLanguage();
     const { hasPermission } = usePermissions();
+    const canEmployeeReports = hasPermission("employee_ledger.view");
+    const canEmployeePerformance = hasPermission("employees.performance");
+    const [activeTab, setActiveTab] = useState("list");
+    const [reportSubTab, setReportSubTab] = useState("payroll");
     const isBn = lang === "bn";
     const [employees, setEmployees] = useState([]);
     const [depotOptions, setDepotOptions] = useState([]);
@@ -41,41 +50,49 @@ const EmployeeList = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
-            fontSize: "0.8125rem",
-            minHeight: "36px",
-            height: "36px",
-            boxShadow: "none",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
+            fontSize: "0.875rem",
+            minHeight: "40px",
+            height: "40px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
         valueContainer: (base) => ({
             ...base,
-            height: "34px",
-            padding: "0 8px",
+            height: "38px",
+            padding: "0 10px",
         }),
         indicatorsContainer: (base) => ({
             ...base,
-            height: "34px",
+            height: "38px",
         }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
         input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
         placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
         menu: (base) => ({
             ...base,
-            zIndex: 50,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            zIndex: 60,
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
         }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.8125rem",
+            fontSize: "0.875rem",
+            borderRadius: "9px",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
                     ? "var(--bg-hover)"
-                    : "var(--bg-card)",
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
@@ -176,7 +193,7 @@ const EmployeeList = () => {
                         type="month"
                         id="salary-month-input"
                         class="form-control"
-                        value="${defaultMonth}"
+                        value="${escapeHtml(defaultMonth)}"
                     />
                 </div>
                 ${taDaFields}
@@ -210,8 +227,8 @@ const EmployeeList = () => {
             html: `
                 <p style="font-size:13px; color:var(--text-secondary); margin-bottom:10px;">
                     ${isBn
-                        ? `<strong>${emp.name}</strong>-এর স্যালারি মেমো PDF দেখতে মাস নির্বাচন করুন।`
-                        : `Select month to open the Salary Memo PDF for <strong>${emp.name}</strong>.`}
+                        ? `<strong>${escapeHtml(emp.name)}</strong>-এর স্যালারি মেমো PDF দেখতে মাস নির্বাচন করুন।`
+                        : `Select month to open the Salary Memo PDF for <strong>${escapeHtml(emp.name)}</strong>.`}
                 </p>
                 <div style="text-align:left;">
                     <label class="form-label" for="memo-month-input">
@@ -221,7 +238,7 @@ const EmployeeList = () => {
                         type="month"
                         id="memo-month-input"
                         class="form-control"
-                        value="${defaultMonth}"
+                        value="${escapeHtml(defaultMonth)}"
                     />
                 </div>
             `,
@@ -234,9 +251,9 @@ const EmployeeList = () => {
                     SweetAlert.toast(isBn ? "অনুগ্রহ করে মাস নির্বাচন করুন।" : "Please select a month.", "error");
                     return false;
                 }
-                const url = `/api/employee-salary-memo?employee_id=${emp.id}&month=${encodeURIComponent(value)}&lang=${encodeURIComponent(lang)}`;
+                const url = `/api/employee-salary-memo?employee_id=${encodeURIComponent(emp.id)}&month=${encodeURIComponent(value)}&lang=${encodeURIComponent(lang)}`;
                 // Open synchronously inside the OK click gesture so browser popup blockers do not block it
-                const win = window.open(url, "_blank");
+                const win = window.open(url, "_blank", "noopener,noreferrer");
                 if (!win) {
                     window.location.href = url;
                 }
@@ -256,8 +273,8 @@ const EmployeeList = () => {
         const payload = await promptSalaryMonth(
             isBn ? "বেতন জেনারেট" : "Generate Salary",
             isBn
-                ? `<strong>${emp.name}</strong>-এর মাসিক বেতন (এবং ঐচ্ছিক টিএ/ডিএ) জেনারেট করতে মাস নির্বাচন করুন।`
-                : `Choose the month to generate attendance-based salary (and optional TA/DA) for <strong>${emp.name}</strong>.`,
+                ? `<strong>${escapeHtml(emp.name)}</strong>-এর মাসিক বেতন (এবং ঐচ্ছিক টিএ/ডিএ) জেনারেট করতে মাস নির্বাচন করুন।`
+                : `Choose the month to generate attendance-based salary (and optional TA/DA) for <strong>${escapeHtml(emp.name)}</strong>.`,
             true
         );
 
@@ -306,14 +323,14 @@ const EmployeeList = () => {
                     (emp) => `
                         <tr>
                             <td style="padding:5px 6px; border-bottom:1px solid var(--border); text-align:left; font-size:12px; color:var(--text-primary);">
-                                <strong>${emp.name}</strong>
-                                <span style="color:var(--text-muted); font-size:11px;"> (${emp.designation || "Staff"})</span>
+                                <strong>${escapeHtml(emp.name)}</strong>
+                                <span style="color:var(--text-muted); font-size:11px;"> (${escapeHtml(emp.designation || "Staff")})</span>
                             </td>
                             <td style="padding:4px 6px; border-bottom:1px solid var(--border); width:112px;">
                                 <input
                                     type="text"
                                     inputMode="decimal"
-                                    data-emp-tada-id="${emp.id}"
+                                    data-emp-tada-id="${escapeHtml(emp.id)}"
                                     value="0"
                                     placeholder="0.00"
                                     oninput="let v=this.value.replace(/[^0-9.]/g,''); const i=v.indexOf('.'); if(i!==-1){v=v.slice(0,i+1)+v.slice(i+1).replace(/\\./g,'');} const p=v.split('.'); if(p[1]&&p[1].length>2){v=p[0]+'.'+p[1].slice(0,2);} this.value=v;"
@@ -345,7 +362,7 @@ const EmployeeList = () => {
                         type="month"
                         id="bulk-salary-month-input"
                         class="form-control"
-                        value="${defaultMonth}"
+                        value="${escapeHtml(defaultMonth)}"
                     />
                 </div>
                 <div style="max-height:240px; overflow-y:auto; overflow-x:auto; border:1px solid var(--border); border-radius:4px;">
@@ -454,19 +471,27 @@ const EmployeeList = () => {
             ),
             width: "30%",
             render: (emp) => (
-                <div className="flex flex-col">
-                    <span className="font-semibold text-[var(--text-primary)] text-sm">
-                        {emp.name}
-                    </span>
-                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
-                        <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                            <Phone size={11} /> {emp.phone || "N/A"}
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="neu-well-inline w-8 h-8 rounded-lg text-[var(--primary)] flex items-center justify-center shrink-0">
+                        <User size={15} />
+                    </div>
+                    <div className="min-w-0">
+                        <span className="font-semibold text-[var(--text-primary)] text-sm lg:text-[15px] block truncate">
+                            {emp.name}
                         </span>
-                        {emp.email && (
-                            <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                                <Mail size={11} /> {emp.email}
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5">
+                            <span
+                                className="neu-well-inline px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                                style={{ color: emp.salary_type === "commission" ? "#7c3aed" : "var(--primary)" }}
+                            >
+                                {emp.salary_type === "commission"
+                                    ? (isBn ? `কমিশন ${emp.commission_rate || 0}%` : `Comm ${emp.commission_rate || 0}%`)
+                                    : (isBn ? "ফিক্সড" : "Fixed")}
                             </span>
-                        )}
+                            <span className="inline-flex items-center gap-1 text-xs lg:text-[13px] text-[var(--text-muted)] tabular-nums">
+                                <Phone size={11} /> {emp.phone || "N/A"}
+                            </span>
+                        </div>
                     </div>
                 </div>
             ),
@@ -485,7 +510,7 @@ const EmployeeList = () => {
                         {emp.designation || "—"}
                     </span>
                     {isSuperAdmin && (
-                        <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)] mt-0.5">
+                        <span className="neu-well-inline inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full w-fit mt-1" style={{ color: "var(--primary)" }}>
                             <Building2 size={11} /> {emp.depot?.name || "N/A"}
                         </span>
                     )}
@@ -505,6 +530,47 @@ const EmployeeList = () => {
                     ৳{parseFloat(emp.salary || 0).toLocaleString()}
                 </span>
             ),
+        },
+        {
+            header: (
+                <div className="flex items-center justify-end gap-1">
+                    <span>{isBn ? "চলতি মাস (MTD)" : "Present Month (MTD)"}</span>
+                </div>
+            ),
+            width: "18%",
+            align: "text-right",
+            render: (emp) => {
+                const isComm = emp.salary_type === "commission";
+                if (isComm) {
+                    const eff = emp.mtd_efficiency_status || "na";
+                    const effColor = eff === "good" ? "var(--success)" : eff === "normal" ? "var(--warning)" : eff === "risky" ? "var(--danger)" : "var(--text-muted)";
+                    const effBg = eff === "good" ? "var(--success-bg)" : eff === "normal" ? "var(--warning-bg)" : eff === "risky" ? "var(--danger-bg)" : "var(--bg-subtle)";
+                    return (
+                        <div className="flex flex-col items-end gap-0.5 tabular-nums">
+                            <span className="text-xs font-semibold text-[var(--text-primary)]">
+                                {isBn ? "নিট:" : "Net:"} ৳{Number(emp.mtd_net_sale || 0).toLocaleString()}
+                            </span>
+                            <span className="text-[11px] font-bold" style={{ color: "var(--primary)" }}>
+                                {isBn ? "কমিশন:" : "Comm:"} ৳{Number(emp.mtd_achieved_salary || 0).toLocaleString()}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold" style={{ backgroundColor: effBg, color: effColor }}>
+                                {emp.mtd_efficiency_pct !== null && emp.mtd_efficiency_pct !== undefined ? `${Number(emp.mtd_efficiency_pct).toFixed(0)}%` : "N/A"}
+                            </span>
+                        </div>
+                    );
+                }
+                const att = emp.mtd_attendance || {};
+                return (
+                    <div className="flex flex-col items-end gap-0.5 tabular-nums">
+                        <span className="font-bold text-[var(--text-primary)] text-xs lg:text-sm">
+                            ৳{Number(emp.mtd_achieved_salary || 0).toLocaleString()}
+                        </span>
+                        <span className="text-[11px] text-[var(--text-muted)]">
+                            {att.P || 0}P / {att.A || 0}A / {att.H || 0}H
+                        </span>
+                    </div>
+                );
+            },
         },
         {
             header: <span>{isBn ? "অবস্থা" : "Status"}</span>,
@@ -530,25 +596,13 @@ const EmployeeList = () => {
                                 ? (isBn ? "চালু" : "active")
                                 : (isBn ? "বন্ধ" : emp.status)}
                         </span>
-                        <div className="flex flex-wrap items-center justify-center gap-1">
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
                             {isActive && hasPermission("salary.generate") && (
                                 <button
                                     type="button"
                                     onClick={() => handleGenerateSingleSalary(emp)}
-                                    className="px-2.5 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer border"
-                                    style={{
-                                        backgroundColor: "var(--primary-soft)",
-                                        borderColor: "var(--primary)",
-                                        color: "var(--primary)",
-                                    }}
-                                    onMouseEnter={(e) => {
-                                        e.currentTarget.style.backgroundColor = "var(--primary)";
-                                        e.currentTarget.style.color = "#ffffff";
-                                    }}
-                                    onMouseLeave={(e) => {
-                                        e.currentTarget.style.backgroundColor = "var(--primary-soft)";
-                                        e.currentTarget.style.color = "var(--primary)";
-                                    }}
+                                    className="neu-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                                    style={{ color: "var(--primary)" }}
                                     title={isBn ? "মাসিক বেতন তৈরি করুন" : "Generate Monthly Salary"}
                                 >
                                     <FileText size={12} /> {isBn ? "বেতন তৈরি" : "Generate Salary"}
@@ -560,7 +614,7 @@ const EmployeeList = () => {
                                 <button
                                     type="button"
                                     onClick={() => handleOpenSalaryMemo(emp)}
-                                    className="px-2.5 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                                    className="neu-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer text-[var(--text-primary)]"
                                     title={isBn ? "মাসিক স্যালারি মেমো PDF দেখুন" : "View Monthly Salary Memo PDF"}
                                 >
                                     <FileText size={12} /> {isBn ? "মেমো" : "Memo"}
@@ -574,37 +628,41 @@ const EmployeeList = () => {
     ];
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-employee-list w-full p-3 sm:p-4 space-y-3.5">
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-employee-list h1 { font-size: 1.5rem; }
+                    .neu-employee-list p { font-size: 0.9rem; }
+                    .neu-employee-list input,
+                    .neu-employee-list .react-select__control { font-size: 0.9rem; }
+                    .neu-employee-list button { font-size: 0.875rem; }
+                }
+            `}</style>
             {/* PAGE HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                     <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
+                        className="neu-well-inline w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ color: "var(--primary)" }}
                     >
-                        <Users size={16} />
+                        <Users size={19} />
                     </div>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                                 {t("employee_registry", "Employee Registry")}
                             </h1>
-                            <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
+                            <span className="neu-well-inline px-2.5 py-0.5 rounded-full text-[var(--text-secondary)] text-xs lg:text-[13px] font-semibold tabular-nums">
                                 {filteredEmployees.length}
                             </span>
                         </div>
-                        <p className="text-xs text-[var(--text-muted)]">
+                        <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
                             {t("employee_registry_sub", "Manage staff profiles, attendance, and monthly salary generation.")}
                         </p>
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <ListImportExport
                         listType="employees"
                         onImportSuccess={fetchData}
@@ -612,120 +670,206 @@ const EmployeeList = () => {
                     <button
                         type="button"
                         onClick={() => navigate("/employee-create")}
-                        className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none"
+                        className="h-9 lg:h-10 px-4 rounded-xl neu-btn-primary text-white text-xs lg:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer transition"
                     >
-                        <Plus size={14} /> {t("add_employee", "Add Employee")}
+                        <Plus size={15} /> {t("add_employee", "Add Employee")}
                     </button>
                 </div>
             </div>
 
-            {/* FILTER TOOLBAR */}
-            <div className="py-2 border-y border-[var(--border-subtle)]">
-                <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
-                    <div className="flex items-center gap-2 px-2.5 h-[36px] border border-[var(--border)] rounded bg-[var(--bg-subtle)] focus-within:bg-[var(--bg-card)] focus-within:border-[var(--primary)] flex-1 transition">
-                        <Search className="text-[var(--text-muted)] shrink-0" size={15} />
-                        <input
-                            type="text"
-                            placeholder={t("search_employees", "Search by name or designation...")}
-                            className="w-full outline-none text-sm bg-transparent text-[var(--text-primary)]"
-                            value={searchTerm}
-                            onChange={(e) => {
-                                setSearchTerm(e.target.value);
-                                setCurrentPage(1);
-                            }}
-                        />
-                    </div>
+            {/* VIEW SWITCHER: LIST | REPORTS */}
+            {canEmployeeReports && (
+                <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("list")}
+                        className={`neu-tab-btn px-3.5 py-1.5 min-h-[36px] rounded-lg text-xs lg:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                            activeTab === "list" ? "neu-tab-btn--active" : ""
+                        }`}
+                    >
+                        <List size={15} /> {isBn ? "তালিকা" : "List"}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab("reports")}
+                        className={`neu-tab-btn px-3.5 py-1.5 min-h-[36px] rounded-lg text-xs lg:text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                            activeTab === "reports" ? "neu-tab-btn--active" : ""
+                        }`}
+                    >
+                        <BarChart3 size={15} /> {isBn ? "রিপোর্ট" : "Reports"}
+                    </button>
+                </div>
+            )}
 
+            {activeTab === "reports" && canEmployeeReports ? (
+                <div className="space-y-3.5">
                     {isSuperAdmin && (
-                        <div className="w-full md:w-56 shrink-0">
-                            <Select
-                                options={depotOptions.map((opt) =>
-                                    opt.value === "all"
-                                        ? { ...opt, label: isBn ? "সকল ডিপো" : "All Depots" }
-                                        : opt
-                                )}
-                                value={
-                                    depotOptions
-                                        .map((opt) =>
+                        <div className="neu-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                                {isBn ? "রিপোর্টের জন্য ডিপো নির্বাচন করুন" : "Select Depot for Reports"}
+                            </span>
+                            <div className="w-full sm:w-56">
+                                <Select
+                                    options={depotOptions.map((opt) =>
+                                        opt.value === "all" ? { ...opt, label: isBn ? "সকল ডিপো" : "All Depots" } : opt
+                                    )}
+                                    value={depotOptions.map((opt) =>
+                                        opt.value === "all" ? { ...opt, label: isBn ? "সকল ডিপো" : "All Depots" } : opt
+                                    ).find((opt) => opt.value === selectedDepot) || null}
+                                    onChange={(option) => setSelectedDepot(option ? option.value : "all")}
+                                    styles={customSelectStyles}
+                                    isSearchable
+                                    isClearable
+                                    placeholder={isBn ? "ডিপো অনুযায়ী ফিল্টার..." : "Filter by depot..."}
+                                    classNamePrefix="react-select"
+                                    menuPortalTarget={document.body}
+                                    menuPosition="fixed"
+                                />
+                            </div>
+                        </div>
+                    )}
+                    <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
+                        <button
+                            type="button"
+                            onClick={() => setReportSubTab("payroll")}
+                            className={`neu-tab-btn px-3.5 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold cursor-pointer ${
+                                reportSubTab === "payroll" ? "neu-tab-btn--active" : ""
+                            }`}
+                        >
+                            {isBn ? "হাজিরা ও পে-রোল রিপোর্ট" : "Attendance & Payroll Reports"}
+                        </button>
+                        {canEmployeePerformance && (
+                            <button
+                                type="button"
+                                onClick={() => setReportSubTab("leaderboard")}
+                                className={`neu-tab-btn px-3.5 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold cursor-pointer ${
+                                    reportSubTab === "leaderboard" ? "neu-tab-btn--active" : ""
+                                }`}
+                            >
+                                {isBn ? "কমিশন ও কালেকশন লিডারবোর্ড" : "Commission & Collection Leaderboard"}
+                            </button>
+                        )}
+                    </div>
+                    {reportSubTab === "leaderboard" && canEmployeePerformance ? (
+                        <EmployeeLeaderboard selectedDepot={selectedDepot} />
+                    ) : (
+                        <LedgerSelect
+                            lockedType="employee"
+                            externalDepot={selectedDepot === "all" ? "" : selectedDepot}
+                        />
+                    )}
+                </div>
+            ) : (
+                <>
+                    {/* FILTER TOOLBAR */}
+                    <div className="neu-card p-2.5 sm:p-3">
+                        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
+                            <div className="neu-well-inline flex items-center gap-2 px-3 h-10 rounded-xl w-full md:flex-1 min-w-0 border border-[var(--neu-bevel)] transition">
+                                <Search className="text-[var(--text-muted)] shrink-0" size={16} />
+                                <input
+                                    type="text"
+                                    placeholder={t("search_employees", "Search by name or designation...")}
+                                    className="w-full h-full !bg-transparent !border-0 !shadow-none !p-0 outline-none text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                                    value={searchTerm}
+                                    onChange={(e) => {
+                                        setSearchTerm(e.target.value);
+                                        setCurrentPage(1);
+                                    }}
+                                />
+                            </div>
+
+                            {isSuperAdmin && (
+                                <div className="w-full md:w-56 shrink-0">
+                                    <Select
+                                        options={depotOptions.map((opt) =>
                                             opt.value === "all"
                                                 ? { ...opt, label: isBn ? "সকল ডিপো" : "All Depots" }
                                                 : opt
-                                        )
-                                        .find((opt) => opt.value === selectedDepot) || null
-                                }
-                                onChange={(option) => {
-                                    setSelectedDepot(
-                                        option ? option.value : "all"
-                                    );
-                                    setCurrentPage(1);
-                                }}
-                                styles={customSelectStyles}
-                                isSearchable
-                                isClearable
-                                placeholder={isBn ? "ডিপো অনুযায়ী ফিল্টার..." : "Filter by depot..."}
-                                classNamePrefix="react-select"
-                            />
-                        </div>
-                    )}
-
-                    {hasPermission("salary.generate") && (
-                        <button
-                            type="button"
-                            onClick={handleGenerateAllSalary}
-                            disabled={generating}
-                            className="h-[36px] px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 transition cursor-pointer shadow-none"
-                        >
-                            {generating ? (
-                                <>
-                                    <RefreshCw size={14} className="animate-spin" />
-                                    {isBn ? "প্রসেসিং..." : "Processing..."}
-                                </>
-                            ) : (
-                                <>
-                                    <FileText size={14} />
-                                    {t("generate_all_salaries", "Generate All Salaries")}
-                                </>
+                                        )}
+                                        value={
+                                            depotOptions
+                                                .map((opt) =>
+                                                    opt.value === "all"
+                                                        ? { ...opt, label: isBn ? "সকল ডিপো" : "All Depots" }
+                                                        : opt
+                                                )
+                                                .find((opt) => opt.value === selectedDepot) || null
+                                        }
+                                        onChange={(option) => {
+                                            setSelectedDepot(
+                                                option ? option.value : "all"
+                                            );
+                                            setCurrentPage(1);
+                                        }}
+                                        styles={customSelectStyles}
+                                        isSearchable
+                                        isClearable
+                                        placeholder={isBn ? "ডিপো অনুযায়ী ফিল্টার..." : "Filter by depot..."}
+                                        classNamePrefix="react-select"
+                                        menuPortalTarget={document.body}
+                                        menuPosition="fixed"
+                                    />
+                                </div>
                             )}
-                        </button>
-                    )}
-                    <button
-                        type="button"
-                        onClick={() => navigate("/employee-attendance")}
-                        className="h-[36px] px-4 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer border"
-                        style={{
-                            backgroundColor: "var(--primary-soft)",
-                            borderColor: "var(--primary)",
-                            color: "var(--primary)",
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = "var(--primary)";
-                            e.currentTarget.style.color = "#ffffff";
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = "var(--primary-soft)";
-                            e.currentTarget.style.color = "var(--primary)";
-                        }}
-                    >
-                        <CalendarCheck size={14}/>
-                        {t("attendance_btn", "Attendance")}
-                    </button>
-                </div>
-            </div>
 
-            {/* TABLE */}
-            <Table
-                columns={columns}
-                data={currentItems}
-                loading={loading}
-                onEdit={hasPermission("employees.edit") ? (emp) => navigate(`/employee-update/${emp.id}`) : null}
-                onDelete={hasPermission("employees.delete") ? handleDelete : null}
-                currentPage={currentPage}
-                itemsPerPage={effectiveItemsPerPage}
-                itemsPerPageValue={itemsPerPage}
-                onItemsPerPageChange={setItemsPerPage}
-                setCurrentPage={setCurrentPage}
-                totalItems={filteredEmployees.length}
-            />
+                            {hasPermission("salary.generate") && (
+                                <button
+                                    type="button"
+                                    onClick={handleGenerateAllSalary}
+                                    disabled={generating}
+                                    className="h-10 px-4 rounded-xl neu-btn-primary text-white text-xs lg:text-sm font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 transition cursor-pointer"
+                                >
+                                    {generating ? (
+                                        <>
+                                            <RefreshCw size={14} className="animate-spin" />
+                                            {isBn ? "প্রসেসিং..." : "Processing..."}
+                                        </>
+                                    ) : (
+                                        <>
+                                            <FileText size={14} />
+                                            {t("generate_all_salaries", "Generate All Salaries")}
+                                        </>
+                                    )}
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => navigate("/employee-attendance")}
+                                className="h-10 px-4 rounded-xl neu-btn text-[var(--primary)] text-xs lg:text-sm font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition cursor-pointer"
+                            >
+                                <CalendarCheck size={15}/>
+                                {t("attendance_btn", "Attendance")}
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* TABLE */}
+                    <Table
+                        columns={columns}
+                        data={currentItems}
+                        rowAnimation="dr-row-cascade"
+                        loading={loading}
+                        extraActions={canEmployeePerformance ? (emp) => (
+                            <button
+                                type="button"
+                                onClick={() => navigate(`/employee-analysis/${emp.id}`)}
+                                className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--primary)] cursor-pointer transition"
+                                title={isBn ? "অ্যানালাইসিস ও আর্কাইভ" : "Analysis & Memo Archive"}
+                            >
+                                <BarChart3 size={15} />
+                            </button>
+                        ) : null}
+                        onEdit={hasPermission("employees.edit") ? (emp) => navigate(`/employee-update/${emp.id}`) : null}
+                        onDelete={hasPermission("employees.delete") ? handleDelete : null}
+                        currentPage={currentPage}
+                        itemsPerPage={effectiveItemsPerPage}
+                        itemsPerPageValue={itemsPerPage}
+                        onItemsPerPageChange={setItemsPerPage}
+                        setCurrentPage={setCurrentPage}
+                        totalItems={filteredEmployees.length}
+                    />
+                </>
+            )}
         </div>
     );
 };

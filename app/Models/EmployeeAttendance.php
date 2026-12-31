@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EmployeeAttendance extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'employee_id', 'depot_id', 'attendance_date', 'status', 'daily_rate', 'earned_amount', 'ledger_id', 'note',
+    ];
 
     protected function casts(): array
     {

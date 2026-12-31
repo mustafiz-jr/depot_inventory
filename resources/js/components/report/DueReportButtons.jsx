@@ -21,12 +21,12 @@ const DueReportButtons = () => {
     if (buttons.length === 0) return null;
 
     return (
-        <div className="mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="mb-6 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {buttons.map((btn) => (
                 <button
                     key={btn.type}
                     onClick={() => handleDownloadPdf(btn.type)}
-                    className='btn btn-primary'
+                    className="neu-btn-primary h-10 px-4 rounded-xl text-white text-xs sm:text-sm font-semibold cursor-pointer"
                 >
                     {btn.label}
                 </button>

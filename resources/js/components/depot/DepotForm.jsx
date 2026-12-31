@@ -217,27 +217,20 @@ const DepotForm = () => {
     };
 
     const inputClass =
-        "w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition shadow-none";
+        "neu-well-inline w-full h-10 px-3 rounded-xl border border-[var(--neu-bevel)] text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition";
     const labelClass =
-        "text-[13px] font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1";
+        "text-xs sm:text-[13px] font-semibold text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5";
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-depot-form w-full p-2.5 sm:p-3 space-y-3">
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                    <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
-                    >
-                        <Building2 size={16} />
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="flex items-center gap-3">
+                    <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <Building2 size={18} />
                     </div>
                     <div>
-                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                        <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                             {isEditMode ? t('modify_depot', 'Modify Depot') : t('register_new_depot', 'Register New Depot')}
                         </h1>
                         <p className="text-xs text-[var(--text-muted)]">
@@ -248,26 +241,26 @@ const DepotForm = () => {
                 <button
                     type="button"
                     onClick={() => navigate('/depot-management')}
-                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 shadow-none"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer"
                 >
                     <ArrowLeft size={14} /> {isBn ? 'ডিপো তালিকা' : 'Depot List'}
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+            <form onSubmit={handleSubmit} className="neu-card rounded-2xl overflow-hidden">
                 {/* SECTION 1: DEPOT INFORMATION */}
-                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between gap-2">
+                <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <Building2 size={13} className="text-[var(--primary)]" />
+                        <Building2 size={14} className="text-[var(--primary)]" />
                         {t('depot_information', '1. Depot Information')}
                     </span>
-                    <span className="text-xs text-[var(--text-muted)]">
+                    <span className="neu-chip px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
                         {isEditMode ? (isBn ? `ডিপো আইডি #${id}` : `Depot ID #${id}`) : (isBn ? 'নতুন ক্লায়েন্ট' : 'New Client')}
                     </span>
                 </div>
 
-                <div className="p-3 sm:p-3.5 border-b border-[var(--border)] space-y-2.5">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-3.5 sm:p-4 border-b border-[var(--border-subtle)] space-y-3.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
                             <label className={labelClass}>
                                 <Building2 size={13} className="text-[var(--primary)]" />
@@ -343,24 +336,24 @@ const DepotForm = () => {
                             rows="2"
                             value={formData.address}
                             onChange={handleChange}
-                            className="w-full px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm resize-none focus:outline-none focus:border-[var(--primary)] shadow-none"
+                            className="neu-well-inline w-full px-3 py-2.5 rounded-xl border border-[var(--neu-bevel)] text-[var(--text-primary)] text-sm resize-none focus:outline-none focus:border-[var(--primary)] transition"
                             placeholder={isBn ? 'সম্পূর্ণ ঠিকানা লিখুন' : 'Complete street address'}
                         />
                     </div>
                 </div>
 
                 {/* SECTION 2: CREDENTIALS */}
-                <div className="px-3 sm:px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)]">
+                <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)]">
                     <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <Lock size={13} className="text-[var(--primary)]" />
+                        <Lock size={14} className="text-[var(--primary)]" />
                         {t('admin_credentials', '2. Admin Account Credentials')}
                     </span>
                 </div>
 
-                <div className="p-3 sm:p-3.5">
+                <div className="p-3.5 sm:p-4">
                     {!isEditMode ? (
-                        <div className="space-y-2">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className="space-y-3.5">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                                 <div>
                                     <label className={labelClass}>
                                         <Mail size={13} className="text-[var(--primary)]" />
@@ -393,13 +386,13 @@ const DepotForm = () => {
                                     />
                                 </div>
                             </div>
-                            <div className="pt-2 space-y-3 border-t border-[var(--border-subtle)]">
+                            <div className="pt-3 space-y-3.5 border-t border-[var(--border-subtle)]">
                                 <div>
                                     <label className={labelClass}>
                                         <Building2 size={13} className="text-[var(--primary)]" />
                                         {isBn ? 'ডিপো প্যাকেজ নির্বাচন করুন' : 'Select Depot Package'}
                                     </label>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                         {[
                                             {
                                                 key: 'half_inventory',
@@ -438,35 +431,37 @@ const DepotForm = () => {
                                                             initial_paid_amount: nextRate,
                                                         }));
                                                     }}
-                                                    className="text-left p-2.5 rounded border transition"
+                                                    className={`text-left p-3 rounded-xl border transition cursor-pointer ${
+                                                        active ? 'neu-well-inline' : 'neu-btn'
+                                                    }`}
                                                     style={{
-                                                        backgroundColor: active ? 'var(--primary-soft)' : 'var(--bg-card)',
-                                                        borderColor: active ? 'var(--primary)' : 'var(--border)',
+                                                        backgroundColor: active ? 'var(--primary-soft)' : undefined,
+                                                        borderColor: active ? 'var(--primary)' : 'var(--neu-bevel)',
                                                     }}
                                                 >
-                                                    <div className="flex items-center justify-between text-xs font-semibold">
+                                                    <div className="flex items-center justify-between text-xs font-bold">
                                                         <span className="text-[var(--text-primary)]">{pkg.title}</span>
-                                                        <span style={{ color: 'var(--primary)' }}>{pkg.price}</span>
+                                                        <span className="tabular-nums" style={{ color: 'var(--primary)' }}>{pkg.price}</span>
                                                     </div>
-                                                    <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">{pkg.sub}</div>
+                                                    <div className="text-[11px] text-[var(--text-secondary)] mt-1">{pkg.sub}</div>
                                                 </button>
                                             );
                                         })}
                                     </div>
                                 </div>
 
-                                <div className="p-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] space-y-2.5">
-                                    <div className="flex items-center justify-between gap-2">
+                                <div className="neu-well-inline p-3.5 rounded-2xl border border-[var(--neu-bevel)] space-y-3">
+                                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                                         <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                                            <Wallet size={13} className="text-[var(--primary)]" />
+                                            <Wallet size={14} className="text-[var(--primary)]" />
                                             {isBn ? '৩. প্রাথমিক সাবস্ক্রিপশন পেমেন্ট (বাধ্যতামূলক)' : '3. Opening Subscription Payment (Required)'}
                                         </span>
-                                        <span className="text-[11px] font-semibold text-[var(--primary)] tabular-nums">
+                                        <span className="neu-chip px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--primary)] tabular-nums">
                                             {liveCalc.monthsCovered} {isBn ? 'মাস' : 'mo'} ({finalDaysCovered} {isBn ? 'দিন' : 'days'})
                                         </span>
                                     </div>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                                         {formData.package_key === 'custom' && (
                                             <div>
                                                 <label className={labelClass}>
@@ -539,15 +534,15 @@ const DepotForm = () => {
                                         </div>
 
                                         <div>
-                                            <div className="flex items-center justify-between mb-1">
-                                                <label className="text-[13px] font-medium text-[var(--text-secondary)]">
+                                            <div className="flex items-center justify-between mb-1.5">
+                                                <label className="text-xs sm:text-[13px] font-semibold text-[var(--text-secondary)]">
                                                     {isBn ? 'মেয়াদ শেষের তারিখ' : 'Expiry Date'} <span style={{ color: 'var(--danger)' }}>*</span>
                                                 </label>
                                                 {manualExpiryEdited && (
                                                     <button
                                                         type="button"
                                                         onClick={() => setManualExpiryEdited(false)}
-                                                        className="text-[10px] font-semibold text-[var(--primary)] hover:underline"
+                                                        className="text-[11px] font-semibold text-[var(--primary)] hover:underline cursor-pointer"
                                                     >
                                                         {isBn ? 'অটো' : 'Auto'}
                                                     </button>
@@ -587,8 +582,8 @@ const DepotForm = () => {
                             </p>
                         </div>
                     ) : (
-                        <div className="p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] flex items-start gap-2 text-xs text-[var(--text-secondary)]">
-                            <Info size={14} className="text-[var(--primary)] shrink-0 mt-0.5" />
+                        <div className="neu-well-inline p-3 rounded-xl border border-[var(--neu-bevel)] flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+                            <Info size={15} className="text-[var(--primary)] shrink-0 mt-0.5" />
                             <div>
                                 <p>
                                     {isBn ? (
@@ -608,23 +603,23 @@ const DepotForm = () => {
                 </div>
 
                 {/* FOOTER */}
-                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
-                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
+                        <CheckCircle2 size={14} className="text-[var(--primary)] shrink-0" />
                         {isBn ? 'ডিপোর নাম থেকে ইউজারনেম স্বয়ংক্রিয়ভাবে তৈরি হবে।' : 'System username auto-generates from the depot name.'}
                     </span>
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
                             onClick={() => navigate('/depot-management')}
-                            className="h-8 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold shadow-none"
+                            className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
                         >
                             {t('cancel', 'Cancel')}
                         </button>
                         <button
                             type="submit"
                             disabled={loading}
-                            className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-none"
+                            className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
                             <Save size={14} />
                             {loading ? t('processing', 'Processing...') : (isEditMode ? t('update_depot', 'Update Depot') : t('register_depot', 'Register Depot'))}
@@ -632,6 +627,27 @@ const DepotForm = () => {
                     </div>
                 </div>
             </form>
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-depot-form h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-depot-form p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-depot-form label {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-depot-form input,
+                    .neu-depot-form select,
+                    .neu-depot-form textarea {
+                        font-size: 0.92rem !important;
+                    }
+                    .neu-depot-form button {
+                        font-size: 0.84rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

@@ -9,7 +9,10 @@ class Notification extends Model
 {
     use HasFactory;
 
-    protected $guarded = [];
+    protected $fillable = [
+        'user_id', 'depot_id', 'title', 'message', 'type',
+        'trigger_type', 'reference_type', 'reference_id', 'is_read',
+    ];
 
     protected $casts = [
         'is_read' => 'boolean',

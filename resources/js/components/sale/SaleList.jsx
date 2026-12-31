@@ -1,20 +1,26 @@
 import React, { useState, useEffect, useMemo } from "react";
 import {
     Search, Building2, Calendar, FileText, DollarSign,
-    Percent, Download, Hash, User, PrinterIcon, Edit
+    Percent, Download, Hash, User, PrinterIcon, Edit,
+    List, BarChart3
 } from "lucide-react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import Select from "react-select";
 import Table from "../table/Table";
 import SweetAlert from "../form/SweetAlert";
+import DateWiseSalesReport from "../report/DateWiseSalesReport";
 import { useLanguage } from "../../context/LanguageContext";
 import { usePermissions } from "../permission/PermissionContext";
 
 const SaleList = () => {
     const navigate = useNavigate();
-    const { t } = useLanguage();
-    const { hasPermission } = usePermissions();
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
+    const { hasPermission, hasAnyPermission } = usePermissions();
+    const canViewDateWiseSales = hasAnyPermission(["reports.date_wise_sales", "reports.invoice_wise_sales"]);
+    const canViewAnySalesReport = canViewDateWiseSales;
+    const [activeTab, setActiveTab] = useState("list");
     const [sales, setSales] = useState([]);
     const [depots, setDepots] = useState([]);
     const [customers, setCustomers] = useState([]);
@@ -47,7 +53,7 @@ const SaleList = () => {
             borderRadius: "4px",
             fontSize: "0.875rem",
             minHeight: "36px",
-            boxShadow: "none",
+            boxShadow: "var(--neu-inset-sm)",
             "&:hover": { borderColor: "var(--primary)" },
         }),
         menu: (base) => ({ ...base, zIndex: 50 }),
@@ -171,48 +177,52 @@ const SaleList = () => {
 
     const columns = [
         {
-            header: <div className="flex items-center gap-1.5"><Hash size={14} className="text-primary" /><span>SL</span></div>,
+            header: <div className="flex items-center gap-1.5"><Hash size={14} className="text-primary" /><span>{isBn ? "ক্রমিক" : "SL"}</span></div>,
             width: "4%",
             align: "text-center",
             render: (_, i) => <span>{i + 1}</span>
         },
         {
-            header: <div className="flex items-center gap-1.5"><Calendar size={14} className="text-primary" /><span>Date</span></div>,
+            header: <div className="flex items-center gap-1.5"><Calendar size={14} className="text-primary" /><span>{isBn ? "তারিখ" : "Date"}</span></div>,
             width: "10%",
             render: (row) => <span>{formatDate(row.date)}</span>
         },
         {
-            header: <div className="flex items-center gap-1.5"><FileText size={14} className="text-primary" /><span>Invoice</span></div>,
+            header: <div className="flex items-center gap-1.5"><FileText size={14} className="text-primary" /><span>{isBn ? "ইনভয়েস" : "Invoice"}</span></div>,
             width: "12%",
-            render: (row) => <span className="font-mono font-semibold">{row.invoice_no}</span>
+            render: (row) => (
+                <span className="neu-well-inline px-2 py-0.5 rounded-lg text-xs font-mono font-semibold text-[var(--primary)]">
+                    {row.invoice_no}
+                </span>
+            )
         },
         {
-            header: <div className="flex items-center gap-1.5"><User size={14} className="text-primary" /><span>Customer</span></div>,
+            header: <div className="flex items-center gap-1.5"><User size={14} className="text-primary" /><span>{isBn ? "কাস্টমার" : "Customer"}</span></div>,
             width: "18%",
-            render: (row) => <span>{row.customer?.organization_name || "N/A"}</span>
+            render: (row) => <span>{row.customer?.organization_name || (isBn ? "প্রযোজ্য নয়" : "N/A")}</span>
         },
         {
-            header: <div className="flex items-center gap-1.5"><DollarSign size={14} className="text-primary" /><span>Total</span></div>,
+            header: <div className="flex items-center gap-1.5"><DollarSign size={14} className="text-primary" /><span>{isBn ? "মোট" : "Total"}</span></div>,
             width: "10%",
             render: (row) => <span>{Number(row.total_amount).toLocaleString()}</span>
         },
         {
-            header: <div className="flex items-center gap-1.5"><Percent size={14} className="text-primary" /><span>Discount</span></div>,
+            header: <div className="flex items-center gap-1.5"><Percent size={14} className="text-primary" /><span>{isBn ? "ছাড়" : "Discount"}</span></div>,
             width: "10%",
             render: (row) => <span>{row.discount_amount || 0}</span>
         },
         {
-            header: <div className="flex items-center gap-1.5"><DollarSign size={14} className="text-primary" /><span>Net</span></div>,
+            header: <div className="flex items-center gap-1.5"><DollarSign size={14} className="text-primary" /><span>{isBn ? "নিট" : "Net"}</span></div>,
             width: "10%",
             render: (row) => <span>{Number(row.total_amount - (row.discount_amount || 0)).toLocaleString()}</span>
         },
         {
-            header: <div className="flex items-center gap-1.5"><FileText size={14} className="text-primary" /><span>Note</span></div>,
+            header: <div className="flex items-center gap-1.5"><FileText size={14} className="text-primary" /><span>{isBn ? "নোট" : "Note"}</span></div>,
             width: "10%",
             render: (row) => <span className="text-xs">{row.note || "—"}</span>
         },
         {
-            header: "Action",
+            header: isBn ? "অ্যাকশন" : "Action",
             width: "10%",
             render: (row) => (
                 <div className="flex items-center gap-1.5">
@@ -221,7 +231,7 @@ const SaleList = () => {
                             type="button"
                             onClick={() => handleDownloadPdf(row.invoice_no)}
                             className="btn btn-edit flex items-center gap-1"
-                            title="Print"
+                            title={isBn ? "প্রিন্ট" : "Print"}
                         >
                             <PrinterIcon size={15} />
                         </button>
@@ -231,7 +241,7 @@ const SaleList = () => {
                             type="button"
                             onClick={() => handleEditSale(row)}
                             className="btn btn-edit flex items-center gap-1"
-                            title="Edit Sale"
+                            title={isBn ? "বিক্রয় সম্পাদনা" : "Edit Sale"}
                         >
                             <Edit size={15} />
                         </button>
@@ -241,124 +251,228 @@ const SaleList = () => {
         },
     ];
 
+    const effectiveReportDepot = selectedDepot === "all" ? "" : selectedDepot;
+
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-sale-list w-full p-2.5 sm:p-3 space-y-3">
             {/* PAGE HEADER */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-3">
                     <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
+                        className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                     >
-                        <FileText size={16} />
+                        {activeTab === "reports" ? <BarChart3 size={18} /> : <FileText size={18} />}
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
-                                {t("sale_list_title", "Sale List")}
+                            <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight">
+                                {activeTab === "reports"
+                                    ? (isBn ? "বিক্রয় রিপোর্ট" : "Sales Reports")
+                                    : t("sale_list_title", "Sale List")}
                             </h1>
-                            <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
-                                {filteredSales.length}
-                            </span>
+                            {activeTab === "list" && (
+                                <span className="neu-chip px-2 py-0.5 rounded-full text-[var(--text-secondary)] text-[11px] font-semibold tabular-nums">
+                                    {filteredSales.length}
+                                </span>
+                            )}
                         </div>
                         <p className="text-xs text-[var(--text-muted)]">
-                            {t("sale_list_sub", "Browse sales invoices, filter by customer or date, and reprint PDFs.")}
+                            {activeTab === "reports"
+                                ? (isBn
+                                    ? "তারিখভিত্তিক বিক্রয় রিপোর্ট (প্রোডাক্ট/ইনভয়েস ভিত্তিক) দেখুন।"
+                                    : "Generate date-wise sales reports (product or invoice wise).")
+                                : t("sale_list_sub", "Browse sales invoices, filter by customer or date, and reprint PDFs.")}
                         </p>
                     </div>
                 </div>
 
-                <button
-                    type="button"
-                    className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none w-fit"
-                    onClick={() => navigate("/sale")}
-                >
-                    {t("new_sale_btn", "+ New Sale")}
-                </button>
-            </div>
-
-            {/* FILTER TOOLBAR */}
-            <div className="py-2 border-y border-[var(--border-subtle)]">
-                <div className="flex flex-wrap items-end gap-2">
-                    <div className="flex items-center gap-2 px-2.5 h-[36px] border border-[var(--border)] rounded bg-[var(--bg-subtle)] focus-within:bg-[var(--bg-card)] focus-within:border-[var(--primary)] flex-1 min-w-[200px] transition">
-                        <Search className="text-[var(--text-muted)] shrink-0" size={15} />
-                        <input
-                            type="text"
-                            placeholder={t("search_invoice_customer", "Search invoice or customer...")}
-                            className="w-full outline-none text-sm bg-transparent text-[var(--text-primary)]"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
-
-                    {isSuperAdmin && (
-                        <div className="w-full sm:w-44 shrink-0">
-                            <Select
-                                options={[
-                                    { value: "all", label: "All Depots" },
-                                    ...depots,
-                                ]}
-                                value={[{ value: "all", label: "All Depots" }, ...depots].find((d) => d.value === selectedDepot) || null}
-                                onChange={(opt) => setSelectedDepot(opt ? opt.value : "all")}
-                                styles={customSelectStyles}
-                                placeholder="Filter depot..."
-                                isSearchable
-                                isClearable
-                                classNamePrefix="react-select"
-                            />
+                <div className="flex flex-wrap items-center gap-2">
+                    {canViewAnySalesReport && (
+                        <div className="neu-tab-track inline-flex items-center gap-1 p-1 rounded-xl">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("list")}
+                                className={`neu-tab-btn px-3 py-1.5 min-h-[34px] sm:min-h-[30px] rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                                    activeTab === "list" ? "neu-tab-btn--active" : ""
+                                }`}
+                            >
+                                <List size={13} />
+                                {isBn ? "তালিকা" : "List"}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("reports")}
+                                className={`neu-tab-btn px-3 py-1.5 min-h-[34px] sm:min-h-[30px] rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                                    activeTab === "reports" ? "neu-tab-btn--active" : ""
+                                }`}
+                            >
+                                <BarChart3 size={13} />
+                                {isBn ? "রিপোর্ট" : "Reports"}
+                            </button>
                         </div>
                     )}
 
-                    <div className="w-full sm:w-48 shrink-0">
-                        <Select
-                            options={customers}
-                            value={selectedCustomer}
-                            onChange={(opt) => setSelectedCustomer(opt)}
-                            styles={customSelectStyles}
-                            placeholder="Filter customer..."
-                            isSearchable
-                            isClearable
-                            classNamePrefix="react-select"
-                        />
-                    </div>
-
-                    <div className="flex items-end gap-2 shrink-0">
-                        <div className="flex flex-col">
-                            <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-0.5">{t("start_date", "Start Date")}</label>
-                            <input
-                                type="date"
-                                className="h-[36px] px-2.5 border border-[var(--border)] rounded text-xs bg-[var(--bg-card)] text-[var(--text-primary)] outline-none"
-                                value={fromDate}
-                                onChange={(e) => setFromDate(e.target.value)}
-                            />
-                        </div>
-                        <div className="flex flex-col">
-                            <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-0.5">{t("end_date", "End Date")}</label>
-                            <input
-                                type="date"
-                                className="h-[36px] px-2.5 border border-[var(--border)] rounded text-xs bg-[var(--bg-card)] text-[var(--text-primary)] outline-none"
-                                value={toDate}
-                                onChange={(e) => setToDate(e.target.value)}
-                            />
-                        </div>
-                    </div>
+                    <button
+                        type="button"
+                        className="h-9 px-3.5 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 w-fit cursor-pointer"
+                        onClick={() => navigate("/sale")}
+                    >
+                        {t("new_sale_btn", "+ New Sale")}
+                    </button>
                 </div>
             </div>
 
-            <Table
-                columns={columns}
-                data={currentItems}
-                loading={loading}
-                totalItems={filteredSales.length}
-                itemsPerPage={effectiveItemsPerPage}
-                itemsPerPageValue={itemsPerPage}
-                onItemsPerPageChange={setItemsPerPage}
-                currentPage={currentPage}
-                setCurrentPage={setCurrentPage}
-            />
+            {activeTab === "reports" && canViewAnySalesReport ? (
+                <div className="space-y-3">
+                    {isSuperAdmin && (
+                        <div className="neu-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+                                <Building2 size={14} className="text-[var(--primary)]" />
+                                {isBn ? "রিপোর্টের জন্য ডিপো নির্বাচন করুন" : "Select Depot for Reports"}
+                            </span>
+                            <div className="w-full sm:w-56 shrink-0">
+                                <Select
+                                    options={[{ value: "all", label: isBn ? "সব ডিপো" : "All Depots" }, ...depots]}
+                                    value={[{ value: "all", label: isBn ? "সব ডিপো" : "All Depots" }, ...depots].find((d) => d.value === selectedDepot) || null}
+                                    onChange={(opt) => setSelectedDepot(opt ? opt.value : "all")}
+                                    styles={customSelectStyles}
+                                    placeholder={isBn ? "ডিপো ফিল্টার..." : "Filter depot..."}
+                                    isSearchable
+                                    isClearable
+                                    classNamePrefix="react-select"
+                                    menuPortalTarget={document.body}
+                                    menuPosition="fixed"
+                                />
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="max-w-2xl">
+                        {canViewDateWiseSales && (
+                            <DateWiseSalesReport selectedDepot={effectiveReportDepot} />
+                        )}
+                    </div>
+                </div>
+            ) : (
+                <>
+                    {/* FILTER TOOLBAR */}
+                    <div className="py-2 border-y border-[var(--border-subtle)]">
+                        <div className="flex flex-wrap items-end gap-2">
+                            <div className="neu-well-inline flex items-center gap-2 px-3 h-10 rounded-xl w-full sm:flex-1 min-w-0 sm:min-w-[200px] border border-[var(--neu-bevel)] transition">
+                                <Search className="text-[var(--text-muted)] shrink-0" size={15} />
+                                <input
+                                    type="text"
+                                    placeholder={t("search_invoice_customer", "Search invoice or customer...")}
+                                    className="w-full h-full !bg-transparent !border-0 !shadow-none !p-0 outline-none text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                />
+                            </div>
+
+                            {isSuperAdmin && (
+                                <div className="w-full sm:w-44 shrink-0">
+                                    <Select
+                                        options={[
+                                            { value: "all", label: isBn ? "সব ডিপো" : "All Depots" },
+                                            ...depots,
+                                        ]}
+                                        value={[{ value: "all", label: isBn ? "সব ডিপো" : "All Depots" }, ...depots].find((d) => d.value === selectedDepot) || null}
+                                        onChange={(opt) => setSelectedDepot(opt ? opt.value : "all")}
+                                        styles={customSelectStyles}
+                                        placeholder={isBn ? "ডিপো ফিল্টার..." : "Filter depot..."}
+                                        isSearchable
+                                        isClearable
+                                        classNamePrefix="react-select"
+                                    />
+                                </div>
+                            )}
+
+                            <div className="w-full sm:w-48 shrink-0">
+                                <Select
+                                    options={customers}
+                                    value={selectedCustomer}
+                                    onChange={(opt) => setSelectedCustomer(opt)}
+                                    styles={customSelectStyles}
+                                    placeholder={isBn ? "কাস্টমার ফিল্টার..." : "Filter customer..."}
+                                    isSearchable
+                                    isClearable
+                                    classNamePrefix="react-select"
+                                />
+                            </div>
+
+                            <div className="flex items-end gap-2 shrink-0">
+                                <div className="flex flex-col">
+                                    <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-0.5">{t("start_date", "Start Date")}</label>
+                                    <input
+                                        type="date"
+                                        className="h-10 px-2.5 rounded-xl text-xs text-[var(--text-primary)] outline-none"
+                                        value={fromDate}
+                                        onChange={(e) => setFromDate(e.target.value)}
+                                    />
+                                </div>
+                                <div className="flex flex-col">
+                                    <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-0.5">{t("end_date", "End Date")}</label>
+                                    <input
+                                        type="date"
+                                        className="h-10 px-2.5 rounded-xl text-xs text-[var(--text-primary)] outline-none"
+                                        value={toDate}
+                                        onChange={(e) => setToDate(e.target.value)}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <Table
+                        columns={columns}
+                        data={currentItems}
+                        rowAnimation="dr-row-slide-right"
+                        loading={loading}
+                        totalItems={filteredSales.length}
+                        itemsPerPage={effectiveItemsPerPage}
+                        itemsPerPageValue={itemsPerPage}
+                        onItemsPerPageChange={setItemsPerPage}
+                        currentPage={currentPage}
+                        setCurrentPage={setCurrentPage}
+                    />
+                </>
+            )}
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-sale-list h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-sale-list p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-sale-list label {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-sale-list .text-\\[11px\\] {
+                        font-size: 0.78rem !important;
+                    }
+                    .neu-sale-list .text-xs {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-sale-list .text-sm {
+                        font-size: 0.92rem !important;
+                    }
+                    .neu-sale-list input,
+                    .neu-sale-list select,
+                    .neu-sale-list .react-select__control {
+                        font-size: 0.9rem !important;
+                    }
+                    .neu-sale-list button {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-sale-list .ui-table th {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-sale-list .ui-table td {
+                        font-size: 0.88rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

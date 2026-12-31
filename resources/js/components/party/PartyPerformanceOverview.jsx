@@ -24,6 +24,7 @@ import {
     Legend,
 } from 'recharts';
 import { useLanguage } from '../../context/LanguageContext';
+import { sanitizePhone } from '../../utils/security';
 import {
     StatusBadge,
     fmtMoney,
@@ -42,6 +43,8 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
     const [period, setPeriod] = useState('monthly');
     const [statusFilter, setStatusFilter] = useState('all');
     const [searchTerm, setSearchTerm] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
+    const [itemsPerPage, setItemsPerPage] = useState(10);
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -126,6 +129,18 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
             });
     }, [data, statusFilter, searchTerm]);
 
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [statusFilter, searchTerm, period, selectedDepot, itemsPerPage]);
+
+    const effectiveItemsPerPage = itemsPerPage === 'all' ? Math.max(filteredRows.length, 1) : Number(itemsPerPage);
+    const totalPages = Math.max(1, Math.ceil(filteredRows.length / effectiveItemsPerPage));
+    const safeCurrentPage = Math.min(currentPage, totalPages);
+    const paginatedRows = useMemo(() => {
+        const start = (safeCurrentPage - 1) * effectiveItemsPerPage;
+        return filteredRows.slice(start, start + effectiveItemsPerPage);
+    }, [filteredRows, safeCurrentPage, effectiveItemsPerPage]);
+
     const chartData = useMemo(() => {
         return (data?.trend || []).map((t) => ({
             name: isBn ? t.label_bn : t.label_en,
@@ -147,7 +162,7 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
 
     if (loading && !data) {
         return (
-            <div className="p-8 text-center rounded border border-[var(--border)] bg-[var(--bg-card)] text-sm text-[var(--text-muted)]">
+            <div className="p-8 text-center neu-card rounded-2xl text-sm text-[var(--text-muted)]">
                 {isBn ? 'হিসাব তৈরি হচ্ছে...' : 'Loading performance overview...'}
             </div>
         );
@@ -178,8 +193,8 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
     return (
         <div className="space-y-3">
             {/* PERIOD BAR */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)]">
-                <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 neu-card rounded-2xl">
+                <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
                     {periods.map((p) => {
                         const active = period === p.key;
                         return (
@@ -187,12 +202,9 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                                 key={p.key}
                                 type="button"
                                 onClick={() => setPeriod(p.key)}
-                                className="px-3 py-1.5 rounded text-xs font-semibold transition border cursor-pointer"
-                                style={{
-                                    backgroundColor: active ? 'var(--primary)' : 'var(--bg-subtle)',
-                                    borderColor: active ? 'var(--primary)' : 'var(--border)',
-                                    color: active ? '#ffffff' : 'var(--text-secondary)',
-                                }}
+                                className={`neu-tab-btn px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold cursor-pointer transition ${
+                                    active ? 'neu-tab-btn--active' : ''
+                                }`}
                             >
                                 {p.label}
                             </button>
@@ -200,27 +212,29 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                     })}
                 </div>
                 <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                    <span className="tabular-nums">
+                    <span className="tabular-nums font-medium">
                         {data?.period?.start_date} → {data?.period?.end_date}
                     </span>
                     <button
                         type="button"
                         onClick={fetchOverview}
                         disabled={loading}
-                        className="p-1.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] cursor-pointer"
+                        className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] cursor-pointer transition"
                         title={isBn ? 'রিফ্রেশ' : 'Refresh'}
                     >
-                        <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+                        <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
                     </button>
                 </div>
             </div>
 
             {/* 4 SIMPLE KPI CARDS */}
-            <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>
-                <div className="rounded border border-[var(--border)] bg-[var(--bg-card)] p-3 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-xs font-medium text-[var(--text-muted)]">{dueLabel}</span>
-                        <Wallet size={15} style={{ color: 'var(--primary)' }} />
+            <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))' }}>
+                <div className="neu-card rounded-2xl p-3.5 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-xs font-semibold text-[var(--text-muted)]">{dueLabel}</span>
+                        <div className="neu-well-inline w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ color: 'var(--primary)' }}>
+                            <Wallet size={15} />
+                        </div>
                     </div>
                     <div className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tabular-nums break-words">
                         {tk}{fmtMoney(kpis.total_due, isBn)}
@@ -232,10 +246,12 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                     </div>
                 </div>
 
-                <div className="rounded border border-[var(--border)] bg-[var(--bg-card)] p-3 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-xs font-medium text-[var(--text-muted)]">{volLabel}</span>
-                        <TrendingUp size={15} style={{ color: 'var(--primary)' }} />
+                <div className="neu-card rounded-2xl p-3.5 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-xs font-semibold text-[var(--text-muted)]">{volLabel}</span>
+                        <div className="neu-well-inline w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ color: 'var(--primary)' }}>
+                            <TrendingUp size={15} />
+                        </div>
                     </div>
                     <div className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tabular-nums break-words">
                         {tk}{fmtMoney(kpis.net_volume, isBn)}
@@ -247,10 +263,12 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                     </div>
                 </div>
 
-                <div className="rounded border border-[var(--border)] bg-[var(--bg-card)] p-3 min-w-0">
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-xs font-medium text-[var(--text-muted)]">{paidLabel}</span>
-                        <CheckCircle2 size={15} style={{ color: 'var(--success)' }} />
+                <div className="neu-card rounded-2xl p-3.5 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-xs font-semibold text-[var(--text-muted)]">{paidLabel}</span>
+                        <div className="neu-well-inline w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ color: 'var(--success)' }}>
+                            <CheckCircle2 size={15} />
+                        </div>
                     </div>
                     <div className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tabular-nums break-words">
                         {tk}{fmtMoney(kpis.real_cash_paid, isBn)}
@@ -269,17 +287,22 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                 <button
                     type="button"
                     onClick={() => setStatusFilter(statusFilter === 'slow' ? 'all' : 'slow')}
-                    className="rounded border p-3 min-w-0 text-left transition cursor-pointer hover:opacity-95"
-                    style={{
-                        backgroundColor: kpis.attention_count > 0 ? 'var(--danger-bg, rgba(220,38,38,0.08))' : 'var(--bg-card)',
-                        borderColor: kpis.attention_count > 0 ? 'var(--danger-border, rgba(220,38,38,0.35))' : 'var(--border)',
-                    }}
+                    className="neu-card rounded-2xl p-3.5 min-w-0 text-left transition cursor-pointer hover:opacity-95"
+                    style={kpis.attention_count > 0 ? {
+                        backgroundColor: 'var(--danger-bg, rgba(220,38,38,0.08))',
+                        borderColor: 'var(--danger-border, rgba(220,38,38,0.35))',
+                    } : undefined}
                 >
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-xs font-medium" style={{ color: kpis.attention_count > 0 ? 'var(--danger, #b91c1c)' : 'var(--text-muted)' }}>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-xs font-semibold" style={{ color: kpis.attention_count > 0 ? 'var(--danger, #b91c1c)' : 'var(--text-muted)' }}>
                             {isBn ? 'এখনই নজর দিন' : 'Needs Attention'}
                         </span>
-                        <AlertTriangle size={15} style={{ color: kpis.attention_count > 0 ? 'var(--danger, #b91c1c)' : 'var(--text-muted)' }} />
+                        <div
+                            className="neu-well-inline w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                            style={{ color: kpis.attention_count > 0 ? 'var(--danger, #b91c1c)' : 'var(--text-muted)' }}
+                        >
+                            <AlertTriangle size={15} />
+                        </div>
                     </div>
                     <div
                         className="text-lg sm:text-xl font-bold tabular-nums"
@@ -298,7 +321,7 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
             {/* ACTION BOARDS: FOLLOW UP vs BEST */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
                 {/* Action Needed */}
-                <div className="rounded border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden">
+                <div className="neu-card rounded-2xl overflow-hidden">
                     <div className="px-3 py-2 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-subtle)]">
                         <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
                             <Clock size={14} style={{ color: 'var(--danger)' }} />
@@ -339,8 +362,8 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                                     <div className="flex items-center gap-1.5 shrink-0">
                                         {item.phone && (
                                             <a
-                                                href={`tel:${item.phone}`}
-                                                className="p-1.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+                                                href={`tel:${sanitizePhone(item.phone)}`}
+                                                className="neu-btn w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)]"
                                                 title={item.phone}
                                             >
                                                 <Phone size={13} />
@@ -349,12 +372,7 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                                         <button
                                             type="button"
                                             onClick={() => navigate(`${detailBase}/${item.id}`)}
-                                            className="px-2.5 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition border"
-                                            style={{
-                                                backgroundColor: 'var(--primary-soft)',
-                                                borderColor: 'var(--primary)',
-                                                color: 'var(--primary)',
-                                            }}
+                                            className="neu-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition text-[var(--primary)]"
                                         >
                                             {isBn ? 'দেখুন' : 'View'} <ArrowRight size={12} />
                                         </button>
@@ -366,7 +384,7 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                 </div>
 
                 {/* Best & Regular */}
-                <div className="rounded border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden">
+                <div className="neu-card rounded-2xl overflow-hidden">
                     <div className="px-3 py-2 border-b border-[var(--border-subtle)] flex items-center justify-between bg-[var(--bg-subtle)]">
                         <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
                             <CheckCircle2 size={14} style={{ color: 'var(--success)' }} />
@@ -409,12 +427,7 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                                     <button
                                         type="button"
                                         onClick={() => navigate(`${detailBase}/${item.id}`)}
-                                        className="px-2.5 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition border shrink-0"
-                                        style={{
-                                            backgroundColor: 'var(--bg-subtle)',
-                                            borderColor: 'var(--border)',
-                                            color: 'var(--text-primary)',
-                                        }}
+                                        className="neu-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition shrink-0 text-[var(--text-primary)]"
                                     >
                                         {isBn ? 'দেখুন' : 'View'} <ArrowRight size={12} />
                                     </button>
@@ -426,7 +439,7 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
             </div>
 
             {/* TREND BAR CHART */}
-            <div className="rounded border border-[var(--border)] bg-[var(--bg-card)] p-3">
+            <div className="neu-card rounded-2xl p-3">
                 <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
                         <BarChart3 size={15} style={{ color: 'var(--primary)' }} />
@@ -480,8 +493,8 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
             </div>
 
             {/* ALL PARTIES COMPARISON TABLE */}
-            <div className="rounded border border-[var(--border)] bg-[var(--bg-card)] overflow-hidden">
-                <div className="p-2.5 border-b border-[var(--border-subtle)] flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+            <div className="neu-card rounded-2xl overflow-hidden">
+                <div className="p-3 border-b border-[var(--border-subtle)] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                         {filterChips.map((chip) => {
                             const active = statusFilter === chip.key;
@@ -490,27 +503,42 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                                     key={chip.key}
                                     type="button"
                                     onClick={() => setStatusFilter(chip.key)}
-                                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer tabular-nums"
-                                    style={{
-                                        backgroundColor: active ? 'var(--primary)' : 'var(--bg-subtle)',
-                                        borderColor: active ? 'var(--primary)' : 'var(--border)',
-                                        color: active ? '#ffffff' : 'var(--text-secondary)',
-                                    }}
+                                    className={`px-3 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer tabular-nums ${
+                                        active ? 'neu-btn-primary text-white' : 'neu-btn text-[var(--text-secondary)]'
+                                    }`}
                                 >
                                     {chip.label} ({chip.count})
                                 </button>
                             );
                         })}
                     </div>
-                    <div className="flex items-center gap-2 px-2.5 h-[34px] border border-[var(--border)] rounded bg-[var(--bg-subtle)] w-full lg:w-64">
-                        <Search size={14} className="text-[var(--text-muted)] shrink-0" />
-                        <input
-                            type="text"
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                            placeholder={isBn ? 'নাম বা ফোন খুঁজুন...' : 'Search name or phone...'}
-                            className="w-full bg-transparent outline-none text-xs text-[var(--text-primary)]"
-                        />
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
+                        <div className="neu-well-inline flex items-center gap-2 px-3 h-10 rounded-xl w-full sm:w-64 min-w-0 border border-[var(--neu-bevel)] transition">
+                            <Search size={15} className="text-[var(--text-muted)] shrink-0" />
+                            <input
+                                type="text"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                placeholder={isBn ? 'নাম বা ফোন খুঁজুন...' : 'Search name or phone...'}
+                                className="w-full h-full !bg-transparent !border-0 !shadow-none !p-0 outline-none text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+                            />
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="text-xs text-[var(--text-muted)] whitespace-nowrap">
+                                {isBn ? 'দেখান:' : 'Show:'}
+                            </span>
+                            <select
+                                value={itemsPerPage}
+                                onChange={(e) => setItemsPerPage(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+                                className="neu-well-inline h-10 px-2.5 rounded-xl border border-[var(--neu-bevel)] text-xs font-semibold text-[var(--text-primary)] outline-none cursor-pointer"
+                            >
+                                <option value={10}>10</option>
+                                <option value={25}>25</option>
+                                <option value={50}>50</option>
+                                <option value={100}>100</option>
+                                <option value="all">{isBn ? 'সব' : 'All'}</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
@@ -536,7 +564,7 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                                     </td>
                                 </tr>
                             ) : (
-                                filteredRows.map((row) => (
+                                paginatedRows.map((row) => (
                                     <tr
                                         key={row.id}
                                         onClick={() => navigate(`${detailBase}/${row.id}`)}
@@ -552,9 +580,9 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                                         <td className="py-2 px-2.5 text-right tabular-nums" style={{ color: 'var(--success)' }}>
                                             <div>{tk}{fmtCompact(row.real_paid, isBn)}</div>
                                             {row.ratio_note === 'old_due_recovery' ? (
-                                                <div className="text-[10px] text-[var(--text-muted)]">{isBn ? 'পুরনো বাকি' : 'Old due'}</div>
+                                                <div className="text-[11px] text-[var(--text-muted)]">{isBn ? 'পুরনো বাকি' : 'Old due'}</div>
                                             ) : row.ratio_pct !== null && (
-                                                <div className="text-[10px] text-[var(--text-muted)]">{fmtNum(row.ratio_pct, isBn)}%</div>
+                                                <div className="text-[11px] text-[var(--text-muted)]">{fmtNum(row.ratio_pct, isBn)}%</div>
                                             )}
                                         </td>
                                         <td className="py-2 px-2.5 text-right tabular-nums font-semibold" style={{ color: row.current_due < -0.01 ? 'var(--success)' : row.current_due > 0.01 ? 'var(--text-primary)' : 'var(--text-muted)' }}>
@@ -577,12 +605,7 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                                                     e.stopPropagation();
                                                     navigate(`${detailBase}/${row.id}`);
                                                 }}
-                                                className="px-2.5 py-1 rounded border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition"
-                                                style={{
-                                                    backgroundColor: 'var(--primary-soft)',
-                                                    borderColor: 'var(--primary)',
-                                                    color: 'var(--primary)',
-                                                }}
+                                                className="neu-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition text-[var(--primary)]"
                                             >
                                                 {isBn ? 'দেখুন' : 'View'} <ArrowRight size={12} />
                                             </button>
@@ -601,7 +624,7 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                             {isBn ? 'কোনো তথ্য পাওয়া যায়নি।' : 'No matching records.'}
                         </div>
                     ) : (
-                        filteredRows.map((row) => (
+                        paginatedRows.map((row) => (
                             <div
                                 key={row.id}
                                 onClick={() => navigate(`${detailBase}/${row.id}`)}
@@ -614,17 +637,17 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                                     </div>
                                     <StatusBadge status={row.status} kind={kind} isBn={isBn} compact />
                                 </div>
-                                <div className="grid grid-cols-3 gap-1.5 text-[11px] pt-1">
+                                <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-1.5 text-[11px] pt-1">
                                     <div className="bg-[var(--bg-subtle)] rounded px-2 py-1">
-                                        <div className="text-[10px] text-[var(--text-muted)]">{isCustomer ? (isBn ? 'বিক্রি' : 'Sale') : (isBn ? 'কেনা' : 'Buy')}</div>
+                                        <div className="text-[11px] text-[var(--text-muted)]">{isCustomer ? (isBn ? 'বিক্রি' : 'Sale') : (isBn ? 'কেনা' : 'Buy')}</div>
                                         <div className="font-semibold tabular-nums">{tk}{fmtCompact(row.net, isBn)}</div>
                                     </div>
                                     <div className="bg-[var(--bg-subtle)] rounded px-2 py-1">
-                                        <div className="text-[10px] text-[var(--text-muted)]">{isCustomer ? (isBn ? 'আদায়' : 'Paid') : (isBn ? 'পে' : 'Paid')}</div>
+                                        <div className="text-[11px] text-[var(--text-muted)]">{isCustomer ? (isBn ? 'আদায়' : 'Paid') : (isBn ? 'পে' : 'Paid')}</div>
                                         <div className="font-semibold tabular-nums" style={{ color: 'var(--success)' }}>{tk}{fmtCompact(row.real_paid, isBn)}</div>
                                     </div>
                                     <div className="bg-[var(--bg-subtle)] rounded px-2 py-1">
-                                        <div className="text-[10px] text-[var(--text-muted)]">{row.current_due < -0.01 ? (isBn ? 'অগ্রিম' : 'Adv') : (isBn ? 'বাকি' : 'Due')}</div>
+                                        <div className="text-[11px] text-[var(--text-muted)]">{row.current_due < -0.01 ? (isBn ? 'অগ্রিম' : 'Adv') : (isBn ? 'বাকি' : 'Due')}</div>
                                         <div className="font-semibold tabular-nums" style={{ color: row.current_due < -0.01 ? 'var(--success)' : 'var(--text-primary)' }}>{tk}{fmtCompact(Math.abs(row.current_due), isBn)}</div>
                                     </div>
                                 </div>
@@ -632,6 +655,39 @@ const PartyPerformanceOverview = ({ kind = 'customer', selectedDepot = 'all' }) 
                         ))
                     )}
                 </div>
+                {/* Pagination Footer */}
+                {filteredRows.length > 0 && (
+                    <div className="px-3 py-2.5 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                        <span className="tabular-nums">
+                            {isBn
+                                ? `মোট ${filteredRows.length} টির মধ্যে ${(safeCurrentPage - 1) * effectiveItemsPerPage + 1}–${Math.min(safeCurrentPage * effectiveItemsPerPage, filteredRows.length)} দেখানো হচ্ছে`
+                                : `Showing ${(safeCurrentPage - 1) * effectiveItemsPerPage + 1}–${Math.min(safeCurrentPage * effectiveItemsPerPage, filteredRows.length)} of ${filteredRows.length}`}
+                        </span>
+                        {totalPages > 1 && (
+                            <div className="flex items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                                    disabled={safeCurrentPage <= 1}
+                                    className="neu-btn px-3 py-1 rounded-lg text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                                >
+                                    {isBn ? 'আগের' : 'Prev'}
+                                </button>
+                                <span className="neu-well-inline px-2.5 py-1 rounded-lg text-xs font-semibold text-[var(--text-primary)] tabular-nums">
+                                    {safeCurrentPage} / {totalPages}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                                    disabled={safeCurrentPage >= totalPages}
+                                    className="neu-btn px-3 py-1 rounded-lg text-xs font-semibold disabled:opacity-40 cursor-pointer"
+                                >
+                                    {isBn ? 'পরের' : 'Next'}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );

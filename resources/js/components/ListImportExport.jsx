@@ -3,6 +3,7 @@ import axios from 'axios';
 import { FaFileExport, FaFileImport } from 'react-icons/fa';
 import { ThreeDots } from 'react-loader-spinner';
 import SweetAlert from './form/SweetAlert';
+import { escapeHtml } from '../utils/security';
 import { useLanguage } from '../context/LanguageContext';
 import { usePermissions } from './permission/PermissionContext';
 
@@ -125,7 +126,7 @@ const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
                             <label class="form-label">Select Depot</label>
                             <select id="depot-select" class="form-control">
                                 <option value="">-- Select Depot --</option>
-                                ${depotOptions.map(opt => `<option value="${opt.value}">${opt.label}</option>`).join('')}
+                                ${depotOptions.map(opt => `<option value="${escapeHtml(opt.value)}">${escapeHtml(opt.label)}</option>`).join('')}
                             </select>
                         </div>
                         <div>
@@ -247,16 +248,16 @@ const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
 
     if (!isAllowed) {
         return (
-            <div className={`flex items-center gap-1.5 ${className}`}>
+            <div className={`flex flex-wrap items-center gap-2 ${className}`}>
                 <button
                     disabled
-                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] text-xs font-semibold inline-flex items-center gap-1.5 opacity-50 cursor-not-allowed"
+                    className="neu-btn h-9 sm:h-8 px-3 rounded-xl text-[var(--text-muted)] text-xs font-semibold inline-flex items-center gap-1.5 opacity-45 cursor-not-allowed"
                 >
                     <FaFileExport size={12} /> {t('export_btn', 'Export')}
                 </button>
                 <button
                     disabled
-                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)] text-xs font-semibold inline-flex items-center gap-1.5 opacity-50 cursor-not-allowed"
+                    className="neu-btn h-9 sm:h-8 px-3 rounded-xl text-[var(--text-muted)] text-xs font-semibold inline-flex items-center gap-1.5 opacity-45 cursor-not-allowed"
                 >
                     <FaFileImport size={12} /> {t('import_btn', 'Import')}
                 </button>
@@ -265,26 +266,13 @@ const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
     }
 
     return (
-        <div className={`flex items-center gap-1.5 ${className}`}>
+        <div className={`flex flex-wrap items-center gap-2 ${className}`}>
             {canExport && (
             <button
                 type="button"
                 onClick={handleExport}
                 disabled={isExporting || isImporting}
-                className="h-8 px-3 rounded border text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 transition cursor-pointer shadow-none"
-                style={{
-                    backgroundColor: 'var(--success-bg)',
-                    borderColor: 'var(--success-border)',
-                    color: 'var(--success)',
-                }}
-                onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--success)';
-                    e.currentTarget.style.color = '#ffffff';
-                }}
-                onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--success-bg)';
-                    e.currentTarget.style.color = 'var(--success)';
-                }}
+                className="neu-btn neu-btn--success h-9 sm:h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
                 {isExporting ? <ThreeDots height="14" width="24" color="currentColor" /> : <FaFileExport size={12} />}
                 {t('export_btn', 'Export')}
@@ -296,20 +284,7 @@ const ListImportExport = ({ listType, onImportSuccess, className = '' }) => {
                 type="button"
                 onClick={handleImportClick}
                 disabled={isImporting || isExporting || (isSuperAdmin && loadingDepots)}
-                className="h-8 px-3 rounded border text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 transition cursor-pointer shadow-none"
-                style={{
-                    backgroundColor: 'var(--info-bg)',
-                    borderColor: 'var(--info-border)',
-                    color: 'var(--info)',
-                }}
-                onMouseEnter={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--info)';
-                    e.currentTarget.style.color = '#ffffff';
-                }}
-                onMouseLeave={(e) => {
-                    e.currentTarget.style.backgroundColor = 'var(--info-bg)';
-                    e.currentTarget.style.color = 'var(--info)';
-                }}
+                className="neu-btn neu-btn--info h-9 sm:h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
                 {isImporting ? <ThreeDots height="14" width="24" color="currentColor" /> : <FaFileImport size={12} />}
                 {t('import_btn', 'Import')}

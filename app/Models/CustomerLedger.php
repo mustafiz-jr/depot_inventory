@@ -7,7 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CustomerLedger extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'depot_id', 'customer_id', 'type', 'reference_no', 'payment_id',
+        'collected_by_employee_id', 'collection_method', 'date', 'debit', 'credit',
+    ];
 
     protected $casts = [
         'type' => 'string',
@@ -26,6 +29,11 @@ class CustomerLedger extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function collectedByEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'collected_by_employee_id');
     }
 
   

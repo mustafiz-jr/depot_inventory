@@ -1,33 +1,37 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import {
-    Calendar,
-    FileText,
-    Building2,
     ArrowLeft,
-    CheckCircle2,
-    Tag,
-    Wallet,
     ArrowDownLeft,
     ArrowUpRight,
+    ArrowLeftRight,
+    Banknote,
+    Landmark,
+    Smartphone,
+    Users,
+    Truck,
+    Wallet,
+    Briefcase,
+    PiggyBank,
+    HandCoins,
     Save,
+    Calendar,
+    FileText,
+    Link2,
+    Lock,
+    AlertTriangle,
+    CheckCircle2,
+    Building2,
 } from "lucide-react";
 import Select from "react-select";
-import { toWords } from "number-to-words";
 import SweetAlert from "../form/SweetAlert";
 import { useLanguage } from "../../context/LanguageContext";
+import { usePermissions } from "../permission/PermissionContext";
+import BalanceBadge from "../BalanceBadge";
 
-const INCOME_CATEGORIES = [
-    "Customer Collection",
-    "Loan Taking",
-    "Others Collection",
-];
-
+const INCOME_CATEGORIES = ["Loan Taking", "Others Collection"];
 const EXPENSE_CATEGORIES = [
-    "Supplier Payment",
-    "Employee Salary",
-    "Advance Pay to Employee",
     "Transport Fee",
     "Vehicle Service",
     "Office Expense",
@@ -39,79 +43,11 @@ const EXPENSE_CATEGORIES = [
     "Others Expense",
 ];
 
-const BANGLADESH_BANKS = [
-    "IBBL (Islami Bank Bangladesh PLC)",
-    "Pubali Bank PLC",
-    "DBBL (Dutch-Bangla Bank PLC)",
-    "Sonali Bank PLC",
-    "Janata Bank PLC",
-    "Agrani Bank PLC",
-    "Rupali Bank PLC",
-    "BRAC Bank PLC",
-    "City Bank PLC",
-    "EBL (Eastern Bank PLC)",
-    "UCB (United Commercial Bank PLC)",
-    "Mutual Trust Bank PLC (MTB)",
-    "Prime Bank PLC",
-    "Southeast Bank PLC",
-    "Dhaka Bank PLC",
-    "Jamuna Bank PLC",
-    "Mercantile Bank PLC",
-    "One Bank PLC",
-    "AB Bank PLC",
-    "Al-Arafah Islami Bank PLC",
-    "EXIM Bank PLC",
-    "First Security Islami Bank PLC",
-    "Shahjalal Islami Bank PLC",
-    "Social Islami Bank PLC (SIBL)",
-    "Standard Bank PLC",
-    "Trust Bank PLC",
-    "Bank Asia PLC",
-    "NCC Bank PLC",
-    "NRB Bank PLC",
-    "NRBC Bank PLC",
-    "Modhumoti Bank PLC",
-    "Midland Bank PLC",
-    "Meghna Bank PLC",
-    "SBAC Bank PLC",
-    "Uttara Bank PLC",
-    "IFIC Bank PLC",
-    "Standard Chartered Bank",
-    "HSBC Bangladesh",
-    "Other Bank",
-];
-
-const MOBILE_BANKS = [
-    "bKash",
-    "Nagad",
-    "Rocket (DBBL)",
-    "Upay",
-    "CellFin (IBBL)",
-    "mCash (IBBL)",
-    "Tap (Trust Bank)",
-    "OK Wallet (One Bank)",
-    "MyCash (Mercantile Bank)",
-    "TeleCash (Southeast Bank)",
-    "Islamic Wallet (Al-Arafah)",
-    "FirstPay (FSIBL)",
-    "SureCash",
-    "Pathao Pay",
-    "Other Mobile Bank",
-];
-
-const PAYMENT_METHOD_OPTIONS = [
-    { value: "cash", label: "Hand Cash", bn: "হ্যান্ড ক্যাশ" },
-    { value: "bank", label: "Corporate Bank", bn: "কর্পোরেট ব্যাংক" },
-    { value: "mobile_bank", label: "Mobile Banking", bn: "মোবাইল ব্যাংকিং" },
-];
-
 const CATEGORY_BN = {
     "Customer Collection": "কাস্টমার কালেকশন",
-    "Bank Withdraw": "ব্যাংক থেকে উত্তোলন",
     "Loan Taking": "লোন গ্রহণ",
-    "Others Collection": "অন্যান্য কালেকশন",
+    "Others Collection": "অন্যান্য আয়",
     "Supplier Payment": "সাপ্লায়ার পেমেন্ট",
-    "Bank Deposit": "ব্যাংকে জমা",
     "Employee Salary": "কর্মচারীর বেতন",
     "Advance Pay to Employee": "কর্মচারীকে অগ্রিম প্রদান",
     "Transport Fee": "পরিবহন খরচ",
@@ -123,92 +59,122 @@ const CATEGORY_BN = {
     "Electricity Bill": "বিদ্যুৎ বিল",
     "Internet Bill": "ইন্টারনেট বিল",
     "Others Expense": "অন্যান্য খরচ",
+    "Owner Capital": "মালিকের মূলধন জমা",
+    "Owner Drawings": "মালিকের উত্তোলন",
 };
 
-const BANK_BN = {
-    "IBBL (Islami Bank Bangladesh PLC)": "ইসলামী ব্যাংক বাংলাদেশ পিএলসি (IBBL)",
-    "Pubali Bank PLC": "পূবালী ব্যাংক পিএলসি",
-    "DBBL (Dutch-Bangla Bank PLC)": "ডাচ-বাংলা ব্যাংক পিএলসি (DBBL)",
-    "Sonali Bank PLC": "সোনালী ব্যাংক পিএলসি",
-    "Janata Bank PLC": "জনতা ব্যাংক পিএলসি",
-    "Agrani Bank PLC": "অগ্রণী ব্যাংক পিএলসি",
-    "Rupali Bank PLC": "রূপালী ব্যাংক পিএলসি",
-    "BRAC Bank PLC": "ব্র্যাক ব্যাংক পিএলসি",
-    "City Bank PLC": "সিটি ব্যাংক পিএলসি",
-    "EBL (Eastern Bank PLC)": "ইস্টার্ন ব্যাংক পিএলসি (EBL)",
-    "UCB (United Commercial Bank PLC)": "ইউনাইটেড কমার্শিয়াল ব্যাংক পিএলসি (UCB)",
-    "Mutual Trust Bank PLC (MTB)": "মিউচুয়াল ট্রাস্ট ব্যাংক পিএলসি (MTB)",
-    "Prime Bank PLC": "প্রাইম ব্যাংক পিএলসি",
-    "Southeast Bank PLC": "সাউথইস্ট ব্যাংক পিএলসি",
-    "Dhaka Bank PLC": "ঢাকা ব্যাংক পিএলসি",
-    "Jamuna Bank PLC": "যমুনা ব্যাংক পিএলসি",
-    "Mercantile Bank PLC": "মার্কেন্টাইল ব্যাংক পিএলসি",
-    "One Bank PLC": "ওয়ান ব্যাংক পিএলসি",
-    "AB Bank PLC": "এবি ব্যাংক পিএলসি",
-    "Al-Arafah Islami Bank PLC": "আল-আরাফাহ ইসলামী ব্যাংক পিএলসি",
-    "EXIM Bank PLC": "এক্সিম ব্যাংক পিএলসি",
-    "First Security Islami Bank PLC": "ফার্স্ট সিকিউরিটি ইসলামী ব্যাংক পিএলসি",
-    "Shahjalal Islami Bank PLC": "শাহজালাল ইসলামী ব্যাংক পিএলসি",
-    "Social Islami Bank PLC (SIBL)": "সোশ্যাল ইসলামী ব্যাংক পিএলসি (SIBL)",
-    "Standard Bank PLC": "স্ট্যান্ডার্ড ব্যাংক পিএলসি",
-    "Trust Bank PLC": "ট্রাস্ট ব্যাংক পিএলসি",
-    "Bank Asia PLC": "ব্যাংক এশিয়া পিএলসি",
-    "NCC Bank PLC": "এনসিসি ব্যাংক পিএলসি",
-    "NRB Bank PLC": "এনআরবি ব্যাংক পিএলসি",
-    "NRBC Bank PLC": "এনআরবিসি ব্যাংক পিএলসি",
-    "Modhumoti Bank PLC": "মধুমতি ব্যাংক পিএলসি",
-    "Midland Bank PLC": "মিডল্যান্ড ব্যাংক পিএলসি",
-    "Meghna Bank PLC": "মেঘনা ব্যাংক পিএলসি",
-    "SBAC Bank PLC": "এসবিএসি ব্যাংক পিএলসি",
-    "Uttara Bank PLC": "উত্তরা ব্যাংক পিএলসি",
-    "IFIC Bank PLC": "আইএফআইসি ব্যাংক পিএলসি",
-    "Standard Chartered Bank": "স্ট্যান্ডার্ড চার্টার্ড ব্যাংক",
-    "HSBC Bangladesh": "এইচএসবিসি বাংলাদেশ",
-    "Other Bank": "অন্যান্য ব্যাংক",
+const CHANNELS_BY_METHOD = {
+    cash: [{ value: "hand_cash", label: "Hand Cash", bn: "নগদ ক্যাশ" }],
+    bank: [
+        { value: "bank_deposit", label: "Bank Deposit", bn: "ব্যাংক জমা" },
+        { value: "cheque", label: "Cheque", bn: "চেক" },
+        { value: "npsb", label: "NPSB", bn: "NPSB" },
+        { value: "beftn", label: "BEFTN", bn: "BEFTN" },
+        { value: "rtgs", label: "RTGS", bn: "RTGS" },
+        { value: "online_transfer", label: "Online Transfer", bn: "অনলাইন ট্রান্সফার" },
+        { value: "card", label: "Card", bn: "কার্ড" },
+    ],
+    mobile_bank: [
+        { value: "bkash", label: "bKash", bn: "বিকাশ" },
+        { value: "nagad", label: "Nagad", bn: "নগদ" },
+        { value: "rocket", label: "Rocket", bn: "রকেট" },
+        { value: "upay", label: "Upay", bn: "উপায়" },
+    ],
 };
 
-const MOBILE_BANK_BN = {
-    "bKash": "বিকাশ (bKash)",
-    "Nagad": "নগদ (Nagad)",
-    "Rocket (DBBL)": "রকেট (DBBL)",
-    "Upay": "উপায় (Upay)",
-    "CellFin (IBBL)": "সেলফিন (IBBL)",
-    "mCash (IBBL)": "এমক্যাশ (IBBL)",
-    "Tap (Trust Bank)": "ট্যাপ (ট্রাস্ট ব্যাংক)",
-    "OK Wallet (One Bank)": "ওকে ওয়ালেট (ওয়ান ব্যাংক)",
-    "MyCash (Mercantile Bank)": "মাইক্যাশ (মার্কেন্টাইল ব্যাংক)",
-    "TeleCash (Southeast Bank)": "টেলিক্যাশ (সাউথইস্ট ব্যাংক)",
-    "Islamic Wallet (Al-Arafah)": "ইসলামিক ওয়ালেট (আল-আরাফাহ)",
-    "FirstPay (FSIBL)": "ফার্স্টপে (FSIBL)",
-    "SureCash": "শিওরক্যাশ (SureCash)",
-    "Pathao Pay": "পাঠাও পে (Pathao Pay)",
-    "Other Mobile Bank": "অন্যান্য মোবাইল ব্যাংক",
-};
+const EMP_PAY_TYPES = [
+    { value: "salary pay", label: "Salary Pay", bn: "বেতন প্রদান" },
+    { value: "advance", label: "Advance", bn: "অগ্রিম" },
+    { value: "bonus", label: "Bonus", bn: "বোনাস" },
+    { value: "ta da", label: "TA/DA", bn: "টিএ/ডিএ" },
+];
+
+const money = (v) =>
+    Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const DailyTransactionForm = () => {
     const { id } = useParams();
     const isEditMode = !!id;
     const navigate = useNavigate();
-    const { t, lang } = useLanguage();
+    const { lang } = useLanguage();
     const isBn = lang === "bn";
+    const { hasPermission } = usePermissions();
 
-    const userRole = localStorage.getItem("user_role");
-    const userDepotId = localStorage.getItem("depot_id");
+    const userRole = localStorage.getItem("user_role")?.toLowerCase().trim();
+    const isSuperAdmin = userRole === "super-admin" || localStorage.getItem("role_id") === "1";
+    const userDepotId = localStorage.getItem("depot_id") || "";
 
     const [depots, setDepots] = useState([]);
-    const [depotEmployees, setDepotEmployees] = useState([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [depotId, setDepotId] = useState(userDepotId);
+    const [options, setOptions] = useState({
+        employees: [],
+        users: [],
+        customers: [],
+        suppliers: [],
+        loans: [],
+        balances: { cash: 0, bank: 0, mobile_bank: 0 },
+    });
+    const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
+
+    // Edit metadata
+    const [isLinkedEdit, setIsLinkedEdit] = useState(false);
+    const [isNonCashMemo, setIsNonCashMemo] = useState(false);
+    const [editSourceType, setEditSourceType] = useState("");
+    const [editRefNo, setEditRefNo] = useState("");
+
+    // Step 1: Kind & entity
+    const [kind, setKind] = useState("regular_expense");
+    const [category, setCategory] = useState("");
+    const [customerId, setCustomerId] = useState("");
+    const [supplierId, setSupplierId] = useState("");
+    const [employeeId, setEmployeeId] = useState("");
+    const [empPayType, setEmpPayType] = useState("salary pay");
+    const [loanId, setLoanId] = useState("");
+    const [principalPaid, setPrincipalPaid] = useState("");
+    const [interestPaid, setInterestPaid] = useState("");
+    const [toMethod, setToMethod] = useState("bank");
+
+    // Step 2: Account & channel
+    const [paymentMethod, setPaymentMethod] = useState("cash");
+    const [paymentChannel, setPaymentChannel] = useState("hand_cash");
+    const [bankName, setBankName] = useState("");
+    const [chequeNo, setChequeNo] = useState("");
+    const [chequeDate, setChequeDate] = useState("");
+    const [chequeStatus, setChequeStatus] = useState("cleared");
+    const [transactionRef, setTransactionRef] = useState("");
+
+    // Step 3: Handler + date/amount/note
+    const [handledByType, setHandledByType] = useState("employee");
+    const [handledByEmployeeId, setHandledByEmployeeId] = useState("");
+    const [handledByUserId, setHandledByUserId] = useState("");
+    const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+    const [amount, setAmount] = useState("");
+    const [note, setNote] = useState("");
+
+    // Live entity balance & impact preview
+    const [entityBalance, setEntityBalance] = useState(null);
+    const [impact, setImpact] = useState(null);
+    const [impactLoading, setImpactLoading] = useState(false);
+    const previewTimer = useRef(null);
+
+    const canCollect = hasPermission("customers.collection");
+    const canPaySupplier = hasPermission("suppliers.payment");
+    const canPayEmployee = hasPermission("salary.pay");
+    const canPayLoan = hasPermission("loans.payment");
 
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.875rem",
-            minHeight: "36px",
-            boxShadow: state.isFocused ? "0 0 0 2px var(--focus-ring)" : "none",
+            minHeight: "40px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
@@ -216,610 +182,1022 @@ const DailyTransactionForm = () => {
         placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
         menu: (base) => ({
             ...base,
-            zIndex: 50,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            zIndex: 60,
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
         }),
         option: (base, state) => ({
             ...base,
-            fontSize: "0.85rem",
+            fontSize: "0.875rem",
+            borderRadius: "9px",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
                     ? "var(--bg-hover)"
-                    : "var(--bg-card)",
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
 
-    const [selectedBank, setSelectedBank] = useState("");
-    const [selectedMobileBank, setSelectedMobileBank] = useState("");
-    const [selectedHandUser, setSelectedHandUser] = useState("");
-    const [formData, setFormData] = useState({
-        depot_id: userDepotId || "",
-        date: new Date().toISOString().split("T")[0],
-        type: "income",
-        payment_method: "cash",
-        amount: "",
-        category: "",
-        reference_no: "",
-        note: "",
-    });
+    const kindCards = useMemo(() => {
+        const list = [
+            {
+                key: "regular_income",
+                label: isBn ? "সাধারণ আয়" : "Regular Income",
+                sub: isBn ? "অন্যান্য আয়" : "Other cash in",
+                icon: ArrowDownLeft,
+                color: "var(--success)",
+                show: true,
+            },
+            {
+                key: "regular_expense",
+                label: isBn ? "সাধারণ খরচ" : "Regular Expense",
+                sub: isBn ? "ভাড়া, বিল, অফিস" : "Rent, bills, office",
+                icon: ArrowUpRight,
+                color: "var(--danger)",
+                show: true,
+            },
+            {
+                key: "linked_customer_collection",
+                label: isBn ? "কাস্টমার কালেকশন" : "Customer Collection",
+                sub: isBn ? "বাকি আদায় (লিংকড)" : "Receive due (linked)",
+                icon: Users,
+                color: "var(--primary)",
+                show: true, // temporarily shown; original: canCollect
+            },
+            {
+                key: "linked_supplier_payment",
+                label: isBn ? "সাপ্লায়ার পেমেন্ট" : "Supplier Payment",
+                sub: isBn ? "বাকি পরিশোধ (লিংকড)" : "Pay vendor (linked)",
+                icon: Truck,
+                color: "var(--primary)",
+                show: true, // temporarily shown; original: canPaySupplier
+            },
+            {
+                key: "linked_employee_payment",
+                label: isBn ? "কর্মচারী পেমেন্ট" : "Employee Payout",
+                sub: isBn ? "বেতন/অগ্রিম/বোনাস" : "Salary/adv/bonus",
+                icon: Briefcase,
+                color: "var(--primary)",
+                show: true, // temporarily shown; original: canPayEmployee
+            },
+            {
+                key: "linked_loan_payment",
+                label: isBn ? "লোন পরিশোধ" : "Loan Payment",
+                sub: isBn ? "কিস্তি / সুদ" : "Installment / interest",
+                icon: HandCoins,
+                color: "var(--primary)",
+                show: true, // temporarily shown; original: canPayLoan
+            },
+            {
+                key: "owner_capital",
+                label: isBn ? "মূলধন জমা" : "Owner Capital",
+                sub: isBn ? "আয়ে ধরা হবে না" : "Not income (equity)",
+                icon: PiggyBank,
+                color: "#0f766e",
+                show: true,
+            },
+            {
+                key: "owner_drawings",
+                label: isBn ? "মালিকের উত্তোলন" : "Owner Drawings",
+                sub: isBn ? "খরচে ধরা হবে না" : "Not expense (equity)",
+                icon: Wallet,
+                color: "#9a3412",
+                show: true,
+            },
+            {
+                key: "contra",
+                label: isBn ? "অ্যাকাউন্ট ট্রান্সফার" : "Move Money",
+                sub: isBn ? "নিজের অ্যাকাউন্টে" : "Between own accounts",
+                icon: ArrowLeftRight,
+                color: "var(--info)",
+                show: !isEditMode,
+            },
+        ];
+        return list.filter((c) => c.show || c.key === kind);
+    }, [isBn, canCollect, canPaySupplier, canPayEmployee, canPayLoan, isEditMode, kind]);
 
-    const getAuthConfig = () => ({
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-    });
-
+    // Fetch depots for Super Admin
     useEffect(() => {
-        const fetchData = async () => {
+        if (!isSuperAdmin) return;
+        axios
+            .get("/api/depot-list")
+            .then((res) => setDepots(Array.isArray(res.data) ? res.data : []))
+            .catch(() => setDepots([]));
+    }, [isSuperAdmin]);
+
+    // Fetch form options whenever depotId changes
+    useEffect(() => {
+        const load = async () => {
+            if (!depotId) {
+                setLoading(false);
+                return;
+            }
             try {
-                const config = getAuthConfig();
-
-                if (userRole === "super-admin") {
-                    const depotRes = await axios.get("/api/depot-list", config);
-                    setDepots(depotRes.data || []);
-                }
-
-                try {
-                    const empRes = await axios.get("/api/employee-list", config);
-                    const allEmployees = empRes.data?.data || empRes.data || [];
-                    setDepotEmployees(Array.isArray(allEmployees) ? allEmployees : []);
-                } catch (_) {
-                    setDepotEmployees([]);
-                }
-
-                if (isEditMode) {
-                    const res = await axios.get(`/api/daily-transaction/${id}`, config);
-                    const data = res.data;
-
-                    setFormData({
-                        depot_id: data.depot_id,
-                        date: data.date || new Date().toISOString().split("T")[0],
-                        type: data.type || "income",
-                        payment_method:
-                            data.payment_method === "online"
-                                ? "mobile_bank"
-                                : (data.payment_method || "cash"),
-                        amount: data.amount.toString(),
-                        category: data.category || "",
-                        reference_no: data.reference_no || "",
-                        note: data.note || "",
-                    });
-                }
-            } catch (error) {
-                console.error("Error fetching data:", error);
-                if (isEditMode) {
-                    SweetAlert.error("Error!", "Could not load entry details.");
-                    navigate("/daily-transactions");
-                }
+                const res = await axios.get("/api/daily-transactions/form-options", {
+                    params: { depot_id: depotId },
+                });
+                setOptions({
+                    employees: res.data?.employees || [],
+                    users: res.data?.users || [],
+                    customers: res.data?.customers || [],
+                    suppliers: res.data?.suppliers || [],
+                    loans: res.data?.loans || [],
+                    balances: res.data?.balances || { cash: 0, bank: 0, mobile_bank: 0 },
+                });
+            } catch (err) {
+                console.error("Failed loading form options", err);
             } finally {
-                setIsLoading(false);
+                if (!isEditMode) setLoading(false);
             }
         };
-        fetchData();
-    }, [id, userRole, isEditMode, navigate]);
+        load();
+    }, [depotId, isEditMode]);
 
-    const activeDepotId = userRole === "super-admin" ? formData.depot_id : userDepotId;
-    const filteredDepotEmployees = depotEmployees.filter(
-        (emp) =>
-            String(emp.depot_id) === String(activeDepotId) &&
-            (!emp.status || String(emp.status).toLowerCase() === "active")
-    );
-
-    const depotOptions = depots.map((d) => ({
-        value: d.id,
-        label: d.name,
-    }));
-
-    const isIncome = formData.type === "income";
-    const baseCategories = isIncome ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-    const categoryOptions =
-        formData.category && !baseCategories.includes(formData.category)
-            ? [formData.category, ...baseCategories]
-            : baseCategories;
-
-    const handleToggleType = (type) => {
-        if (formData.type === type) return;
-        setFormData((prev) => ({
-            ...prev,
-            type,
-            amount: isEditMode ? prev.amount : "",
-            category: "",
-        }));
-    };
-
-    const handleMethodSelect = (method) => {
-        setFormData((prev) => ({ ...prev, payment_method: method }));
-        if (method !== "bank") setSelectedBank("");
-        if (method !== "mobile_bank") setSelectedMobileBank("");
-        if (method !== "cash") setSelectedHandUser("");
-    };
-
-    const handleChange = (e) => {
-        const { name, value } = e.target;
-        if (name === "amount") {
-            let cleaned = value.replace(/[^0-9.]/g, "");
-            const firstDotIndex = cleaned.indexOf(".");
-            if (firstDotIndex !== -1) {
-                const beforeDot = cleaned.slice(0, firstDotIndex + 1);
-                const afterDot = cleaned.slice(firstDotIndex + 1).replace(/\./g, "");
-                cleaned = beforeDot + afterDot;
-            }
-            if (cleaned.includes(".")) {
-                const parts = cleaned.split(".");
-                if (parts[1] && parts[1].length > 2) {
-                    parts[1] = parts[1].slice(0, 2);
-                    cleaned = parts.join(".");
+    // Edit mode prefill
+    useEffect(() => {
+        if (!isEditMode) return;
+        const loadEdit = async () => {
+            setLoading(true);
+            try {
+                const res = await axios.get(`/api/daily-transaction/${id}`);
+                const d = res.data;
+                setDepotId(String(d.depot_id));
+                setDate(d.date || new Date().toISOString().split("T")[0]);
+                setAmount(String(d.amount ?? ""));
+                setNote(d.note || "");
+                setCategory(d.category || "");
+                setEditRefNo(d.reference_no || "");
+                const pm = d.payment_method === "online" ? "mobile_bank" : d.payment_method || "cash";
+                setPaymentMethod(pm);
+                setPaymentChannel(d.payment_channel || CHANNELS_BY_METHOD[pm][0].value);
+                setBankName(d.bank_name || "");
+                setChequeNo(d.cheque_no || "");
+                setChequeDate(d.cheque_date || "");
+                setChequeStatus(d.cheque_status || "cleared");
+                setTransactionRef(d.transaction_ref || "");
+                if (d.handled_by_employee_id) {
+                    setHandledByType("employee");
+                    setHandledByEmployeeId(String(d.handled_by_employee_id));
+                } else if (d.handled_by_user_id) {
+                    setHandledByType("user");
+                    setHandledByUserId(String(d.handled_by_user_id));
                 }
+
+                if (d.flow_kind === "non_cash_memo") {
+                    setIsNonCashMemo(true);
+                    setKind("regular_expense");
+                } else if (d.is_linked && d.source_type) {
+                    setIsLinkedEdit(true);
+                    setEditSourceType(d.source_type);
+                    const mapKind = {
+                        customer_payment: "linked_customer_collection",
+                        supplier_payment: "linked_supplier_payment",
+                        employee_payment: "linked_employee_payment",
+                        loan_payment: "linked_loan_payment",
+                    };
+                    setKind(mapKind[d.source_type] || "regular_expense");
+                } else if (d.flow_kind === "owner_capital" || d.system_category_key === "owner_capital") {
+                    setKind("owner_capital");
+                } else if (d.flow_kind === "owner_drawings" || d.system_category_key === "owner_drawings") {
+                    setKind("owner_drawings");
+                } else {
+                    setKind(d.type === "income" ? "regular_income" : "regular_expense");
+                }
+            } catch {
+                SweetAlert.error(isBn ? "ত্রুটি" : "Error", isBn ? "লেনদেনের তথ্য পাওয়া যায়নি।" : "Could not load entry details.");
+                navigate("/daily-transactions");
+            } finally {
+                setLoading(false);
             }
-            setFormData((prev) => ({ ...prev, [name]: cleaned }));
-        } else {
-            setFormData((prev) => ({ ...prev, [name]: value }));
+        };
+        loadEdit();
+    }, [id, isEditMode, navigate, isBn]);
+
+    // Sync default payment_channel when paymentMethod changes
+    const handleMethodChange = (nextMethod) => {
+        setPaymentMethod(nextMethod);
+        const list = CHANNELS_BY_METHOD[nextMethod] || [];
+        if (!list.some((c) => c.value === paymentChannel)) {
+            setPaymentChannel(list[0]?.value || "hand_cash");
+        }
+        if (nextMethod === toMethod) {
+            const alt = ["cash", "bank", "mobile_bank"].find((m) => m !== nextMethod);
+            if (alt) setToMethod(alt);
         }
     };
 
-    const formatCurrency = (num) => {
-        if (!num) return "";
-        const cleanNum = num.toString().replace(/,/g, "");
-        if (isNaN(cleanNum) || cleanNum === "") return "";
-        const parts = cleanNum.split(".");
-        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-        return parts.join(".");
-    };
-
-    const numberToWords = (num) => {
-        if (!num || isNaN(num) || parseFloat(num) === 0) return "";
-        try {
-            const floatNum = parseFloat(num);
-            const integerPart = Math.floor(floatNum);
-            const decimalPart = Math.round((floatNum - integerPart) * 100);
-
-            let words = toWords(integerPart);
-            words = words.replace(/-/g, " ");
-            words = words.charAt(0).toUpperCase() + words.slice(1);
-
-            if (decimalPart > 0) {
-                words += ` point ${toWords(decimalPart)}`;
+    // Fetch selected entity balance for inline Badge
+    useEffect(() => {
+        let active = true;
+        setEntityBalance(null);
+        const run = async () => {
+            try {
+                if (kind === "linked_customer_collection" && customerId) {
+                    const res = await axios.get("/api/customer-balance", { params: { customer_id: customerId } });
+                    if (active) setEntityBalance({ entity: "customer", value: res.data?.display_balance ?? -Number(res.data?.balance || 0) });
+                } else if (kind === "linked_supplier_payment" && supplierId) {
+                    const res = await axios.get("/api/supplier-balance", { params: { supplier_id: supplierId } });
+                    if (active) setEntityBalance({ entity: "supplier", value: res.data?.display_balance ?? Number(res.data?.balance || 0) });
+                } else if (kind === "linked_employee_payment" && employeeId) {
+                    const res = await axios.get(`/api/employee-current-balance/${employeeId}`);
+                    if (active) setEntityBalance({ entity: "employee", value: res.data?.display_balance ?? -Number(res.data?.balance || 0) });
+                } else if (kind === "linked_loan_payment" && loanId) {
+                    const found = options.loans.find((l) => String(l.id) === String(loanId));
+                    if (found && active) {
+                        const bal = typeof found.display_balance === "number" ? found.display_balance : -(Number(found.current_balance_due || 0));
+                        setEntityBalance({ entity: "loan", value: bal });
+                    }
+                }
+            } catch {
+                // silent preview error
             }
-            return `${words} Taka Only`;
-        } catch (e) {
-            return "";
-        }
-    };
+        };
+        run();
+        return () => { active = false; };
+    }, [kind, customerId, supplierId, employeeId, loanId, options.loans]);
 
-    const enteredAmount = parseFloat(formData.amount || 0) || 0;
+    // Debounced live impact preview
+    useEffect(() => {
+        const amt = parseFloat(amount || "0");
+        if (!depotId || isNonCashMemo || kind === "contra" || isNaN(amt) || amt <= 0) {
+            setImpact(null);
+            return;
+        }
+
+        if (previewTimer.current) clearTimeout(previewTimer.current);
+        previewTimer.current = setTimeout(async () => {
+            setImpactLoading(true);
+            try {
+                const flowKind =
+                    kind === "regular_income" || kind === "regular_expense" ? "standard" : kind;
+                const payload = {
+                    depot_id: Number(depotId),
+                    date,
+                    type: kind === "regular_income" ? "income" : "expense",
+                    flow_kind: flowKind,
+                    payment_method: paymentMethod,
+                    payment_channel: paymentChannel,
+                    cheque_status: paymentChannel === "cheque" ? chequeStatus : null,
+                    amount: amt,
+                    customer_id: customerId || null,
+                    supplier_id: supplierId || null,
+                    employee_id: employeeId || null,
+                    loan_id: loanId || null,
+                };
+                const res = await axios.post("/api/daily-transactions/preview-impact", payload);
+                setImpact(res.data);
+            } catch {
+                setImpact(null);
+            } finally {
+                setImpactLoading(false);
+            }
+        }, 350);
+
+        return () => {
+            if (previewTimer.current) clearTimeout(previewTimer.current);
+        };
+    }, [depotId, kind, date, amount, paymentMethod, paymentChannel, chequeStatus, customerId, supplierId, employeeId, loanId, isNonCashMemo]);
+
+    const selectedHandledEmployee = useMemo(
+        () => options.employees.find((e) => String(e.id) === String(handledByEmployeeId)) || null,
+        [options.employees, handledByEmployeeId]
+    );
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (isNonCashMemo) return;
 
-        if (!formData.type) {
-            return SweetAlert.error("Selection Required", "Please select Income or Expense first!");
+        if (!depotId) {
+            SweetAlert.error(isBn ? "ডিপো প্রয়োজন" : "Depot Required", isBn ? "একটি ডিপো নির্বাচন করুন।" : "Please select a depot.");
+            return;
         }
-        if (!formData.category) {
-            return SweetAlert.error("Category Required", "Please select a category.");
-        }
-        if (!formData.amount || parseFloat(formData.amount) <= 0) {
-            return SweetAlert.error("Invalid Amount", "Please enter a valid positive amount.");
-        }
-
-        const typeLabel = isIncome ? (isBn ? "আয়" : "Income") : (isBn ? "ব্যয়" : "Expense");
-        const methodObj = PAYMENT_METHOD_OPTIONS.find((m) => m.value === formData.payment_method);
-        const methodLabel = methodObj ? (isBn ? methodObj.bn : methodObj.label) : formData.payment_method;
-        const result = await SweetAlert.confirm(
-            isEditMode
-                ? (isBn ? "এন্ট্রি আপডেট করবেন?" : "Update Entry?")
-                : (isBn ? "এন্ট্রি নিশ্চিত করবেন?" : "Confirm Entry?"),
-            isBn
-                ? `${typeLabel} (${methodLabel}) — ৳ ${formData.amount} সংরক্ষণ নিশ্চিত করুন`
-                : `Confirming ${typeLabel} (${methodLabel}) of BDT ${formData.amount}`
-        );
-
-        if (!result.isConfirmed) return;
-
-        setIsSubmitting(true);
-
-        const finalDepotId = userRole === "super-admin" ? formData.depot_id : userDepotId;
-
-        let finalNote = formData.note || "";
-        if (formData.payment_method === "bank" && selectedBank) {
-            finalNote = finalNote
-                ? `[Bank: ${selectedBank}] ${finalNote}`
-                : `[Bank: ${selectedBank}]`;
-        } else if (formData.payment_method === "mobile_bank" && selectedMobileBank) {
-            finalNote = finalNote
-                ? `[Mobile Bank: ${selectedMobileBank}] ${finalNote}`
-                : `[Mobile Bank: ${selectedMobileBank}]`;
-        } else if (formData.payment_method === "cash" && selectedHandUser) {
-            finalNote = finalNote
-                ? `[Hand: ${selectedHandUser}] ${finalNote}`
-                : `[Hand: ${selectedHandUser}]`;
+        const amt = parseFloat(amount || "0");
+        if (isNaN(amt) || amt <= 0) {
+            SweetAlert.error(isBn ? "সঠিক পরিমাণ দিন" : "Invalid Amount", isBn ? "০ এর বেশি টাকা লিখুন।" : "Please enter an amount greater than 0.");
+            return;
         }
 
-        const payload = {
-            ...formData,
-            depot_id: finalDepotId,
-            amount: parseFloat(formData.amount),
-            note: finalNote,
-        };
+        // Advisory low-balance warning confirmation
+        if (impact?.low_balance_warning) {
+            const proceed = await SweetAlert.confirm(
+                isBn ? "ব্যালেন্স কম আছে!" : "Low Balance Warning!",
+                isBn
+                    ? "নির্বাচিত অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই। তবুও কি সংরক্ষণ করতে চান?"
+                    : "Selected account does not have sufficient balance. Save anyway?"
+            );
+            if (!proceed.isConfirmed) return;
+        }
 
-        const endpoint = isEditMode
-            ? `/api/daily-transaction/${id}`
-            : isIncome
-                ? "/api/daily-transaction-income"
-                : "/api/daily-transaction-expense";
-
+        setSubmitting(true);
         try {
-            const response = isEditMode
-                ? await axios.put(endpoint, payload, getAuthConfig())
-                : await axios.post(endpoint, payload, getAuthConfig());
+            const commonChannelFields = {
+                payment_method: paymentMethod,
+                payment_channel: paymentChannel,
+                bank_name: paymentMethod === "bank" ? bankName || null : null,
+                cheque_no: paymentChannel === "cheque" ? chequeNo || null : null,
+                cheque_date: paymentChannel === "cheque" ? chequeDate || null : null,
+                cheque_status: paymentChannel === "cheque" ? chequeStatus : null,
+                transaction_ref: transactionRef || null,
+                handled_by_employee_id: handledByType === "employee" && handledByEmployeeId ? Number(handledByEmployeeId) : null,
+                handled_by_user_id: handledByType === "user" && handledByUserId ? Number(handledByUserId) : null,
+                note: note || null,
+            };
 
-            if (response.status === 201 || response.status === 200 || response.data.status === "success") {
-                SweetAlert.toast(response.data.message || "Entry saved successfully.", "success");
+            if (isEditMode) {
+                await axios.put(`/api/daily-transaction/${id}`, {
+                    date,
+                    amount: amt,
+                    ...(category ? { category } : {}),
+                    ...commonChannelFields,
+                    ...(kind === "linked_loan_payment" && principalPaid !== ""
+                        ? { principal_paid: parseFloat(principalPaid || "0"), interest_paid: parseFloat(interestPaid || "0") }
+                        : {}),
+                });
+                SweetAlert.toast(isBn ? "লেনদেন আপডেট হয়েছে।" : "Transaction updated successfully.", "success");
                 navigate("/daily-transactions");
+                return;
             }
-        } catch (error) {
+
+            if (kind === "contra") {
+                await axios.post("/api/daily-transactions/contra-transfer", {
+                    depot_id: Number(depotId),
+                    date,
+                    from_method: paymentMethod,
+                    to_method: toMethod,
+                    amount: amt,
+                    note: note || null,
+                });
+                SweetAlert.toast(isBn ? "অ্যাকাউন্ট ট্রান্সফার সম্পন্ন হয়েছে।" : "Account transfer completed.", "success");
+                navigate("/daily-transactions");
+                return;
+            }
+
+            if (kind === "regular_income" || kind === "regular_expense") {
+                if (!category) {
+                    setSubmitting(false);
+                    SweetAlert.error(isBn ? "খাত নির্বাচন করুন" : "Category Required", isBn ? "একটি খাত বেছে নিন।" : "Please select a category.");
+                    return;
+                }
+                const endpoint = kind === "regular_income" ? "/api/daily-transaction-income" : "/api/daily-transaction-expense";
+                await axios.post(endpoint, {
+                    depot_id: Number(depotId),
+                    date,
+                    type: kind === "regular_income" ? "income" : "expense",
+                    category,
+                    amount: amt,
+                    ...commonChannelFields,
+                });
+                SweetAlert.toast(isBn ? "লেনদেন সংরক্ষিত হয়েছে।" : "Transaction saved successfully.", "success");
+                navigate("/daily-transactions");
+                return;
+            }
+
+            // Linked vouchers & Owner Capital / Drawings
+            const payload = {
+                depot_id: Number(depotId),
+                flow_kind: kind,
+                date,
+                amount: amt,
+                ...commonChannelFields,
+            };
+            if (kind === "linked_customer_collection") {
+                if (!customerId) {
+                    setSubmitting(false);
+                    SweetAlert.error(isBn ? "কাস্টমার নির্বাচন করুন" : "Customer Required", isBn ? "একজন কাস্টমার বেছে নিন।" : "Please select a customer.");
+                    return;
+                }
+                payload.customer_id = Number(customerId);
+                payload.collected_by_employee_id = commonChannelFields.handled_by_employee_id;
+            } else if (kind === "linked_supplier_payment") {
+                if (!supplierId) {
+                    setSubmitting(false);
+                    SweetAlert.error(isBn ? "সাপ্লায়ার নির্বাচন করুন" : "Supplier Required", isBn ? "একজন সাপ্লায়ার বেছে নিন।" : "Please select a supplier.");
+                    return;
+                }
+                payload.supplier_id = Number(supplierId);
+            } else if (kind === "linked_employee_payment") {
+                if (!employeeId) {
+                    setSubmitting(false);
+                    SweetAlert.error(isBn ? "কর্মচারী নির্বাচন করুন" : "Employee Required", isBn ? "একজন কর্মচারী বেছে নিন।" : "Please select an employee.");
+                    return;
+                }
+                payload.employee_id = Number(employeeId);
+                payload.employee_payment_type = empPayType;
+                payload.month = date.slice(0, 7);
+            } else if (kind === "linked_loan_payment") {
+                if (!loanId) {
+                    setSubmitting(false);
+                    SweetAlert.error(isBn ? "লোন নির্বাচন করুন" : "Loan Required", isBn ? "একটি লোন বেছে নিন।" : "Please select a loan.");
+                    return;
+                }
+                payload.loan_id = Number(loanId);
+                payload.principal_paid = principalPaid !== "" ? parseFloat(principalPaid || "0") : amt;
+                payload.interest_paid = interestPaid !== "" ? parseFloat(interestPaid || "0") : 0;
+            }
+
+            await axios.post("/api/daily-transactions/linked-voucher", payload);
+            SweetAlert.toast(isBn ? "লেনদেন সফলভাবে সংরক্ষিত হয়েছে।" : "Voucher saved successfully.", "success");
+            navigate("/daily-transactions");
+        } catch (err) {
             SweetAlert.error(
-                "Failed",
-                error.response?.data?.message || "Error occurred."
+                isBn ? "সংরক্ষণ ব্যর্থ" : "Save Failed",
+                err.response?.data?.message || (isBn ? "সমস্যা হয়েছে, আবার চেষ্টা করুন।" : "Something went wrong.")
             );
         } finally {
-            setIsSubmitting(false);
+            setSubmitting(false);
         }
     };
 
-    if (isLoading && isEditMode) {
+    if (loading) {
         return (
-            <div className="p-6 text-center text-sm text-[var(--text-muted)]">
-                {isBn ? "লেনদেনের তথ্য লোড হচ্ছে..." : "Loading transaction details..."}
+            <div className="p-8 text-center text-sm text-[var(--text-muted)]">
+                {isBn ? "লোড হচ্ছে..." : "Loading..."}
             </div>
         );
     }
 
-    const methodBadgeText =
-        formData.payment_method === "cash"
-            ? (isBn ? "হ্যান্ড ক্যাশ" : "Hand Cash")
-            : formData.payment_method === "bank"
-                ? (isBn ? "কর্পোরেট ব্যাংক" : "Corporate Bank")
-                : (isBn ? "মোবাইল ব্যাংকিং" : "Mobile Banking");
+    const inputClass =
+        "w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] transition";
+    const labelClass = "text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5";
+
+    const employeeOptions = options.employees.map((e) => ({
+        value: String(e.id),
+        label: e.name,
+        designation: e.designation,
+        salary_type: e.salary_type || "fixed",
+    }));
+
+    const formatEmployeeOption = (opt) => (
+        <div className="flex items-center justify-between gap-2">
+            <span className="truncate">{opt.label}</span>
+            <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                    opt.salary_type === "commission"
+                        ? "bg-purple-500/15 text-purple-600 dark:text-purple-300"
+                        : "bg-slate-500/15 text-slate-600 dark:text-slate-300"
+                }`}
+            >
+                {opt.salary_type === "commission" ? (isBn ? "কমিশন" : "Commission") : (isBn ? "ফিক্সড" : "Fixed")}
+            </span>
+        </div>
+    );
 
     return (
-        <div className="w-full p-3 sm:p-5 space-y-2.5">
+        <div className="neu-daily-tx-form w-full p-2.5 sm:p-4 space-y-3.5 max-w-7xl mx-auto">
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-daily-tx-form h1 { font-size: 1.5rem; }
+                    .neu-daily-tx-form p { font-size: 0.9rem; }
+                    .neu-daily-tx-form label { font-size: 0.85rem; }
+                    .neu-daily-tx-form input,
+                    .neu-daily-tx-form textarea,
+                    .neu-daily-tx-form .react-select__control { font-size: 0.92rem; }
+                }
+            `}</style>
+
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                <div className="flex items-center gap-2">
-                    <div
-                        className="w-10 h-10 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: isIncome ? "var(--subtle-bg)" : "var(--danger-bg)",
-                            borderColor: isIncome ? "var(--subtle-border)" : "var(--danger-border)",
-                            color: isIncome ? "var(--success)" : "var(--danger)",
-                        }}
-                    >
-                        {isIncome ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                    <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <Wallet size={18} />
                     </div>
                     <div>
-                        <h1 className="text-lg sm:text-xl font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
-                            {isEditMode ? t("edit_transaction", "Edit Transaction") : t("add_daily_transaction", "Add Daily Transaction")}
+                        <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] leading-tight">
+                            {isEditMode
+                                ? (isBn ? "লেনদেন সম্পাদনা" : "Edit Transaction")
+                                : (isBn ? "নতুন দৈনিক লেনদেন" : "New Daily Transaction")}
                         </h1>
-                        <p className="text-xs text-[var(--text-muted)]">
-                            {t("daily_tx_sub", "Record daily cash, bank, or mobile bank income and expense entries.")}
+                        <p className="text-xs sm:text-sm text-[var(--text-muted)]">
+                            {isBn
+                                ? "সহজ ৩ ধাপে ক্যাশ, ব্যাংক বা মোবাইল ব্যাংকিং লেনদেন এন্ট্রি করুন।"
+                                : "Record cash, bank, or mobile banking entries in 3 simple steps."}
                         </p>
                     </div>
                 </div>
                 <button
                     type="button"
                     onClick={() => navigate("/daily-transactions")}
-                    className="h-9 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 w-fit cursor-pointer"
                 >
-                    <ArrowLeft size={14} /> {isBn ? "লেনদেন তালিকা" : "Transaction List"}
+                    <ArrowLeft size={14} /> {isBn ? "তালিকায় ফিরুন" : "Back to List"}
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
-                {/* VOUCHER TYPE BAR */}
-                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)]">
-                        {t("transaction_details", "1. Transaction Details")}
-                    </span>
-                    <div className="inline-flex p-0.5 rounded border border-[var(--border)] bg-[var(--bg-card)]">
-                        <button
-                            type="button"
-                            disabled={isEditMode}
-                            onClick={() => handleToggleType("income")}
-                            className="px-3.5 py-1.5 rounded-sm text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60"
-                            style={{
-                                backgroundColor: isIncome ? "#15803D" : "transparent",
-                                color: isIncome ? "#ffffff" : "var(--text-secondary)",
-                            }}
-                        >
-                            <ArrowDownLeft size={14} /> {t("income_tab", "Income")}
-                        </button>
-                        <button
-                            type="button"
-                            disabled={isEditMode}
-                            onClick={() => handleToggleType("expense")}
-                            className="px-3.5 py-1.5 rounded-sm text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60"
-                            style={{
-                                backgroundColor: !isIncome ? "#B91C1C" : "transparent",
-                                color: !isIncome ? "#ffffff" : "var(--text-secondary)",
-                            }}
-                        >
-                            <ArrowUpRight size={14} /> {t("expense_tab", "Expense")}
-                        </button>
+            {isNonCashMemo && (
+                <div className="neu-card rounded-2xl p-4 border border-amber-500/30 bg-amber-500/5 flex items-start gap-3">
+                    <Lock size={18} className="text-amber-600 shrink-0 mt-0.5" />
+                    <div className="text-sm text-[var(--text-primary)]">
+                        <div className="font-bold">{isBn ? "নন-ক্যাশ মেমো (শুধু দেখার জন্য)" : "Non-Cash Memo (Read-Only)"}</div>
+                        <p className="text-xs text-[var(--text-secondary)] mt-1">
+                            {isBn
+                                ? `এই এন্ট্রিটি (${editRefNo}) একটি বিক্রয় ইনভয়েস (কর্মচারীর অগ্রিম পণ্য বিক্রয়) থেকে স্বয়ংক্রিয়ভাবে তৈরি হয়েছে। এটি ক্যাশ/ব্যাংক ব্যালেন্সে প্রভাব ফেলে না এবং ইনভয়েস থেকে পরিবর্তন করতে হবে।`
+                                : `This entry (${editRefNo}) was automatically created from a Sale invoice (employee product-sale advance). It does not change Cash/Bank balances and must be edited from that Sale invoice.`}
+                        </p>
                     </div>
                 </div>
+            )}
 
-                {/* SECTION 1: DEPOT, DATE, CATEGORY & TYPE BADGE */}
-                <div className="p-3 sm:p-3.5 border-b border-[var(--border)]">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-end">
-                        {userRole === "super-admin" && (
-                            <div className="lg:col-span-3">
-                                <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
-                                    <Building2 size={13} className="text-[var(--primary)]" /> {isBn ? "ডিপো" : "Depot"}
-                                </label>
-                                <Select
-                                    options={depotOptions}
-                                    value={
-                                        depotOptions.find(
-                                            (opt) => opt.value === parseInt(formData.depot_id, 10)
-                                        ) || null
-                                    }
-                                    onChange={(selected) => {
-                                        setSelectedHandUser("");
-                                        setFormData((prev) => ({
-                                            ...prev,
-                                            depot_id: selected ? selected.value : "",
-                                        }));
+            {isLinkedEdit && !isNonCashMemo && (
+                <div className="neu-card rounded-2xl px-4 py-2.5 border border-[var(--primary)]/30 flex items-center gap-2 text-xs text-[var(--text-primary)]">
+                    <Link2 size={14} className="text-[var(--primary)] shrink-0" />
+                    <span>
+                        {isBn
+                            ? `সংযুক্ত লেনদেন (${editSourceType.replace("_", " ")}): এখানে আপডেট করলে মূল মডিউলের হিসাবও স্বয়ংক্রিয়ভাবে আপডেট হবে।`
+                            : `Linked Entry (${editSourceType.replace("_", " ")}): Updating here will automatically update the connected module record too.`}
+                    </span>
+                </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-3.5">
+                {/* SUPER ADMIN DEPOT PICKER */}
+                {isSuperAdmin && !isEditMode && (
+                    <div className="neu-card rounded-2xl p-3.5">
+                        <label className={labelClass}>
+                            <Building2 size={13} className="text-[var(--primary)]" /> {isBn ? "ডিপো নির্বাচন করুন" : "Select Depot"}
+                        </label>
+                        <Select
+                            options={depots.map((d) => ({ value: String(d.id), label: d.name }))}
+                            value={depots.map((d) => ({ value: String(d.id), label: d.name })).find((d) => d.value === String(depotId)) || null}
+                            onChange={(opt) => setDepotId(opt ? opt.value : "")}
+                            styles={customSelectStyles}
+                            placeholder={isBn ? "ডিপো বেছে নিন..." : "Choose depot..."}
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
+                        />
+                    </div>
+                )}
+
+                {/* STEP 1 — WHAT KIND OF ENTRY */}
+                <div className="neu-card rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                            {isBn ? "১. কী ধরনের লেনদেন?" : "1. What kind of entry is this?"}
+                        </h2>
+                        <span className="neu-chip rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                            {isBn ? "ধাপ ১/৩" : "Step 1/3"}
+                        </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                        {kindCards.map((c) => {
+                            const Icon = c.icon;
+                            const active = kind === c.key;
+                            return (
+                                <button
+                                    key={c.key}
+                                    type="button"
+                                    disabled={isEditMode}
+                                    onClick={() => {
+                                        setKind(c.key);
+                                        setCategory("");
+                                        setEntityBalance(null);
                                     }}
-                                    isClearable
-                                    placeholder={isBn ? "ডিপো নির্ধারণ করুন..." : "Select depot..."}
-                                    classNamePrefix="react-select"
-                                    styles={customSelectStyles}
-                                />
-                            </div>
-                        )}
+                                    className={`text-left p-2.5 rounded-xl border transition cursor-pointer disabled:cursor-not-allowed ${
+                                        active
+                                            ? "border-[var(--primary)] bg-[var(--primary)]/10 shadow-inner"
+                                            : "border-[var(--neu-bevel)] neu-btn"
+                                    }`}
+                                >
+                                    <div className="flex items-center gap-1.5 font-bold text-xs text-[var(--text-primary)]">
+                                        <Icon size={14} style={{ color: c.color }} className="shrink-0" />
+                                        <span className="truncate">{c.label}</span>
+                                    </div>
+                                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">{c.sub}</div>
+                                </button>
+                            );
+                        })}
+                    </div>
 
-                        <div className={userRole === "super-admin" ? "lg:col-span-4" : "lg:col-span-6"}>
-                            <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
-                                <Tag size={13} className="text-[var(--primary)]" /> {t("category_label", "Category")}{" "}
-                                <span style={{ color: "var(--danger)" }}>*</span>
-                            </label>
-                            <select
-                                name="category"
-                                value={formData.category}
-                                onChange={handleChange}
-                                required
-                                className="w-full h-[36px] px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
-                            >
-                                <option value="">{isBn ? "ক্যাটাগরি নির্ধারণ করুন..." : "Select Category..."}</option>
-                                {categoryOptions.map((cat) => (
-                                    <option key={cat} value={cat}>
-                                        {isBn ? (CATEGORY_BN[cat] || cat) : cat}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="lg:col-span-2">
-                            <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
-                                <Calendar size={13} className="text-[var(--primary)]" /> {t("date_label", "Date")}
-                            </label>
-                            <input
-                                type="date"
-                                name="date"
-                                value={formData.date}
-                                onChange={handleChange}
-                                required
-                                className="w-full h-[36px] px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
+                    {/* Contextual fields based on Step 1 choice */}
+                    {(kind === "regular_income" || kind === "regular_expense") && (
+                        <div className="pt-2">
+                            <label className={labelClass}>{isBn ? "খাত নির্বাচন করুন" : "Category"} *</label>
+                            <Select
+                                options={(kind === "regular_income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((cat) => ({
+                                    value: cat,
+                                    label: isBn ? (CATEGORY_BN[cat] || cat) : cat,
+                                }))}
+                                value={category ? { value: category, label: isBn ? (CATEGORY_BN[category] || category) : category } : null}
+                                onChange={(opt) => setCategory(opt ? opt.value : "")}
+                                styles={customSelectStyles}
+                                isDisabled={isNonCashMemo}
+                                placeholder={isBn ? "খাত বেছে নিন..." : "Select category..."}
+                                menuPortalTarget={document.body}
+                                menuPosition="fixed"
                             />
                         </div>
+                    )}
 
-                        <div className={userRole === "super-admin" ? "lg:col-span-3" : "lg:col-span-4"}>
-                            <div
-                                className="h-[36px] px-3 rounded border flex items-center justify-between gap-2"
-                                style={{
-                                    backgroundColor: isIncome ? "var(--success-bg)" : "var(--danger-bg)",
-                                    borderColor: isIncome ? "var(--success-border)" : "var(--danger-border)",
-                                }}
-                            >
-                                <span className="text-[11px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
-                                    {isIncome ? (isBn ? "টাকা জমা" : "Money In") : (isBn ? "টাকা খরচ" : "Money Out")}
-                                </span>
-                                <span
-                                    className="text-sm font-bold truncate"
-                                    style={{ color: isIncome ? "var(--success)" : "var(--danger)" }}
-                                >
-                                    {isIncome ? (isBn ? "আয়" : "Income") : (isBn ? "ব্যয়" : "Expense")} • {methodBadgeText}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-2">
-                        {isBn
-                            ? "নোট: হ্যান্ড ক্যাশ ↔ কর্পোরেট ব্যাংক ↔ মোবাইল ব্যাংকিংয়ের মধ্যে টাকা ট্রান্সফারের জন্য লিস্ট পেজের 'কন্ট্রা ট্রান্সফার' বাটন ব্যবহার করুন।"
-                            : "Note: For Cash ↔ Corporate Bank ↔ Mobile Banking transfers, use 'Contra Transfer' on the Daily Transactions list page."}
-                    </p>
-                </div>
-
-                {/* SECTION 2: AMOUNT, PAYMENT METHOD & CONDITIONAL SELECTOR */}
-                <div className="p-3 sm:p-3.5 border-b border-[var(--border)]">
-                    <div className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)] mb-3">
-                        {t("payment_details_sec", "2. Payment Details")}
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-start">
-                        <div className="lg:col-span-4">
-                            <label
-                                htmlFor="daily-tx-amount"
-                                className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5"
-                            >
-                                {t("amount_bdt", "Amount (BDT)")} <span style={{ color: "var(--danger)" }}>*</span>
-                            </label>
-                            <div className="relative flex items-center">
-                                <span className="absolute left-3.5 text-lg font-bold text-[var(--text-muted)]">
-                                    ৳
-                                </span>
-                                <input
-                                    id="daily-tx-amount"
-                                    name="amount"
-                                    type="text"
-                                    inputMode="decimal"
-                                    placeholder="0.00"
-                                    value={formatCurrency(formData.amount)}
-                                    onChange={handleChange}
-                                    required
-                                    className="w-full h-10 pl-9 pr-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-xl font-bold tabular-nums text-[var(--text-primary)] focus:outline-none"
+                    {kind === "linked_customer_collection" && !isEditMode && (
+                        <div className="pt-2 flex flex-col sm:flex-row sm:items-end gap-2.5">
+                            <div className="flex-1">
+                                <label className={labelClass}>{isBn ? "কাস্টমার" : "Customer"} *</label>
+                                <Select
+                                    options={options.customers.map((c) => ({
+                                        value: String(c.id),
+                                        label: `${c.organization_name} (${c.owner_name || ""})`,
+                                    }))}
+                                    value={options.customers.map((c) => ({ value: String(c.id), label: `${c.organization_name} (${c.owner_name || ""})` })).find((o) => o.value === String(customerId)) || null}
+                                    onChange={(opt) => setCustomerId(opt ? opt.value : "")}
+                                    styles={customSelectStyles}
+                                    placeholder={isBn ? "কাস্টমার খুঁজুন..." : "Search customer..."}
+                                    menuPortalTarget={document.body}
+                                    menuPosition="fixed"
                                 />
                             </div>
-                            {enteredAmount > 0 && (
-                                <p className="text-[11px] font-medium text-[var(--primary)] mt-1">
-                                    {numberToWords(formData.amount)}
-                                </p>
+                            {entityBalance?.entity === "customer" && (
+                                <BalanceBadge entity="customer" value={entityBalance.value} isBn={isBn} showAmount />
                             )}
                         </div>
+                    )}
 
-                        <div className="lg:col-span-4">
-                            <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
-                                <Wallet size={13} className="text-[var(--primary)]" /> {t("payment_method", "Payment Method")}
-                            </label>
-                            <div className="flex flex-wrap gap-1.5">
-                                {PAYMENT_METHOD_OPTIONS.map((m) => {
-                                    const active = formData.payment_method === m.value;
-                                    return (
-                                        <button
-                                            key={m.value}
-                                            type="button"
-                                            onClick={() => handleMethodSelect(m.value)}
-                                            className="h-10 px-3 rounded text-xs font-semibold border transition"
-                                            style={{
-                                                backgroundColor: active ? "var(--primary)" : "var(--bg-card)",
-                                                color: active ? "#ffffff" : "var(--text-secondary)",
-                                                borderColor: active ? "var(--primary)" : "var(--border)",
-                                            }}
-                                        >
-                                            {isBn ? m.bn : m.label}
-                                        </button>
-                                    );
-                                })}
+                    {kind === "linked_supplier_payment" && !isEditMode && (
+                        <div className="pt-2 flex flex-col sm:flex-row sm:items-end gap-2.5">
+                            <div className="flex-1">
+                                <label className={labelClass}>{isBn ? "সাপ্লায়ার" : "Supplier"} *</label>
+                                <Select
+                                    options={options.suppliers.map((s) => ({
+                                        value: String(s.id),
+                                        label: `${s.company_name} (${s.agent_name || ""})`,
+                                    }))}
+                                    value={options.suppliers.map((s) => ({ value: String(s.id), label: `${s.company_name} (${s.agent_name || ""})` })).find((o) => o.value === String(supplierId)) || null}
+                                    onChange={(opt) => setSupplierId(opt ? opt.value : "")}
+                                    styles={customSelectStyles}
+                                    placeholder={isBn ? "সাপ্লায়ার খুঁজুন..." : "Search supplier..."}
+                                    menuPortalTarget={document.body}
+                                    menuPosition="fixed"
+                                />
+                            </div>
+                            {entityBalance?.entity === "supplier" && (
+                                <BalanceBadge entity="supplier" value={entityBalance.value} isBn={isBn} showAmount />
+                            )}
+                        </div>
+                    )}
+
+                    {kind === "linked_employee_payment" && !isEditMode && (
+                        <div className="pt-2 space-y-2">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+                                <div>
+                                    <label className={labelClass}>{isBn ? "কর্মচারী" : "Employee"} *</label>
+                                    <Select
+                                        options={employeeOptions}
+                                        value={employeeOptions.find((o) => o.value === String(employeeId)) || null}
+                                        onChange={(opt) => setEmployeeId(opt ? opt.value : "")}
+                                        formatOptionLabel={formatEmployeeOption}
+                                        styles={customSelectStyles}
+                                        placeholder={isBn ? "কর্মচারী বেছে নিন..." : "Select employee..."}
+                                        menuPortalTarget={document.body}
+                                        menuPosition="fixed"
+                                    />
+                                </div>
+                                <div>
+                                    <label className={labelClass}>{isBn ? "পেমেন্টের ধরন" : "Payout Type"} *</label>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {EMP_PAY_TYPES.map((pt) => (
+                                            <button
+                                                key={pt.value}
+                                                type="button"
+                                                onClick={() => setEmpPayType(pt.value)}
+                                                className={`px-3 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${
+                                                    empPayType === pt.value
+                                                        ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                                                        : "neu-btn border-[var(--neu-bevel)] text-[var(--text-primary)]"
+                                                }`}
+                                            >
+                                                {isBn ? pt.bn : pt.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                            {entityBalance?.entity === "employee" && (
+                                <BalanceBadge entity="employee" value={entityBalance.value} isBn={isBn} showAmount />
+                            )}
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                                {isBn
+                                    ? "নোট: মাসিক ধার্যকৃত বেতন বা কমিশন (Generated Monthly Amount) পেরোল অংশ থেকে তৈরি হয়; এখানে শুধু নগদ পরিশোধ রেকর্ড হয়।"
+                                    : "Note: Generated monthly salary/commission stays in Payroll; this screen records cash payouts only."}
+                            </p>
+                        </div>
+                    )}
+
+                    {kind === "linked_loan_payment" && !isEditMode && (
+                        <div className="pt-2 space-y-2.5">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <div className="md:col-span-1">
+                                    <label className={labelClass}>{isBn ? "লোন নির্বাচন করুন" : "Active Loan"} *</label>
+                                    <Select
+                                        options={options.loans.map((l) => ({
+                                            value: String(l.id),
+                                            label: `${l.lender_name} (${l.lender_type === "bank" ? (isBn ? "ব্যাংক" : "Bank") : (isBn ? "প্রাইভেট" : "Private")})`,
+                                        }))}
+                                        value={options.loans.map((l) => ({ value: String(l.id), label: `${l.lender_name} (${l.lender_type === "bank" ? (isBn ? "ব্যাংক" : "Bank") : (isBn ? "প্রাইভেট" : "Private")})` })).find((o) => o.value === String(loanId)) || null}
+                                        onChange={(opt) => setLoanId(opt ? opt.value : "")}
+                                        styles={customSelectStyles}
+                                        placeholder={isBn ? "লোন বেছে নিন..." : "Select loan..."}
+                                        menuPortalTarget={document.body}
+                                        menuPosition="fixed"
+                                    />
+                                </div>
+                                <div>
+                                    <label className={labelClass}>{isBn ? "আসল পরিশোধ" : "Principal Paid"}</label>
+                                    <input type="text" inputMode="decimal" value={principalPaid} onChange={(e) => setPrincipalPaid(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className={inputClass} />
+                                </div>
+                                <div>
+                                    <label className={labelClass}>{isBn ? "সুদ পরিশোধ" : "Interest Paid"}</label>
+                                    <input type="text" inputMode="decimal" value={interestPaid} onChange={(e) => setInterestPaid(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className={inputClass} />
+                                </div>
                             </div>
                         </div>
+                    )}
+                </div>
 
-                        <div className="lg:col-span-4">
-                            {formData.payment_method === "cash" && (
-                                <>
-                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
-                                        {isBn ? "হ্যান্ড ক্যাশ (কর্মচারী)" : "Hand Cash By (Employee)"}
-                                    </label>
-                                    <select
-                                        name="hand_employee"
-                                        value={selectedHandUser}
-                                        onChange={(e) => setSelectedHandUser(e.target.value)}
-                                        className="w-full h-10 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
-                                    >
-                                        <option value="">{isBn ? "কর্মচারী নির্ধারণ করুন..." : "Select Employee..."}</option>
-                                        {filteredDepotEmployees.map((emp) => (
-                                            <option key={emp.id} value={emp.name}>
-                                                {emp.name}
-                                                {emp.designation ? ` (${emp.designation})` : ""}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </>
-                            )}
-
-                            {formData.payment_method === "bank" && (
-                                <>
-                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
-                                        {isBn ? "ব্যাংক নির্ধারণ করুন" : "Select Bank"}
-                                    </label>
-                                    <select
-                                        name="bank_name"
-                                        value={selectedBank}
-                                        onChange={(e) => setSelectedBank(e.target.value)}
-                                        className="w-full h-10 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
-                                    >
-                                        <option value="">{isBn ? "ব্যাংক নির্ধারণ করুন..." : "Select Bank..."}</option>
-                                        {BANGLADESH_BANKS.map((bank) => (
-                                            <option key={bank} value={bank}>
-                                                {isBn ? (BANK_BN[bank] || bank) : bank}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </>
-                            )}
-
-                            {formData.payment_method === "mobile_bank" && (
-                                <>
-                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
-                                        {isBn ? "মোবাইল ব্যাংক নির্ধারণ করুন" : "Select Mobile Bank"}
-                                    </label>
-                                    <select
-                                        name="mobile_bank_name"
-                                        value={selectedMobileBank}
-                                        onChange={(e) => setSelectedMobileBank(e.target.value)}
-                                        className="w-full h-10 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
-                                    >
-                                        <option value="">{isBn ? "মোবাইল ব্যাংক নির্ধারণ করুন..." : "Select Mobile Bank..."}</option>
-                                        {MOBILE_BANKS.map((mfs) => (
-                                            <option key={mfs} value={mfs}>
-                                                {isBn ? (MOBILE_BANK_BN[mfs] || mfs) : mfs}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </>
-                            )}
+                {/* STEP 2 — HOW WAS THE MONEY MOVED */}
+                {!isNonCashMemo && (
+                    <div className="neu-card rounded-2xl p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                                {isBn ? "২. কোন মাধ্যমে টাকা হলো?" : "2. How was the money moved?"}
+                            </h2>
+                            <span className="neu-chip rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                                {isBn ? "ধাপ ২/৩" : "Step 2/3"}
+                            </span>
                         </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            {[
+                                { value: "cash", label: isBn ? "নগদ ক্যাশ" : "Hand Cash", icon: Banknote },
+                                { value: "bank", label: isBn ? "ব্যাংক" : "Corporate Bank", icon: Landmark },
+                                { value: "mobile_bank", label: isBn ? "মোবাইল ব্যাংকিং" : "Mobile Bank", icon: Smartphone },
+                            ].map((m) => {
+                                const Icon = m.icon;
+                                const active = paymentMethod === m.value;
+                                return (
+                                    <button
+                                        key={m.value}
+                                        type="button"
+                                        onClick={() => handleMethodChange(m.value)}
+                                        className={`p-3 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition ${
+                                            active
+                                                ? "border-[var(--primary)] bg-[var(--primary)]/10"
+                                                : "border-[var(--neu-bevel)] neu-btn"
+                                        }`}
+                                    >
+                                        <span className="inline-flex items-center gap-2 font-bold text-xs text-[var(--text-primary)]">
+                                            <Icon size={16} className="text-[var(--primary)]" /> {m.label}
+                                        </span>
+                                        <span className="text-[11px] font-semibold text-[var(--text-muted)] tabular-nums">
+                                            ৳{money(options.balances?.[m.value] || 0)}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {kind === "contra" ? (
+                            <div className="pt-1">
+                                <label className={labelClass}>{isBn ? "কোন অ্যাকাউন্টে জমা হবে?" : "Destination Account"} *</label>
+                                <div className="flex flex-wrap gap-2">
+                                    {["cash", "bank", "mobile_bank"].filter((m) => m !== paymentMethod).map((m) => (
+                                        <button
+                                            key={m}
+                                            type="button"
+                                            onClick={() => setToMethod(m)}
+                                            className={`px-3.5 h-9 rounded-xl text-xs font-semibold border cursor-pointer ${
+                                                toMethod === m
+                                                    ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                                                    : "neu-btn border-[var(--neu-bevel)] text-[var(--text-primary)]"
+                                            }`}
+                                        >
+                                            {m === "cash" ? (isBn ? "নগদ ক্যাশ" : "Hand Cash") : m === "bank" ? (isBn ? "ব্যাংক" : "Bank") : (isBn ? "মোবাইল ব্যাংকিং" : "Mobile Bank")}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                <div>
+                                    <label className={labelClass}>{isBn ? "চ্যানেল" : "Payment Channel"}</label>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {(CHANNELS_BY_METHOD[paymentMethod] || []).map((ch) => (
+                                            <button
+                                                key={ch.value}
+                                                type="button"
+                                                onClick={() => setPaymentChannel(ch.value)}
+                                                className={`px-3 h-8 rounded-xl text-xs font-semibold border cursor-pointer ${
+                                                    paymentChannel === ch.value
+                                                        ? "bg-[var(--primary)] text-white border-[var(--primary)]"
+                                                        : "neu-btn border-[var(--neu-bevel)] text-[var(--text-primary)]"
+                                                }`}
+                                            >
+                                                {isBn ? ch.bn : ch.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {paymentChannel === "cheque" && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+                                        <div>
+                                            <label className={labelClass}>{isBn ? "ব্যাংকের নাম" : "Bank Name"}</label>
+                                            <input type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder={isBn ? "যেমন: ইসলামী ব্যাংক" : "e.g. IBBL"} className={inputClass} />
+                                        </div>
+                                        <div>
+                                            <label className={labelClass}>{isBn ? "চেক নম্বর" : "Cheque No"}</label>
+                                            <input type="text" value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} placeholder="CHQ-..." className={inputClass} />
+                                        </div>
+                                        <div>
+                                            <label className={labelClass}>{isBn ? "চেকের তারিখ" : "Cheque Date"}</label>
+                                            <input type="date" value={chequeDate} onChange={(e) => setChequeDate(e.target.value)} className={inputClass} />
+                                        </div>
+                                        <div>
+                                            <label className={labelClass}>{isBn ? "চেকের অবস্থা" : "Cheque Status"}</label>
+                                            <div className="flex gap-1.5">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setChequeStatus("cleared")}
+                                                    className={`flex-1 h-10 rounded-xl text-xs font-semibold border cursor-pointer ${chequeStatus === "cleared" ? "bg-teal-600 text-white border-teal-600" : "neu-btn border-[var(--neu-bevel)]"}`}
+                                                >
+                                                    {isBn ? "ক্লিয়ার্ড" : "Cleared"}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setChequeStatus("pending")}
+                                                    className={`flex-1 h-10 rounded-xl text-xs font-semibold border cursor-pointer ${chequeStatus === "pending" ? "bg-amber-600 text-white border-amber-600" : "neu-btn border-[var(--neu-bevel)]"}`}
+                                                >
+                                                    {isBn ? "পেন্ডিং" : "Pending"}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {((paymentMethod === "bank" && paymentChannel !== "cheque") || paymentMethod === "mobile_bank") && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                        {paymentMethod === "bank" && (
+                                            <div>
+                                                <label className={labelClass}>{isBn ? "ব্যাংকের নাম (ঐচ্ছিক)" : "Bank Name (Optional)"}</label>
+                                                <input type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder={isBn ? "ব্যাংকের নাম" : "Bank name"} className={inputClass} />
+                                            </div>
+                                        )}
+                                        <div>
+                                            <label className={labelClass}>{isBn ? "ট্রানজাকশন আইডি / রেফারেন্স (ঐচ্ছিক)" : "Transaction Ref (Optional)"}</label>
+                                            <input type="text" value={transactionRef} onChange={(e) => setTransactionRef(e.target.value)} placeholder="TrxID / Ref" className={inputClass} />
+                                        </div>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+                )}
+
+                {/* STEP 3 — WHO HANDLED + DATE, AMOUNT, NOTE */}
+                <div className="neu-card rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                            {isBn ? "৩. কার মাধ্যমে, তারিখ ও টাকা" : "3. Handler, Date & Amount"}
+                        </h2>
+                        <span className="neu-chip rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                            {isBn ? "ধাপ ৩/৩" : "Step 3/3"}
+                        </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div>
+                            <label className={labelClass}><Calendar size={13} className="text-[var(--primary)]" /> {isBn ? "তারিখ" : "Date"} *</label>
+                            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={isNonCashMemo} required className={inputClass} />
+                        </div>
+                        <div>
+                            <label className={labelClass}>{isBn ? "টাকার পরিমাণ (BDT)" : "Amount (BDT)"} *</label>
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                value={amount}
+                                onChange={(e) => {
+                                    let v = e.target.value.replace(/[^0-9.]/g, "");
+                                    const dot = v.indexOf(".");
+                                    if (dot !== -1) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+                                    setAmount(v);
+                                }}
+                                disabled={isNonCashMemo}
+                                required
+                                placeholder="0.00"
+                                className={`${inputClass} font-bold text-base tabular-nums`}
+                            />
+                        </div>
+                        {!isNonCashMemo && kind !== "contra" && (
+                            <div>
+                                <div className="flex items-center justify-between mb-1.5">
+                                    <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                                        {isBn ? "কার মাধ্যমে (ঐচ্ছিক)" : "Handled By (Optional)"}
+                                    </label>
+                                    <div className="flex gap-1 text-[10px]">
+                                        <button type="button" onClick={() => setHandledByType("employee")} className={`px-2 py-0.5 rounded-full cursor-pointer ${handledByType === "employee" ? "bg-[var(--primary)] text-white" : "text-[var(--text-muted)]"}`}>
+                                            {isBn ? "কর্মচারী" : "Emp"}
+                                        </button>
+                                        <button type="button" onClick={() => setHandledByType("user")} className={`px-2 py-0.5 rounded-full cursor-pointer ${handledByType === "user" ? "bg-[var(--primary)] text-white" : "text-[var(--text-muted)]"}`}>
+                                            {isBn ? "ইউজার" : "User"}
+                                        </button>
+                                    </div>
+                                </div>
+                                {handledByType === "employee" ? (
+                                    <Select
+                                        options={employeeOptions}
+                                        value={employeeOptions.find((o) => o.value === String(handledByEmployeeId)) || null}
+                                        onChange={(opt) => setHandledByEmployeeId(opt ? opt.value : "")}
+                                        formatOptionLabel={formatEmployeeOption}
+                                        isClearable
+                                        styles={customSelectStyles}
+                                        placeholder={isBn ? "কর্মচারী বেছে নিন..." : "Select employee..."}
+                                        menuPortalTarget={document.body}
+                                        menuPosition="fixed"
+                                    />
+                                ) : (
+                                    <Select
+                                        options={options.users.map((u) => ({ value: String(u.id), label: u.name }))}
+                                        value={options.users.map((u) => ({ value: String(u.id), label: u.name })).find((o) => o.value === String(handledByUserId)) || null}
+                                        onChange={(opt) => setHandledByUserId(opt ? opt.value : "")}
+                                        isClearable
+                                        styles={customSelectStyles}
+                                        placeholder={isBn ? "ইউজার বেছে নিন..." : "Select user..."}
+                                        menuPortalTarget={document.body}
+                                        menuPosition="fixed"
+                                    />
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {kind === "linked_customer_collection" && selectedHandledEmployee?.salary_type === "commission" && (
+                        <div className="px-3 py-2 rounded-xl bg-purple-500/10 border border-purple-500/25 text-xs text-purple-700 dark:text-purple-300">
+                            {isBn
+                                ? "এই কালেকশনটি স্বয়ংক্রিয়ভাবে এই কর্মচারীর Commission Efficiency এবং Salary Memo-তে যুক্ত হবে।"
+                                : "This collection will automatically count in this employee's Commission Efficiency & Salary Memo."}
+                        </div>
+                    )}
+
+                    <div>
+                        <label className={labelClass}><FileText size={13} className="text-[var(--primary)]" /> {isBn ? "মন্তব্য / নোট (ঐচ্ছিক)" : "Note / Remarks (Optional)"}</label>
+                        <textarea rows="2" value={note} onChange={(e) => setNote(e.target.value)} disabled={isNonCashMemo} placeholder={isBn ? "সংক্ষিপ্ত বিবরণ লিখুন..." : "Optional short note..."} className="w-full px-3 py-2.5 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-sm text-[var(--text-primary)] resize-none focus:outline-none focus:border-[var(--primary)]" />
                     </div>
                 </div>
 
-                {/* SECTION 3: NARRATION */}
-                <div className="p-3 sm:p-3.5">
-                    <label className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5">
-                        <FileText size={13} className="text-[var(--primary)]" /> {t("note_remarks", "Narration / Remarks")}
-                    </label>
-                    <textarea
-                        rows="2"
-                        name="note"
-                        value={formData.note}
-                        onChange={handleChange}
-                        placeholder={isBn ? "লেনদেনের বিবরণ লিখুন..." : "Describe the transaction details..."}
-                        className="w-full rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] px-3 py-2 text-sm resize-none focus:outline-none"
-                    />
-                </div>
+                {/* LIVE IMPACT PREVIEW STRIP */}
+                {!isNonCashMemo && impact && (
+                    <div className={`neu-card rounded-2xl p-3.5 border ${impact.low_balance_warning ? "border-amber-500/50 bg-amber-500/5" : "border-[var(--primary)]/30"}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
+                                {impact.low_balance_warning
+                                    ? <AlertTriangle size={14} className="text-amber-600" />
+                                    : <CheckCircle2 size={14} className="text-[var(--primary)]" />}
+                                {isBn ? impact.summary_bn : impact.summary_en}
+                            </span>
+                            <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${impact.affects_profit ? "bg-rose-500/12 text-rose-700 dark:text-rose-300" : "bg-slate-500/12 text-slate-600 dark:text-slate-300"}`}>
+                                {impact.affects_profit
+                                    ? (isBn ? "লাভ-ক্ষতিতে যুক্ত হবে" : "Affects Profit & Loss")
+                                    : (isBn ? "লাভ-ক্ষতিতে প্রভাব নেই" : "No Impact on P&L")}
+                            </span>
+                        </div>
+                        {impact.entity && (
+                            <div className="mt-2 pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+                                <span>{isBn ? "সংযুক্ত হিসাব:" : "Linked Balance:"}</span>
+                                <BalanceBadge entity={impact.entity.type} value={impact.entity.before_balance} isBn={isBn} showAmount compact />
+                                <span>→</span>
+                                <BalanceBadge entity={impact.entity.type} value={impact.entity.after_balance} isBn={isBn} showAmount compact />
+                            </div>
+                        )}
+                        {impactLoading && (
+                            <div className="text-[10px] text-[var(--text-muted)] mt-1">{isBn ? "হিসাব আপডেট হচ্ছে..." : "Updating preview..."}</div>
+                        )}
+                    </div>
+                )}
 
-                {/* FOOTER */}
-                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1.5">
-                        <CheckCircle2 size={13} className="text-[var(--primary)]" />
-                        {isBn
-                            ? "লেজার-নিরপেক্ষ এন্ট্রি, স্বয়ংক্রিয় DT রেফারেন্স নম্বর তৈরি হবে।"
-                            : "Ledger-independent entry with auto-generated DT reference number."}
-                    </span>
-                    <div className="flex items-center gap-2">
+                {/* FOOTER ACTIONS */}
+                {!isNonCashMemo && (
+                    <div className="flex items-center justify-end gap-2.5">
                         <button
                             type="button"
                             onClick={() => navigate("/daily-transactions")}
-                            className="h-10 px-4 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold"
+                            className="h-10 px-4 rounded-xl neu-btn text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
                         >
-                            {t("cancel", "Cancel")}
+                            {isBn ? "বাতিল" : "Cancel"}
                         </button>
                         <button
                             type="submit"
-                            disabled={isSubmitting}
-                            className="h-10 px-5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                            disabled={submitting}
+                            className="h-10 px-5 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
                             <Save size={15} />
-                            {isSubmitting
-                                ? t("processing", "Processing...")
-                                : isEditMode
-                                    ? t("update_entry", "Update Entry")
-                                    : isIncome
-                                        ? t("post_income", "Post Income")
-                                        : t("post_expense", "Post Expense")}
+                            {submitting ? (isBn ? "সংরক্ষণ হচ্ছে..." : "Saving...") : (isEditMode ? (isBn ? "আপডেট করুন" : "Update Entry") : (isBn ? "সংরক্ষণ করুন" : "Save Entry"))}
                         </button>
                     </div>
-                </div>
+                )}
             </form>
         </div>
     );

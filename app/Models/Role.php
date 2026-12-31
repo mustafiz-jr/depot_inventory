@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Role extends Model
 {
-    protected $guarded = [];
+    protected $fillable = ['name', 'description', 'is_active'];
 
     public function users(): HasMany
     {

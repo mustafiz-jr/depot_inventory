@@ -25,15 +25,48 @@
     $calc = $summary['calculation'];
     $emp = $summary['employee'];
     $payments = $summary['payments'] ?? collect();
+    $isCommission = ($salaryType ?? 'fixed') === 'commission';
+    $isPreviewMemo = !empty($isPreview);
+    $isPaidLocked = !empty($snapshot?->is_paid_locked);
+    $comm = $commissionData ?? [];
+    $colBreak = $comm['collection'] ?? ['total' => 0, 'cash' => 0, 'cash_pct' => 0, 'mobile_bank' => 0, 'mobile_bank_pct' => 0, 'corporate_bank' => 0, 'corporate_bank_pct' => 0, 'unspecified' => 0, 'unspecified_pct' => 0];
+    $srHistory = $saleReturnHistory ?? collect();
+    $colHistory = $collectionHistory ?? collect();
+    $commAdjs = $commissionAdjustments ?? collect();
 
     $paymentTypeLabel = function (string $type) use ($t) {
         return match (strtolower(trim($type))) {
-            'salary pay' => $t('Salary Payment', 'বেতন পরিশোধ'),
-            'advance'    => $t('Advance Payment', 'অগ্রিম প্রদান'),
-            'bonus'      => $t('Bonus Payment', 'বোনাস প্রদান'),
-            'ta da'      => $t('TA/DA Payment', 'টিএ/ডিএ পরিশোধ'),
-            default      => $t(ucwords($type), $type),
+            'salary pay'            => $t('Salary Payment', 'বেতন পরিশোধ'),
+            'advance'               => $t('Advance Payment', 'অগ্রিম প্রদান'),
+            'bonus'                 => $t('Bonus Payment', 'বোনাস প্রদান'),
+            'ta da'                 => $t('TA/DA Payment', 'টিএ/ডিএ পরিশোধ'),
+            'commission generated'  => $t('Commission Generated', 'কমিশন জেনারেট'),
+            'commission adjustment' => $t('Commission Adjustment', 'কমিশন অ্যাডজাস্টমেন্ট'),
+            default                 => $t(ucwords($type), $type),
         };
+    };
+
+    $methodLabel = function (string $m) use ($t) {
+        return match (strtolower(trim($m))) {
+            'cash'           => $t('Cash', 'ক্যাশ'),
+            'mobile_bank'    => $t('Mobile Bank', 'মোবাইল ব্যাংক'),
+            'corporate_bank' => $t('Corporate Bank', 'কর্পোরেট ব্যাংক'),
+            default          => $t('Legacy / Unspecified', 'অনির্ধারিত'),
+        };
+    };
+
+    $effStatus = $comm['efficiency_status'] ?? 'na';
+    $effLabel = match ($effStatus) {
+        'good'   => $t('Good', 'ভালো'),
+        'normal' => $t('Normal', 'স্বাভাবিক'),
+        'risky'  => $t('Risky', 'ঝুঁকিপূর্ণ'),
+        default  => $t('N/A', 'প্রযোজ্য নয়'),
+    };
+    $effColor = match ($effStatus) {
+        'good'   => '#15803d',
+        'normal' => '#b45309',
+        'risky'  => '#b91c1c',
+        default  => '#64748b',
     };
 
     $openingBal = (float) $summary['opening_balance'];
@@ -268,12 +301,24 @@
             </td>
             <td style="width:44%; text-align:right;">
                 <strong>{{ $t('Salary Month:', 'বেতনের মাস:') }}</strong> {{ $displayMonth }}<br>
+                <strong>{{ $t('Salary Type:', 'বেতনের ধরন:') }}</strong>
+                <span class="bold" style="color:{{ $selectedColor }};">
+                    @if($isCommission)
+                        {{ $t('Commission', 'কমিশন') }} ({{ $fmtNum($comm['commission_rate'] ?? 0) }}%)
+                    @else
+                        {{ $t('Fixed Salary', 'ফিক্সড বেতন') }}
+                    @endif
+                </span><br>
                 <strong>{{ $t('Generated On:', 'প্রস্তুতির তারিখ:') }}</strong> {{ $generatedAt }}<br>
                 <strong>{{ $t('Status:', 'অবস্থা:') }}</strong>
                 <span class="status-handwritten">
-                    {{ $summary['is_salary_generated']
-                        ? $t('Salary Generated', 'বেতন জেনারেট হয়েছে')
-                        : $t('Projected (Not Generated Yet)', 'আনুমানিক (এখনো জেনারেট হয়নি)') }}
+                    @if($isPaidLocked)
+                        {{ $t('Paid & Locked', 'পরিশোধিত ও লকড') }}
+                    @elseif(!$isPreviewMemo || $summary['is_salary_generated'])
+                        {{ $t('Generated (Snapshot)', 'জেনারেট হয়েছে (স্ন্যাপশট)') }}
+                    @else
+                        {{ $t('Preview (Not Generated)', 'প্রিভিউ (এখনো জেনারেট হয়নি)') }}
+                    @endif
                 </span><br>
                 @if(!empty($depot->address))
                     <span class="muted" style="font-size:11px;">{{ $depot->address }}</span>
@@ -282,6 +327,124 @@
         </tr>
     </table>
 
+    @if($isCommission)
+        {{-- 1. COMMISSION SALES & COLLECTION SUMMARY --}}
+        <div class="section-title">{{ $t('1. Commission Sales & Collection Summary', '১. কমিশন সেলস ও কালেকশন সারসংক্ষেপ') }}</div>
+        <table class="summary-table">
+            <tbody>
+                <tr>
+                    <td class="text-left" style="width:68%;">{{ $t('Gross Sales (Assigned to Employee)', 'মোট বিক্রি (Gross Sale)') }}</td>
+                    <td class="text-right bold" style="width:32%;">{{ $fmtMoney($comm['gross_sale'] ?? 0) }}</td>
+                </tr>
+                <tr>
+                    <td class="text-left">{{ $t('Less: Sales Returns', 'বিয়োগ: সেলস রিটার্ন') }}</td>
+                    <td class="text-right neg">-{{ $fmtMoney($comm['sales_return'] ?? 0) }}</td>
+                </tr>
+                <tr class="row-subtotal">
+                    <td class="text-left">
+                        {{ $t('Net Sales', 'নিট বিক্রি (Net Sale)') }}
+                        @if(!empty($comm['negative_net_sale_warning']))
+                            <span class="neg">({{ $t('Negative Net Sale — Review Required', 'নেগেটিভ নিট সেল — পর্যালোচনা প্রয়োজন') }})</span>
+                        @endif
+                    </td>
+                    <td class="text-right {{ ($comm['net_sale'] ?? 0) < 0 ? 'neg' : 'bold' }}">{{ $fmtMoney($comm['net_sale'] ?? 0) }}</td>
+                </tr>
+                <tr>
+                    <td class="text-left">{{ $t('Commission Rate', 'কমিশন হার') }}</td>
+                    <td class="text-right bold">{{ $fmtNum($comm['commission_rate'] ?? 0) }}%</td>
+                </tr>
+                <tr class="row-subtotal">
+                    <td class="text-left">{{ $t('Earned Commission', 'অর্জিত কমিশন') }}</td>
+                    <td class="text-right pos">{{ $fmtMoney($comm['calculated_salary'] ?? 0) }}</td>
+                </tr>
+                <tr>
+                    <td class="text-left">{{ $t('Commission Adjustments (Closed Month Overrides)', 'কমিশন অ্যাডজাস্টমেন্ট (পূর্ববর্তী মাসের সমন্বয়)') }}</td>
+                    <td class="text-right {{ ($comm['commission_adjustment'] ?? 0) > 0 ? 'pos' : (($comm['commission_adjustment'] ?? 0) < 0 ? 'neg' : 'muted') }}">
+                        {{ ($comm['commission_adjustment'] ?? 0) > 0 ? '+' : '' }}{{ $fmtMoney($comm['commission_adjustment'] ?? 0) }}
+                    </td>
+                </tr>
+                <tr>
+                    <td class="text-left">{{ $t('TA/DA Allowance Added', 'যোগকৃত টিএ/ডিএ ভাতা') }}</td>
+                    <td class="text-right {{ ($comm['ta_da_amount'] ?? 0) > 0 ? 'pos' : 'muted' }}">{{ $fmtMoney($comm['ta_da_amount'] ?? 0) }}</td>
+                </tr>
+                <tr class="row-total">
+                    <td class="text-left">{{ $t('Total Payable (Commission + Adj + TA/DA)', 'এ মাসের মোট প্রাপ্য') }}</td>
+                    <td class="text-right">{{ $fmtMoney(($comm['calculated_salary'] ?? 0) + ($comm['commission_adjustment'] ?? 0) + ($comm['ta_da_amount'] ?? 0)) }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        @if($commAdjs->isNotEmpty())
+            <table class="pay-table" style="margin-bottom:8px;">
+                <thead>
+                    <tr>
+                        <th class="text-left" style="width:20%;">{{ $t('Source Month', 'মূল মাস') }}</th>
+                        <th class="text-left" style="width:22%;">{{ $t('Invoice Ref', 'ইনভয়েস নং') }}</th>
+                        <th class="text-left" style="width:38%;">{{ $t('Reason', 'কারণ') }}</th>
+                        <th class="text-right" style="width:20%;">{{ $t('Adjustment', 'সমন্বয়') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($commAdjs as $adj)
+                        <tr>
+                            <td class="text-left">{{ $adj->source_month }}</td>
+                            <td class="text-left bold">{{ $adj->invoice_no }}</td>
+                            <td class="text-left">{{ $adj->reason }}</td>
+                            <td class="text-right {{ $adj->adjustment_amount >= 0 ? 'pos' : 'neg' }}">
+                                {{ $adj->adjustment_amount >= 0 ? '+' : '' }}{{ $fmtMoney($adj->adjustment_amount) }}
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+
+        {{-- 2. COLLECTION MIX & EFFICIENCY --}}
+        <div class="section-title">{{ $t('2. Collection Payment Mix & Efficiency', '২. কালেকশন মাধ্যম ও এফিসিয়েন্সি') }}</div>
+        <table class="pay-table">
+            <thead>
+                <tr>
+                    <th class="text-left" style="width:45%;">{{ $t('Collection Method', 'কালেকশন মাধ্যম') }}</th>
+                    <th class="text-right" style="width:30%;">{{ $t('Amount (BDT)', 'পরিমাণ (৳)') }}</th>
+                    <th class="text-right" style="width:25%;">{{ $t('Share (%)', 'অংশ (%)') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="text-left">{{ $t('Cash', 'ক্যাশ') }}</td>
+                    <td class="text-right">{{ $fmtMoney($colBreak['cash'] ?? 0) }}</td>
+                    <td class="text-right">{{ $fmtNum($colBreak['cash_pct'] ?? 0) }}%</td>
+                </tr>
+                <tr>
+                    <td class="text-left">{{ $t('Mobile Bank', 'মোবাইল ব্যাংক') }}</td>
+                    <td class="text-right">{{ $fmtMoney($colBreak['mobile_bank'] ?? 0) }}</td>
+                    <td class="text-right">{{ $fmtNum($colBreak['mobile_bank_pct'] ?? 0) }}%</td>
+                </tr>
+                <tr>
+                    <td class="text-left">{{ $t('Corporate Bank', 'কর্পোরেট ব্যাংক') }}</td>
+                    <td class="text-right">{{ $fmtMoney($colBreak['corporate_bank'] ?? 0) }}</td>
+                    <td class="text-right">{{ $fmtNum($colBreak['corporate_bank_pct'] ?? 0) }}%</td>
+                </tr>
+                @if(($colBreak['unspecified'] ?? 0) > 0)
+                    <tr>
+                        <td class="text-left muted">{{ $t('Legacy / Unspecified', 'অনির্ধারিত (পুরোনো)') }}</td>
+                        <td class="text-right muted">{{ $fmtMoney($colBreak['unspecified'] ?? 0) }}</td>
+                        <td class="text-right muted">{{ $fmtNum($colBreak['unspecified_pct'] ?? 0) }}%</td>
+                    </tr>
+                @endif
+                <tr class="row-total">
+                    <td class="text-left">{{ $t('Total Collection', 'মোট কালেকশন') }}</td>
+                    <td class="text-right">{{ $fmtMoney($colBreak['total'] ?? 0) }}</td>
+                    <td class="text-right">
+                        <span style="color:{{ $effColor }};">
+                            {{ $comm['collection_efficiency_pct'] !== null ? $fmtNum($comm['collection_efficiency_pct']) . '%' : $t('N/A', 'N/A') }}
+                            ({{ $effLabel }}@if(!empty($comm['is_excess_recovery'])) — {{ $t('Excess Recovery', 'অতিরিক্ত আদায়') }}@endif)
+                        </span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    @else
     {{-- 1. SALARY & ATTENDANCE OVERVIEW --}}
     <div class="section-title">{{ $t('1. Basic Salary & Attendance Summary', '১. মূল বেতন ও হাজিরার সারসংক্ষেপ') }}</div>
     <table class="summary-table">
@@ -385,6 +548,7 @@
             </tr>
         </tbody>
     </table>
+    @endif
 
     {{-- 3. PAYMENT & ADVANCE HISTORY --}}
     <div class="section-title">{{ $t('3. Payment & Advance History', '৩. পেমেন্ট ও অগ্রিম প্রদানের বিবরণ') }}</div>
@@ -477,12 +641,84 @@
     </table>
 
     <div class="note-box">
-        <strong>{{ $t('Accounting Note:', 'হিসাব নোট:') }}</strong>
+        <strong>{{ $t('Accounting Note (Employee Payable View):', 'হিসাব নোট (বেতন প্রাপ্য দৃষ্টিকোণ):') }}</strong>
         @if(!$isBn)
-            Positive closing balance means the depot still owes salary/allowance to the employee. Negative closing balance means the employee has received advance exceeding earned amount (adjustable against future salary).
+            This memo shows the final settlement amount owed <strong>to</strong> the employee (<strong>Net Payable</strong> = salary owed by depot; <strong>Advance Remaining</strong> = excess advance received by employee, adjustable against future salary). Note: on the unified depot-perspective Ledger &amp; Due Report, Payable to employee is shown as <strong>(-)</strong> and Advance given by depot is shown as <strong>(+)</strong>.
         @else
-            পজিটিভ স্থিতি অর্থ কর্মচারী ডিপোর কাছ থেকে বেতন/ভাতা পাবেন। নেগেটিভ স্থিতি অর্থ কর্মচারী অর্জিত বেতনের চেয়ে বেশি অগ্রিম গ্রহণ করেছেন (পরবর্তী মাসের বেতনের সাথে সমন্বয়যোগ্য)।
+            এই মেমোতে কর্মচারীর চূড়ান্ত প্রাপ্য দেখানো হয়েছে (<strong>কর্মচারীর প্রাপ্য বকেয়া</strong> = ডিপো বেতন দেবে; <strong>অগ্রিম অবশিষ্ট</strong> = কর্মচারী বেশি অগ্রিম নিয়েছেন, পরবর্তী বেতনে সমন্বয়যোগ্য)। নোট: ইউনিফাইড ডিপো-ভিউ লেজার ও বাকি রিপোর্টে ডিপোকে যা দিতে হবে তা <strong>(-)</strong> এবং অগ্রিম দেওয়া (ডিপোর পাওনা) <strong>(+)</strong> হিসেবে দেখানো হয়।
         @endif
     </div>
+
+    @if($isCommission)
+        {{-- SALE & RETURN HISTORY (CHUNKED) --}}
+        <div class="section-title" style="margin-top:12px;">{{ $t('5. Sale & Return History', '৫. সেল ও রিটার্ন হিস্টোরি') }}</div>
+        @if($srHistory->isEmpty())
+            <div class="muted" style="padding:6px 2px; font-size:11px;">{{ $t('No sales or returns recorded for this month.', 'এ মাসে কোনো সেল বা রিটার্ন নেই।') }}</div>
+        @else
+            @foreach($srHistory->chunk(30) as $chunkIdx => $chunk)
+                <div class="page-break-chunk">
+                    <table class="pay-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width:14%;">{{ $t('Date', 'তারিখ') }}</th>
+                                <th class="text-left" style="width:20%;">{{ $t('Invoice / Return No', 'ইনভয়েস / রিটার্ন নং') }}</th>
+                                <th class="text-left" style="width:34%;">{{ $t('Customer', 'কাস্টমার') }}</th>
+                                <th class="text-center" style="width:14%;">{{ $t('Type', 'ধরন') }}</th>
+                                <th class="text-right" style="width:18%;">{{ $t('Amount (BDT)', 'পরিমাণ (৳)') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($chunk as $item)
+                                <tr>
+                                    <td class="text-center">{{ $fmtDate($item['date']) }}</td>
+                                    <td class="text-left bold">{{ $item['reference_no'] }}</td>
+                                    <td class="text-left">{{ $item['customer_name'] }}</td>
+                                    <td class="text-center" style="color:{{ $item['entry_type'] === 'return' ? '#b91c1c' : '#15803d' }};">
+                                        {{ $item['entry_type'] === 'return' ? $t('Return', 'রিটার্ন') : $t('Sale', 'সেল') }}
+                                    </td>
+                                    <td class="text-right bold" style="color:{{ $item['amount'] < 0 ? '#b91c1c' : '#1f2937' }};">
+                                        {{ $item['amount'] < 0 ? '-' : '' }}{{ $fmtMoney(abs($item['amount'])) }}
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endforeach
+        @endif
+
+        {{-- COLLECTION HISTORY (CHUNKED) --}}
+        <div class="section-title" style="margin-top:12px;">{{ $t('6. Collection History', '৬. কালেকশন হিস্টোরি') }}</div>
+        @if($colHistory->isEmpty())
+            <div class="muted" style="padding:6px 2px; font-size:11px;">{{ $t('No collections recorded for this month.', 'এ মাসে কোনো কালেকশন নেই।') }}</div>
+        @else
+            @foreach($colHistory->chunk(30) as $chunk)
+                <div class="page-break-chunk">
+                    <table class="pay-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width:14%;">{{ $t('Date', 'তারিখ') }}</th>
+                                <th class="text-left" style="width:20%;">{{ $t('Reference No', 'রেফারেন্স নং') }}</th>
+                                <th class="text-left" style="width:32%;">{{ $t('Customer', 'কাস্টমার') }}</th>
+                                <th class="text-center" style="width:16%;">{{ $t('Method', 'মাধ্যম') }}</th>
+                                <th class="text-right" style="width:18%;">{{ $t('Amount (BDT)', 'পরিমাণ (৳)') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($chunk as $col)
+                                <tr>
+                                    <td class="text-center">{{ $fmtDate($col['date']) }}</td>
+                                    <td class="text-left bold">{{ $col['reference_no'] }}</td>
+                                    <td class="text-left">{{ $col['customer_name'] }}</td>
+                                    <td class="text-center">{{ $methodLabel($col['method']) }}</td>
+                                    <td class="text-right bold pos">{{ $fmtMoney($col['amount']) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endforeach
+        @endif
+    @endif
 </body>
 </html>

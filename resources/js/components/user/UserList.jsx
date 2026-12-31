@@ -30,23 +30,42 @@ const UserList = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.875rem",
-            minHeight: "36px",
-            boxShadow: "none",
+            minHeight: "40px",
+            height: "40px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        valueContainer: (base) => ({ ...base, padding: "0 10px" }),
+        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
+        input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
+        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
+        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 9999,
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
+        }),
         option: (base, state) => ({
             ...base,
             fontSize: "0.875rem",
+            borderRadius: "9px",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
                     ? "var(--bg-hover)"
-                    : "var(--bg-card)",
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
@@ -112,16 +131,16 @@ const UserList = () => {
                 </div>
             ),
             render: (row) => (
-                <div className="flex items-center gap-2">
-                    <div className="flex items-center justify-center w-7 h-7 rounded-full bg-primary/10 text-primary">
+                <div className="flex items-center gap-2.5">
+                    <div className="neu-well-inline flex items-center justify-center w-8 h-8 rounded-xl text-[var(--primary)] shrink-0">
                         <User size={14} />
                     </div>
                     <div className="truncate">
-                        <div className="font-medium text-sm flex items-center gap-1">
+                        <div className="font-semibold text-sm text-[var(--text-primary)] flex items-center gap-1">
                             {row.name}
                         </div>
-                        <div className="text-xs flex gap-1 items-center text-gray-500">
-                            <Mail size={10} /> {row.email}
+                        <div className="text-xs flex gap-1 items-center text-[var(--text-muted)]">
+                            <Mail size={11} className="shrink-0" /> {row.email}
                         </div>
                     </div>
                 </div>
@@ -142,17 +161,15 @@ const UserList = () => {
                 </div>
             ),
             render: (row) => (
-                <div className="flex flex-col gap-1">
-                    <div className="flex items-center gap-1.5">
-                        <ShieldCheck size={12} className="text-muted-foreground" />
-                        <span className="text-xs">
-                            {row.role?.name || (isBn ? 'রোল নেই' : 'No Role')}
-                        </span>
-                    </div>
+                <div className="flex flex-col items-start gap-1">
+                    <span className="neu-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold text-[var(--text-primary)]">
+                        <ShieldCheck size={11} className="text-[var(--primary)] shrink-0" />
+                        {row.role?.name || (isBn ? 'রোল নেই' : 'No Role')}
+                    </span>
                     {isSuperAdmin && (
-                        <div className="flex items-center gap-1.5">
-                            <Building2 size={12} className="text-muted-foreground" />
-                            <span className="text-xs text-muted-foreground">
+                        <div className="flex items-center gap-1 text-[11px] text-[var(--text-muted)] pl-0.5">
+                            <Building2 size={11} className="shrink-0" />
+                            <span>
                                 {row.depot?.name || (isBn ? 'সকল ডিপো অ্যাক্সেস' : 'Global Access')}
                             </span>
                         </div>
@@ -191,7 +208,7 @@ const UserList = () => {
 
         try {
             await axios.delete(`/api/user-delete/${id}`, {
-                headers: { "X-Admin-Password": adminPassword },
+                data: { admin_password: adminPassword },
             });
             setUsers(prev => prev.filter(u => u.id !== id));
             SweetAlert.toast('User record purged.', 'success');
@@ -214,26 +231,19 @@ const UserList = () => {
     const paginatedData = filteredUsers.slice((currentPage - 1) * effectiveItemsPerPage, currentPage * effectiveItemsPerPage);
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-user-list w-full p-2.5 sm:p-3 space-y-3">
             {/* PAGE HEADER */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5">
-                    <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
-                    >
-                        <Users size={16} />
+                <div className="flex items-center gap-3">
+                    <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <Users size={18} />
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                                 {t('user_management', 'User Management')}
                             </h1>
-                            <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
+                            <span className="neu-chip px-2 py-0.5 rounded-full text-[var(--text-secondary)] text-[11px] font-semibold tabular-nums">
                                 {filteredUsers.length}
                             </span>
                         </div>
@@ -252,7 +262,7 @@ const UserList = () => {
                         <button
                             type="button"
                             onClick={() => navigate('/user-create')}
-                            className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none"
+                            className="h-9 px-3.5 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                         >
                             <Plus size={14} /> {t('add_user', 'Add User')}
                         </button>
@@ -261,14 +271,14 @@ const UserList = () => {
             </div>
 
             {/* FILTER TOOLBAR */}
-            <div className="py-2 border-y border-[var(--border-subtle)]">
+            <div className="neu-card rounded-2xl p-2.5 sm:p-3">
                 <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2">
-                    <div className="flex items-center gap-2 px-2.5 h-[36px] border border-[var(--border)] rounded bg-[var(--bg-subtle)] focus-within:bg-[var(--bg-card)] focus-within:border-[var(--primary)] flex-1 transition">
+                    <div className="neu-well-inline flex items-center gap-2 px-3 h-10 rounded-xl border border-[var(--neu-bevel)] flex-1 transition">
                         <Search className="text-[var(--text-muted)] shrink-0" size={15} />
                         <input
                             type="text"
                             placeholder={t('search_users', 'Search users...')}
-                            className="w-full outline-none text-sm bg-transparent text-[var(--text-primary)]"
+                            className="w-full h-full !bg-transparent !border-0 !shadow-none !p-0 outline-none text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             value={searchTerm}
                             onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
                         />
@@ -285,6 +295,8 @@ const UserList = () => {
                                 isClearable={true}
                                 placeholder={isBn ? "ডিপো অনুযায়ী ফিল্টার..." : "Filter by depot..."}
                                 classNamePrefix="react-select"
+                                menuPortalTarget={document.body}
+                                menuPosition="fixed"
                             />
                         </div>
                     )}
@@ -294,6 +306,7 @@ const UserList = () => {
             <Table
                 columns={columns}
                 data={paginatedData}
+                rowAnimation="dr-row-slide-right"
                 onEdit={isSuperAdmin ? handleEdit : undefined}
                 onDelete={isSuperAdmin ? handleDelete : undefined}
                 currentPage={currentPage}
@@ -304,6 +317,38 @@ const UserList = () => {
                 totalItems={filteredUsers.length}
                 loading={loading}
             />
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-user-list h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-user-list p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-user-list .text-\\[11px\\] {
+                        font-size: 0.78rem !important;
+                    }
+                    .neu-user-list .text-xs {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-user-list .text-sm {
+                        font-size: 0.92rem !important;
+                    }
+                    .neu-user-list input,
+                    .neu-user-list .react-select__control {
+                        font-size: 0.9rem !important;
+                    }
+                    .neu-user-list button {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-user-list .ui-table th {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-user-list .ui-table td {
+                        font-size: 0.88rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

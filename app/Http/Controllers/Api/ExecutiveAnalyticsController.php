@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\DailyTransactionFlow;
+use App\Services\AccountingVoucherService;
+use App\Services\LoanSurvivalService;
+use App\Support\DepotPackageCatalog;
 use App\Support\ProfitSummary;
 use App\Traits\DepotAccessTrait;
 use Carbon\Carbon;
@@ -87,17 +90,8 @@ class ExecutiveAnalyticsController extends Controller
             ->where('id', $depotId)
             ->first(['id', 'name', 'opening_cash_balance', 'opening_bank_balance', 'opening_mobile_bank_balance']);
 
-        $baseLiquid = (float) ($depot->opening_cash_balance ?? 0)
-            + (float) ($depot->opening_bank_balance ?? 0)
-            + (float) ($depot->opening_mobile_bank_balance ?? 0);
-
-        $netFlowAll = (float) DB::table('daily_transaction_flows')
-            ->where('depot_id', $depotId)
-            ->where('date', '<=', $endStr)
-            ->selectRaw("COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE -amount END), 0) as net")
-            ->value('net');
-
-        $totalLiquidBalance = round($baseLiquid + $netFlowAll, 2);
+        $liquidBalances = app(AccountingVoucherService::class)->computeAccountBalances($depotId, $endStr);
+        $totalLiquidBalance = (float) ($liquidBalances['total_liquid'] ?? $liquidBalances['total'] ?? 0);
 
         $inventoryCostValue = round((float) DB::table('products')
             ->where('depot_id', $depotId)
@@ -157,11 +151,27 @@ class ExecutiveAnalyticsController extends Controller
         $annualizedGrossProfit = ($pnl['gross_profit'] / $periodDays) * 365;
         $gmroi = $inventoryCostValue > 0 ? round($annualizedGrossProfit / $inventoryCostValue, 2) : 0.0;
 
-        // 5. RUNNING COSTS BY CATEGORY
+        // 5. RUNNING COSTS BY CATEGORY (strict OPEX filter matching ProfitSummary)
         $expenseBreakdown = DB::table('daily_transaction_flows')
             ->where('depot_id', $depotId)
             ->where('type', 'expense')
             ->whereNull('transfer_group_id')
+            ->where(function ($q) {
+                $q->whereNull('flow_kind')
+                    ->orWhereNotIn('flow_kind', [
+                        'contra', 'owner_capital', 'owner_drawings', 'non_cash_memo',
+                        'linked_customer_collection', 'linked_supplier_payment',
+                        'linked_employee_payment', 'linked_loan_payment', 'linked_loan_disbursement',
+                    ]);
+            })
+            ->where(function ($q) {
+                $q->whereNull('system_category_key')
+                    ->orWhereNotIn('system_category_key', ['owner_capital', 'owner_drawings']);
+            })
+            ->where(function ($q) {
+                $q->whereNull('cheque_status')
+                    ->orWhereNotIn('cheque_status', ['pending', 'bounced']);
+            })
             ->whereNotIn('category', DailyTransactionFlow::NON_OPEX_EXPENSE_CATEGORIES)
             ->where('category', 'not like', 'Contra Transfer%')
             ->whereBetween('date', [$startStr, $endStr])
@@ -318,6 +328,12 @@ class ExecutiveAnalyticsController extends Controller
             ->values()
             ->toArray();
 
+        // Permission-gated Loan Survival attachment (zero leak for users without loans.performance)
+        $canViewLoanSurvival = $isSuperAdmin || $this->hasEffectivePermission($user, 'loans.performance');
+        $survivalSummary = $canViewLoanSurvival
+            ? app(LoanSurvivalService::class)->calculate($depotId, $startStr, $endStr, false)
+            : null;
+
         return response()->json([
             'meta' => [
                 'depot_id'    => $depotId,
@@ -354,11 +370,132 @@ class ExecutiveAnalyticsController extends Controller
                 'ccc_days'      => $cccDays,
                 'gmroi'         => $gmroi,
             ],
-            'expense_breakdown' => $expenseBreakdown,
-            'monthly_trend'     => $monthlyTrend,
-            'top_products'      => $topProducts,
-            'alerts'            => $alerts,
+            'expense_breakdown'      => $expenseBreakdown,
+            'monthly_trend'          => $monthlyTrend,
+            'top_products'           => $topProducts,
+            'alerts'                 => $alerts,
+            'can_view_loan_survival' => $canViewLoanSurvival,
+            'survival_summary'       => $survivalSummary,
         ]);
+    }
+
+    /**
+     * GET /api/loan-survival
+     * Dual-basis Business Survival & DSCR API (monthly or custom range, max 366 days).
+     */
+    public function survival(Request $request)
+    {
+        $user = auth()->user();
+        $isSuperAdmin = $this->isSuperAdminUser($user);
+
+        $depotId = $isSuperAdmin && $request->filled('depot_id') && is_numeric($request->query('depot_id'))
+            ? (int) $request->query('depot_id')
+            : ($user->depot_id ? (int) $user->depot_id : null);
+
+        if (!$depotId) {
+            return response()->json([
+                'message' => 'Please select a depot to view business survival & DSCR.',
+            ], 422);
+        }
+
+        $this->validateDepotAccess($depotId);
+
+        if ($request->filled('month')) {
+            $request->validate(['month' => 'date_format:Y-m']);
+            $data = app(LoanSurvivalService::class)->forMonth($depotId, (string) $request->query('month'));
+        } elseif ($request->filled('start_date') && $request->filled('end_date')) {
+            $request->validate([
+                'start_date' => 'required|date',
+                'end_date'   => 'required|date|after_or_equal:start_date',
+            ]);
+            $s = Carbon::parse($request->query('start_date'))->startOfDay();
+            $e = Carbon::parse($request->query('end_date'))->startOfDay();
+            if ($s->diffInDays($e) > 366) {
+                return response()->json([
+                    'message' => 'Date range cannot exceed 366 days.',
+                ], 422);
+            }
+            $data = app(LoanSurvivalService::class)->calculate($depotId, $s->toDateString(), $e->toDateString(), true);
+        } else {
+            $data = app(LoanSurvivalService::class)->forMonth($depotId, Carbon::now('Asia/Dhaka')->format('Y-m'));
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => $data,
+        ]);
+    }
+
+    /**
+     * GET /api/loan-survival-pdf
+     * Streams the Monthly Loan Obligation & Business Survival (DSCR) PDF Report.
+     */
+    public function survivalPdf(Request $request)
+    {
+        $user = auth()->user();
+        $isSuperAdmin = $this->isSuperAdminUser($user);
+
+        $depotId = $isSuperAdmin && $request->filled('depot_id') && is_numeric($request->query('depot_id'))
+            ? (int) $request->query('depot_id')
+            : ($user->depot_id ? (int) $user->depot_id : null);
+
+        if (!$depotId) {
+            return response()->json([
+                'message' => 'Please select a depot to generate the survival PDF report.',
+            ], 422);
+        }
+
+        $this->validateDepotAccess($depotId);
+        $depot = DB::table('depots')->where('id', $depotId)->first(['id', 'name', 'address', 'phone']);
+
+        if ($request->filled('month')) {
+            $request->validate(['month' => 'date_format:Y-m']);
+            $survival = app(LoanSurvivalService::class)->forMonth($depotId, (string) $request->query('month'));
+        } elseif ($request->filled('start_date') && $request->filled('end_date')) {
+            $request->validate([
+                'start_date' => 'required|date',
+                'end_date'   => 'required|date|after_or_equal:start_date',
+            ]);
+            $s = Carbon::parse($request->query('start_date'))->startOfDay();
+            $e = Carbon::parse($request->query('end_date'))->startOfDay();
+            if ($s->diffInDays($e) > 366) {
+                return response()->json(['message' => 'Date range cannot exceed 366 days.'], 422);
+            }
+            $survival = app(LoanSurvivalService::class)->calculate($depotId, $s->toDateString(), $e->toDateString(), false);
+        } else {
+            $survival = app(LoanSurvivalService::class)->forMonth($depotId, Carbon::now('Asia/Dhaka')->format('Y-m'));
+        }
+
+        return \App\Support\PdfGenerator::stream(
+            'pdf.loan_survival_report',
+            ['depot' => $depot, 'survival' => $survival],
+            'Loan_Survival_DSCR_' . date('Ymd_His') . '.pdf',
+            'A4',
+            'P',
+            ['top' => 14, 'right' => 12, 'bottom' => 14, 'left' => 12],
+            $depot->name ?? 'Company',
+            0.05
+        );
+    }
+
+    private function hasEffectivePermission($user, string $permissionName): bool
+    {
+        if (!$user || !$user->depot_id) return false;
+        $permId = DB::table('permissions')->where('name', $permissionName)->value('id');
+        if (!$permId) return false;
+
+        $hasDepotRows = DB::table('depot_permissions')->where('depot_id', $user->depot_id)->exists();
+        if ($hasDepotRows) {
+            $flag = DB::table('depot_permissions')
+                ->where('depot_id', $user->depot_id)
+                ->where('permission_id', $permId)
+                ->value('is_enabled');
+            if ($flag !== null && !(bool) $flag) return false;
+        }
+        return DB::table('role_permissions')
+            ->where('role_id', $user->role_id)
+            ->where('permission_id', $permId)
+            ->exists();
     }
 
     private function computeNetPurchases(int $depotId, string $startStr, string $endStr): float

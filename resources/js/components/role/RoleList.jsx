@@ -64,9 +64,11 @@ const RoleList = () => {
             ),
             width: "20%",
             render: (row) => (
-                <div className="flex items-center gap-2">
-                    <ShieldCheck size={14} className="text-primary/70" />
-                    <span className="font-medium">{row.name}</span>
+                <div className="flex items-center gap-2.5">
+                    <div className="neu-well-inline flex items-center justify-center w-8 h-8 rounded-xl text-[var(--primary)] shrink-0">
+                        <ShieldCheck size={14} />
+                    </div>
+                    <span className="font-semibold text-sm text-[var(--text-primary)]">{row.name}</span>
                 </div>
             ),
         },
@@ -123,7 +125,7 @@ const RoleList = () => {
 
         try {
             await axios.delete(`/api/role-delete/${id}`, {
-                headers: { "X-Admin-Password": adminPassword },
+                data: { admin_password: adminPassword },
             });
             setRoles(roles.filter((r) => r.id !== id));
             SweetAlert.toast("Role has been deleted.", "success");
@@ -144,26 +146,19 @@ const RoleList = () => {
     );
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-role-list w-full p-2.5 sm:p-3 space-y-3">
             {/* PAGE HEADER */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5">
-                    <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
-                    >
-                        <Users size={16} />
+                <div className="flex items-center gap-3">
+                    <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <Users size={18} />
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                            <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                                 {t("role_management", "Role Management")}
                             </h1>
-                            <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
+                            <span className="neu-chip px-2 py-0.5 rounded-full text-[var(--text-secondary)] text-[11px] font-semibold tabular-nums">
                                 {filteredRoles.length}
                             </span>
                         </div>
@@ -176,20 +171,20 @@ const RoleList = () => {
                 <button
                     type="button"
                     onClick={() => navigate("/role-create")}
-                    className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none w-fit"
+                    className="h-9 px-3.5 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 w-fit cursor-pointer"
                 >
                     <Plus size={14} /> {t("add_role", "Add Role")}
                 </button>
             </div>
 
             {/* FILTER TOOLBAR */}
-            <div className="py-2 border-y border-[var(--border-subtle)]">
-                <div className="flex items-center gap-2 px-2.5 h-[36px] border border-[var(--border)] rounded bg-[var(--bg-subtle)] focus-within:bg-[var(--bg-card)] focus-within:border-[var(--primary)] transition">
+            <div className="neu-card rounded-2xl p-2.5 sm:p-3">
+                <div className="neu-well-inline flex items-center gap-2 px-3 h-10 rounded-xl border border-[var(--neu-bevel)] transition">
                     <Search className="text-[var(--text-muted)] shrink-0" size={15} />
                     <input
                         type="text"
                         placeholder={t("search_roles", "Search roles...")}
-                        className="w-full outline-none text-sm bg-transparent text-[var(--text-primary)]"
+                        className="w-full h-full !bg-transparent !border-0 !shadow-none !p-0 outline-none text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                         value={searchTerm}
                         onChange={(e) => {
                             setSearchTerm(e.target.value);
@@ -202,24 +197,12 @@ const RoleList = () => {
             <Table
                 columns={columns}
                 data={paginatedData}
+                rowAnimation="dr-row-slide-left"
                 extraActions={isSuperAdmin ? (row, isMobile) => (
                     <button
                         type="button"
                         onClick={() => navigate(`/permissions/roles/${row.id}`)}
-                        className="btn btn-tiny cursor-pointer transition-all duration-150"
-                        style={{
-                            backgroundColor: "var(--primary-soft)",
-                            borderColor: "var(--primary)",
-                            color: "var(--primary)",
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = "var(--primary)";
-                            e.currentTarget.style.color = "#ffffff";
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = "var(--primary-soft)";
-                            e.currentTarget.style.color = "var(--primary)";
-                        }}
+                        className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--primary)] hover:!bg-[var(--primary)] hover:!text-white cursor-pointer transition"
                         title={isBn ? "রোল পারমিশন" : "Role Permissions"}
                     >
                         <ShieldCheck size={isMobile ? 14 : 15} />
@@ -235,6 +218,37 @@ const RoleList = () => {
                 totalItems={filteredRoles.length}
                 loading={loading}
             />
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-role-list h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-role-list p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-role-list .text-\\[11px\\] {
+                        font-size: 0.78rem !important;
+                    }
+                    .neu-role-list .text-xs {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-role-list .text-sm {
+                        font-size: 0.92rem !important;
+                    }
+                    .neu-role-list input {
+                        font-size: 0.9rem !important;
+                    }
+                    .neu-role-list button {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-role-list .ui-table th {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-role-list .ui-table td {
+                        font-size: 0.88rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

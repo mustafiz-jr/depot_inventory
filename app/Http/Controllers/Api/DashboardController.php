@@ -21,10 +21,17 @@ class DashboardController extends Controller
         }
 
         $rawDate = $request->input('date');
+        $todayReal = Carbon::today();
         try {
-            $selectedDate = $rawDate ? Carbon::parse($rawDate)->startOfDay() : Carbon::today();
+            $selectedDate = $rawDate ? Carbon::parse($rawDate)->startOfDay() : $todayReal->copy();
         } catch (\Throwable $e) {
-            $selectedDate = Carbon::today();
+            $selectedDate = $todayReal->copy();
+        }
+        // Bound date parameter to prevent cache-key exhaustion DoS
+        if ($selectedDate->gt($todayReal)) {
+            $selectedDate = $todayReal->copy();
+        } elseif ($selectedDate->lt($todayReal->copy()->subYears(2))) {
+            $selectedDate = $todayReal->copy()->subYears(2);
         }
         $today = $selectedDate->copy()->startOfDay();
         $currentMonthStart = $today->copy()->startOfMonth()->startOfDay();
@@ -75,19 +82,23 @@ class DashboardController extends Controller
         $canViewEmployees = $hasEff('employees.view');
         $canViewLoans = $hasEff('loans.view');
 
-        $cacheKey = 'dashboard_advanced_depot_' . $depotId . '_date_' . $today->format('Y-m-d');
-        $advancedData = Cache::remember($cacheKey, 600, function () use ($depotId, $today) {
-            return [
-                'top_products'             => $this->getTopProducts($depotId),
-                'top_customers'            => $this->getTopCustomers($depotId),
-                'customer_aging'           => $this->getCustomerAging($depotId, $today),
-                'supplier_aging'           => $this->getSupplierAging($depotId, $today),
-                'inventory_turnover'       => $this->getInventoryTurnover($depotId, $today),
-                'sales_vs_purchase'        => $this->getSalesVsPurchase($depotId, $today),
-                'payment_method_breakdown' => $this->getPaymentMethodBreakdown($depotId, $today),
-                'forecast'                 => $this->getForecast($depotId, $today),
-            ];
-        });
+        $isCacheableDate = $today->gte($todayReal->copy()->subDays(90)) && $today->lte($todayReal);
+        $computeAdvanced = fn () => [
+            'top_products'             => $this->getTopProducts($depotId),
+            'top_customers'            => $this->getTopCustomers($depotId),
+            'customer_aging'           => $this->getCustomerAging($depotId, $today),
+            'supplier_aging'           => $this->getSupplierAging($depotId, $today),
+            'inventory_turnover'       => $this->getInventoryTurnover($depotId, $today),
+            'sales_vs_purchase'        => $this->getSalesVsPurchase($depotId, $today),
+            'payment_method_breakdown' => $this->getPaymentMethodBreakdown($depotId, $today),
+            'forecast'                 => $this->getForecast($depotId, $today),
+        ];
+        if ($isCacheableDate) {
+            $cacheKey = 'dashboard_advanced_depot_' . $depotId . '_date_' . $today->format('Y-m-d');
+            $advancedData = Cache::remember($cacheKey, 600, $computeAdvanced);
+        } else {
+            $advancedData = $computeAdvanced();
+        }
 
         $todayIncome = $canViewKpis ? $this->getIncomeSum($depotId, $today, $today, $canViewLoans) : 0;
         $todayExpense = $canViewKpis ? $this->getExpenseSum($depotId, $today, $today, $canViewLoans, $canViewEmployees) : 0;

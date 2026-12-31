@@ -107,6 +107,7 @@ export const StatusBadge = ({ status, kind, isBn, compact = false }) => {
                 backgroundColor: meta.bg,
                 borderColor: meta.border,
                 color: meta.color,
+                boxShadow: 'var(--neu-shadow-xs)',
             }}
         >
             <span

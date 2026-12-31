@@ -111,49 +111,37 @@ const DepotSettings = () => {
         <div className="w-full space-y-4">
             {subscription && (
                 <div
-                    className="rounded border p-3 sm:p-3.5"
+                    className="neu-well rounded-2xl p-4 sm:p-5 border"
                     style={{
-                        backgroundColor: subscription.is_expired
-                            ? 'var(--danger-bg)'
-                            : subscription.status === 'expiring_soon'
-                                ? 'var(--warning-bg)'
-                                : 'var(--bg-subtle)',
                         borderColor: subscription.is_expired
                             ? 'var(--danger-border)'
                             : subscription.status === 'expiring_soon'
                                 ? 'var(--warning)'
-                                : 'var(--border)',
+                                : 'var(--neu-bevel)',
                     }}
                 >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[var(--border)]">
-                        <div className="flex items-center gap-2">
-                            <span
-                                className="w-8 h-8 rounded flex items-center justify-center shrink-0"
-                                style={{
-                                    backgroundColor: 'var(--primary-soft)',
-                                    color: 'var(--primary)',
-                                }}
-                            >
-                                <CalendarClock size={16} />
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mb-3.5 border-b border-[var(--neu-bevel)]">
+                        <div className="flex items-center gap-3">
+                            <span className="neu-icon-well neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                                <CalendarClock size={18} />
                             </span>
                             <div>
-                                <div className="text-xs font-semibold text-[var(--text-primary)]">
+                                <div className="text-sm font-bold text-[var(--text-primary)]">
                                     {isBn ? 'সাবস্ক্রিপশন ও কনট্রাক্টের মেয়াদ' : 'Subscription & Contract Status'}
                                 </div>
-                                <div className="text-[11px] text-[var(--text-secondary)]">
+                                <div className="text-xs text-[var(--text-secondary)]">
                                     {subscription.package_name} — ৳{Number(subscription.monthly_price || 0).toLocaleString()}/{isBn ? 'মাস' : 'mo'}
                                 </div>
                             </div>
                         </div>
                         <span
-                            className="px-2.5 py-1 rounded border text-[11px] font-semibold w-fit"
+                            className="neu-chip px-3 py-1 rounded-full text-[11px] font-bold w-fit"
                             style={{
                                 backgroundColor: subscription.is_expired
                                     ? 'var(--danger)'
                                     : subscription.status === 'expiring_soon'
                                         ? 'var(--warning)'
                                         : 'var(--success)',
-                                borderColor: 'transparent',
                                 color: '#ffffff',
                             }}
                         >
@@ -167,31 +155,31 @@ const DepotSettings = () => {
                         </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                        <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
-                            <div className="text-[11px] text-[var(--text-muted)]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                        <div className="neu-card neu-card--subtle p-3 rounded-xl">
+                            <div className="text-[11px] font-medium text-[var(--text-muted)]">
                                 {isBn ? 'শুরুর তারিখ' : 'Start Date'}
                             </div>
-                            <div className="font-semibold text-[var(--text-primary)] tabular-nums mt-0.5">
+                            <div className="text-sm font-bold text-[var(--text-primary)] tabular-nums mt-1">
                                 {subscription.start_date || '—'}
                             </div>
                         </div>
-                        <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
-                            <div className="text-[11px] text-[var(--text-muted)]">
+                        <div className="neu-card neu-card--subtle p-3 rounded-xl">
+                            <div className="text-[11px] font-medium text-[var(--text-muted)]">
                                 {isBn ? 'মেয়াদ শেষের তারিখ' : 'Expiry Date'}
                             </div>
-                            <div className="font-semibold text-[var(--text-primary)] tabular-nums mt-0.5">
+                            <div className="text-sm font-bold text-[var(--text-primary)] tabular-nums mt-1">
                                 {subscription.expiry_date ? `${subscription.expiry_date} (12:00 AM)` : '—'}
                             </div>
                         </div>
-                        <div className="p-2 rounded border border-[var(--border)] bg-[var(--bg-card)]">
-                            <div className="text-[11px] text-[var(--text-muted)]">
+                        <div className="neu-card neu-card--subtle p-3 rounded-xl">
+                            <div className="text-[11px] font-medium text-[var(--text-muted)]">
                                 {subscription.is_expired
                                     ? (isBn ? 'অতিক্রান্ত সময়' : 'Overdue By')
                                     : (isBn ? 'অবশিষ্ট মেয়াদ (বছর / মাস / দিন)' : 'Remaining (Year / Month / Day)')}
                             </div>
                             <div
-                                className="font-bold tabular-nums mt-0.5"
+                                className="text-sm font-bold tabular-nums mt-1"
                                 style={{
                                     color: subscription.is_expired
                                         ? 'var(--danger)'
@@ -209,15 +197,15 @@ const DepotSettings = () => {
                 </div>
             )}
 
-            <div className="flex items-center gap-2.5 pb-3 mb-4 border-b border-[var(--border)]">
-                <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
-                    <Building2 size={16} />
+            <div className="flex items-center gap-3 pb-3.5 mb-2 border-b border-[var(--neu-bevel)]">
+                <span className="neu-icon-well neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                    <Building2 size={18} />
                 </span>
                 <div>
-                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                    <h2 className="text-sm sm:text-base font-bold text-[var(--text-primary)]">
                         {t('depot_profile', 'Depot Profile')}
                     </h2>
-                    <p className="text-[11px] text-[var(--text-secondary)]">
+                    <p className="text-xs text-[var(--text-secondary)]">
                         {t('depot_profile_sub', 'Basic organization details shown on invoices and reports.')}
                     </p>
                 </div>
@@ -289,7 +277,7 @@ const DepotSettings = () => {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="h-10 px-4 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 w-full sm:w-auto"
+                            className="h-10 px-5 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 w-full sm:w-auto cursor-pointer"
                         >
                             <Save size={15} />
                             {loading ? t('processing', 'Updating...') : t('update_depot_info', 'Update Depot Info')}

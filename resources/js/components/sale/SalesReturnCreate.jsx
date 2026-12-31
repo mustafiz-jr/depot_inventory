@@ -278,13 +278,16 @@ const SalesReturnCreate = () => {
         control: (base, state) => ({
             ...base,
             backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "#dc2626" : "var(--border)",
+            borderColor: state.isFocused ? "#991b1b" : "var(--border)",
             borderRadius: "4px",
             fontSize: "0.8125rem",
             minHeight: "36px",
             height: "36px",
-            boxShadow: "none",
-            "&:hover": { borderColor: "#dc2626" },
+            boxShadow: state.isFocused
+                ? "0 0 0 2px rgba(153, 27, 27, 0.16), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
+            "&:hover": { borderColor: "#991b1b" },
         }),
         valueContainer: (base) => ({ ...base, height: "34px", padding: "0 8px" }),
         indicatorsContainer: (base) => ({ ...base, height: "34px" }),
@@ -302,9 +305,9 @@ const SalesReturnCreate = () => {
             ...base,
             fontSize: "0.8125rem",
             backgroundColor: state.isSelected
-                ? "#dc2626"
+                ? "#991b1b"
                 : state.isFocused
-                    ? "rgba(220, 38, 38, 0.08)"
+                    ? "rgba(153, 27, 27, 0.1)"
                     : "var(--bg-card)",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
@@ -317,43 +320,41 @@ const SalesReturnCreate = () => {
         { header: isBn ? "একক মূল্য" : "Unit Price", render: (row) => Number(row.unit_price || 0).toFixed(2) },
         {
             header: isBn ? "মোট" : "Total",
-            render: (row) => Number(row.total_price || 0).toFixed(2),
+            render: (row) => <span className="text-red-800 dark:text-red-400 font-bold tabular-nums">{Number(row.total_price || 0).toFixed(2)}</span>,
             align: "text-right font-bold",
         },
         {
             header: isBn ? "অ্যাকশন" : "Action",
             render: (_, index) => (
-                <Trash2
-                    size={16}
-                    className="text-red-500 cursor-pointer"
+                <button
+                    type="button"
                     onClick={() => handleRemoveItem(index)}
-                />
+                    className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-red-800 dark:text-red-400 hover:!bg-red-800 hover:!text-white cursor-pointer transition"
+                    title={isBn ? "মুছুন" : "Remove"}
+                >
+                    <Trash2 size={14} />
+                </button>
             ),
         },
     ];
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5 text-xs sm:text-[13px] lg:text-sm">
+        <div className="neu-sales-return-create w-full p-2.5 sm:p-3 space-y-2.5">
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-subtle)]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-red-900/15 dark:border-red-500/20">
                 <div className="flex items-center gap-2.5">
                     <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "rgba(220, 38, 38, 0.1)",
-                            borderColor: "rgba(220, 38, 38, 0.3)",
-                            color: "#dc2626",
-                        }}
+                        className="neu-icon-well neu-icon-well--lg w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-red-800 dark:text-red-400"
                     >
-                        <RotateCcw size={16} />
+                        <RotateCcw size={18} />
                     </div>
                     <div>
-                        <h1 className="text-sm sm:text-base lg:text-lg font-semibold text-red-600 tracking-tight leading-tight">
+                        <h1 className="text-base sm:text-lg font-semibold text-red-800 dark:text-red-400 tracking-tight leading-tight">
                             {isEditMode
                                 ? (isBn ? "সেলস রিটার্ন সম্পাদনা" : "Edit Sales Return")
                                 : t("sales_return", "Sales Return")}
                         </h1>
-                        <p className="text-[11px] sm:text-xs text-[var(--text-muted)]">
+                        <p className="text-xs text-[var(--text-muted)]">
                             {isBn
                                 ? "ইনভয়েস থেকে রিটার্নযোগ্য পণ্য নির্ধারণ করে সেলস রিটার্ন সংরক্ষণ করুন।"
                                 : "Select returnable items from the invoice and save the sales return."}
@@ -364,70 +365,66 @@ const SalesReturnCreate = () => {
                 <button
                     type="button"
                     onClick={handleBack}
-                    className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer transition"
+                    className="neu-btn h-9 px-3.5 rounded-xl text-red-800 dark:text-red-400 text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer transition"
                 >
                     <ArrowLeft size={14} /> {isBn ? "ফিরে যান" : "Back"}
                 </button>
             </div>
 
             {/* CUSTOMER INFO & PRODUCT ENTRY CARD */}
-            <div className="tvx-card !rounded-md !shadow-none overflow-hidden border-red-200/70">
+            <div className="tvx-card overflow-hidden">
                 <div
-                    className="px-3.5 py-2 border-b flex items-center justify-between gap-2"
-                    style={{
-                        backgroundColor: "rgba(220, 38, 38, 0.06)",
-                        borderColor: "rgba(220, 38, 38, 0.18)",
-                    }}
+                    className="px-3.5 py-2 bg-red-950/[0.04] dark:bg-red-950/25 border-b border-red-900/15 dark:border-red-500/20 flex flex-wrap items-center justify-between gap-2"
                 >
-                    <span className="text-[11px] sm:text-xs font-semibold text-red-700 flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-red-800 dark:text-red-400 flex items-center gap-1.5">
                         <RotateCcw size={13} />
                         {isBn ? "কাস্টমার তথ্য ও প্রোডাক্ট নির্বাচন" : "Customer Info & Product Selection"}
                     </span>
-                    <span className="text-[11px] sm:text-xs font-semibold text-red-600 tabular-nums">
+                    <span className="neu-chip px-2.5 py-1 rounded-full text-xs font-mono font-semibold text-red-800 dark:text-red-400 tabular-nums">
                         {invoiceNo || "—"}
                     </span>
                 </div>
 
                 <div className="p-3 sm:p-3.5 space-y-3">
                     {/* Info Grid */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 p-2.5 rounded border border-red-200/60 bg-[var(--bg-subtle)]">
+                    <div className="neu-well-inline p-3 rounded-2xl border border-red-900/15 dark:border-red-500/20 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-xs lg:text-[13px]">
                         <div>
-                            <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
+                            <span className="text-[var(--text-muted)] block">
                                 {isBn ? "কাস্টমার" : "Customer"}
                             </span>
-                            <p className="text-xs sm:text-[13px] lg:text-sm font-semibold text-[var(--text-primary)] truncate">
+                            <p className="font-semibold text-[var(--text-primary)] truncate">
                                 {customer?.organization_name || "N/A"}
                             </p>
                         </div>
                         <div>
-                            <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
+                            <span className="text-[var(--text-muted)] block">
                                 {isBn ? "মালিক" : "Owner"}
                             </span>
-                            <p className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-primary)] truncate">
+                            <p className="font-medium text-[var(--text-primary)] truncate">
                                 {customer?.owner_name || "N/A"}
                             </p>
                         </div>
                         <div>
-                            <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
+                            <span className="text-[var(--text-muted)] block">
                                 {isBn ? "ফোন" : "Phone"}
                             </span>
-                            <p className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-primary)] tabular-nums">
+                            <p className="font-medium text-[var(--text-primary)] tabular-nums">
                                 {customer?.phone || "N/A"}
                             </p>
                         </div>
                         <div>
-                            <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
+                            <span className="text-[var(--text-muted)] block">
                                 {isBn ? "ঠিকানা" : "Address"}
                             </span>
-                            <p className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-primary)] truncate">
+                            <p className="font-medium text-[var(--text-primary)] truncate">
                                 {customer?.address || "N/A"}
                             </p>
                         </div>
                         <div className="col-span-2 sm:col-span-1">
-                            <span className="text-xs sm:text-[13px] lg:text-sm font-medium text-[var(--text-muted)] block">
+                            <span className="text-[var(--text-muted)] block">
                                 {isBn ? "সেল ইনভয়েস নং" : "Sale Invoice No"}
                             </span>
-                            <p className="text-xs sm:text-[13px] lg:text-sm font-semibold text-red-600 tabular-nums">
+                            <p className="font-mono font-semibold text-red-800 dark:text-red-400 tabular-nums">
                                 {invoiceNo || "N/A"}
                             </p>
                         </div>
@@ -435,7 +432,7 @@ const SalesReturnCreate = () => {
 
                     {/* Product Search */}
                     <div>
-                        <label className="text-[11.5px] sm:text-xs lg:text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                        <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
                             {isBn ? "প্রোডাক্ট সার্চ ও নির্ধারণ করুন" : "Search & Select Product"}
                         </label>
                         <Select
@@ -451,14 +448,14 @@ const SalesReturnCreate = () => {
                         />
 
                         {selectedProduct && (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 items-end gap-2.5 mt-3 p-2.5 rounded border border-red-200/70 bg-red-50/40">
+                            <div className="neu-well-inline grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 items-end gap-2.5 mt-3 p-3 rounded-2xl border border-red-900/20 dark:border-red-500/25 bg-red-950/[0.03] dark:bg-red-950/20">
                                 <div>
                                     <label className="text-[11px] sm:text-xs font-medium text-[var(--text-secondary)] block mb-1">
                                         {isBn ? "কার্টন পরিমাণ" : "Ctn Qty"}
                                     </label>
                                     <input
                                         type="text"
-                                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-red-600 tabular-nums"
+                                        className="w-full h-[36px] px-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm text-center focus:outline-none focus:border-red-800 tabular-nums"
                                         value={stagedItem.carton_qty}
                                         onChange={(e) => updateStagedItem("carton_qty", e.target.value)}
                                     />
@@ -469,10 +466,10 @@ const SalesReturnCreate = () => {
                                     </label>
                                     <input
                                         type="text"
-                                        className={`w-full h-[36px] px-2.5 rounded border text-xs sm:text-sm text-center focus:outline-none tabular-nums ${
+                                        className={`w-full h-[36px] px-2.5 rounded-xl border text-xs sm:text-sm text-center focus:outline-none tabular-nums ${
                                             parseNumber(stagedItem.piece_qty) > selectedProduct?.raw?.available_qty
-                                                ? "border-red-500 bg-red-50 text-red-600 font-semibold"
-                                                : "border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] focus:border-red-600"
+                                                ? "border-red-700 bg-red-100/70 dark:bg-red-950/50 text-red-800 dark:text-red-300 font-semibold"
+                                                : "border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] focus:border-red-800"
                                         }`}
                                         value={stagedItem.piece_qty}
                                         onChange={(e) => updateStagedItem("piece_qty", e.target.value)}
@@ -485,7 +482,7 @@ const SalesReturnCreate = () => {
                                     <input
                                         type="text"
                                         readOnly
-                                        className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs sm:text-sm text-center tabular-nums"
+                                        className="w-full h-[36px] px-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] text-xs sm:text-sm text-center tabular-nums"
                                         value={stagedItem.piece_price}
                                     />
                                 </div>
@@ -496,14 +493,14 @@ const SalesReturnCreate = () => {
                                     <input
                                         type="text"
                                         readOnly
-                                        className="w-full h-[36px] px-2.5 rounded border border-red-200 bg-[var(--bg-subtle)] text-red-700 font-bold text-xs sm:text-sm text-center tabular-nums"
+                                        className="w-full h-[36px] px-2.5 rounded-xl border border-red-900/25 dark:border-red-500/30 bg-[var(--bg-subtle)] text-red-800 dark:text-red-400 font-bold text-xs sm:text-sm text-center tabular-nums"
                                         value={stagedItem.total.toFixed(2)}
                                     />
                                 </div>
                                 <button
                                     type="button"
                                     onClick={handleAddItem}
-                                    className="col-span-2 sm:col-span-1 h-[36px] px-3 rounded bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer transition shadow-none"
+                                    className="col-span-2 sm:col-span-1 h-[36px] px-3 rounded-xl bg-red-800 hover:bg-red-900 text-white text-xs font-semibold cursor-pointer transition shadow-sm"
                                 >
                                     {isBn ? "কার্টে যোগ করুন" : "Add to Cart"}
                                 </button>
@@ -523,36 +520,30 @@ const SalesReturnCreate = () => {
             />
 
             {/* SUMMARY & NOTE */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-start">
-                <div className="lg:col-span-4 tvx-card !rounded-md !shadow-none overflow-hidden border-red-200/70">
-                    <div
-                        className="px-3.5 py-2 border-b flex items-center justify-between"
-                        style={{
-                            backgroundColor: "rgba(220, 38, 38, 0.06)",
-                            borderColor: "rgba(220, 38, 38, 0.18)",
-                        }}
-                    >
-                        <span className="text-[11px] sm:text-xs font-semibold text-red-700">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+                <div className="lg:col-span-4 tvx-card overflow-hidden flex flex-col">
+                    <div className="px-3.5 py-2 bg-red-950/[0.04] dark:bg-red-950/25 border-b border-red-900/15 dark:border-red-500/20 flex items-center justify-between">
+                        <span className="text-xs font-semibold text-red-800 dark:text-red-400">
                             {isBn ? "রিটার্ন সারসংক্ষেপ" : "Return Summary"}
                         </span>
                     </div>
 
-                    <div className="p-3 space-y-2.5">
+                    <div className="p-3 sm:p-3.5 space-y-3 flex-grow">
                         <div>
-                            <label className="text-[11.5px] sm:text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                            <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
                                 {isBn ? "রিটার্নের তারিখ" : "Return Date"}
                             </label>
                             <input
                                 type="date"
-                                className="w-full h-[36px] px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm focus:outline-none focus:border-red-600"
+                                className="neu-well-inline w-full h-[36px] px-2.5 rounded-xl border border-[var(--neu-bevel)] text-[var(--text-primary)] text-xs sm:text-[13px] focus:outline-none focus:border-red-800"
                                 value={formData.date}
                                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
                             />
                         </div>
 
                         <div>
-                            <label className="text-[11.5px] sm:text-xs font-medium text-[var(--text-secondary)] block mb-1">
-                                {isBn ? "অনুমোদনকারী" : "Approved By"} <span className="text-red-500">*</span>
+                            <label className="text-[13px] font-medium text-[var(--text-secondary)] block mb-1">
+                                {isBn ? "অনুমোদনকারী" : "Approved By"} <span className="text-red-700 dark:text-red-400">*</span>
                             </label>
                             <Select
                                 options={users.map((u) => ({ value: u.id, label: u.name }))}
@@ -567,38 +558,38 @@ const SalesReturnCreate = () => {
                             />
                         </div>
 
-                        <div className="flex justify-between items-center p-2.5 rounded border border-red-200 bg-red-50/60">
-                            <span className="text-xs sm:text-[13px] font-semibold text-red-700">
+                        <div className="neu-well-inline flex justify-between items-center p-3 rounded-2xl border border-red-900/25 dark:border-red-500/30 bg-red-950/[0.05] dark:bg-red-950/30">
+                            <span className="text-xs sm:text-[13px] font-semibold text-red-800 dark:text-red-400">
                                 {t("total_return_amount", "Total Amount")}:
                             </span>
-                            <span className="text-sm sm:text-base font-bold text-red-700 tabular-nums">
+                            <span className="text-sm sm:text-base font-bold text-red-800 dark:text-red-400 tabular-nums">
                                 {isBn ? "৳" : ""}{totalReturnAmount.toFixed(2)}
                             </span>
                         </div>
                     </div>
 
-                    <div className="px-3 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)]">
+                    <div className="px-3.5 py-2 bg-red-950/[0.04] dark:bg-red-950/25 border-t border-red-900/15 dark:border-red-500/20">
                         <button
                             type="button"
                             onClick={handleSave}
                             disabled={loading || items.length === 0}
-                            className="w-full h-9 px-4 rounded bg-red-600 hover:bg-red-700 text-white text-xs sm:text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer transition shadow-none"
+                            className="w-full h-9 px-4 rounded-xl bg-red-800 hover:bg-red-900 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer transition shadow-sm"
                         >
-                            <Save size={15} />
+                            <Save size={14} />
                             {loading ? t("processing", "Processing...") : t("confirm_return_btn", "Submit Return")}
                         </button>
                     </div>
                 </div>
 
-                <div className="lg:col-span-8 tvx-card !rounded-md !shadow-none overflow-hidden">
-                    <div className="px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)]">
-                        <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-secondary)]">
+                <div className="lg:col-span-8 tvx-card overflow-hidden flex flex-col">
+                    <div className="px-3.5 py-2 bg-red-950/[0.04] dark:bg-red-950/25 border-b border-red-900/15 dark:border-red-500/20">
+                        <span className="text-xs font-semibold text-red-800 dark:text-red-400">
                             {t("note_remarks", "Return Reason / Note")}
                         </span>
                     </div>
-                    <div className="p-3">
+                    <div className="p-3 sm:p-3.5 flex-grow flex">
                         <textarea
-                            className="w-full p-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-xs sm:text-sm outline-none focus:border-red-600"
+                            className="neu-well-inline w-full p-3 rounded-2xl border border-[var(--neu-bevel)] text-[var(--text-primary)] text-xs sm:text-[13px] outline-none focus:border-red-800 flex-grow transition"
                             placeholder={isBn ? "রিটার্নের কারণ লিখুন..." : "Returning reason..."}
                             rows={7}
                             value={formData.note}
@@ -607,6 +598,40 @@ const SalesReturnCreate = () => {
                     </div>
                 </div>
             </div>
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-sales-return-create h1 {
+                        font-size: 1.45rem !important;
+                    }
+                    .neu-sales-return-create p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-sales-return-create label {
+                        font-size: 0.88rem !important;
+                    }
+                    .neu-sales-return-create .text-\\[11px\\] {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-sales-return-create .text-xs {
+                        font-size: 0.85rem !important;
+                    }
+                    .neu-sales-return-create .text-\\[13px\\] {
+                        font-size: 0.9rem !important;
+                    }
+                    .neu-sales-return-create .text-sm {
+                        font-size: 0.96rem !important;
+                    }
+                    .neu-sales-return-create button {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-sales-return-create .react-select__control {
+                        font-size: 0.94rem !important;
+                    }
+                    .neu-sales-return-create .tabular-nums {
+                        font-size: 0.85rem;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

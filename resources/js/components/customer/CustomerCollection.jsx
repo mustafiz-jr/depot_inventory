@@ -18,6 +18,7 @@ import Select from "react-select";
 import { toWords } from "number-to-words";
 import SweetAlert from "../form/SweetAlert";
 import { useLanguage } from "../../context/LanguageContext";
+import BalanceBadge from "../BalanceBadge";
 import { usePermissions } from "../permission/PermissionContext";
 
 const PAYMENT_METHODS = [
@@ -189,6 +190,7 @@ const CustomerCollection = () => {
     const [selectedDepot, setSelectedDepot] = useState("");
     const [uiMethod, setUiMethod] = useState("cash");
     const [selectedEmployee, setSelectedEmployee] = useState("");
+    const [collectedByEmployeeId, setCollectedByEmployeeId] = useState("");
     const [selectedBank, setSelectedBank] = useState("");
     const [selectedTransferMethod, setSelectedTransferMethod] = useState("");
     const [selectedMobileBank, setSelectedMobileBank] = useState("");
@@ -200,13 +202,13 @@ const CustomerCollection = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "color-mix(in srgb, var(--primary) 55%, transparent)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.875rem",
-            minHeight: "36px",
-            boxShadow: state.isFocused ? "0 0 0 2px var(--focus-ring)" : "none",
-            "&:hover": { borderColor: "var(--primary)" },
+            minHeight: "40px",
+            boxShadow: state.isFocused ? "var(--neu-inset-sm), 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent)" : "var(--neu-inset-sm)",
+            "&:hover": { borderColor: "color-mix(in srgb, var(--primary) 45%, transparent)" },
         }),
         singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
         input: (base) => ({ ...base, color: "var(--text-primary)" }),
@@ -214,8 +216,12 @@ const CustomerCollection = () => {
         menu: (base) => ({
             ...base,
             zIndex: 9999,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            padding: "4px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
         }),
         menuPortal: (base) => ({
             ...base,
@@ -224,12 +230,14 @@ const CustomerCollection = () => {
         option: (base, state) => ({
             ...base,
             fontSize: "0.85rem",
+            borderRadius: "9px",
+            margin: "2px 0",
             backgroundColor: state.isSelected
                 ? "var(--primary)"
                 : state.isFocused
-                    ? "var(--bg-hover)"
-                    : "var(--bg-card)",
-            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
+                    ? "color-mix(in srgb, var(--primary) 12%, var(--neu-surface, var(--bg-card)))"
+                    : "transparent",
+            color: state.isSelected ? "#ffffff" : state.isFocused ? "var(--primary)" : "var(--text-primary)",
             cursor: "pointer",
         }),
     };
@@ -289,6 +297,7 @@ const CustomerCollection = () => {
                     );
                     const data = editRes.data;
                     const dbMethod = data.payment_method || "cash";
+                    setCollectedByEmployeeId(data.collected_by_employee_id ? String(data.collected_by_employee_id) : "");
                     let parsedNote = data.note || "";
                     let nextUiMethod = "cash";
 
@@ -605,10 +614,17 @@ const CustomerCollection = () => {
         const finalNote = metaTag ? (rawNote ? `${metaTag} ${rawNote}` : metaTag) : rawNote;
 
         const finalDepotId = userRole === "super-admin" ? formData.depot_id : userDepotId;
+        const collectionMethodMap = {
+            cash: "cash",
+            mobile_bank: "mobile_bank",
+            bank: "corporate_bank",
+        };
         const payload = {
             ...formData,
             depot_id: finalDepotId,
             payment_method: isPayment ? (activeMethodObj?.dbValue || "cash") : "other",
+            collected_by_employee_id: isPayment && collectedByEmployeeId ? Number(collectedByEmployeeId) : null,
+            collection_method: isPayment ? (collectionMethodMap[uiMethod] || null) : null,
             amount: enteredAmount,
             note: finalNote,
         };
@@ -657,11 +673,11 @@ const CustomerCollection = () => {
         })}`;
 
     return (
-        <div className="p-3 sm:p-4 lg:p-5 w-full space-y-2.5">
+        <div className="neu-customer-collection p-3 sm:p-4 lg:p-5 w-full space-y-2.5">
             {/* Voucher Header */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
                 <div className="flex items-center gap-2.5">
-                    <span className="w-10 h-10 rounded bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+                    <span className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
                         <Wallet size={19} />
                     </span>
                     <div>
@@ -676,28 +692,37 @@ const CustomerCollection = () => {
                 <button
                     type="button"
                     onClick={() => navigate("/customer-list")}
-                    className="h-9 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0"
+                    className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0"
                 >
                     <ArrowLeft size={14} /> {isBn ? "কাস্টমার তালিকা" : "Customer List"}
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden !rounded-md !shadow-none">
+            <form onSubmit={handleSubmit} className="tvx-card overflow-hidden">
                 {/* VOUCHER TYPE BAR */}
                 <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold tracking-wider text-[var(--text-secondary)]">
                         {isBn ? "১. কাস্টমার অ্যাকাউন্টের বিবরণ" : "1. Party Account Details"}
                     </span>
-                    <div className="inline-flex p-0.5 rounded border border-[var(--border)] bg-[var(--bg-card)]">
+                    <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
                         <button
                             type="button"
                             disabled={isEditMode}
                             onClick={() => handleToggleType("payment")}
-                            className="px-3.5 py-1.5 rounded-sm text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60"
-                            style={{
-                                backgroundColor: isPayment ? "#15803D" : "transparent",
-                                color: isPayment ? "#ffffff" : "var(--text-secondary)",
-                            }}
+                            className="neu-tab-btn px-3.5 py-1.5 min-h-[36px] sm:min-h-[32px] rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                            style={
+                                isPayment
+                                    ? {
+                                        background: "linear-gradient(145deg, color-mix(in srgb, var(--success) 88%, #ffffff), var(--success))",
+                                        color: "#ffffff",
+                                        borderColor: "color-mix(in srgb, var(--success) 45%, transparent)",
+                                        boxShadow: "2.5px 3px 8px color-mix(in srgb, var(--success) 42%, var(--neu-dark)), -1.5px -1.5px 4px var(--neu-light)",
+                                    }
+                                    : {
+                                        background: "transparent",
+                                        color: "var(--text-secondary)",
+                                    }
+                            }
                         >
                             <ArrowDownLeft size={14} /> {t("collection_tab", "Collection")}
                         </button>
@@ -705,11 +730,20 @@ const CustomerCollection = () => {
                             type="button"
                             disabled={isEditMode}
                             onClick={() => handleToggleType("adjustment")}
-                            className="px-3.5 py-1.5 rounded-sm text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60"
-                            style={{
-                                backgroundColor: !isPayment ? "#B91C1C" : "transparent",
-                                color: !isPayment ? "#ffffff" : "var(--text-secondary)",
-                            }}
+                            className="neu-tab-btn px-3.5 py-1.5 min-h-[36px] sm:min-h-[32px] rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                            style={
+                                !isPayment
+                                    ? {
+                                        background: "linear-gradient(145deg, color-mix(in srgb, var(--danger) 88%, #ffffff), var(--danger))",
+                                        color: "#ffffff",
+                                        borderColor: "color-mix(in srgb, var(--danger) 45%, transparent)",
+                                        boxShadow: "2.5px 3px 8px color-mix(in srgb, var(--danger) 42%, var(--neu-dark)), -1.5px -1.5px 4px var(--neu-light)",
+                                    }
+                                    : {
+                                        background: "transparent",
+                                        color: "var(--text-secondary)",
+                                    }
+                            }
                         >
                             <SlidersHorizontal size={14} /> {t("adjustment_tab", "Adjustment")}
                         </button>
@@ -770,7 +804,7 @@ const CustomerCollection = () => {
                                 value={formData.payment_date}
                                 onChange={handleChange}
                                 required
-                                className="w-full h-[36px] px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] text-sm focus:outline-none"
+                                className="w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-[var(--text-primary)] text-sm focus:outline-none focus:border-[var(--primary)] transition"
                             />
                         </div>
 
@@ -783,26 +817,34 @@ const CustomerCollection = () => {
                                     </span>
                                 )}
                             </label>
-                            <div className="p-2.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] space-y-1 text-xs tabular-nums">
-                                <div className="flex justify-between">
-                                    <span className="text-[var(--text-secondary)]">{isBn ? "বর্তমান" : "Current"}</span>
-                                    <span className="font-medium text-[var(--text-primary)]">
-                                        {presentBalance === null ? "৳0.00" : `${money(presentBalance)} ${presentBalance < 0 ? (isBn ? "বাকি" : "Due") : (isBn ? "অগ্রিম" : "Adv")}`}
-                                    </span>
+                            <div className="neu-well-inline p-3 rounded-2xl border border-[var(--neu-bevel)] space-y-1.5 text-xs lg:text-[13px] tabular-nums">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[var(--text-muted)] font-medium">{isBn ? "বর্তমান" : "Current"}</span>
+                                    <BalanceBadge
+                                        entity="customer"
+                                        value={presentBalance === null ? 0 : -presentBalance}
+                                        isBn={isBn}
+                                        showAmount
+                                        compact
+                                    />
                                 </div>
-                                <div className="flex justify-between">
-                                    <span className="text-[var(--text-secondary)]">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[var(--text-muted)] font-medium">
                                         {isPayment ? (isBn ? "কালেকশন বাদ" : "Less Collection") : (isBn ? "বাকি সমন্বয়" : "Plus Due Adj.")}
                                     </span>
-                                    <span className="font-semibold" style={{ color: isPayment ? "var(--success)" : "var(--danger)" }}>
-                                        {isPayment ? "+" : "-"}{money(enteredAmount)}
+                                    <span className="font-bold whitespace-nowrap" style={{ color: isPayment ? "var(--success)" : "var(--danger)" }}>
+                                        {isPayment ? "-" : "+"}{money(enteredAmount)}
                                     </span>
                                 </div>
-                                <div className="flex justify-between pt-1 border-t border-[var(--border)] font-bold">
+                                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-subtle)] font-bold">
                                     <span className="text-[var(--text-primary)]">{isBn ? "সর্বশেষ" : "Closing"}</span>
-                                    <span style={{ color: projectedBalance !== null && projectedBalance < 0 ? "var(--danger)" : "var(--success)" }}>
-                                        {projectedBalance === null ? "৳0.00" : `${money(projectedBalance)} ${projectedBalance < 0 ? (isBn ? "বাকি" : "Due") : (isBn ? "অগ্রিম" : "Adv")}`}
-                                    </span>
+                                    <BalanceBadge
+                                        entity="customer"
+                                        value={projectedBalance === null ? 0 : -projectedBalance}
+                                        isBn={isBn}
+                                        showAmount
+                                        compact
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -849,7 +891,7 @@ const CustomerCollection = () => {
                                     value={formatCurrency(formData.amount)}
                                     onChange={handleChange}
                                     required
-                                    className="w-full h-10 pl-9 pr-3 rounded border border-[var(--border)] bg-[var(--bg-card)] text-xl font-bold tabular-nums text-[var(--text-primary)] focus:outline-none"
+                                    className="w-full h-10 pl-9 pr-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-xl font-bold tabular-nums text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] transition"
                                 />
                             </div>
                             {enteredAmount > 0 && (
@@ -918,6 +960,38 @@ const CustomerCollection = () => {
                                                         ? "ইউজার বা কর্মচারী নির্ধারণ করুন..."
                                                         : "Select user or employee..."
                                                 }
+                                                classNamePrefix="react-select"
+                                                styles={customSelectStyles}
+                                            />
+                                        </div>
+                                    )}
+
+                                    {(uiMethod === "cash" || uiMethod === "mobile_bank" || uiMethod === "bank") && depotEmployees.length > 0 && (
+                                        <div>
+                                            <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
+                                                {isBn ? "কালেকশনকারী কর্মচারী (কমিশন ট্র্যাকিং)" : "Collected By (Employee)"}
+                                            </label>
+                                            <Select
+                                                options={depotEmployees.map((emp) => ({
+                                                    value: String(emp.id),
+                                                    label: `${emp.name}${emp.designation ? ` (${emp.designation})` : ""}`,
+                                                }))}
+                                                value={
+                                                    collectedByEmployeeId
+                                                        ? depotEmployees
+                                                              .map((emp) => ({
+                                                                  value: String(emp.id),
+                                                                  label: `${emp.name}${emp.designation ? ` (${emp.designation})` : ""}`,
+                                                              }))
+                                                              .find((opt) => opt.value === String(collectedByEmployeeId)) || null
+                                                        : null
+                                                }
+                                                onChange={(opt) => setCollectedByEmployeeId(opt ? opt.value : "")}
+                                                isClearable
+                                                isSearchable
+                                                menuPortalTarget={document.body}
+                                                menuPosition="fixed"
+                                                placeholder={isBn ? "কর্মচারী নির্ধারণ করুন (ঐচ্ছিক)..." : "Select employee (optional)..."}
                                                 classNamePrefix="react-select"
                                                 styles={customSelectStyles}
                                             />
@@ -1038,12 +1112,12 @@ const CustomerCollection = () => {
                         value={formData.note}
                         onChange={handleChange}
                         placeholder={isBn ? "ঐচ্ছিক রসিদ নম্বর, চেকের তথ্য বা পেমেন্ট নোট..." : "Optional receipt number, cheque details, or payment note..."}
-                        className="w-full rounded border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text-primary)] px-3 py-2 text-sm resize-none focus:outline-none"
+                        className="w-full rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-[var(--text-primary)] placeholder:text-[var(--text-muted)] px-3 py-2.5 text-sm resize-none focus:outline-none focus:border-[var(--primary)] transition"
                     />
                 </div>
 
                 {/* FOOTER */}
-                <div className="px-3 sm:px-3.5 py-2 bg-[var(--bg-subtle)] border-t border-[var(--border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="px-3.5 sm:px-4 py-2.5 bg-[var(--bg-subtle)]/50 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <span className="text-[11px] text-[var(--text-muted)] inline-flex items-center gap-1.5">
                         <CheckCircle2 size={13} className="text-[var(--primary)]" />
                         {isBn
@@ -1054,14 +1128,14 @@ const CustomerCollection = () => {
                         <button
                             type="button"
                             onClick={() => navigate(-1)}
-                            className="h-10 px-4 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold"
+                            className="h-10 px-4 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
                         >
-                            {t("cancel", "Cancel")}
+                            {t("cancel", isBn ? "বাতিল" : "Cancel")}
                         </button>
                         <button
                             type="submit"
                             disabled={isSubmitting}
-                            className="h-10 px-5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+                            className="h-10 px-5 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                         >
                             <Save size={15} />
                             {isSubmitting
@@ -1075,6 +1149,43 @@ const CustomerCollection = () => {
                     </div>
                 </div>
             </form>
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-customer-collection h1 {
+                        font-size: 1.45rem !important;
+                    }
+                    .neu-customer-collection p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-customer-collection label {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-customer-collection .text-\\[11px\\] {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-customer-collection .text-xs {
+                        font-size: 0.85rem !important;
+                    }
+                    .neu-customer-collection .text-sm {
+                        font-size: 0.96rem !important;
+                    }
+                    .neu-customer-collection input,
+                    .neu-customer-collection select,
+                    .neu-customer-collection textarea,
+                    .neu-customer-collection .form-control {
+                        font-size: 0.94rem !important;
+                    }
+                    .neu-customer-collection button {
+                        font-size: 0.86rem !important;
+                    }
+                    .neu-customer-collection .react-select__control {
+                        font-size: 0.94rem !important;
+                    }
+                    .neu-customer-collection .tabular-nums {
+                        font-size: 0.94rem;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

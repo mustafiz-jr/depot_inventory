@@ -18,20 +18,15 @@ const SalesPurchaseReport = () => {
     return (
         <div className="w-full p-2.5 sm:p-3 space-y-3">
             {/* HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[var(--border-subtle)]">
-                <div className="flex items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-[var(--neu-bevel)]">
+                <div className="flex items-center gap-3">
                     <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
+                        className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                     >
-                        <BarChart3 size={16} />
+                        <BarChart3 size={18} />
                     </div>
                     <div>
-                        <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                        <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                             {t("sales_purchase_reports", "Sales & Purchase Reports")}
                         </h1>
                         <p className="text-xs text-[var(--text-muted)]">
@@ -41,7 +36,7 @@ const SalesPurchaseReport = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start">
                 {showCustomerProduct && <CustomerProductPerformance selectedDepot={selectedDepot} />}
                 {showSupplierCustomer && <SupplierCustomerPerformance selectedDepot={selectedDepot} />}
                 {showDateWise && <DateWiseSalesReport selectedDepot={selectedDepot} />}

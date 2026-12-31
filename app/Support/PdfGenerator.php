@@ -360,6 +360,8 @@ class PdfGenerator
             'baseScript' => 1,
             'autoArabic' => false,
             'autoVietnamese' => false,
+            // Block SSRF and local file:// stream reads inside mPDF HTML rendering
+            'whitelistStreamWrappers' => [],
         ]);
 
         $mpdf->SetDisplayMode('fullpage');

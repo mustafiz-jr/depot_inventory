@@ -1,0 +1,508 @@
+/* =========================================================================
+   Torvexpos — Dual-Layer Motion Design System
+   Light Theme ("Mist"): matte, airy, soft lift-in, steel-blue accents
+   Dark Theme  ("Deep Ocean"): deep, glowing, bevel slide, teal/cyan glow
+   Business-First Budget:
+     - Page transitions: ~180–330ms
+     - Data-render animations: ~120–280ms
+     - Stagger cap: first 12 items (total < 500ms)
+     - GPU-only: transform + opacity (+ subtle ambient box-shadow glow in dark)
+   ========================================================================= */
+
+:root {
+    /* Mist (Light) — airy & matte */
+    --motion-fast: 150ms;
+    --motion-data: 210ms;
+    --motion-page: 240ms;
+    --motion-page-lg: 290ms;
+    --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --motion-ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+    --motion-stagger-step: 22ms;
+    --motion-shift: 12px;
+    --motion-shift-lg: 18px;
+    --motion-glow-soft: 0 8px 24px rgba(59, 110, 140, 0.08);
+    --motion-glow-rim: rgba(59, 110, 140, 0.14);
+}
+
+:root[data-theme="dark"] {
+    /* Deep Ocean (Dark) — deeper, silky, subtle teal ambient glow */
+    --motion-fast: 165ms;
+    --motion-data: 235ms;
+    --motion-page: 280ms;
+    --motion-page-lg: 330ms;
+    --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --motion-ease-out: cubic-bezier(0.12, 0.96, 0.28, 1);
+    --motion-ease-spring: cubic-bezier(0.28, 1.24, 0.56, 1);
+    --motion-stagger-step: 24ms;
+    --motion-shift: 14px;
+    --motion-shift-lg: 22px;
+    --motion-glow-soft: 0 10px 28px rgba(20, 184, 166, 0.12);
+    --motion-glow-rim: rgba(94, 234, 212, 0.2);
+}
+
+/* =========================================================================
+   LAYER 1 — UNIQUE PAGE / COMPONENT TRANSITIONS (180–330ms)
+   ========================================================================= */
+
+[class*="mt-"] {
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+/* Tighten legacy .pt-* classes to stay within business-fast budget */
+.pt-zoom-fade      { animation-duration: var(--motion-page) !important; }
+.pt-slide-right    { animation-duration: var(--motion-page) !important; }
+.pt-slide-left     { animation-duration: var(--motion-page) !important; }
+.pt-slide-up       { animation-duration: var(--motion-page) !important; }
+.pt-slide-down     { animation-duration: var(--motion-page) !important; }
+.pt-wipe-reveal    { animation-duration: var(--motion-page-lg) !important; }
+.pt-scale-rise     { animation-duration: var(--motion-page) !important; }
+.pt-flip-soft      { animation-duration: var(--motion-page-lg) !important; }
+.pt-drift-diagonal { animation-duration: var(--motion-page) !important; }
+.pt-pop-in         { animation-duration: var(--motion-page) !important; }
+.pt-focus-settle   { animation-duration: var(--motion-page) !important; }
+.pt-curtain-up     { animation-duration: var(--motion-page) !important; }
+
+@keyframes mtDepthPush {
+    0%   { opacity: 0; transform: scale(0.972) translateY(8px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes mtSuperBloom {
+    0%   { opacity: 0; transform: scale(0.96) translateY(-6px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes mtMistDissolve {
+    0%   { opacity: 0; transform: translateY(10px) scale(0.988); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mtSlideRightSoft {
+    0%   { opacity: 0; transform: translateX(var(--motion-shift-lg)); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes mtSlideRightPan {
+    0%   { opacity: 0; transform: translateX(var(--motion-shift)) scale(0.992); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes mtSlideLeftSoft {
+    0%   { opacity: 0; transform: translateX(calc(var(--motion-shift-lg) * -1)); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes mtSlideLeftPan {
+    0%   { opacity: 0; transform: translateX(calc(var(--motion-shift) * -1)) scale(0.992); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes mtTiltOrderIn {
+    0%   { opacity: 0; transform: perspective(900px) rotateX(2.4deg) translateY(12px) scale(0.985); }
+    100% { opacity: 1; transform: perspective(900px) rotateX(0deg) translateY(0) scale(1); }
+}
+@keyframes mtTiltOrderInAlt {
+    0%   { opacity: 0; transform: perspective(900px) rotateX(-2.2deg) translateY(10px) scale(0.986); }
+    100% { opacity: 1; transform: perspective(900px) rotateX(0deg) translateY(0) scale(1); }
+}
+@keyframes mtReturnDrop {
+    0%   { opacity: 0; transform: translateY(calc(var(--motion-shift) * -1)) scale(0.99); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mtReturnSheet {
+    0%   { opacity: 0; transform: perspective(900px) rotateY(-2.2deg) translateX(10px); }
+    100% { opacity: 1; transform: perspective(900px) rotateY(0deg) translateX(0); }
+}
+@keyframes mtReturnLedger {
+    0%   { opacity: 0; transform: translateY(10px) translateX(-8px); }
+    100% { opacity: 1; transform: translateY(0) translateX(0); }
+}
+@keyframes mtPurchaseReturnDrop {
+    0%   { opacity: 0; transform: translateY(var(--motion-shift)) scale(0.988); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mtPurchaseReturnSheet {
+    0%   { opacity: 0; transform: perspective(900px) rotateY(2.2deg) translateX(-10px); }
+    100% { opacity: 1; transform: perspective(900px) rotateY(0deg) translateX(0); }
+}
+@keyframes mtPurchaseReturnList {
+    0%   { opacity: 0; transform: translateY(10px) translateX(8px); }
+    100% { opacity: 1; transform: translateY(0) translateX(0); }
+}
+@keyframes mtCardFlipSoft {
+    0%   { opacity: 0; transform: perspective(1000px) rotateY(3.2deg) scale(0.982); }
+    100% { opacity: 1; transform: perspective(1000px) rotateY(0deg) scale(1); }
+}
+@keyframes mtCardFlipRight {
+    0%   { opacity: 0; transform: perspective(1000px) rotateY(-3.2deg) scale(0.982); }
+    100% { opacity: 1; transform: perspective(1000px) rotateY(0deg) scale(1); }
+}
+@keyframes mtSpringPop {
+    0%   { opacity: 0; transform: scale(0.955) translateY(8px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes mtSpringPopTight {
+    0%   { opacity: 0; transform: scale(0.968); }
+    100% { opacity: 1; transform: scale(1); }
+}
+@keyframes mtVaultRise {
+    0%   { opacity: 0; transform: translateY(16px) scale(0.982); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mtCurtainUp {
+    0%   { opacity: 0; transform: translateY(14px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes mtDriftDiagonal {
+    0%   { opacity: 0; transform: translate(12px, 10px) scale(0.99); }
+    100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes mtDriftDiagonalRev {
+    0%   { opacity: 0; transform: translate(-12px, 10px) scale(0.99); }
+    100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes mtHorizontalPan {
+    0%   { opacity: 0; transform: translateX(20px) scale(0.994); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes mtFocusSettle {
+    0%   { opacity: 0; transform: scale(1.016) translateY(-4px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes mtGlowBloom {
+    0%   { opacity: 0; transform: scale(0.965); }
+    100% { opacity: 1; transform: scale(1); }
+}
+@keyframes mtPerfZoom {
+    0%   { opacity: 0; transform: scale(0.976) translateX(6px); }
+    100% { opacity: 1; transform: scale(1) translateX(0); }
+}
+@keyframes mtPerfZoomAlt {
+    0%   { opacity: 0; transform: scale(0.976) translateX(-6px); }
+    100% { opacity: 1; transform: scale(1) translateX(0); }
+}
+@keyframes mtCollectRise {
+    0%   { opacity: 0; transform: translateY(12px) scale(0.986); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mtPaySlide {
+    0%   { opacity: 0; transform: translateY(-10px) translateX(6px); }
+    100% { opacity: 1; transform: translateY(0) translateX(0); }
+}
+@keyframes mtPermWave {
+    0%   { opacity: 0; transform: perspective(900px) rotateX(1.8deg) translateY(8px); }
+    100% { opacity: 1; transform: perspective(900px) rotateX(0deg) translateY(0); }
+}
+
+/* Named Unique Route Transitions */
+.mt-depth-push            { animation: mtDepthPush var(--motion-page) var(--motion-ease) both; }
+.mt-super-bloom           { animation: mtSuperBloom var(--motion-page-lg) var(--motion-ease) both; }
+.mt-mist-dissolve         { animation: mtMistDissolve var(--motion-page) var(--motion-ease) both; }
+
+.mt-sale-glide            { animation: mtSlideRightSoft var(--motion-page) var(--motion-ease) both; }
+.mt-sale-order-tilt       { animation: mtTiltOrderIn var(--motion-page-lg) var(--motion-ease-out) both; }
+.mt-sale-list-pan         { animation: mtSlideRightPan var(--motion-page) var(--motion-ease) both; }
+
+.mt-return-drop           { animation: mtReturnDrop var(--motion-page) var(--motion-ease) both; }
+.mt-return-sheet          { animation: mtReturnSheet var(--motion-page-lg) var(--motion-ease-out) both; }
+.mt-return-ledger         { animation: mtReturnLedger var(--motion-page) var(--motion-ease) both; }
+
+.mt-purchase-glide        { animation: mtSlideLeftSoft var(--motion-page) var(--motion-ease) both; }
+.mt-purchase-order-tilt   { animation: mtTiltOrderInAlt var(--motion-page-lg) var(--motion-ease-out) both; }
+.mt-purchase-list-pan     { animation: mtSlideLeftPan var(--motion-page) var(--motion-ease) both; }
+
+.mt-pr-drop               { animation: mtPurchaseReturnDrop var(--motion-page) var(--motion-ease) both; }
+.mt-pr-sheet              { animation: mtPurchaseReturnSheet var(--motion-page-lg) var(--motion-ease-out) both; }
+.mt-pr-list               { animation: mtPurchaseReturnList var(--motion-page) var(--motion-ease) both; }
+
+.mt-customer-sweep        { animation: mtSlideRightPan var(--motion-page) var(--motion-ease-out) both; }
+.mt-customer-card-flip    { animation: mtCardFlipSoft var(--motion-page-lg) var(--motion-ease-out) both; }
+.mt-customer-collect-rise { animation: mtCollectRise var(--motion-page) var(--motion-ease-spring) both; }
+.mt-customer-perf-zoom    { animation: mtPerfZoom var(--motion-page-lg) var(--motion-ease) both; }
+
+.mt-supplier-sweep        { animation: mtSlideLeftPan var(--motion-page) var(--motion-ease-out) both; }
+.mt-supplier-card-flip    { animation: mtCardFlipRight var(--motion-page-lg) var(--motion-ease-out) both; }
+.mt-supplier-pay-rise     { animation: mtPaySlide var(--motion-page) var(--motion-ease-spring) both; }
+.mt-supplier-perf-zoom    { animation: mtPerfZoomAlt var(--motion-page-lg) var(--motion-ease) both; }
+
+.mt-product-vault         { animation: mtVaultRise var(--motion-page) var(--motion-ease) both; }
+.mt-product-form-snap     { animation: mtSpringPop var(--motion-page) var(--motion-ease-spring) both; }
+.mt-product-report-focus  { animation: mtFocusSettle var(--motion-page) var(--motion-ease) both; }
+
+.mt-employee-roster       { animation: mtCurtainUp var(--motion-page) var(--motion-ease) both; }
+.mt-employee-form-pop     { animation: mtSpringPopTight var(--motion-page) var(--motion-ease-spring) both; }
+.mt-employee-attend-curtain { animation: mtReturnDrop var(--motion-page) var(--motion-ease-out) both; }
+.mt-employee-pay-slide    { animation: mtPaySlide var(--motion-page) var(--motion-ease) both; }
+.mt-employee-analysis-bloom { animation: mtGlowBloom var(--motion-page-lg) var(--motion-ease) both; }
+
+.mt-loan-flip             { animation: mtCardFlipSoft var(--motion-page) var(--motion-ease) both; }
+.mt-loan-form-pop         { animation: mtSpringPop var(--motion-page) var(--motion-ease-spring) both; }
+.mt-loan-pay-slide        { animation: mtCollectRise var(--motion-page) var(--motion-ease) both; }
+
+.mt-tx-scale-rise         { animation: mtVaultRise var(--motion-page) var(--motion-ease-out) both; }
+.mt-tx-form-push          { animation: mtDepthPush var(--motion-page) var(--motion-ease-spring) both; }
+
+.mt-report-focus          { animation: mtFocusSettle var(--motion-page-lg) var(--motion-ease) both; }
+.mt-ledger-select-drop    { animation: mtReturnDrop var(--motion-page) var(--motion-ease) both; }
+.mt-ledger-pan            { animation: mtHorizontalPan var(--motion-page-lg) var(--motion-ease-out) both; }
+
+.mt-settings-drift        { animation: mtDriftDiagonal var(--motion-page) var(--motion-ease) both; }
+.mt-user-reveal           { animation: mtSlideRightPan var(--motion-page) var(--motion-ease) both; }
+.mt-user-form-pop         { animation: mtSpringPopTight var(--motion-page) var(--motion-ease-spring) both; }
+.mt-role-curtain          { animation: mtCurtainUp var(--motion-page) var(--motion-ease-out) both; }
+.mt-role-form-pop         { animation: mtSpringPop var(--motion-page) var(--motion-ease-spring) both; }
+.mt-perm-matrix-wave      { animation: mtPermWave var(--motion-page-lg) var(--motion-ease) both; }
+.mt-depot-drift           { animation: mtDriftDiagonalRev var(--motion-page) var(--motion-ease) both; }
+.mt-depot-form-pop        { animation: mtTiltOrderIn var(--motion-page) var(--motion-ease-spring) both; }
+.mt-login-bloom           { animation: mtGlowBloom var(--motion-page-lg) var(--motion-ease-out) both; }
+
+/* Dark Theme Deep Ocean subtle bevel settle on page entry */
+[data-theme="dark"] .mt-super-bloom,
+[data-theme="dark"] .mt-employee-analysis-bloom,
+[data-theme="dark"] .mt-login-bloom {
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* =========================================================================
+   LAYER 2 — UNIQUE DATA-RENDER ANIMATIONS (120–280ms, Stagger Cap <= 12)
+   ========================================================================= */
+
+@keyframes drRowCascade {
+    0%   { opacity: 0; transform: translateY(7px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes drRowSlideLeft {
+    0%   { opacity: 0; transform: translateX(-10px); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes drRowSlideRight {
+    0%   { opacity: 0; transform: translateX(10px); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes drKpiPop {
+    0%   { opacity: 0; transform: scale(0.95) translateY(6px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes drKpiLift {
+    0%   { opacity: 0; transform: translateY(10px) scale(0.98); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes drKpiCounter {
+    0%   { opacity: 0.4; transform: scale(0.94); }
+    100% { opacity: 1; transform: scale(1); }
+}
+@keyframes drCardWave {
+    0%   { opacity: 0; transform: translate(8px, 10px) scale(0.98); }
+    100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes drCardTilt {
+    0%   { opacity: 0; transform: perspective(700px) rotateX(2.5deg) translateY(8px); }
+    100% { opacity: 1; transform: perspective(700px) rotateX(0deg) translateY(0); }
+}
+@keyframes drCardMist {
+    0%   { opacity: 0; transform: translateY(5px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes drChartDraw {
+    0%   { opacity: 0; transform: scale(0.975) translateY(8px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes drChartSweep {
+    0%   { opacity: 0; transform: translateX(-10px) scale(0.99); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes drListSlide {
+    0%   { opacity: 0; transform: translateX(8px); }
+    100% { opacity: 1; transform: translateX(0); }
+}
+@keyframes drPanelSpring {
+    0%   { opacity: 0; transform: scale(0.94) translateY(-6px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes drMatrixRipple {
+    0%   { opacity: 0; transform: scale(0.92); }
+    100% { opacity: 1; transform: scale(1); }
+}
+@keyframes drBadgePop {
+    0%   { opacity: 0; transform: scale(0.86); }
+    100% { opacity: 1; transform: scale(1); }
+}
+@keyframes drToastGlide {
+    0%   { opacity: 0; transform: translateX(18px) scale(0.97); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes drSummaryGlow {
+    0%   { opacity: 0; transform: translateY(8px) scale(0.985); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Stagger index CSS variable cap (first 12 items staggered, rest instant) */
+.dr-row-cascade {
+    animation: drRowCascade var(--motion-data) var(--motion-ease) both;
+    animation-delay: calc(min(var(--dr-i, 0), 11) * var(--motion-stagger-step));
+}
+.dr-row-slide-left {
+    animation: drRowSlideLeft var(--motion-data) var(--motion-ease) both;
+    animation-delay: calc(min(var(--dr-i, 0), 11) * var(--motion-stagger-step));
+}
+.dr-row-slide-right {
+    animation: drRowSlideRight var(--motion-data) var(--motion-ease) both;
+    animation-delay: calc(min(var(--dr-i, 0), 11) * var(--motion-stagger-step));
+}
+.dr-kpi-pop {
+    animation: drKpiPop var(--motion-data) var(--motion-ease-spring) both;
+    animation-delay: calc(min(var(--dr-i, 0), 7) * 32ms);
+}
+.dr-kpi-lift {
+    animation: drKpiLift var(--motion-data) var(--motion-ease) both;
+    animation-delay: calc(min(var(--dr-i, 0), 7) * 30ms);
+}
+.dr-kpi-counter {
+    animation: drKpiCounter var(--motion-fast) var(--motion-ease-spring) both;
+}
+.dr-card-wave {
+    animation: drCardWave var(--motion-data) var(--motion-ease) both;
+    animation-delay: calc(min(var(--dr-i, 0), 11) * 26ms);
+}
+.dr-card-tilt {
+    animation: drCardTilt var(--motion-data) var(--motion-ease-out) both;
+    animation-delay: calc(min(var(--dr-i, 0), 11) * 24ms);
+}
+.dr-card-mist {
+    animation: drCardMist var(--motion-fast) var(--motion-ease) both;
+    animation-delay: calc(min(var(--dr-i, 0), 11) * 18ms);
+}
+.dr-chart-draw {
+    animation: drChartDraw 260ms var(--motion-ease-out) both;
+    animation-delay: calc(min(var(--dr-i, 0), 5) * 35ms);
+}
+.dr-chart-sweep {
+    animation: drChartSweep 250ms var(--motion-ease) both;
+    animation-delay: calc(min(var(--dr-i, 0), 5) * 30ms);
+}
+.dr-list-slide {
+    animation: drListSlide var(--motion-data) var(--motion-ease) both;
+    animation-delay: calc(min(var(--dr-i, 0), 11) * 20ms);
+}
+.dr-panel-spring {
+    animation: drPanelSpring var(--motion-fast) var(--motion-ease-spring) both;
+}
+.dr-matrix-ripple {
+    animation: drMatrixRipple var(--motion-fast) var(--motion-ease) both;
+    animation-delay: calc(min(var(--dr-i, 0), 11) * 16ms);
+}
+.dr-badge-pop {
+    animation: drBadgePop var(--motion-fast) var(--motion-ease-spring) both;
+}
+.dr-toast-glide {
+    animation: drToastGlide var(--motion-fast) var(--motion-ease-out) both;
+}
+.dr-summary-glow {
+    animation: drSummaryGlow var(--motion-data) var(--motion-ease-out) both;
+}
+
+/* Dark Theme Deep Ocean ambient hover rim on animated KPI / summary cards */
+[data-theme="dark"] .dr-kpi-pop,
+[data-theme="dark"] .dr-kpi-lift,
+[data-theme="dark"] .dr-summary-glow {
+    transition: box-shadow 200ms var(--motion-ease), transform 180ms var(--motion-ease);
+}
+[data-theme="dark"] .dr-kpi-pop:hover,
+[data-theme="dark"] .dr-kpi-lift:hover {
+    box-shadow: var(--neu-shadow-md), 0 0 0 1px var(--motion-glow-rim);
+}
+
+/* Convenience stagger delay classes (1..12) */
+.dr-stagger-1  { --dr-i: 0; }
+.dr-stagger-2  { --dr-i: 1; }
+.dr-stagger-3  { --dr-i: 2; }
+.dr-stagger-4  { --dr-i: 3; }
+.dr-stagger-5  { --dr-i: 4; }
+.dr-stagger-6  { --dr-i: 5; }
+.dr-stagger-7  { --dr-i: 6; }
+.dr-stagger-8  { --dr-i: 7; }
+.dr-stagger-9  { --dr-i: 8; }
+.dr-stagger-10 { --dr-i: 9; }
+.dr-stagger-11 { --dr-i: 10; }
+.dr-stagger-12 { --dr-i: 11; }
+
+/* =========================================================================
+   GLASSY SOFT-3D AUTH OVERLAY TOKENS (EXTENDS --neu-surface / --neu-bevel)
+   ========================================================================= */
+:root {
+    --glass-bg-light: rgba(232, 239, 244, 0.86);
+    --glass-bg-dark: rgba(19, 33, 41, 0.78);
+    --glass-bg: var(--glass-bg-light);
+    --glass-card-bg: rgba(238, 244, 248, 0.62);
+    --glass-plane-bg: rgba(232, 239, 244, 0.44);
+    --glass-rim: rgba(255, 255, 255, 0.55);
+    --glass-rim-bottom: rgba(16, 32, 44, 0.1);
+    --glass-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+    --glass-specular: linear-gradient(115deg, transparent 20%, rgba(255, 255, 255, 0.2) 50%, transparent 80%);
+    --glass-aurora-1: radial-gradient(circle, rgba(125, 211, 252, 0.42) 0%, transparent 68%);
+    --glass-aurora-2: radial-gradient(circle, rgba(196, 181, 253, 0.34) 0%, transparent 68%);
+    --glass-icon-well: linear-gradient(145deg, rgba(255, 255, 255, 0.82), rgba(212, 226, 236, 0.72));
+    --glass-icon-glow: rgba(59, 110, 140, 0.24);
+    --glass-text-grad-from: var(--text-primary);
+    --glass-text-grad-to: var(--primary-dark);
+}
+
+:root[data-theme="dark"] {
+    --glass-bg: var(--glass-bg-dark);
+    --glass-card-bg: rgba(20, 36, 44, 0.58);
+    --glass-plane-bg: rgba(15, 29, 36, 0.42);
+    --glass-rim: rgba(255, 255, 255, 0.12);
+    --glass-rim-bottom: rgba(0, 0, 0, 0.36);
+    --glass-inner-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+    --glass-specular: linear-gradient(115deg, transparent 20%, rgba(94, 234, 212, 0.16) 50%, transparent 80%);
+    --glass-aurora-1: radial-gradient(circle, rgba(20, 184, 166, 0.32) 0%, transparent 68%);
+    --glass-aurora-2: radial-gradient(circle, rgba(99, 102, 241, 0.28) 0%, transparent 68%);
+    --glass-icon-well: linear-gradient(145deg, rgba(30, 53, 64, 0.92), rgba(13, 24, 30, 0.88));
+    --glass-icon-glow: rgba(94, 234, 212, 0.26);
+    --glass-text-grad-from: var(--text-primary);
+    --glass-text-grad-to: var(--primary);
+}
+
+.glass-3d-card {
+    border-radius: 28px;
+    background: var(--glass-card-bg);
+    border: 1px solid var(--neu-bevel);
+    border-top-color: var(--glass-rim);
+    border-left-color: var(--glass-rim);
+    border-bottom-color: var(--glass-rim-bottom);
+    border-right-color: var(--glass-rim-bottom);
+    box-shadow: var(--neu-shadow-lg), var(--glass-inner-shadow);
+}
+
+.glass-3d-outer-plane {
+    border-radius: 32px;
+    background: var(--glass-plane-bg);
+    border: 1px solid var(--glass-rim);
+    border-bottom-color: var(--glass-rim-bottom);
+    border-right-color: var(--glass-rim-bottom);
+    box-shadow: var(--glass-inner-shadow);
+}
+
+.glass-3d-title-grad {
+    background: linear-gradient(135deg, var(--glass-text-grad-from) 0%, var(--glass-text-grad-to) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    line-height: 1.42;
+    padding-block: 0.1em;
+}
+
+.glass-3d-grain {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: 0.045;
+    pointer-events: none;
+}
+
+/* =========================================================================
+   ACCESSIBILITY — RESPECT PREFERS-REDUCED-MOTION
+   ========================================================================= */
+@media (prefers-reduced-motion: reduce) {
+    [class*="mt-"],
+    [class*="pt-"],
+    [class*="dr-"] {
+        animation: none !important;
+        transition: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+    }
+}

@@ -104,27 +104,20 @@ const RolePermissionsPage = () => {
     };
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-role-perms w-full p-2.5 sm:p-3 space-y-3">
             {/* HEADER */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5">
-                    <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
-                    >
-                        <ShieldCheck size={16} />
+                <div className="flex items-center gap-3">
+                    <div className="neu-icon-well neu-icon-well--lg neu-icon-well--primary w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+                        <ShieldCheck size={18} />
                     </div>
                     <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight capitalize">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight capitalize">
                                 {t("role_permissions_title", "Role Permissions")}
                                 {selectedRole?.name ? ` — ${selectedRole.name}` : ""}
                             </h1>
-                            <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
+                            <span className="neu-chip px-2.5 py-0.5 rounded-full text-[var(--text-secondary)] text-[11px] font-semibold tabular-nums">
                                 {effectivePermissions.length}/{ALL_PERMISSION_NAMES.length}
                             </span>
                         </div>
@@ -133,11 +126,11 @@ const RolePermissionsPage = () => {
                         </p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2 w-fit">
+                <div className="flex flex-wrap items-center gap-2 w-fit">
                     <button
                         type="button"
                         onClick={() => navigate("/role-permissions")}
-                        className="h-8 px-3 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 shadow-none"
+                        className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                         <ArrowLeft size={14} />
                         {isBn ? "রোল তালিকা" : "Role List"}
@@ -146,7 +139,7 @@ const RolePermissionsPage = () => {
                         type="button"
                         onClick={handleSave}
                         disabled={isSuperAdminRole || saving || loading || !selectedRole}
-                        className="h-8 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 w-fit disabled:opacity-50 shadow-none"
+                        className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 w-fit disabled:opacity-50 cursor-pointer"
                     >
                         <Save size={14} />
                         {saving ? t("processing", "Saving...") : t("save_role_permissions", "Save Role Permissions")}
@@ -156,35 +149,36 @@ const RolePermissionsPage = () => {
 
             {/* ROLE SELECTOR */}
             {!routeRoleId ? (
-                <div className="py-2 border-y border-[var(--border-subtle)] flex flex-wrap items-center gap-1.5">
-                    {roles.map((role) => {
-                        const isActive = selectedRole?.id === role.id;
-                        return (
-                            <button
-                                key={role.id}
-                                type="button"
-                                onClick={() => setSelectedRole(role)}
-                                className="h-8 px-3 rounded text-xs font-semibold border capitalize transition"
-                                style={{
-                                    backgroundColor: isActive ? "var(--primary)" : "var(--bg-card)",
-                                    color: isActive ? "#ffffff" : "var(--text-secondary)",
-                                    borderColor: isActive ? "var(--primary)" : "var(--border)",
-                                }}
-                            >
-                                {role.name}
-                            </button>
-                        );
-                    })}
+                <div className="neu-card rounded-2xl p-2.5 sm:p-3">
+                    <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
+                        {roles.map((role) => {
+                            const isActive = selectedRole?.id === role.id;
+                            return (
+                                <button
+                                    key={role.id}
+                                    type="button"
+                                    onClick={() => setSelectedRole(role)}
+                                    className={`neu-tab-btn px-3 py-1.5 min-h-[32px] rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
+                                        isActive ? "neu-tab-btn--active" : ""
+                                    }`}
+                                >
+                                    {role.name}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </div>
             ) : (
-                <div className="py-2 border-y border-[var(--border-subtle)] flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)] capitalize">
-                    <ShieldCheck size={14} className="text-[var(--primary)]" />
+                <div className="neu-card rounded-2xl px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)] capitalize">
+                    <span className="neu-well-inline w-7 h-7 rounded-lg inline-flex items-center justify-center text-[var(--primary)] shrink-0">
+                        <ShieldCheck size={14} />
+                    </span>
                     <span>{selectedRole?.name || (isBn ? "লোড হচ্ছে..." : "Loading...")}</span>
                 </div>
             )}
 
             {isSuperAdminRole && (
-                <div className="px-3 py-2 text-xs rounded bg-[var(--primary-soft)] border border-[var(--border)] text-[var(--text-primary)]">
+                <div className="neu-well-inline px-3.5 py-2.5 text-xs rounded-xl border border-[var(--neu-bevel)] text-[var(--text-primary)]">
                     {isBn
                         ? "সুপার অ্যাডমিনের সব পারমিশনের পূর্ণ অ্যাক্সেস সবসময় চালু থাকে এবং এটি সীমাবদ্ধ করা যায় না।"
                         : "Super Admin always has full access to all permissions and cannot be restricted."}
@@ -192,7 +186,7 @@ const RolePermissionsPage = () => {
             )}
 
             {loading ? (
-                <div className="tvx-card !rounded-md !shadow-none p-8 text-center text-sm text-[var(--text-muted)]">
+                <div className="neu-card rounded-2xl p-8 text-center text-sm text-[var(--text-muted)]">
                     {isBn ? "পারমিশন লোড হচ্ছে..." : "Loading permissions..."}
                 </div>
             ) : (
@@ -208,6 +202,25 @@ const RolePermissionsPage = () => {
                     }
                 />
             )}
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-role-perms h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-role-perms p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-role-perms .text-\\[11px\\] {
+                        font-size: 0.78rem !important;
+                    }
+                    .neu-role-perms .text-xs {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-role-perms button {
+                        font-size: 0.84rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

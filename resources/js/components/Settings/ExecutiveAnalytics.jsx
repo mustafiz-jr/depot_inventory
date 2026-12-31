@@ -27,6 +27,8 @@ import {
     Cell,
 } from 'recharts';
 import { useLanguage } from '../../context/LanguageContext';
+import LoanSurvivalSection from '../loan/LoanSurvivalSection';
+import { useNavigate } from 'react-router-dom';
 
 const PIE_COLORS = [
     '#2563eb',
@@ -55,6 +57,7 @@ const EXPENSE_CAT_BN = {
 const ExecutiveAnalytics = ({ selectedDepot }) => {
     const { lang } = useLanguage();
     const isBn = lang === 'bn';
+    const navigate = useNavigate();
 
     const [period, setPeriod] = useState('this_month');
     const [data, setData] = useState(null);
@@ -141,18 +144,18 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
     return (
         <div className="space-y-4">
             {/* Header & Period Switcher */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
-                <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
-                        <BarChart3 size={17} />
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+                <div className="flex flex-wrap items-center gap-3">
+                    <span className="neu-well-inline w-10 h-10 rounded-xl text-[var(--primary)] flex items-center justify-center shrink-0">
+                        <BarChart3 size={19} />
                     </span>
                     <div>
-                        <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)] leading-tight">
+                        <h3 className="text-base sm:text-lg font-bold text-[var(--text-primary)] leading-tight">
                             {isBn
                                 ? 'লাভ-ক্ষতি ও ব্যবসার সারসংক্ষেপ'
                                 : 'Profit & Loss Summary'}
                         </h3>
-                        <p className="text-[11px] sm:text-xs text-[var(--text-muted)]">
+                        <p className="text-xs text-[var(--text-muted)] mt-0.5">
                             {data?.meta?.start_date
                                 ? `${data.meta.start_date} → ${data.meta.end_date} (${data.meta.period_days} ${isBn ? 'দিন' : 'days'})`
                                 : isBn
@@ -162,7 +165,7 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                     </div>
                     {data && (
                         <span
-                            className="text-[11px] font-bold px-2.5 py-1 rounded-full border inline-flex items-center gap-1.5"
+                            className="text-[11px] font-bold px-3 py-1 rounded-full border inline-flex items-center gap-1.5"
                             style={{
                                 backgroundColor: st.bg,
                                 borderColor: st.border,
@@ -178,30 +181,29 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                     )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {periodButtons.map((btn) => (
-                        <button
-                            key={btn.value}
-                            type="button"
-                            onClick={() => setPeriod(btn.value)}
-                            className="h-8 px-2.5 sm:px-3 rounded text-[11px] sm:text-xs font-semibold border transition cursor-pointer"
-                            style={{
-                                backgroundColor: period === btn.value ? 'var(--primary)' : 'var(--bg-card)',
-                                color: period === btn.value ? '#ffffff' : 'var(--text-primary)',
-                                borderColor: period === btn.value ? 'var(--primary)' : 'var(--border)',
-                            }}
-                        >
-                            {btn.label}
-                        </button>
-                    ))}
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
+                        {periodButtons.map((btn) => (
+                            <button
+                                key={btn.value}
+                                type="button"
+                                onClick={() => setPeriod(btn.value)}
+                                className={`neu-tab-btn px-3 py-1.5 min-h-[34px] rounded-lg text-xs font-semibold cursor-pointer transition ${
+                                    period === btn.value ? 'neu-tab-btn--active' : ''
+                                }`}
+                            >
+                                {btn.label}
+                            </button>
+                        ))}
+                    </div>
                     <button
                         type="button"
                         onClick={fetchAnalytics}
                         disabled={loading}
-                        className="h-8 px-2.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
+                        className="neu-btn w-9 h-9 rounded-xl text-[var(--text-primary)] inline-flex items-center justify-center cursor-pointer disabled:opacity-50 transition"
                         title={isBn ? 'রিফ্রেশ' : 'Refresh'}
                     >
-                        <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+                        <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
                     </button>
                 </div>
             </div>
@@ -227,13 +229,13 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                 <>
                     {/* SMART ALERTS */}
                     {alerts.length > 0 && (
-                        <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))' }}>
+                        <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))' }}>
                             {alerts.map((al) => {
                                 const c = statusMeta[al.level] || statusMeta.yellow;
                                 return (
                                     <div
                                         key={al.code}
-                                        className="rounded-md border p-2.5 sm:p-3 flex items-start gap-2.5 min-w-0"
+                                        className="rounded-2xl border p-3 flex items-start gap-2.5 min-w-0"
                                         style={{
                                             backgroundColor: c.bg,
                                             borderColor: c.border,
@@ -261,50 +263,50 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
 
                     {/* CORE PROFIT & LOSS CARDS */}
                     <div
-                        className="grid gap-2.5"
+                        className="grid gap-3"
                         style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))' }}
                     >
-                        <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 min-w-0 overflow-hidden">
-                            <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                        <div className="neu-card dr-card-tilt dr-stagger-1 rounded-2xl p-3.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] font-semibold text-[var(--text-muted)]">
                                 {isBn ? 'নিট বিক্রি (রিটার্ন বাদে)' : 'Net Sales (after returns)'}
                             </div>
                             <div
                                 className="font-bold text-[var(--text-primary)] tabular-nums mt-1 [overflow-wrap:anywhere]"
-                                style={{ fontSize: 'clamp(0.95rem, 0.85rem + 0.35vw, 1.15rem)' }}
+                                style={{ fontSize: 'clamp(1rem, 0.88rem + 0.35vw, 1.2rem)' }}
                             >
                                 {tk}{fmt(pnl.net_sales)}
                             </div>
-                            <div className="text-[10.5px] text-[var(--text-muted)] mt-1">
+                            <div className="text-[11px] text-[var(--text-muted)] mt-1">
                                 {isBn ? 'রিটার্ন:' : 'Returns:'} {tk}{fmtCompact(pnl.sales_returns)}
                             </div>
                         </div>
 
-                        <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 min-w-0 overflow-hidden">
-                            <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                        <div className="neu-card dr-card-tilt dr-stagger-1 rounded-2xl p-3.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] font-semibold text-[var(--text-muted)]">
                                 {isBn ? 'মোট লাভ (খরচ বাদ দেওয়ার আগে)' : 'Total Profit (before expenses)'}
                             </div>
                             <div
                                 className="font-bold text-green-600 tabular-nums mt-1 [overflow-wrap:anywhere]"
-                                style={{ fontSize: 'clamp(0.95rem, 0.85rem + 0.35vw, 1.15rem)' }}
+                                style={{ fontSize: 'clamp(1rem, 0.88rem + 0.35vw, 1.2rem)' }}
                             >
                                 {tk}{fmt(pnl.gross_profit)}
                             </div>
-                            <div className="text-[10.5px] text-[var(--text-muted)] mt-1">
+                            <div className="text-[11px] text-[var(--text-muted)] mt-1">
                                 {isBn ? 'লাভের হার:' : 'Profit %:'} <span className="font-semibold text-[var(--text-primary)]">{pnl.gross_margin_pct}%</span>
                             </div>
                         </div>
 
-                        <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 min-w-0 overflow-hidden">
-                            <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                        <div className="neu-card dr-card-tilt dr-stagger-1 rounded-2xl p-3.5 min-w-0 overflow-hidden">
+                            <div className="text-[11px] font-semibold text-[var(--text-muted)]">
                                 {isBn ? 'দৈনন্দিন খরচ ও লোনের সুদ' : 'Running Costs & Interest'}
                             </div>
                             <div
                                 className="font-bold text-red-600 tabular-nums mt-1 [overflow-wrap:anywhere]"
-                                style={{ fontSize: 'clamp(0.95rem, 0.85rem + 0.35vw, 1.15rem)' }}
+                                style={{ fontSize: 'clamp(1rem, 0.88rem + 0.35vw, 1.2rem)' }}
                             >
                                 {tk}{fmt(pnl.total_expenses ?? pnl.operating_expenses)}
                             </div>
-                            <div className="text-[10.5px] text-[var(--text-muted)] mt-1">
+                            <div className="text-[11px] text-[var(--text-muted)] mt-1">
                                 {isBn ? 'স্থির:' : 'Fixed:'} {tk}{fmtCompact(pnl.fixed_costs)} • {isBn ? 'চলতি:' : 'Other:'} {tk}{fmtCompact(pnl.variable_costs)}
                                 {(pnl.loan_interest_cost || 0) > 0 && (
                                     <> • {isBn ? 'সুদ:' : 'Int:'} {tk}{fmtCompact(pnl.loan_interest_cost)}</>
@@ -313,7 +315,7 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                         </div>
 
                         <div
-                            className="rounded-md border p-3 min-w-0 overflow-hidden"
+                            className="neu-card dr-card-tilt dr-stagger-4 rounded-2xl p-3.5 min-w-0 overflow-hidden"
                             style={{
                                 backgroundColor: pnl.net_profit >= 0 ? 'var(--success-bg)' : 'var(--danger-bg)',
                                 borderColor: pnl.net_profit >= 0 ? 'var(--success-border)' : 'var(--danger-border)',
@@ -327,12 +329,12 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                                 className="font-bold tabular-nums mt-1 [overflow-wrap:anywhere]"
                                 style={{
                                     color: pnl.net_profit >= 0 ? 'var(--success)' : 'var(--danger)',
-                                    fontSize: 'clamp(0.95rem, 0.85rem + 0.35vw, 1.15rem)',
+                                    fontSize: 'clamp(1rem, 0.88rem + 0.35vw, 1.2rem)',
                                 }}
                             >
                                 {tk}{fmt(pnl.net_profit)}
                             </div>
-                            <div className="text-[10.5px] mt-1 font-medium" style={{ color: pnl.net_profit >= 0 ? 'var(--success)' : 'var(--danger)' }}>
+                            <div className="text-[11px] mt-1 font-medium" style={{ color: pnl.net_profit >= 0 ? 'var(--success)' : 'var(--danger)' }}>
                                 {isBn ? 'নিট লাভের হার:' : 'Net Profit %:'} {pnl.net_margin_pct}%
                             </div>
                         </div>
@@ -344,7 +346,7 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                         style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))' }}
                     >
                         {/* Sales Needed to Cover Costs */}
-                        <div className="tvx-card !shadow-none p-3 min-w-0">
+                        <div className="tvx-card p-3 min-w-0">
                             <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
                                 <Scale size={14} /> {isBn ? 'খরচ তুলতে ন্যূনতম বিক্রি' : 'Sales Needed to Cover Costs'}
                             </div>
@@ -374,7 +376,7 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                         </div>
 
                         {/* Available Business Funds & Cash Days Left */}
-                        <div className="tvx-card !shadow-none p-3 min-w-0">
+                        <div className="tvx-card p-3 min-w-0">
                             <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
                                 <Wallet size={14} /> {isBn ? 'চালু মূলধন ও ক্যাশ চলবে' : 'Available Business Funds'}
                             </div>
@@ -396,7 +398,7 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                         </div>
 
                         {/* Cash Return Cycle */}
-                        <div className="tvx-card !shadow-none p-3 min-w-0">
+                        <div className="tvx-card p-3 min-w-0">
                             <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
                                 <Clock size={14} /> {isBn ? 'টাকা ঘুরে আসার সময়' : 'Cash Return Cycle'}
                             </div>
@@ -406,24 +408,24 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                             <div className="text-base font-bold text-[var(--text-primary)] tabular-nums">
                                 {eff.ccc_days} {isBn ? 'দিন' : 'days'}
                             </div>
-                            <div className="grid grid-cols-3 gap-1.5 mt-2 text-center">
-                                <div className="rounded bg-[var(--bg-subtle)] border border-[var(--border)] p-1">
-                                    <div className="text-[10px] text-[var(--text-muted)]">{isBn ? 'মাল বিক্রি' : 'Stock'}</div>
-                                    <div className="text-[11px] font-bold text-[var(--text-primary)] tabular-nums">{eff.dio}d</div>
+                            <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-1.5 mt-2 text-center">
+                                <div className="rounded-xl neu-well-inline p-1.5">
+                                    <div className="text-[11px] text-[var(--text-muted)]">{isBn ? 'মাল বিক্রি' : 'Stock'}</div>
+                                    <div className="text-xs font-bold text-[var(--text-primary)] tabular-nums">{eff.dio}d</div>
                                 </div>
-                                <div className="rounded bg-[var(--bg-subtle)] border border-[var(--border)] p-1">
-                                    <div className="text-[10px] text-[var(--text-muted)]">{isBn ? 'বাকি আদায়' : 'Due In'}</div>
-                                    <div className="text-[11px] font-bold text-[var(--text-primary)] tabular-nums">{eff.dso}d</div>
+                                <div className="rounded-xl neu-well-inline p-1.5">
+                                    <div className="text-[11px] text-[var(--text-muted)]">{isBn ? 'বাকি আদায়' : 'Due In'}</div>
+                                    <div className="text-xs font-bold text-[var(--text-primary)] tabular-nums">{eff.dso}d</div>
                                 </div>
-                                <div className="rounded bg-[var(--bg-subtle)] border border-[var(--border)] p-1">
-                                    <div className="text-[10px] text-[var(--text-muted)]">{isBn ? 'দেনা শোধ' : 'Pay Out'}</div>
-                                    <div className="text-[11px] font-bold text-[var(--text-primary)] tabular-nums">{eff.dpo}d</div>
+                                <div className="rounded-xl neu-well-inline p-1.5">
+                                    <div className="text-[11px] text-[var(--text-muted)]">{isBn ? 'দেনা শোধ' : 'Pay Out'}</div>
+                                    <div className="text-xs font-bold text-[var(--text-primary)] tabular-nums">{eff.dpo}d</div>
                                 </div>
                             </div>
                         </div>
 
                         {/* Stock Profit Return */}
-                        <div className="tvx-card !shadow-none p-3 min-w-0">
+                        <div className="tvx-card p-3 min-w-0">
                             <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--primary)]">
                                 <Package size={14} /> {isBn ? 'স্টকের ওপর লাভের রিটার্ন' : 'Stock Profit Return'}
                             </div>
@@ -445,7 +447,7 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                         className="grid gap-3"
                         style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))' }}
                     >
-                        <div className="tvx-card !shadow-none p-3 min-w-0">
+                        <div className="tvx-card p-3 min-w-0">
                             <div className="text-xs font-bold text-[var(--primary)] mb-2 flex items-center gap-1.5">
                                 <BarChart3 size={14} /> {isBn ? 'গত ৬ মাসের লাভ, খরচ ও নিট লাভ' : '6-Month Profit, Costs & Net Profit'}
                             </div>
@@ -473,7 +475,7 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                             </div>
                         </div>
 
-                        <div className="tvx-card !shadow-none p-3 min-w-0">
+                        <div className="tvx-card p-3 min-w-0">
                             <div className="text-xs font-bold text-[var(--primary)] mb-2 flex items-center gap-1.5">
                                 <PieChartIcon size={14} /> {isBn ? 'কোন খাতে কত খরচ হয়েছে' : 'Costs by Category'}
                             </div>
@@ -535,7 +537,7 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
 
                     {/* TOP 5 MOST PROFITABLE PRODUCTS */}
                     {topProducts.length > 0 && (
-                        <div className="tvx-card !shadow-none overflow-hidden">
+                        <div className="tvx-card overflow-hidden">
                             <div className="px-3 py-2 bg-[var(--bg-subtle)] border-b border-[var(--border)] text-xs font-bold text-[var(--primary)]">
                                 {isBn ? 'সবচেয়ে বেশি লাভ দেওয়া ৫টি পণ্য' : 'Top 5 Most Profitable Products'}
                             </div>
@@ -565,6 +567,19 @@ const ExecutiveAnalytics = ({ selectedDepot }) => {
                                     </tbody>
                                 </table>
                             </div>
+                        </div>
+                    )}
+
+                    {/* LOAN SURVIVAL & DSCR SNAPSHOT (ONLY when backend grants loans.performance) */}
+                    {data?.can_view_loan_survival === true && data?.survival_summary && (
+                        <div className="mt-4">
+                            <LoanSurvivalSection
+                                depotId={selectedDepot || data?.meta?.depot_id}
+                                externalData={data.survival_summary}
+                                compact
+                                showControls={false}
+                                onOpenFull={() => navigate('/loan-list')}
+                            />
                         </div>
                     )}
                 </>

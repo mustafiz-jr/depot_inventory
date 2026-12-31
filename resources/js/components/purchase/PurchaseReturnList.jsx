@@ -13,7 +13,8 @@ import { usePermissions } from "../permission/PermissionContext";
 
 const PurchaseReturnList = () => {
     const navigate = useNavigate();
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
     const { hasPermission } = usePermissions();
     const [returns, setReturns] = useState([]);
     const [depots, setDepots] = useState([]);
@@ -42,19 +43,48 @@ const PurchaseReturnList = () => {
     const customSelectStyles = {
         control: (base, state) => ({
             ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "4px",
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
+            borderRadius: "12px",
             fontSize: "0.875rem",
-            minHeight: "36px",
-            boxShadow: "none",
+            minHeight: "40px",
+            boxShadow: state.isFocused
+                ? "0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent), var(--neu-inset-sm)"
+                : "var(--neu-inset-sm)",
+            transition: "all 150ms ease",
             "&:hover": { borderColor: "var(--primary)" },
         }),
-        menu: (base) => ({ ...base, zIndex: 50 }),
+        singleValue: (base) => ({
+            ...base,
+            color: "var(--text-primary)",
+        }),
+        placeholder: (base) => ({
+            ...base,
+            color: "var(--text-muted)",
+        }),
+        input: (base) => ({
+            ...base,
+            color: "var(--text-primary)",
+        }),
+        menu: (base) => ({
+            ...base,
+            zIndex: 60,
+            backgroundColor: "var(--neu-surface, var(--bg-card))",
+            border: "1px solid var(--neu-bevel, var(--border))",
+            borderRadius: "14px",
+            boxShadow: "var(--neu-shadow-lg)",
+            overflow: "hidden",
+            padding: "4px",
+        }),
         option: (base, state) => ({
             ...base,
             fontSize: "0.875rem",
-            backgroundColor: state.isSelected ? "var(--primary)" : state.isFocused ? "var(--bg-hover)" : "var(--bg-card)",
+            borderRadius: "9px",
+            backgroundColor: state.isSelected
+                ? "var(--primary)"
+                : state.isFocused
+                    ? "var(--bg-hover)"
+                    : "transparent",
             color: state.isSelected ? "#ffffff" : "var(--text-primary)",
             cursor: "pointer",
         }),
@@ -171,38 +201,42 @@ const PurchaseReturnList = () => {
 
     const columns = [
         {
-            header: <div className="flex items-center gap-1.5"><Hash size={14} className="text-primary" /><span>SL</span></div>,
+            header: <div className="flex items-center gap-1.5"><Hash size={14} className="text-primary" /><span>{isBn ? "ক্রমিক" : "SL"}</span></div>,
             width: "4%",
             align: "text-center",
             render: (_, i) => <span>{i + 1}</span>
         },
         {
-            header: <div className="flex items-center gap-1.5"><Calendar size={14} className="text-primary" /><span>Date</span></div>,
+            header: <div className="flex items-center gap-1.5"><Calendar size={14} className="text-primary" /><span>{isBn ? "তারিখ" : "Date"}</span></div>,
             width: "10%",
             render: (row) => <span>{formatDate(row.date)}</span>
         },
         {
-            header: <div className="flex items-center gap-1.5"><FileText size={14} className="text-primary" /><span>Return Invoice</span></div>,
+            header: <div className="flex items-center gap-1.5"><FileText size={14} className="text-primary" /><span>{isBn ? "রিটার্ন ইনভয়েস" : "Return Invoice"}</span></div>,
             width: "14%",
-            render: (row) => <span className="font-mono font-semibold">{row.return_invoice_no}</span>
+            render: (row) => (
+                <span className="neu-well-inline px-2 py-0.5 rounded-lg text-xs font-mono font-semibold text-red-800 dark:text-red-400">
+                    {row.return_invoice_no}
+                </span>
+            )
         },
         {
-            header: <div className="flex items-center gap-1.5"><Building2 size={14} className="text-primary" /><span>Supplier</span></div>,
+            header: <div className="flex items-center gap-1.5"><Building2 size={14} className="text-primary" /><span>{isBn ? "সাপ্লায়ার" : "Supplier"}</span></div>,
             width: "18%",
-            render: (row) => <span>{row.supplier?.company_name || "N/A"}</span>
+            render: (row) => <span>{row.supplier?.company_name || (isBn ? "প্রযোজ্য নয়" : "N/A")}</span>
         },
         {
-            header: <div className="flex items-center gap-1.5"><DollarSign size={14} className="text-primary" /><span>Total Amount</span></div>,
+            header: <div className="flex items-center gap-1.5"><DollarSign size={14} className="text-primary" /><span>{isBn ? "মোট টাকা" : "Total Amount"}</span></div>,
             width: "12%",
             render: (row) => <span>{Number(row.total_amount).toLocaleString()}</span>
         },
         {
-            header: <div className="flex items-center gap-1.5"><FileText size={14} className="text-primary" /><span>Note</span></div>,
+            header: <div className="flex items-center gap-1.5"><FileText size={14} className="text-primary" /><span>{isBn ? "নোট" : "Note"}</span></div>,
             width: "15%",
             render: (row) => <span className="text-xs">{row.note || "—"}</span>
         },
         {
-            header: "Action",
+            header: isBn ? "অ্যাকশন" : "Action",
             width: "10%",
             render: (row) => (
                 <div className="flex items-center gap-1.5">
@@ -210,8 +244,8 @@ const PurchaseReturnList = () => {
                         <button
                             type="button"
                             onClick={() => handleDownloadPdf(row.return_invoice_no)}
-                            className="btn btn-edit flex items-center gap-1"
-                            title="Print"
+                            className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--primary)] cursor-pointer transition"
+                            title={isBn ? "প্রিন্ট" : "Print"}
                         >
                             <PrinterIcon size={15} />
                         </button>
@@ -220,8 +254,8 @@ const PurchaseReturnList = () => {
                         <button
                             type="button"
                             onClick={() => handleEditReturn(row)}
-                            className="btn btn-edit flex items-center gap-1"
-                            title="Edit Purchase Return"
+                            className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--primary)] cursor-pointer transition"
+                            title={isBn ? "রিটার্ন সম্পাদনা" : "Edit Purchase Return"}
                         >
                             <Edit size={15} />
                         </button>
@@ -232,30 +266,26 @@ const PurchaseReturnList = () => {
     ];
 
     return (
-        <div className="w-full p-2.5 sm:p-3 space-y-2.5">
+        <div className="neu-purchase-return-list w-full p-2.5 sm:p-3 space-y-3">
             {/* PAGE HEADER */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                     <div
-                        className="w-8 h-8 rounded border flex items-center justify-center shrink-0"
-                        style={{
-                            backgroundColor: "var(--accent-soft)",
-                            borderColor: "var(--border)",
-                            color: "var(--primary)",
-                        }}
+                        className="neu-well-inline w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                        style={{ color: "var(--primary)" }}
                     >
-                        <FileText size={16} />
+                        <FileText size={19} />
                     </div>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-base sm:text-lg font-semibold text-[var(--text-primary)] tracking-tight leading-tight">
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                                 {t("purchase_return_list_title", "Purchase Return List")}
                             </h1>
-                            <span className="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-[11px] font-medium tabular-nums">
+                            <span className="neu-well-inline px-2.5 py-0.5 rounded-full text-[var(--text-secondary)] text-xs lg:text-[13px] font-semibold tabular-nums">
                                 {filteredReturns.length}
                             </span>
                         </div>
-                        <p className="text-xs text-[var(--text-muted)]">
+                        <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
                             {t("purchase_return_list_sub", "Browse purchase return invoices, filter by supplier or date, and edit or reprint PDFs.")}
                         </p>
                     </div>
@@ -263,7 +293,7 @@ const PurchaseReturnList = () => {
 
                 <button
                     type="button"
-                    className="h-8 px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-none w-fit"
+                    className="h-9 lg:h-10 px-4 rounded-xl neu-btn-primary text-white text-xs lg:text-sm font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer transition"
                     onClick={() => navigate("/purchase-return")}
                 >
                     {t("new_purchase_return_btn", "+ New Purchase Return")}
@@ -271,14 +301,14 @@ const PurchaseReturnList = () => {
             </div>
 
             {/* FILTER TOOLBAR */}
-            <div className="py-2 border-y border-[var(--border-subtle)]">
+            <div className="neu-card p-2.5 sm:p-3">
                 <div className="flex flex-wrap items-end gap-2">
-                    <div className="flex items-center gap-2 px-2.5 h-[36px] border border-[var(--border)] rounded bg-[var(--bg-subtle)] focus-within:bg-[var(--bg-card)] focus-within:border-[var(--primary)] flex-1 min-w-[200px] transition">
-                        <Search className="text-[var(--text-muted)] shrink-0" size={15} />
+                    <div className="neu-well-inline flex items-center gap-2 px-3 h-10 rounded-xl w-full sm:flex-1 min-w-0 sm:min-w-[200px] border border-[var(--neu-bevel)] transition">
+                        <Search className="text-[var(--text-muted)] shrink-0" size={16} />
                         <input
                             type="text"
                             placeholder={t("search_invoice_supplier", "Search invoice or supplier...")}
-                            className="w-full outline-none text-sm bg-transparent text-[var(--text-primary)]"
+                            className="w-full h-full !bg-transparent !border-0 !shadow-none !p-0 outline-none text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -288,16 +318,18 @@ const PurchaseReturnList = () => {
                         <div className="w-full sm:w-44 shrink-0">
                             <Select
                                 options={[
-                                    { value: "all", label: "All Depots" },
+                                    { value: "all", label: isBn ? "সব ডিপো" : "All Depots" },
                                     ...depots,
                                 ]}
-                                value={[{ value: "all", label: "All Depots" }, ...depots].find((d) => d.value === selectedDepot) || null}
+                                value={[{ value: "all", label: isBn ? "সব ডিপো" : "All Depots" }, ...depots].find((d) => d.value === selectedDepot) || null}
                                 onChange={(opt) => setSelectedDepot(opt ? opt.value : "all")}
                                 styles={customSelectStyles}
-                                placeholder="Filter depot..."
+                                placeholder={isBn ? "ডিপো ফিল্টার..." : "Filter depot..."}
                                 isSearchable
                                 isClearable
                                 classNamePrefix="react-select"
+                                menuPortalTarget={document.body}
+                                menuPosition="fixed"
                             />
                         </div>
                     )}
@@ -308,28 +340,30 @@ const PurchaseReturnList = () => {
                             value={selectedSupplier}
                             onChange={(opt) => setSelectedSupplier(opt)}
                             styles={customSelectStyles}
-                            placeholder="Filter supplier..."
+                            placeholder={isBn ? "সাপ্লায়ার ফিল্টার..." : "Filter supplier..."}
                             isSearchable
                             isClearable
                             classNamePrefix="react-select"
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
                         />
                     </div>
 
                     <div className="flex items-end gap-2 shrink-0">
                         <div className="flex flex-col">
-                            <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-0.5">{t("start_date", "Start Date")}</label>
+                            <label className="text-[11px] font-semibold text-[var(--text-secondary)] mb-1">{t("start_date", "Start Date")}</label>
                             <input
                                 type="date"
-                                className="h-[36px] px-2.5 border border-[var(--border)] rounded text-xs bg-[var(--bg-card)] text-[var(--text-primary)] outline-none"
+                                className="neu-well-inline h-10 px-3 border border-[var(--neu-bevel)] rounded-xl text-xs text-[var(--text-primary)] outline-none"
                                 value={fromDate}
                                 onChange={(e) => setFromDate(e.target.value)}
                             />
                         </div>
                         <div className="flex flex-col">
-                            <label className="text-[11px] font-medium text-[var(--text-secondary)] mb-0.5">{t("end_date", "End Date")}</label>
+                            <label className="text-[11px] font-semibold text-[var(--text-secondary)] mb-1">{t("end_date", "End Date")}</label>
                             <input
                                 type="date"
-                                className="h-[36px] px-2.5 border border-[var(--border)] rounded text-xs bg-[var(--bg-card)] text-[var(--text-primary)] outline-none"
+                                className="neu-well-inline h-10 px-3 border border-[var(--neu-bevel)] rounded-xl text-xs text-[var(--text-primary)] outline-none"
                                 value={toDate}
                                 onChange={(e) => setToDate(e.target.value)}
                             />
@@ -341,6 +375,7 @@ const PurchaseReturnList = () => {
             <Table
                 columns={columns}
                 data={currentItems}
+                rowAnimation="dr-list-slide"
                 loading={loading}
                 totalItems={filteredReturns.length}
                 itemsPerPage={effectiveItemsPerPage}
@@ -349,6 +384,42 @@ const PurchaseReturnList = () => {
                 currentPage={currentPage}
                 setCurrentPage={setCurrentPage}
             />
+            <style>{`
+                @media (min-width: 1024px) {
+                    .neu-purchase-return-list h1 {
+                        font-size: 1.4rem !important;
+                    }
+                    .neu-purchase-return-list p {
+                        font-size: 0.875rem !important;
+                    }
+                    .neu-purchase-return-list label {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-purchase-return-list .text-\\[11px\\] {
+                        font-size: 0.78rem !important;
+                    }
+                    .neu-purchase-return-list .text-xs {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-purchase-return-list .text-sm {
+                        font-size: 0.92rem !important;
+                    }
+                    .neu-purchase-return-list input,
+                    .neu-purchase-return-list select,
+                    .neu-purchase-return-list .react-select__control {
+                        font-size: 0.9rem !important;
+                    }
+                    .neu-purchase-return-list button {
+                        font-size: 0.84rem !important;
+                    }
+                    .neu-purchase-return-list .ui-table th {
+                        font-size: 0.8rem !important;
+                    }
+                    .neu-purchase-return-list .ui-table td {
+                        font-size: 0.88rem !important;
+                    }
+                }
+            `}</style>
         </div>
     );
 };

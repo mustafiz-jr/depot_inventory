@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'depot_id', 'supplier_id', 'name', 'code', 'pcs_per_carton', 'stock_in_pcs', 'low_stock_level',
+        'buy_price_big_unit', 'sale_price_big_unit', 'buy_price_small_unit', 'sale_price_small_unit',
+        'big_unit_name', 'small_unit_name',
+    ];
 
     public function depot(): BelongsTo
     {

@@ -9,11 +9,37 @@ use Carbon\Carbon;
 
 class Loan extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'depot_id', 'loan_code', 'parent_loan_id',
+        'lender_name', 'lender_phone', 'principal_amount', 'annual_interest_rate', 'rate_period',
+        'lender_type', 'interest_type', 'loan_duration_value', 'loan_duration_unit',
+        'due_day', 'accrual_mode', 'accrual_trigger', 'interest_calc_mode',
+        'start_date', 'end_date', 'status',
+        'settlement_rebate', 'settlement_fee', 'closed_at', 'closure_type', 'renewal_note',
+        'note',
+    ];
+
+    protected $casts = [
+        'start_date' => 'date:Y-m-d',
+        'end_date' => 'date:Y-m-d',
+        'closed_at' => 'date:Y-m-d',
+        'settlement_rebate' => 'decimal:2',
+        'settlement_fee' => 'decimal:2',
+    ];
 
     public function depot(): BelongsTo
     {
         return $this->belongsTo(Depot::class);
+    }
+
+    public function parentLoan(): BelongsTo
+    {
+        return $this->belongsTo(Loan::class, 'parent_loan_id');
+    }
+
+    public function childLoans(): HasMany
+    {
+        return $this->hasMany(Loan::class, 'parent_loan_id');
     }
 
     public function payments(): HasMany
@@ -24,6 +50,21 @@ class Loan extends Model
     public function ledgers(): HasMany
     {
         return $this->hasMany(LoanLedger::class);
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(LoanSchedule::class);
+    }
+
+    public function rateHistories(): HasMany
+    {
+        return $this->hasMany(LoanRateHistory::class);
+    }
+
+    public function modifications(): HasMany
+    {
+        return $this->hasMany(LoanModification::class);
     }
 
 

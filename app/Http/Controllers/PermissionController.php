@@ -20,6 +20,10 @@ class PermissionController extends Controller
 
     public function index()
     {
+        if (!$this->isSuperAdmin(auth()->user())) {
+            return response()->json(['message' => 'Unauthorized.'], 403);
+        }
+
         $permissions = Permission::orderBy('id')->get();
         return response()->json(['data' => $permissions]);
     }

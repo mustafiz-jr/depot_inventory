@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SupplierLedger extends Model
 {
-    protected $guarded = [];
+    protected $fillable = [
+        'depot_id', 'supplier_id', 'type', 'reference_no', 'payment_id', 'date', 'debit', 'credit',
+    ];
 
     public function depot(): BelongsTo
     {

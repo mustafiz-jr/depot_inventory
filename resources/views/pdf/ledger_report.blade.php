@@ -29,12 +29,12 @@
         @page {
             header: pageHeader;
             footer: pageFooter;
-            margin-top: 30mm;
-            margin-bottom: 27mm;
-            margin-left: 14mm;
-            margin-right: 14mm;
-            margin-header: 9mm;
-            margin-footer: 8mm;
+            margin-top: {{ $type === 'loan' ? '26mm' : '30mm' }};
+            margin-bottom: {{ $type === 'loan' ? '22mm' : '27mm' }};
+            margin-left: {{ $type === 'loan' ? '8mm' : '14mm' }};
+            margin-right: {{ $type === 'loan' ? '8mm' : '14mm' }};
+            margin-header: {{ $type === 'loan' ? '6mm' : '9mm' }};
+            margin-footer: {{ $type === 'loan' ? '6mm' : '8mm' }};
         }
         body {
             margin: 0;
@@ -219,63 +219,154 @@
         </tr>
     </table>
 
-    <table class="data-table">
-        <thead>
+    <div style="margin-bottom:8px; padding:5px 8px; border:0.5px solid #cbd5e1; background-color:#f8fafc; font-size:8.2pt; color:#334155;">
+        <strong>{{ $t('Sign Guide:', 'চিহ্নের অর্থ:') }}</strong>
+        <span style="color:#0f766e; font-weight:bold;">(+)</span> {{ $t('Coming to Depot (Receivable / Advance Given / Overpaid)', 'ডিপোতে আসবে (পাবো / অগ্রিম দেওয়া / অতিরিক্ত পরিশোধ)') }}
+        &nbsp;|&nbsp;
+        <span style="color:#991b1b; font-weight:bold;">(-)</span> {{ $t('To Be Paid by Depot (Payable / Due Owed)', 'ডিপোকে দিতে হবে (প্রদেয় / বকেয়া দায়)') }}
+        &nbsp;|&nbsp;
+        <span style="color:#475569; font-weight:bold;">(0.00)</span> {{ $t('Settled / Clear', 'পরিশোধিত / সমান') }}
+    </div>
+
+    @if ($type == 'loan' && !empty($loanBreakdown))
+        <table style="width:100%; border:0.6px solid #cbd5e1; background-color:#f8fafc; margin-bottom:8px; font-size:8.2pt;">
             <tr>
-                <th style="width:5%;">{{ $t('SL', 'ক্রমিক') }}</th>
-                <th style="width:12%;">{{ $t('Date', 'তারিখ') }}</th>
-                <th style="width:15%;">{{ $t('Reference No.', 'রেফারেন্স নং') }}</th>
-                <th style="width:30%;" class="text-left">{{ $t('Particulars', 'বিবরণ') }}</th>
-                <th style="width:12%;" class="text-right">{{ $tv($debitLabel) }}</th>
-                <th style="width:12%;" class="text-right">{{ $tv($creditLabel) }}</th>
-                <th style="width:14%;" class="text-right">{{ $t('Balance', 'ব্যালেন্স') }}</th>
+                <td style="padding:5px 8px; border-right:0.5px solid #cbd5e1;"><strong>{{ $t('Opening:', 'প্রারম্ভিক:') }}</strong> {{ $n($opening_balance, 2) }}</td>
+                <td style="padding:5px 8px; border-right:0.5px solid #cbd5e1;"><strong>{{ $t('Rem. Principal:', 'বাকি আসল:') }}</strong> {{ $n($loanBreakdown['remaining_principal'] ?? 0, 2) }}</td>
+                <td style="padding:5px 8px; border-right:0.5px solid #cbd5e1;"><strong>{{ $t('Unpaid Int.:', 'বাকি সুদ:') }}</strong> {{ $n($loanBreakdown['unpaid_interest'] ?? 0, 2) }}</td>
+                <td style="padding:5px 8px; border-right:0.5px solid #cbd5e1;"><strong>{{ $t('Unpaid Chg.:', 'বাকি চার্জ:') }}</strong> {{ $n($loanBreakdown['unpaid_charges'] ?? 0, 2) }}</td>
+                <td style="padding:5px 8px; color:{{ ($closing_balance ?? 0) < 0 ? '#991b1b' : '#0f766e' }}; font-weight:bold;">
+                    <strong>{{ $t('Closing:', 'সমাপনী:') }}</strong> {{ $n($closing_balance ?? $opening_balance, 2) }}
+                    @if(!empty($balance_meta))
+                        ({{ $isBn ? $balance_meta['label_bn'] : $balance_meta['label_en'] }})
+                    @endif
+                </td>
             </tr>
-        </thead>
-        <tbody>
-            <tr class="row-subtotal">
-                <td colspan="5" class="text-right">{{ $t('Opening Balance:', 'প্রারম্ভিক ব্যালেন্স:') }}</td>
-                <td colspan="2" class="text-right">{{ $n($opening_balance, 2) }}</td>
-            </tr>
+        </table>
+    @endif
 
-            @forelse($rows as $index => $row)
-                <tr class="{{ $index % 2 === 1 ? 'row-alt' : '' }}">
-                    <td class="text-center muted">{{ $bnNum($index + 1) }}</td>
-                    <td class="text-center">{{ $d($row['date'], 'd-m-Y') }}</td>
-                    <td class="text-center">{{ $bnNum($row['reference_no']) }}</td>
-                    <td class="text-left">
-                        @if($isBn && is_string($row['particulars'] ?? null))
-                            {{ implode(' | ', array_map(fn($part) => $tv(trim($part)), explode('|', strip_tags($row['particulars'])))) }}
-                        @else
-                            {!! $row['particulars'] !!}
-                        @endif
-                    </td>
-                    <td class="text-right">{{ $n($row['debit'], 2) }}</td>
-                    <td class="text-right">{{ $n($row['credit'], 2) }}</td>
-                    <td class="text-right">{{ $n($row['balance'], 2) }}</td>
-                </tr>
-            @empty
-                <tr>
-                    <td colspan="7" class="text-center muted" style="font-style:italic; padding:12px;">
-                        {{ $t('No transaction history found for this period.', 'নির্বাচিত সময়ে কোনো লেনদেনের তথ্য পাওয়া যায়নি।') }}
-                    </td>
-                </tr>
-            @endforelse
-
-            @if (count($rows) > 0)
-                @php
-                    $lastBalance = end($rows)['balance'] ?? $opening_balance;
-                    $sumDebit = collect($rows)->sum('debit');
-                    $sumCredit = collect($rows)->sum('credit');
-                @endphp
-                <tr class="row-net">
-                    <td colspan="4" class="text-right">{{ $t('Total:', 'মোট:') }}</td>
-                    <td class="text-right">{{ $n($sumDebit, 2) }}</td>
-                    <td class="text-right">{{ $n($sumCredit, 2) }}</td>
-                    <td class="text-right">{{ $n($lastBalance, 2) }}</td>
-                </tr>
+    @if ($type == 'loan')
+        @php
+            $loanChunks = count($rows) > 0 ? array_chunk($rows, 80) : [[]];
+            $hasLegacyDelta = false;
+        @endphp
+        @foreach($loanChunks as $chunkIdx => $chunk)
+            @if($chunkIdx > 0)<div class="page-break-chunk" style="page-break-before: always;"></div>@endif
+            <table class="data-table" style="font-size:7.6pt;">
+                <thead>
+                    <tr>
+                        <th style="width:7.5%;">{{ $t('Date', 'তারিখ') }}</th>
+                        <th style="width:9%;">{{ $t('Ref No', 'রেফ নং') }}</th>
+                        <th style="width:10.5%;">{{ $t('Type', 'ধরন') }}</th>
+                        <th style="width:23%;" class="text-left">{{ $t('Particulars & Note', 'বিবরণ ও নোট') }}</th>
+                        <th style="width:8%;" class="text-right">{{ $t('Principal (+/-)', 'আসল (+/-)') }}</th>
+                        <th style="width:7.5%;" class="text-right">{{ $t('Interest (+/-)', 'সুদ (+/-)') }}</th>
+                        <th style="width:7%;" class="text-right">{{ $t('Charge (+/-)', 'চার্জ (+/-)') }}</th>
+                        <th style="width:8.5%;" class="text-right">{{ $t('Debit (+Owed)', 'ডেবিট (+দায়)') }}</th>
+                        <th style="width:8.5%;" class="text-right">{{ $t('Credit (-Owed)', 'ক্রেডিট (-দায়)') }}</th>
+                        <th style="width:10.5%;" class="text-right">{{ $t('Running Balance', 'চলমান ব্যালেন্স') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if($chunkIdx === 0)
+                        <tr class="row-subtotal">
+                            <td colspan="9" class="text-right">{{ $t('Opening Balance:', 'প্রারম্ভিক ব্যালেন্স:') }}</td>
+                            <td class="text-right" style="color:{{ $opening_balance < 0 ? '#991b1b' : '#0f766e' }};">{{ $n($opening_balance, 2) }}</td>
+                        </tr>
+                    @endif
+                    @forelse($chunk as $index => $row)
+                        @php
+                            if ($row['principal_delta'] === null && $row['interest_delta'] === null && $row['charge_delta'] === null) {
+                                $hasLegacyDelta = true;
+                            }
+                        @endphp
+                        <tr class="{{ $index % 2 === 1 ? 'row-alt' : '' }}">
+                            <td class="text-center">{{ $d($row['date'], 'd-m-Y') }}</td>
+                            <td class="text-center">{{ $bnNum($row['reference_no']) }}</td>
+                            <td class="text-center">{{ $isBn ? ($row['entry_label_bn'] ?? $row['entry_type_display'] ?? '—') : ($row['entry_label_en'] ?? $row['entry_type_display'] ?? '—') }}</td>
+                            <td class="text-left">{{ $row['particulars'] ?? '—' }}</td>
+                            <td class="text-right">{{ $row['principal_delta'] !== null ? $n($row['principal_delta'], 2) : '—' }}</td>
+                            <td class="text-right">{{ $row['interest_delta'] !== null ? $n($row['interest_delta'], 2) : '—' }}</td>
+                            <td class="text-right">{{ $row['charge_delta'] !== null ? $n($row['charge_delta'], 2) : '—' }}</td>
+                            <td class="text-right" style="color:{{ $row['debit'] > 0 ? '#991b1b' : '#64748b' }};">{{ $n($row['debit'], 2) }}</td>
+                            <td class="text-right" style="color:{{ $row['credit'] > 0 ? '#0f766e' : '#64748b' }};">{{ $n($row['credit'], 2) }}</td>
+                            <td class="text-right" style="font-weight:bold; color:{{ $row['balance'] < 0 ? '#991b1b' : '#0f766e' }};">{{ $n($row['balance'], 2) }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="10" class="text-center muted" style="font-style:italic; padding:12px;">
+                                {{ $t('No transaction history found for this period.', 'নির্বাচিত সময়ে কোনো লেনদেনের তথ্য পাওয়া যায়নি।') }}
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        @endforeach
+        <p style="font-size:7.2pt; color:#64748b; margin-top:6px;">
+            {{ $t('Delta Guide: (+) increases owed amount, (-) paid or waived.', 'ডেল্টা নির্দেশিকা: (+) দায় বৃদ্ধি, (-) পরিশোধ বা মওকুফ।') }}
+            @if($hasLegacyDelta)
+                &nbsp;|&nbsp; * {{ $t('“—” marks legacy rows recorded before per-component delta tracking.', '“—” চিহ্নিত সারিগুলো পুরোনো মোডের লেনদেন।') }}
             @endif
-        </tbody>
-    </table>
+        </p>
+    @else
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th style="width:5%;">{{ $t('SL', 'ক্রমিক') }}</th>
+                    <th style="width:12%;">{{ $t('Date', 'তারিখ') }}</th>
+                    <th style="width:15%;">{{ $t('Reference No.', 'রেফারেন্স নং') }}</th>
+                    <th style="width:30%;" class="text-left">{{ $t('Particulars', 'বিবরণ') }}</th>
+                    <th style="width:12%;" class="text-right">{{ $tv($debitLabel) }}</th>
+                    <th style="width:12%;" class="text-right">{{ $tv($creditLabel) }}</th>
+                    <th style="width:14%;" class="text-right">{{ $t('Balance', 'ব্যালেন্স') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr class="row-subtotal">
+                    <td colspan="5" class="text-right">{{ $t('Opening Balance:', 'প্রারম্ভিক ব্যালেন্স:') }}</td>
+                    <td colspan="2" class="text-right">{{ $n($opening_balance, 2) }}</td>
+                </tr>
+
+                @forelse($rows as $index => $row)
+                    <tr class="{{ $index % 2 === 1 ? 'row-alt' : '' }}">
+                        <td class="text-center muted">{{ $bnNum($index + 1) }}</td>
+                        <td class="text-center">{{ $d($row['date'], 'd-m-Y') }}</td>
+                        <td class="text-center">{{ $bnNum($row['reference_no']) }}</td>
+                        <td class="text-left">
+                            @if($isBn && is_string($row['particulars'] ?? null))
+                                {{ implode(' | ', array_map(fn($part) => $tv(trim($part)), explode('|', strip_tags($row['particulars'])))) }}
+                            @else
+                                {{ strip_tags((string) ($row['particulars'] ?? '')) }}
+                            @endif
+                        </td>
+                        <td class="text-right">{{ $n($row['debit'], 2) }}</td>
+                        <td class="text-right">{{ $n($row['credit'], 2) }}</td>
+                        <td class="text-right">{{ $n($row['balance'], 2) }}</td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="7" class="text-center muted" style="font-style:italic; padding:12px;">
+                            {{ $t('No transaction history found for this period.', 'নির্বাচিত সময়ে কোনো লেনদেনের তথ্য পাওয়া যায়নি।') }}
+                        </td>
+                    </tr>
+                @endforelse
+
+                @if (count($rows) > 0)
+                    @php
+                        $lastBalance = end($rows)['balance'] ?? $opening_balance;
+                        $sumDebit = collect($rows)->sum('debit');
+                        $sumCredit = collect($rows)->sum('credit');
+                    @endphp
+                    <tr class="row-net">
+                        <td colspan="4" class="text-right">{{ $t('Total:', 'মোট:') }}</td>
+                        <td class="text-right">{{ $n($sumDebit, 2) }}</td>
+                        <td class="text-right">{{ $n($sumCredit, 2) }}</td>
+                        <td class="text-right">{{ $n($lastBalance, 2) }}</td>
+                    </tr>
+                @endif
+            </tbody>
+        </table>
+    @endif
 
     @if (count($rows) > 0)
         @php
@@ -293,8 +384,17 @@
                 <td class="text-right">{{ $n($sumCredit, 2) }} {{ $t('TK', 'টাকা') }}</td>
             </tr>
             <tr class="summary-closing">
-                <td class="text-left">{{ $t('Closing Standing Balance', 'সর্বশেষ স্থিতি ব্যালেন্স') }}</td>
-                <td class="text-right">{{ $n($finalStandingBalance, 2) }} {{ $t('TK', 'টাকা') }}</td>
+                <td class="text-left">
+                    {{ $t('Closing Standing Balance', 'সর্বশেষ স্থিতি ব্যালেন্স') }}
+                    @if(!empty($balance_meta))
+                        <br><span style="font-size:8pt; font-weight:normal; color:{{ $balance_meta['tone'] === 'negative' ? '#991b1b' : ($balance_meta['tone'] === 'positive' ? '#0f766e' : '#475569') }};">
+                            ({{ $isBn ? $balance_meta['label_bn'] : $balance_meta['label_en'] }})
+                        </span>
+                    @endif
+                </td>
+                <td class="text-right" style="color:{{ ($finalStandingBalance < 0) ? '#991b1b' : (($finalStandingBalance > 0) ? '#0f766e' : '#334155') }};">
+                    {{ $n($finalStandingBalance, 2) }} {{ $t('TK', 'টাকা') }}
+                </td>
             </tr>
         </table>
     @endif

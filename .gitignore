@@ -1,4 +1,6 @@
 *.log
+error_log
+*.sql
 .DS_Store
 .env
 .env.backup

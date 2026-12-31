@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class SalesReturn extends Model
 {
 
-    protected $guarded = [];
+    protected $fillable = [
+        'depot_id', 'customer_id', 'return_invoice_no', 'date', 'total_amount', 'note', 'approved_by',
+    ];
 
 
     public function sale(): BelongsTo

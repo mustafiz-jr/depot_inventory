@@ -26,10 +26,7 @@ export const PermissionProvider = ({ children }) => {
     const [yearlyPrice, setYearlyPrice] = useState(15000);
     const [enabledFlows, setEnabledFlows] = useState([]);
     const [contract, setContract] = useState(null);
-    const [isSuperAdmin, setIsSuperAdmin] = useState(
-        localStorage.getItem("user_role") === "super-admin" ||
-        localStorage.getItem("role_id") === "1"
-    );
+    const [isSuperAdmin, setIsSuperAdmin] = useState(false);
     const [loaded, setLoaded] = useState(false);
 
     const refreshPermissions = useCallback(async () => {
@@ -48,7 +45,10 @@ export const PermissionProvider = ({ children }) => {
             setEnabledFlows(res.data?.enabled_flows || []);
             setContract(res.data?.contract || null);
         } catch (_) {
-            /* fail closed if permissions cannot be fetched for non-super-admin */
+            // Fail closed on error: clear privileged state
+            setIsSuperAdmin(false);
+            setPermissions([]);
+            setEnabledFlows([]);
         } finally {
             setLoaded(true);
         }
@@ -112,14 +112,19 @@ export const AccessDenied = ({ message = "You do not have permission to access t
     const navigate = useNavigate();
     return (
         <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center">
-            <div className="tvx-card border border-[var(--border)] rounded-md p-6 max-w-md w-full">
-                <ShieldAlert size={36} className="mx-auto mb-3" style={{ color: "var(--danger)" }} />
+            <div className="tvx-card p-8 max-w-md w-full rounded-[22px]">
+                <div
+                    className="neu-icon-well w-16 h-16 rounded-2xl mx-auto mb-4 flex items-center justify-center"
+                    style={{ color: "var(--danger)" }}
+                >
+                    <ShieldAlert size={30} />
+                </div>
                 <h2 className="text-lg font-bold text-[var(--text-primary)]">403 — Access Denied</h2>
-                <p className="text-xs text-[var(--text-secondary)] mt-1 mb-4">{message}</p>
+                <p className="text-xs text-[var(--text-secondary)] mt-1.5 mb-5">{message}</p>
                 <button
                     type="button"
                     onClick={() => navigate("/")}
-                    className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center gap-2"
+                    className="neu-btn-primary h-9 px-5 rounded-xl text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
                 >
                     <ArrowLeft size={14} /> Go Home
                 </button>
@@ -131,7 +136,6 @@ export const AccessDenied = ({ message = "You do not have permission to access t
 export const ProtectedRoute = ({ permission, anyOf, superAdminOnly = false, children }) => {
     const { hasPermission, hasAnyPermission, isSuperAdmin, loaded } = usePermissions();
 
-    if (isSuperAdmin) return children;
     if (!loaded) {
         return (
             <div className="p-8 text-center text-xs text-[var(--text-muted)]">
@@ -139,6 +143,7 @@ export const ProtectedRoute = ({ permission, anyOf, superAdminOnly = false, chil
             </div>
         );
     }
+    if (isSuperAdmin) return children;
     if (superAdminOnly && !isSuperAdmin) {
         return <AccessDenied message="Only Super Admin can access this page." />;
     }
