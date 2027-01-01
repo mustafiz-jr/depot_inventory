@@ -243,15 +243,6 @@ const DepotList = () => {
 
                     <button
                         type="button"
-                        onClick={() => handleScheduleDeactivation(row.id, row.deactivation_scheduled_at)}
-                        className="neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center text-amber-600 dark:text-amber-400 hover:!bg-amber-600 hover:!text-white cursor-pointer transition"
-                        title={isBn ? 'বন্ধের সময় নির্ধারণ' : 'Schedule Deactivation'}
-                    >
-                        <Clock size={14} />
-                    </button>
-
-                    <button
-                        type="button"
                         onClick={() => handleToggleStatus(row.id, row.status)}
                         className={`neu-btn w-8 h-8 rounded-lg inline-flex items-center justify-center cursor-pointer transition ${
                             row.status === 1

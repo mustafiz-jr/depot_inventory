@@ -536,32 +536,32 @@ const SuperAdminDashboard = () => {
                     onClick={() => setRenewClient(null)}
                 >
                     <div
-                        className="neu-modal-surface w-full max-w-[min(32rem,calc(100vw-24px))] overflow-hidden max-h-[90vh] flex flex-col my-auto"
+                        className="neu-modal-surface w-full max-w-[min(34rem,calc(100vw-24px))] rounded-2xl overflow-hidden max-h-[90vh] flex flex-col my-auto border border-[var(--neu-bevel)]"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="px-4 py-3 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between shrink-0">
-                            <div>
-                                <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                        <div className="px-4 py-3.5 bg-[var(--bg-subtle)]/60 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 shrink-0">
+                            <div className="min-w-0">
+                                <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate">
                                     {isBn ? "কনট্রাক্ট নবায়ন ফর্ম" : "Contract Renewal Form"}
                                 </h3>
-                                <p className="text-[11px] text-[var(--text-secondary)]">
+                                <p className="text-xs text-[var(--text-muted)] truncate mt-0.5 tabular-nums">
                                     {renewClient.name} • {isBn ? "বর্তমান মেয়াদ:" : "Current Expiry:"}{" "}
-                                    <strong>{renewClient.expiry_date || (isBn ? "নির্ধারিত নয়" : "Not set")}</strong>
+                                    <strong className="text-[var(--text-primary)]">{renewClient.expiry_date || (isBn ? "নির্ধারিত নয়" : "Not set")}</strong>
                                 </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setRenewClient(null)}
-                                className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+                                className="neu-btn w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] shrink-0 cursor-pointer"
                             >
                                 <X size={16} />
                             </button>
                         </div>
 
-                        <form onSubmit={handleRenewSubmit} className="p-4 space-y-3 overflow-y-auto">
+                        <form onSubmit={handleRenewSubmit} className="p-4 sm:p-5 space-y-3.5 overflow-y-auto">
                             {/* Package Selector */}
                             <div>
-                                <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1.5">
+                                <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1.5">
                                     {isBn ? "প্যাকেজ নির্বাচন করুন" : "Select Package"}
                                 </label>
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -588,14 +588,14 @@ const SuperAdminDashboard = () => {
                                                         amount: nextRate,
                                                     }));
                                                 }}
-                                                className="p-2 rounded border text-left transition"
-                                                style={{
-                                                    backgroundColor: active ? "var(--primary-soft)" : "var(--bg-card)",
-                                                    borderColor: active ? "var(--primary)" : "var(--border)",
-                                                }}
+                                                className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                                                    active
+                                                        ? "border-[var(--primary)] bg-[var(--primary)]/10 shadow-inner"
+                                                        : "border-[var(--neu-bevel)] neu-btn"
+                                                }`}
                                             >
-                                                <div className="text-xs font-semibold text-[var(--text-primary)]">{pkg.label}</div>
-                                                <div className="text-[11px] font-medium" style={{ color: "var(--primary)" }}>
+                                                <div className="text-xs font-bold text-[var(--text-primary)]">{pkg.label}</div>
+                                                <div className="text-[11px] font-semibold mt-0.5 tabular-nums" style={{ color: "var(--primary)" }}>
                                                     {pkg.rate}
                                                 </div>
                                             </button>
@@ -604,10 +604,10 @@ const SuperAdminDashboard = () => {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 {renewForm.package_key === "custom" && (
                                     <div>
-                                        <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                                        <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                                             {isBn ? "মাসিক রেট (৳)" : "Monthly Rate (৳)"}
                                         </label>
                                         <input
@@ -619,32 +619,33 @@ const SuperAdminDashboard = () => {
                                                 setRenewManualExpiry(false);
                                                 setRenewForm((prev) => ({ ...prev, monthly_price: e.target.value }));
                                             }}
-                                            className={inputClass}
+                                            className="w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                         />
                                     </div>
                                 )}
 
                                 <div>
-                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
-                                        {isBn ? "পেমেন্ট পরিমাণ (৳)" : "Payment Amount (৳)"} *
+                                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
+                                        {isBn ? "পেমেন্ট পরিমাণ (৳)" : "Payment Amount (৳)"} <span style={{ color: "var(--danger)" }}>*</span>
                                     </label>
                                     <input
-                                        type="number"
-                                        min="1"
-                                        step="0.01"
+                                        type="text"
+                                        inputMode="decimal"
                                         required
                                         value={renewForm.amount}
                                         onChange={(e) => {
+                                            const val = e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
                                             setRenewManualExpiry(false);
-                                            setRenewForm((prev) => ({ ...prev, amount: e.target.value }));
+                                            setRenewForm((prev) => ({ ...prev, amount: val }));
                                         }}
-                                        className={inputClass}
+                                        placeholder="0.00"
+                                        className="w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] tabular-nums font-semibold"
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
-                                        {isBn ? "পেমেন্ট তারিখ" : "Payment Date"} *
+                                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
+                                        {isBn ? "পেমেন্ট তারিখ" : "Payment Date"} <span style={{ color: "var(--danger)" }}>*</span>
                                     </label>
                                     <input
                                         type="date"
@@ -654,12 +655,12 @@ const SuperAdminDashboard = () => {
                                             setRenewManualExpiry(false);
                                             setRenewForm((prev) => ({ ...prev, payment_date: e.target.value }));
                                         }}
-                                        className={inputClass}
+                                        className="w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="text-xs font-medium text-[var(--text-secondary)] block mb-1">
+                                    <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1">
                                         {isBn ? "পেমেন্ট পদ্ধতি" : "Payment Method"}
                                     </label>
                                     <select
@@ -667,7 +668,7 @@ const SuperAdminDashboard = () => {
                                         onChange={(e) =>
                                             setRenewForm((prev) => ({ ...prev, payment_method: e.target.value }))
                                         }
-                                        className={inputClass}
+                                        className="w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)]"
                                     >
                                         {PAYMENT_METHOD_OPTIONS.map((m) => (
                                             <option key={m.value} value={m.value}>
@@ -679,14 +680,14 @@ const SuperAdminDashboard = () => {
 
                                 <div>
                                     <div className="flex items-center justify-between mb-1">
-                                        <label className="text-xs font-medium text-[var(--text-secondary)]">
-                                            {isBn ? "নতুন মেয়াদ শেষ" : "New Expiry Date"} *
+                                        <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                                            {isBn ? "নতুন মেয়াদ শেষ" : "New Expiry Date"} <span style={{ color: "var(--danger)" }}>*</span>
                                         </label>
                                         {renewManualExpiry && (
                                             <button
                                                 type="button"
                                                 onClick={() => setRenewManualExpiry(false)}
-                                                className="text-[11px] font-semibold text-[var(--primary)] hover:underline"
+                                                className="text-[11px] font-semibold text-[var(--primary)] hover:underline cursor-pointer"
                                             >
                                                 {isBn ? "অটো" : "Auto"}
                                             </button>
@@ -700,14 +701,14 @@ const SuperAdminDashboard = () => {
                                             setRenewManualExpiry(true);
                                             setRenewForm((prev) => ({ ...prev, expiry_date: e.target.value }));
                                         }}
-                                        className={inputClass}
+                                        className="w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                     />
                                 </div>
                             </div>
 
                             {/* Live Summary */}
-                            <div className="px-3 py-2 rounded border border-[var(--border)] bg-[var(--bg-subtle)] flex items-center justify-between text-xs tabular-nums">
-                                <span className="text-[var(--text-secondary)]">
+                            <div className="neu-well-inline px-3.5 py-2.5 rounded-xl border border-[var(--neu-bevel)] flex items-center justify-between gap-2 text-xs tabular-nums flex-wrap">
+                                <span className="text-[var(--text-secondary)] font-medium">
                                     {isBn ? `হিসাবের বেস: ${renewBaseDate}` : `Base date: ${renewBaseDate}`}
                                 </span>
                                 <span className="font-bold text-[var(--primary)]">
@@ -721,22 +722,22 @@ const SuperAdminDashboard = () => {
                                     value={renewForm.note}
                                     onChange={(e) => setRenewForm((prev) => ({ ...prev, note: e.target.value }))}
                                     placeholder={isBn ? "নোট (ঐচ্ছিক, যেমন: বিকাশ ট্রানজ্যাকশন আইডি)..." : "Note (optional, e.g. bKash / Bank ref)..."}
-                                    className={inputClass}
+                                    className="w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)]"
                                 />
                             </div>
 
-                            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
                                 <button
                                     type="button"
                                     onClick={() => setRenewClient(null)}
-                                    className="h-9 px-3.5 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold"
+                                    className="h-9 px-4 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
                                 >
                                     {isBn ? "বাতিল" : "Cancel"}
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={renewSubmitting}
-                                    className="h-9 px-4 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold disabled:opacity-50"
+                                    className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
                                 >
                                     {renewSubmitting
                                         ? (isBn ? "সংরক্ষণ হচ্ছে..." : "Processing...")
@@ -756,34 +757,34 @@ const SuperAdminDashboard = () => {
                     onClick={() => setHistoryClient(null)}
                 >
                     <div
-                        className="neu-modal-surface w-full max-w-[min(42rem,calc(100vw-24px))] overflow-hidden max-h-[90vh] flex flex-col my-auto"
+                        className="neu-modal-surface w-full max-w-[min(46rem,calc(100vw-24px))] rounded-2xl overflow-hidden max-h-[90vh] flex flex-col my-auto border border-[var(--neu-bevel)]"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="px-4 py-3 bg-[var(--bg-subtle)] border-b border-[var(--border)] flex items-center justify-between shrink-0">
-                            <div>
-                                <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                                    <History size={15} className="text-[var(--primary)]" />
+                        <div className="px-4 py-3.5 bg-[var(--bg-subtle)]/60 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2 shrink-0">
+                            <div className="min-w-0">
+                                <h3 className="text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-1.5 truncate">
+                                    <History size={16} className="text-[var(--primary)] shrink-0" />
                                     {isBn ? "পেমেন্ট মেমো ও মেয়াদ ব্যবস্থাপনা" : "Payment Memos & Contract Dates"}
                                 </h3>
-                                <p className="text-[11px] text-[var(--text-secondary)]">{historyClient.name}</p>
+                                <p className="text-xs text-[var(--text-muted)] truncate mt-0.5">{historyClient.name}</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setHistoryClient(null)}
-                                className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-secondary)]"
+                                className="neu-btn w-8 h-8 rounded-lg flex items-center justify-center text-[var(--text-secondary)] shrink-0 cursor-pointer"
                             >
                                 <X size={16} />
                             </button>
                         </div>
 
-                        <div className="p-4 overflow-y-auto space-y-4">
+                        <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
                             {/* Manual Date Edit */}
                             <form
                                 onSubmit={handleSaveDates}
-                                className="p-3 rounded border border-[var(--border)] bg-[var(--bg-subtle)] flex flex-col sm:flex-row sm:items-end gap-2.5"
+                                className="neu-well-inline p-3.5 rounded-xl border border-[var(--neu-bevel)] flex flex-col sm:flex-row sm:items-end gap-3"
                             >
                                 <div className="flex-1">
-                                    <label className="text-[11px] font-medium text-[var(--text-secondary)] flex items-center gap-1 mb-1">
+                                    <label className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1 mb-1">
                                         <Calendar size={12} className="text-[var(--primary)]" />
                                         {isBn ? "শুরুর তারিখ" : "Start Date"}
                                     </label>
@@ -791,26 +792,26 @@ const SuperAdminDashboard = () => {
                                         type="date"
                                         value={editDates.start_date}
                                         onChange={(e) => setEditDates((prev) => ({ ...prev, start_date: e.target.value }))}
-                                        className={inputClass}
+                                        className="w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                     />
                                 </div>
                                 <div className="flex-1">
-                                    <label className="text-[11px] font-medium text-[var(--text-secondary)] flex items-center gap-1 mb-1">
+                                    <label className="text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1 mb-1">
                                         <Calendar size={12} className="text-[var(--primary)]" />
-                                        {isBn ? "মেয়াদ শেষের তারিখ" : "Expiry Date"} *
+                                        {isBn ? "মেয়াদ শেষের তারিখ" : "Expiry Date"} <span style={{ color: "var(--danger)" }}>*</span>
                                     </label>
                                     <input
                                         type="date"
                                         required
                                         value={editDates.expiry_date}
                                         onChange={(e) => setEditDates((prev) => ({ ...prev, expiry_date: e.target.value }))}
-                                        className={inputClass}
+                                        className="w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--primary)] tabular-nums"
                                     />
                                 </div>
                                 <button
                                     type="submit"
                                     disabled={savingDates}
-                                    className="h-[36px] px-3.5 rounded bg-[var(--primary)] hover:bg-[var(--primary-dark)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50"
+                                    className="h-10 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer"
                                 >
                                     <Save size={13} />
                                     {savingDates ? (isBn ? "আপডেট হচ্ছে..." : "Saving...") : (isBn ? "তারিখ আপডেট" : "Update Dates")}
@@ -818,16 +819,16 @@ const SuperAdminDashboard = () => {
                             </form>
 
                             {/* Payment History Table */}
-                            <div className="border border-[var(--border)] rounded overflow-x-auto">
+                            <div className="neu-well-inline border border-[var(--neu-bevel)] rounded-xl overflow-x-auto">
                                 <table className="w-full text-xs border-collapse">
                                     <thead>
-                                        <tr className="bg-[var(--bg-subtle)] border-b border-[var(--border)] text-[var(--text-secondary)]">
-                                            <th className="text-left px-3 py-2 font-semibold">{isBn ? "ইনভয়েস নং" : "Invoice"}</th>
-                                            <th className="text-center px-3 py-2 font-semibold">{isBn ? "ধরন" : "Type"}</th>
-                                            <th className="text-center px-3 py-2 font-semibold">{isBn ? "তারিখ" : "Date"}</th>
-                                            <th className="text-right px-3 py-2 font-semibold">{isBn ? "টাকা" : "Amount"}</th>
-                                            <th className="text-center px-3 py-2 font-semibold">{isBn ? "নতুন মেয়াদ" : "New Expiry"}</th>
-                                            <th className="text-center px-3 py-2 font-semibold">PDF</th>
+                                        <tr className="bg-[var(--bg-subtle)]/70 border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                                            <th className="text-left px-3 py-2.5 font-semibold">{isBn ? "ইনভয়েস নং" : "Invoice"}</th>
+                                            <th className="text-center px-3 py-2.5 font-semibold">{isBn ? "ধরন" : "Type"}</th>
+                                            <th className="text-center px-3 py-2.5 font-semibold">{isBn ? "তারিখ" : "Date"}</th>
+                                            <th className="text-right px-3 py-2.5 font-semibold">{isBn ? "টাকা" : "Amount"}</th>
+                                            <th className="text-center px-3 py-2.5 font-semibold">{isBn ? "নতুন মেয়াদ" : "New Expiry"}</th>
+                                            <th className="text-center px-3 py-2.5 font-semibold">PDF</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -845,27 +846,29 @@ const SuperAdminDashboard = () => {
                                             </tr>
                                         ) : (
                                             historyPayments.map((p) => (
-                                                <tr key={p.id} className="border-b border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]">
-                                                    <td className="px-3 py-2 font-mono font-medium text-[var(--text-primary)]">
+                                                <tr key={p.id} className="border-b border-[var(--border-subtle)] last:border-b-0 hover:bg-[var(--bg-hover)]/50 transition">
+                                                    <td className="px-3 py-2.5 font-mono font-semibold text-[var(--primary)]">
                                                         {p.invoice_no || `SUB-${p.id}`}
                                                     </td>
-                                                    <td className="px-3 py-2 text-center capitalize text-[var(--text-secondary)]">
-                                                        {p.type === "initial" ? (isBn ? "প্রাথমিক" : "Initial") : (isBn ? "নবায়ন" : "Renew")}
+                                                    <td className="px-3 py-2.5 text-center capitalize text-[var(--text-secondary)]">
+                                                        <span className="neu-chip px-2 py-0.5 rounded-full text-[10px] font-semibold">
+                                                            {p.type === "initial" ? (isBn ? "প্রাথমিক" : "Initial") : (isBn ? "নবায়ন" : "Renew")}
+                                                        </span>
                                                     </td>
-                                                    <td className="px-3 py-2 text-center tabular-nums text-[var(--text-secondary)]">
+                                                    <td className="px-3 py-2.5 text-center tabular-nums text-[var(--text-secondary)]">
                                                         {p.payment_date}
                                                     </td>
-                                                    <td className="px-3 py-2 text-right font-semibold tabular-nums text-[var(--text-primary)]">
+                                                    <td className="px-3 py-2.5 text-right font-bold tabular-nums text-[var(--text-primary)]">
                                                         ৳{formatMoney(p.amount)}
                                                     </td>
-                                                    <td className="px-3 py-2 text-center tabular-nums text-[var(--text-primary)]">
+                                                    <td className="px-3 py-2.5 text-center tabular-nums text-[var(--text-primary)]">
                                                         {p.new_expiry_date}
                                                     </td>
-                                                    <td className="px-3 py-2 text-center">
+                                                    <td className="px-3 py-2.5 text-center">
                                                         <button
                                                             type="button"
                                                             onClick={() => window.open(`${p.memo_url}?lang=${lang}`, "_blank")}
-                                                            className="h-7 px-2 rounded border border-[var(--border)] bg-[var(--bg-card)] hover:bg-[var(--primary)] hover:text-white text-[var(--text-primary)] inline-flex items-center gap-1 transition"
+                                                            className="h-7 px-2.5 rounded-lg neu-btn text-[var(--text-primary)] hover:text-[var(--primary)] inline-flex items-center gap-1 transition cursor-pointer font-semibold"
                                                         >
                                                             <FileText size={12} /> PDF
                                                         </button>

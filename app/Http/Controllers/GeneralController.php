@@ -244,8 +244,6 @@ class GeneralController extends Controller
             return $guard;
         }
 
-        $user = auth()->user();
-
         $depot = Depot::findOrFail($id);
         $depot->status = !$depot->status;
         $depot->save();
@@ -268,25 +266,10 @@ class GeneralController extends Controller
 
     public function depotScheduleDeactivation(Request $request, $id)
     {
-        if ($guard = $this->requireSuperAdminPassword($request)) {
-            return $guard;
-        }
-
-        $user = auth()->user();
-
-        $request->validate([
-            'deactivation_scheduled_at' => 'nullable|date|after:now',
-        ]);
-
-        $depot = Depot::findOrFail($id);
-        $depot->deactivation_scheduled_at = $request->deactivation_scheduled_at;
-        $depot->save();
-
         return response()->json([
-            'status' => 'success',
-            'message' => $request->deactivation_scheduled_at ? 'Deactivation scheduled.' : 'Schedule removed.',
-            'scheduled_at' => $depot->deactivation_scheduled_at
-        ]);
+            'status' => 'error',
+            'message' => 'Manual deactivation scheduling is disabled. Depot deactivation is controlled strictly by subscription expiry date. / ম্যানুয়াল ডিঅ্যাক্টিভেশন শিডিউল বন্ধ রাখা হয়েছে। মেয়াদ শেষ হলে পেমেন্ট ছাড়া ডিপো স্বয়ংক্রিয়ভাবে বন্ধ হবে।',
+        ], 403);
     }
 
 

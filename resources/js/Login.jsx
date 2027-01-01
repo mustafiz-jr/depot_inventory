@@ -234,7 +234,7 @@ const Login = () => {
 
                 setTimeout(() => {
                     window.location.replace(redirectPath);
-                }, 1850);
+                }, 1400);
             }
         } catch (error) {
             setLoginErrorPulse(false);
@@ -604,12 +604,24 @@ const Login = () => {
                 }
 
                 /* SweetAlert matches sculpted Soft UI surface */
+                body .swal2-container {
+                    z-index: 99999 !important;
+                    pointer-events: auto !important;
+                }
                 body .swal2-popup.neu-swal-popup {
                     background: var(--neu-surface, #e8eff4) !important;
                     color: var(--text-primary) !important;
                     border: 1px solid var(--neu-bevel, rgba(255, 255, 255, 0.68)) !important;
                     border-radius: 22px !important;
                     box-shadow: 12px 14px 30px rgba(146, 166, 184, 0.6), -8px -8px 20px rgba(255, 255, 255, 0.9) !important;
+                    pointer-events: auto !important;
+                }
+                body .swal2-popup.neu-swal-popup .swal2-confirm {
+                    opacity: 1 !important;
+                    pointer-events: auto !important;
+                    cursor: pointer !important;
+                    color: #ffffff !important;
+                    background-color: var(--danger, #b91c1c) !important;
                 }
                 :root[data-theme="dark"] body .swal2-popup.neu-swal-popup {
                     box-shadow: 12px 14px 32px rgba(2, 6, 9, 0.85), -6px -6px 18px rgba(40, 66, 80, 0.45) !important;

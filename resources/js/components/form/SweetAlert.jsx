@@ -116,7 +116,7 @@ const getBaseOptions = () => ({
     cancelButtonColor: 'var(--danger)',
     buttonsStyling: true,
     customClass: {
-        popup: 'neu-swal-popup dr-panel-spring !rounded-[22px] !font-sans !max-h-[90vh] !overflow-y-auto',
+        popup: 'neu-swal-popup !rounded-[22px] !font-sans !max-h-[90vh] !overflow-y-auto',
         title: 'neu-swal-title !text-sm sm:!text-base lg:!text-lg !font-bold !text-[var(--text-primary)] !pt-1 !pb-0',
         htmlContainer: 'neu-swal-body !text-xs sm:!text-[13px] lg:!text-sm !text-[var(--text-secondary)] !mt-2 !mb-3.5 !overflow-x-hidden',
         actions: '!gap-2.5 !mt-3 !flex-wrap',
@@ -161,9 +161,12 @@ const SweetAlert = {
             title: tr(title) || (bn ? 'ত্রুটি!' : 'Error!'),
             text: tr(text) || (bn ? 'কোনো একটি সমস্যা হয়েছে।' : 'Something went wrong.'),
             icon: 'error',
-            iconColor: 'var(--danger)',
-            confirmButtonColor: 'var(--danger)',
+            iconColor: 'var(--danger, #b91c1c)',
+            confirmButtonColor: 'var(--danger, #b91c1c)',
             confirmButtonText: bn ? 'ঠিক আছে' : 'OK',
+            allowOutsideClick: true,
+            allowEscapeKey: true,
+            returnFocus: false,
         });
     },
 

@@ -573,9 +573,9 @@ const App = () => {
         try {
             sessionStorage.setItem('auth_just_logged_out', '1');
         } catch (_) { /* ignore */ }
-        // Fade dashboard down cleanly, slide solid Goodbye curtain down with zero flash
-        setTimeout(() => setShowGoodbye(true), 160);
-        await new Promise((resolve) => setTimeout(resolve, 1650));
+        // Show solid Goodbye overlay immediately and keep it covering the screen until /login loads
+        setShowGoodbye(true);
+        await new Promise((resolve) => setTimeout(resolve, 1300));
         try {
             await handleLogout();
         } finally {
