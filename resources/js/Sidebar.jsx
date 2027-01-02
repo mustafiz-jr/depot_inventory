@@ -232,9 +232,9 @@ const Sidebar = ({
                                     <div className="brand-text min-w-0">
                                         <div
                                             className="brand-name truncate text-[13px] sm:text-sm lg:text-[15px] leading-tight"
-                                            title={brandTitle}
+                                            title={ownerName || localStorage.getItem("user_name") || brandTitle}
                                         >
-                                            {brandTitle}
+                                            {ownerName || localStorage.getItem("user_name") || brandTitle}
                                         </div>
                                         <div className="brand-sub truncate text-[11px] sm:text-xs">
                                             {userEmail || ownerName}

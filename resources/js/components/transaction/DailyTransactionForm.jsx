@@ -205,8 +205,8 @@ const DailyTransactionForm = () => {
     const [impactLoading, setImpactLoading] = useState(false);
     const previewTimer = useRef(null);
 
-    const canCollect = hasPermission("customers.collection");
-    const canPaySupplier = hasPermission("suppliers.payment");
+    const canCollect = hasPermission("customer_collection.create");
+    const canPaySupplier = hasPermission("supplier_payment.create");
     const canPayEmployee = hasPermission("salary.pay");
     const canPayLoan = hasPermission("loans.payment");
 

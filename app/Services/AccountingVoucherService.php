@@ -154,6 +154,24 @@ class AccountingVoucherService
         ];
     }
 
+    public function resolveDefaultHandlerUserId(int $depotId, ?int $explicitUserId = null): ?int
+    {
+        if ($explicitUserId !== null && $explicitUserId > 0) {
+            return $explicitUserId;
+        }
+
+        $authUser = auth()->user();
+        if (
+            $authUser
+            && (int) $authUser->role_id !== 1
+            && (int) $authUser->depot_id === $depotId
+        ) {
+            return (int) $authUser->id;
+        }
+
+        return null;
+    }
+
     public function validateHandlers(int $depotId, ?int $employeeId, ?int $userId): void
     {
         if ($employeeId !== null) {
@@ -396,9 +414,13 @@ class AccountingVoucherService
         $handledByEmp = isset($meta['handled_by_employee_id']) && $meta['handled_by_employee_id'] !== ''
             ? (int) $meta['handled_by_employee_id']
             : ($ledger->collected_by_employee_id ? (int) $ledger->collected_by_employee_id : null);
-        $handledByUser = isset($meta['handled_by_user_id']) && $meta['handled_by_user_id'] !== ''
+        $explicitHandlerUser = isset($meta['handled_by_user_id']) && $meta['handled_by_user_id'] !== ''
             ? (int) $meta['handled_by_user_id']
-            : ($payment->approved_by ? (int) $payment->approved_by : null);
+            : null;
+        $fallbackApprovedBy = ($payment->approved_by && User::where('id', (int) $payment->approved_by)->where('depot_id', (int) $payment->depot_id)->where('role_id', '!=', 1)->exists())
+            ? (int) $payment->approved_by
+            : null;
+        $handledByUser = $this->resolveDefaultHandlerUserId((int) $payment->depot_id, $explicitHandlerUser ?? $fallbackApprovedBy);
 
         $this->validateHandlers((int) $payment->depot_id, $handledByEmp, $handledByUser);
 
@@ -474,7 +496,7 @@ class AccountingVoucherService
                 : $lockedDtf->handled_by_employee_id;
             $handledByUser = array_key_exists('handled_by_user_id', $data)
                 ? ($data['handled_by_user_id'] ? (int) $data['handled_by_user_id'] : null)
-                : ($lockedDtf->handled_by_user_id ?: $userId);
+                : $lockedDtf->handled_by_user_id;
 
             $this->assertCollectorSnapshotUnlocked((int) $payment->depot_id, $handledByEmp, $newDate);
             $this->validateHandlers((int) $payment->depot_id, $handledByEmp, $handledByUser);
@@ -605,9 +627,10 @@ class AccountingVoucherService
         $handledByEmp = isset($meta['handled_by_employee_id']) && $meta['handled_by_employee_id'] !== ''
             ? (int) $meta['handled_by_employee_id']
             : null;
-        $handledByUser = isset($meta['handled_by_user_id']) && $meta['handled_by_user_id'] !== ''
-            ? (int) $meta['handled_by_user_id']
-            : (auth()->id() ? (int) auth()->id() : null);
+        $handledByUser = $this->resolveDefaultHandlerUserId(
+            (int) $payment->depot_id,
+            isset($meta['handled_by_user_id']) && $meta['handled_by_user_id'] !== '' ? (int) $meta['handled_by_user_id'] : null
+        );
 
         $this->validateHandlers((int) $payment->depot_id, $handledByEmp, $handledByUser);
 
@@ -774,9 +797,10 @@ class AccountingVoucherService
             'transaction_ref' => $meta['transaction_ref'] ?? $payment->transaction_ref,
         ]), true);
 
-        $handledByUser = isset($meta['handled_by_user_id']) && $meta['handled_by_user_id'] !== ''
-            ? (int) $meta['handled_by_user_id']
-            : (auth()->id() ? (int) auth()->id() : null);
+        $handledByUser = $this->resolveDefaultHandlerUserId(
+            (int) $payment->depot_id,
+            isset($meta['handled_by_user_id']) && $meta['handled_by_user_id'] !== '' ? (int) $meta['handled_by_user_id'] : null
+        );
         $this->validateHandlers((int) $payment->depot_id, (int) $payment->employee_id, $handledByUser);
 
         $dtf = $this->findLinkedDtf((int) $payment->depot_id, 'employee_payment', (int) $payment->id, $payment->daily_transaction_id);
@@ -944,9 +968,10 @@ class AccountingVoucherService
         $handledByEmp = isset($meta['handled_by_employee_id']) && $meta['handled_by_employee_id'] !== ''
             ? (int) $meta['handled_by_employee_id']
             : null;
-        $handledByUser = isset($meta['handled_by_user_id']) && $meta['handled_by_user_id'] !== ''
-            ? (int) $meta['handled_by_user_id']
-            : (auth()->id() ? (int) auth()->id() : null);
+        $handledByUser = $this->resolveDefaultHandlerUserId(
+            (int) $payment->depot_id,
+            isset($meta['handled_by_user_id']) && $meta['handled_by_user_id'] !== '' ? (int) $meta['handled_by_user_id'] : null
+        );
         $this->validateHandlers((int) $payment->depot_id, $handledByEmp, $handledByUser);
 
         $dtf = $this->findLinkedDtf((int) $payment->depot_id, 'loan_payment', (int) $payment->id, $payment->daily_transaction_id);
@@ -1145,9 +1170,10 @@ class AccountingVoucherService
         $handledByEmp = isset($meta['handled_by_employee_id']) && $meta['handled_by_employee_id'] !== ''
             ? (int) $meta['handled_by_employee_id']
             : null;
-        $handledByUser = isset($meta['handled_by_user_id']) && $meta['handled_by_user_id'] !== ''
-            ? (int) $meta['handled_by_user_id']
-            : (auth()->id() ? (int) auth()->id() : null);
+        $handledByUser = $this->resolveDefaultHandlerUserId(
+            (int) $loan->depot_id,
+            isset($meta['handled_by_user_id']) && $meta['handled_by_user_id'] !== '' ? (int) $meta['handled_by_user_id'] : null
+        );
 
         $this->validateHandlers((int) $loan->depot_id, $handledByEmp, $handledByUser);
 
@@ -1256,7 +1282,10 @@ class AccountingVoucherService
                 $sys = self::SYSTEM_CATEGORIES[$flowKind];
                 $norm = $this->normalizeMethodAndChannel($validated, true);
                 $handledByEmp = !empty($validated['handled_by_employee_id']) ? (int) $validated['handled_by_employee_id'] : null;
-                $handledByUser = !empty($validated['handled_by_user_id']) ? (int) $validated['handled_by_user_id'] : $userId;
+                $handledByUser = $this->resolveDefaultHandlerUserId(
+                    $depotId,
+                    !empty($validated['handled_by_user_id']) ? (int) $validated['handled_by_user_id'] : null
+                );
                 $this->validateHandlers($depotId, $handledByEmp, $handledByUser);
 
                 $ref = $this->resolveUniqueFlowRef($depotId, $sys['category'], $validated['reference_no'] ?? null);
@@ -1297,7 +1326,11 @@ class AccountingVoucherService
                 $collectorId = !empty($validated['collected_by_employee_id'])
                     ? (int) $validated['collected_by_employee_id']
                     : (!empty($validated['handled_by_employee_id']) ? (int) $validated['handled_by_employee_id'] : null);
-                $this->validateHandlers($depotId, $collectorId, $userId);
+                $selectedHandlerUser = $this->resolveDefaultHandlerUserId(
+                    $depotId,
+                    !empty($validated['handled_by_user_id']) ? (int) $validated['handled_by_user_id'] : null
+                );
+                $this->validateHandlers($depotId, $collectorId, $selectedHandlerUser);
                 $this->assertCollectorSnapshotUnlocked($depotId, $collectorId, $date);
 
                 $payment = CustomerPayment::create([
@@ -1329,7 +1362,7 @@ class AccountingVoucherService
 
                 $dtf = $this->syncCustomerCollectionFromPayment($payment, $ledger, array_merge($validated, [
                     'handled_by_employee_id' => $collectorId,
-                    'handled_by_user_id' => $userId,
+                    'handled_by_user_id' => $selectedHandlerUser,
                 ]));
 
                 return ['dtf' => $dtf, 'payment' => $payment, 'ledger' => $ledger, 'reference_no' => $ref];
@@ -1371,8 +1404,12 @@ class AccountingVoucherService
                     'date' => $date,
                 ]);
 
+                $selectedHandlerUser = $this->resolveDefaultHandlerUserId(
+                    $depotId,
+                    !empty($validated['handled_by_user_id']) ? (int) $validated['handled_by_user_id'] : null
+                );
                 $dtf = $this->syncSupplierPaymentFromPayment($payment, $ledger, array_merge($validated, [
-                    'handled_by_user_id' => $userId,
+                    'handled_by_user_id' => $selectedHandlerUser,
                 ]));
 
                 return ['dtf' => $dtf, 'payment' => $payment, 'ledger' => $ledger, 'reference_no' => $ref];
@@ -1424,8 +1461,12 @@ class AccountingVoucherService
                     'date' => $date,
                 ]);
 
+                $selectedHandlerUser = $this->resolveDefaultHandlerUserId(
+                    $depotId,
+                    !empty($validated['handled_by_user_id']) ? (int) $validated['handled_by_user_id'] : null
+                );
                 $dtf = $this->syncEmployeePaymentFromPayment($payment, $ledger, array_merge($validated, [
-                    'handled_by_user_id' => $userId,
+                    'handled_by_user_id' => $selectedHandlerUser,
                 ]));
 
                 return ['dtf' => $dtf, 'payment' => $payment, 'ledger' => $ledger, 'reference_no' => $ref];
@@ -1479,8 +1520,12 @@ class AccountingVoucherService
                     'credit' => $totalAmount,
                 ]);
 
+                $selectedHandlerUser = $this->resolveDefaultHandlerUserId(
+                    $depotId,
+                    !empty($validated['handled_by_user_id']) ? (int) $validated['handled_by_user_id'] : null
+                );
                 $dtf = $this->syncLoanPaymentFromPayment($payment, $ledger, array_merge($validated, [
-                    'handled_by_user_id' => $userId,
+                    'handled_by_user_id' => $selectedHandlerUser,
                 ]));
 
                 $loan->updateStatusAutomatically();

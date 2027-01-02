@@ -692,8 +692,11 @@ const App = () => {
                                 <Menu size={18} strokeWidth={1.9} />
                             </button>
                             <Link to="/dashboard" className="flex items-center leading-tight min-w-0 neu-shell-brand">
-                                <span className="text-[13px] sm:text-[15px] lg:text-base font-bold tracking-tight text-[var(--text-primary)] truncate max-w-[160px] sm:max-w-[260px] lg:max-w-[360px]">
-                                    {localStorage.getItem('owner_name') || localStorage.getItem('user_name') || 'Torvexpos'}
+                                <span
+                                    className="text-[13px] sm:text-[15px] lg:text-base font-bold tracking-tight text-[var(--text-primary)] truncate max-w-[160px] sm:max-w-[260px] lg:max-w-[360px]"
+                                    title={depotName}
+                                >
+                                    {depotName}
                                 </span>
                             </Link>
                         </div>

@@ -14,6 +14,7 @@ import {
     ArrowLeftRight,
 } from "lucide-react";
 import SweetAlert from "../form/SweetAlert";
+import { openPdfInNewTab } from "../../utils/openPdf";
 import Table from "../table/Table";
 import Select from "react-select";
 import { useLanguage } from "../../context/LanguageContext";
@@ -450,7 +451,10 @@ const DailyTransactionList = () => {
         if (isSuperAdmin && selectedDepot && selectedDepot !== "all") {
             params.append("depot_id", selectedDepot);
         }
-        window.open(`/api/daily-transaction-report?${params.toString()}`, "_blank");
+        openPdfInNewTab(`/api/daily-transaction-report?${params.toString()}`, {
+            isBn,
+            title: "daily-transaction-report",
+        });
     };
 
     const methodLabel = (method) => {

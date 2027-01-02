@@ -54,11 +54,29 @@ class DailyTransactionController extends Controller
         }
 
         if ($user->depot_id !== null) {
-            $depotEnabled = DB::table('depot_permissions')
+            $hasDepotRows = DB::table('depot_permissions')
                 ->where('depot_id', $user->depot_id)
-                ->where('permission_id', $permId)
-                ->value('is_enabled');
-            return (bool) $depotEnabled;
+                ->exists();
+
+            if ($hasDepotRows) {
+                $row = DB::table('depot_permissions')
+                    ->where('depot_id', $user->depot_id)
+                    ->where('permission_id', $permId)
+                    ->first(['is_enabled']);
+                if ($row !== null) {
+                    return (bool) $row->is_enabled;
+                }
+            }
+
+            $subscription = \App\Models\DepotSubscription::where('depot_id', $user->depot_id)->first();
+            $pkgKey = \App\Support\DepotPackageCatalog::normalizePackageKey($subscription?->package_key);
+            if ($pkgKey === 'half_inventory') {
+                $allPermNames = DB::table('permissions')->pluck('name')->all();
+                $allowedNames = \App\Support\DepotPackageCatalog::permissionNamesForPackage('half_inventory', $allPermNames);
+                return in_array($permissionName, $allowedNames, true);
+            }
+
+            return !$hasDepotRows;
         }
 
         return true;
@@ -68,22 +86,22 @@ class DailyTransactionController extends Controller
     {
         $map = [
             'customer_payment' => [
-                'create' => 'customers.collection',
+                'create' => 'customer_collection.create',
                 'edit'   => 'customer_ledger.edit',
                 'delete' => 'customer_ledger.delete',
             ],
             'linked_customer_collection' => [
-                'create' => 'customers.collection',
+                'create' => 'customer_collection.create',
                 'edit'   => 'customer_ledger.edit',
                 'delete' => 'customer_ledger.delete',
             ],
             'supplier_payment' => [
-                'create' => 'suppliers.payment',
+                'create' => 'supplier_payment.create',
                 'edit'   => 'supplier_ledger.edit',
                 'delete' => 'supplier_ledger.delete',
             ],
             'linked_supplier_payment' => [
-                'create' => 'suppliers.payment',
+                'create' => 'supplier_payment.create',
                 'edit'   => 'supplier_ledger.edit',
                 'delete' => 'supplier_ledger.delete',
             ],
@@ -518,7 +536,10 @@ class DailyTransactionController extends Controller
 
         $norm = $this->voucherService->normalizeMethodAndChannel($validated, true);
         $handledByEmp = !empty($validated['handled_by_employee_id']) ? (int) $validated['handled_by_employee_id'] : null;
-        $handledByUser = !empty($validated['handled_by_user_id']) ? (int) $validated['handled_by_user_id'] : (int) auth()->id();
+        $handledByUser = $this->voucherService->resolveDefaultHandlerUserId(
+            (int) $validated['depot_id'],
+            !empty($validated['handled_by_user_id']) ? (int) $validated['handled_by_user_id'] : null
+        );
 
         try {
             $this->voucherService->validateHandlers((int) $validated['depot_id'], $handledByEmp, $handledByUser);
@@ -595,7 +616,7 @@ class DailyTransactionController extends Controller
 
     public function update(Request $request, $id)
     {
-        if ((int) auth()->user()->role_id !== 1) {
+        if (!\App\Support\ImpersonationContext::hasFullDepotAccess(auth()->user())) {
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Only Super Admin can update daily transactions.',
@@ -817,7 +838,7 @@ class DailyTransactionController extends Controller
 
     public function destroy($id)
     {
-        if ((int) auth()->user()->role_id !== 1) {
+        if (!\App\Support\ImpersonationContext::hasFullDepotAccess(auth()->user())) {
             return response()->json([
                 'status'  => 'error',
                 'message' => 'Only Super Admin can delete daily transactions.',
