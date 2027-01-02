@@ -4,9 +4,13 @@ import { Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
+import { useLanguage } from "../../context/LanguageContext";
+import { getReportSelectStyles, formatRichOption } from "../report/reportSelectHelpers";
 
 const CustomerLedgerSelect = ({ selectedDepot }) => {
     const navigate = useNavigate();
+    const { lang } = useLanguage();
+    const isBn = lang === "bn";
     const userRole = localStorage.getItem('user_role');
 
     const [customers, setCustomers] = useState([]);
@@ -19,38 +23,7 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
         endDate: '',
     });
 
-    const customSelectStyles = {
-        control: (base, state) => ({
-            ...base,
-            backgroundColor: "var(--bg-card)",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--border)",
-            borderRadius: "6px",
-            fontSize: "0.875rem",
-            minHeight: "38px",
-            boxShadow: "var(--neu-inset-sm)",
-            "&:hover": { borderColor: "var(--primary)" },
-        }),
-        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
-        input: (base) => ({ ...base, color: "var(--text-primary)" }),
-        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
-        menu: (base) => ({
-            ...base,
-            zIndex: 50,
-            backgroundColor: "var(--bg-card)",
-            border: "1px solid var(--border)",
-        }),
-        option: (base, state) => ({
-            ...base,
-            fontSize: "0.875rem",
-            backgroundColor: state.isSelected
-                ? "var(--primary)"
-                : state.isFocused
-                    ? "var(--bg-hover)"
-                    : "var(--bg-card)",
-            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
-            cursor: "pointer",
-        }),
-    };
+    const customSelectStyles = getReportSelectStyles();
 
     const fetchCustomers = async (depotId = null) => {
         setIsFetching(true);
@@ -61,7 +34,10 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
             if (Array.isArray(res.data)) {
                 const options = res.data.map(cust => ({
                     value: cust.id,
-                    label: `${cust.organization_name} (${cust.owner_name}) | ${cust.address}`,
+                    title: cust.organization_name,
+                    meta: [cust.owner_name, cust.address].filter(Boolean).join(" • "),
+                    badge: cust.phone || null,
+                    label: `${cust.organization_name} ${cust.owner_name || ''} ${cust.phone || ''} ${cust.address || ''}`,
                 }));
                 setCustomers(options);
             }
@@ -132,17 +108,22 @@ const CustomerLedgerSelect = ({ selectedDepot }) => {
             </div>
 
             <div className="relative mb-3">
-                <label className="text-label block mb-1">Customer Search</label>
+                <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1.5">
+                    {isBn ? "কাস্টমার খুঁজুন" : "Customer Search"}
+                </label>
                 <Select
                     options={customers}
                     value={selectedOption}
                     onChange={handleSelectChange}
                     isLoading={isFetching}
-                    placeholder="Search Organization or Owner..."
+                    placeholder={isBn ? "প্রতিষ্ঠান, মালিক বা ফোন দিয়ে খুঁজুন..." : "Search organization, owner, or phone..."}
+                    formatOptionLabel={formatRichOption}
                     isClearable
                     isSearchable
-                    className="text-body"
+                    classNamePrefix="react-select"
                     styles={customSelectStyles}
+                    menuPortalTarget={document.body}
+                    menuPosition="fixed"
                 />
             </div>
 

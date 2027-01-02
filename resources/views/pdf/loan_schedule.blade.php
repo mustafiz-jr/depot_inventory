@@ -13,10 +13,7 @@ $g = (int) round(hexdec(substr($hex, 2, 2)) * 0.05 + 232 * 0.95);
 $b = (int) round(hexdec(substr($hex, 4, 2)) * 0.05 + 240 * 0.95);
 $headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
 
-    $logoPath = public_path('favicon/android-chrome-192x192.png');
-    $logoDataUri = is_file($logoPath)
-        ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
-        : null;
+    $logoDataUri = \App\Support\PdfGenerator::resolveBrandLogoDataUri($depot ?? ($loan->depot_id ?? auth()->user()?->depot));
 
     $isLegacy = ($loan->accrual_mode === 'legacy_total' || empty($loan->accrual_mode));
     $statusLabels = [
@@ -93,7 +90,7 @@ $headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
                 </td>
                 <td style="width:15%; text-align:right;">
                     @if(!empty($logoDataUri))
-                        <img src="{{ $logoDataUri }}" alt="Logo" style="width:52px; height:52px;" />
+                        <img src="{{ $logoDataUri }}" alt="{{ $depot->name ?? 'Brand Logo' }}" style="max-width:80px; max-height:52px;" />
                     @endif
                 </td>
             </tr>

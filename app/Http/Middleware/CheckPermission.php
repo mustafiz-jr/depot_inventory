@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\DepotSubscription;
 use App\Support\DepotPackageCatalog;
+use App\Support\ImpersonationContext;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,10 +19,7 @@ class CheckPermission
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
-        $isSuperAdmin = ((int) $user->role_id === 1)
-            || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
-
-        if ($isSuperAdmin) {
+        if (ImpersonationContext::hasFullDepotAccess($user)) {
             return $next($request);
         }
 

@@ -11,6 +11,7 @@ import {
 import Select from "react-select";
 import Input from "../form/Input";
 import SweetAlert from "../form/SweetAlert";
+import { openPdfInNewTab } from "../../utils/openPdf";
 import { useLanguage } from "../../context/LanguageContext";
 import { usePermissions } from "../permission/PermissionContext";
 
@@ -188,16 +189,34 @@ const ProductReportSelection = ({ section = "all", externalDepot = undefined }) 
     }, [selectedDepot]);
 
     const handleProductWiseReport = async () => {
-        if (!selectedDepot) return SweetAlert.error("Please select a Depot first!");
-        if (!selectedProductId) return SweetAlert.error("Please select a product!");
-        if (!productReportType) return SweetAlert.error("Please select a report type!");
+        if (!selectedDepot) return SweetAlert.error(isBn ? "প্রথমে একটি ডিপো নির্বাচন করুন!" : "Please select a Depot first!");
+        if (!selectedProductId) return SweetAlert.error(isBn ? "একটি প্রোডাক্ট নির্বাচন করুন!" : "Please select a product!");
+        if (!productReportType) return SweetAlert.error(isBn ? "একটি রিপোর্টের ধরন নির্বাচন করুন!" : "Please select a report type!");
 
-        const params = new URLSearchParams({
+        if (productReportType === "performance" && (!productStartDate || !productEndDate)) {
+            return SweetAlert.warning(
+                isBn ? "তারিখ প্রয়োজন" : "Dates Required",
+                isBn
+                    ? "প্রোডাক্ট পারফরম্যান্স রিপোর্টের জন্য শুরুর ও শেষের তারিখ নির্বাচন করুন।"
+                    : "Please select both Start Date and End Date for the Product Performance Report."
+            );
+        }
+        if (productStartDate && productEndDate && productStartDate > productEndDate) {
+            return SweetAlert.warning(
+                isBn ? "ভুল তারিখ সীমা" : "Invalid Date Range",
+                isBn ? "শুরুর তারিখ শেষের তারিখের পরে হতে পারবে না।" : "Start Date cannot be after End Date."
+            );
+        }
+
+        const paramObj = {
             depot: selectedDepot,
-            start_date: productStartDate,
-            end_date: productEndDate,
             product_id: selectedProductId,
-        });
+            lang: isBn ? "bn" : "en",
+        };
+        if (productStartDate) paramObj.start_date = productStartDate;
+        if (productEndDate) paramObj.end_date = productEndDate;
+
+        const params = new URLSearchParams(paramObj);
 
         let url = "";
         const reportKey = productReportType;
@@ -212,22 +231,37 @@ const ProductReportSelection = ({ section = "all", externalDepot = undefined }) 
             params.append("performance_type", "product_wise");
             url = `/api/reports/product-performance?${params.toString()}`;
         } else {
-            return SweetAlert.error("Invalid report type");
+            return SweetAlert.error(isBn ? "অবৈধ রিপোর্ট ধরন" : "Invalid report type");
         }
 
-        window.open(url, "_blank", "noopener,noreferrer");
+        await openPdfInNewTab(url, { isBn, title: reportKey });
     };
 
     const handleSupplierWiseReport = async () => {
-        if (!selectedDepot) return SweetAlert.error("Please select a Depot first!");
-        if (!supplierReportType) return SweetAlert.error("Please select a report type!");
+        if (!selectedDepot) return SweetAlert.error(isBn ? "প্রথমে একটি ডিপো নির্বাচন করুন!" : "Please select a Depot first!");
+        if (!supplierReportType) return SweetAlert.error(isBn ? "একটি রিপোর্টের ধরন নির্বাচন করুন!" : "Please select a report type!");
 
         if (supplierReportType === "performance" && !selectedSupplierId) {
-            return SweetAlert.error("Supplier is required for Performance Report!");
+            return SweetAlert.error(isBn ? "পারফরম্যান্স রিপোর্টের জন্য সাপ্লায়ার নির্বাচন করুন!" : "Supplier is required for Performance Report!");
+        }
+        if (supplierReportType === "performance" && (!supplierStartDate || !supplierEndDate)) {
+            return SweetAlert.warning(
+                isBn ? "তারিখ প্রয়োজন" : "Dates Required",
+                isBn
+                    ? "সাপ্লায়ার পারফরম্যান্স রিপোর্টের জন্য শুরুর ও শেষের তারিখ নির্বাচন করুন।"
+                    : "Please select both Start Date and End Date for the Supplier Performance Report."
+            );
+        }
+        if (supplierStartDate && supplierEndDate && supplierStartDate > supplierEndDate) {
+            return SweetAlert.warning(
+                isBn ? "ভুল তারিখ সীমা" : "Invalid Date Range",
+                isBn ? "শুরুর তারিখ শেষের তারিখের পরে হতে পারবে না।" : "Start Date cannot be after End Date."
+            );
         }
 
         const baseParams = {
             depot: selectedDepot,
+            lang: isBn ? "bn" : "en",
         };
 
         if (selectedSupplierId) baseParams.supplier = selectedSupplierId;
@@ -254,7 +288,7 @@ const ProductReportSelection = ({ section = "all", externalDepot = undefined }) 
                 return SweetAlert.error("Invalid report type");
         }
 
-        window.open(url, "_blank", "noopener,noreferrer");
+        await openPdfInNewTab(url, { isBn, title: supplierReportType });
     };
 
     const productReportOptions = useMemo(

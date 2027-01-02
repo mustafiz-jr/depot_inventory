@@ -13,10 +13,7 @@ $g = (int) round(hexdec(substr($hex, 2, 2)) * 0.05 + 232 * 0.95);
 $b = (int) round(hexdec(substr($hex, 4, 2)) * 0.05 + 240 * 0.95);
 $headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
 
-    $logoPath = public_path('favicon/android-chrome-192x192.png');
-    $logoDataUri = is_file($logoPath)
-        ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
-        : null;
+    $logoDataUri = \App\Support\PdfGenerator::resolveBrandLogoDataUri($depot ?? auth()->user()?->depot);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $pdfLang ?? 'en' }}">
@@ -145,7 +142,7 @@ $headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
                 </td>
                 <td style="width:15%; vertical-align:middle; text-align:right; border:none;">
                     @if(!empty($logoDataUri))
-                        <img src="{{ $logoDataUri }}" alt="Torvexpos" style="width:65px; height:65px;" />
+                        <img src="{{ $logoDataUri }}" alt="{{ $depot->name ?? 'Brand Logo' }}" style="max-width:90px; max-height:65px;" />
                     @endif
                 </td>
             </tr>

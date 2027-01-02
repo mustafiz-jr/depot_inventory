@@ -3,6 +3,7 @@ import axios from "axios";
 import Select from "react-select";
 import { ArrowRight, DollarSign, Lock } from "lucide-react";
 import SweetAlert from "../form/SweetAlert";
+import { openPdfInNewTab } from "../../utils/openPdf";
 import { useLanguage } from "../../context/LanguageContext";
 import { usePermissions } from "../permission/PermissionContext";
 
@@ -192,7 +193,10 @@ const PricingReport = ({ externalDepot = undefined, requirePassword = true }) =>
         if (selectedSupplierId) {
             params.append("supplier", selectedSupplierId);
         }
-        window.open(`/api/reports/product-stock?${params.toString()}`, "_blank", "noopener,noreferrer");
+        await openPdfInNewTab(`/api/reports/product-stock?${params.toString()}`, {
+            isBn,
+            title: reportType,
+        });
     };
 
     return (

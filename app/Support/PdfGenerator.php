@@ -278,6 +278,159 @@ class PdfGenerator
         return number_format($amount, 2) . ' Taka Only.';
     }
 
+    private static function fetchDepotLogoPath(int $depotId): ?string
+    {
+        if ($depotId <= 0) {
+            return null;
+        }
+
+        try {
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('depots', 'logo')) {
+                return null;
+            }
+            return \App\Models\Depot::where('id', $depotId)->value('logo');
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private static function optimizeLogoBytesForPdf(string $fullPath, string $ext, string $rawBytes): ?string
+    {
+        $mimeMap = [
+            'jpg' => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'gif' => 'image/gif',
+        ];
+
+        // Keep already-compact non-webp logos untouched
+        if ($ext !== 'webp' && strlen($rawBytes) <= 102400) {
+            $info = @getimagesize($fullPath);
+            if ($info && ($info[0] ?? 0) <= 400 && ($info[1] ?? 0) <= 400) {
+                return isset($mimeMap[$ext])
+                    ? 'data:' . $mimeMap[$ext] . ';base64,' . base64_encode($rawBytes)
+                    : null;
+            }
+        }
+
+        // Downscale oversized logos (e.g. 2331x1792 PNGs) to max 300px to avoid mPDF memory/PCRE bloat
+        if (function_exists('imagepng')) {
+            $src = match ($ext) {
+                'png' => function_exists('imagecreatefrompng') ? @imagecreatefrompng($fullPath) : false,
+                'jpg', 'jpeg' => function_exists('imagecreatefromjpeg') ? @imagecreatefromjpeg($fullPath) : false,
+                'gif' => function_exists('imagecreatefromgif') ? @imagecreatefromgif($fullPath) : false,
+                'webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($fullPath) : false,
+                default => false,
+            };
+
+            if ($src !== false) {
+                $origW = imagesx($src);
+                $origH = imagesy($src);
+                $maxDim = 300;
+                if ($origW > 0 && $origH > 0) {
+                    $scale = min(1.0, $maxDim / max($origW, $origH));
+                    $newW = max(1, (int) round($origW * $scale));
+                    $newH = max(1, (int) round($origH * $scale));
+
+                    $dst = imagecreatetruecolor($newW, $newH);
+                    imagealphablending($dst, false);
+                    imagesavealpha($dst, true);
+                    $transparent = imagecolorallocatealpha($dst, 255, 255, 255, 127);
+                    imagefilledrectangle($dst, 0, 0, $newW, $newH, $transparent);
+                    imagecopyresampled($dst, $src, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
+
+                    ob_start();
+                    $ok = imagepng($dst, null, 6);
+                    $pngBytes = ob_get_clean();
+
+                    imagedestroy($dst);
+                    imagedestroy($src);
+
+                    if ($ok && is_string($pngBytes) && $pngBytes !== '') {
+                        return 'data:image/png;base64,' . base64_encode($pngBytes);
+                    }
+                } else {
+                    imagedestroy($src);
+                }
+            }
+        }
+
+        return isset($mimeMap[$ext])
+            ? 'data:' . $mimeMap[$ext] . ';base64,' . base64_encode($rawBytes)
+            : null;
+    }
+
+    /**
+     * Resolve base64 logo data URI for PDF templates.
+     * - When $useWebsiteLogo is true (e.g. Super Admin subscription/renewal memos),
+     *   always return the Torvexpos website brand logo.
+     * - Otherwise return the specified depot's uploaded brand logo (validated strictly
+     *   inside public/uploads/depot-logos), falling back to the website brand logo.
+     */
+    public static function resolveBrandLogoDataUri($depot = null, bool $useWebsiteLogo = false): ?string
+    {
+        if (!$useWebsiteLogo) {
+            $logoRel = null;
+
+            if (is_int($depot) || (is_string($depot) && ctype_digit($depot))) {
+                $logoRel = self::fetchDepotLogoPath((int) $depot);
+            } elseif (is_object($depot)) {
+                $hasLogoProp = ($depot instanceof \Illuminate\Database\Eloquent\Model)
+                    ? array_key_exists('logo', $depot->getAttributes())
+                    : property_exists($depot, 'logo');
+
+                if ($hasLogoProp) {
+                    $logoRel = $depot->logo;
+                } elseif (isset($depot->id) && (int) $depot->id > 0) {
+                    $logoRel = self::fetchDepotLogoPath((int) $depot->id);
+                }
+            } elseif (is_array($depot)) {
+                if (array_key_exists('logo', $depot)) {
+                    $logoRel = $depot['logo'];
+                } elseif (isset($depot['id']) && (int) $depot['id'] > 0) {
+                    $logoRel = self::fetchDepotLogoPath((int) $depot['id']);
+                }
+            }
+
+            if (is_string($logoRel) && trim($logoRel) !== '') {
+                $normalized = ltrim(str_replace('\\', '/', trim($logoRel)), '/');
+                if (
+                    str_starts_with($normalized, 'uploads/depot-logos/') &&
+                    !str_contains($normalized, '..') &&
+                    !str_contains($normalized, "\0")
+                ) {
+                    $baseDir = realpath(public_path('uploads/depot-logos'));
+                    $fullPath = realpath(public_path($normalized));
+                    if (
+                        $baseDir !== false &&
+                        $fullPath !== false &&
+                        str_starts_with($fullPath, $baseDir . DIRECTORY_SEPARATOR) &&
+                        is_file($fullPath)
+                    ) {
+                        $ext = strtolower(pathinfo($fullPath, PATHINFO_EXTENSION));
+                        $rawBytes = @file_get_contents($fullPath);
+                        if ($rawBytes !== false && $rawBytes !== '') {
+                            $optimized = self::optimizeLogoBytesForPdf($fullPath, $ext, $rawBytes);
+                            if ($optimized !== null) {
+                                return $optimized;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        $websiteLogoPath = public_path('favicon/android-chrome-192x192.png');
+        if (is_file($websiteLogoPath)) {
+            $bytes = @file_get_contents($websiteLogoPath);
+            if ($bytes !== false && $bytes !== '') {
+                return 'data:image/png;base64,' . base64_encode($bytes);
+            }
+        }
+
+        return null;
+    }
+
     public static function makeMpdf(
         string $format = 'A4',
         string $orientation = 'P',

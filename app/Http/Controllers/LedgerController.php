@@ -34,7 +34,7 @@ class LedgerController extends Controller
         if (!$user) {
             return false;
         }
-        if ($this->isSuperAdminUser($user)) {
+        if (\App\Support\ImpersonationContext::hasFullDepotAccess($user)) {
             return true;
         }
         if (!$user->depot_id) {
@@ -106,8 +106,7 @@ class LedgerController extends Controller
             $type = $request->type;
             $this->ensureTypePermission($type);
             $user = auth()->user();
-            $isSuperAdmin = ((int) $user->role_id === 1)
-                || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+            $isSuperAdmin = \App\Support\ImpersonationContext::hasFullDepotAccess($user);
 
             if (!$isSuperAdmin) {
                 $canPrintLedger = DB::table('role_permissions')
@@ -479,8 +478,7 @@ class LedgerController extends Controller
             $this->ensureTypePermission($type);
             $this->validateDepotAccess($depotId);
 
-            $isSuperAdmin = ((int) $user->role_id === 1)
-                || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+            $isSuperAdmin = \App\Support\ImpersonationContext::hasFullDepotAccess($user);
 
             if (!$isSuperAdmin) {
                 $neededDuePerm = in_array($type, ['customer', 'supplier'], true)

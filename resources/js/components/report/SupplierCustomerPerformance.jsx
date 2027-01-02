@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import axios from "axios";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
+import { openPdfInNewTab } from "../../utils/openPdf";
 import Input from "../form/Input";
 import { ArrowRight } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
@@ -89,7 +90,7 @@ const SupplierCustomerPerformance = ({ selectedDepot }) => {
         const depotParam = selectedDepot ? `&depot_id=${selectedDepot}` : "";
         const activeLang = isBn ? "bn" : "en";
         const url = `/api/supplier-customer-performance-report?supplier_id=${selectedSupplier.value}&customer_id=${selectedCustomer.value}&start_date=${startDate}&end_date=${endDate}&lang=${activeLang}${depotParam}`;
-        window.open(url, "_blank", "noopener,noreferrer");
+        openPdfInNewTab(url, { isBn: activeLang === "bn", title: "supplier-customer-performance" });
     };
 
     return (

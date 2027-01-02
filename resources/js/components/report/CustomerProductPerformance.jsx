@@ -4,75 +4,65 @@ import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
 import Input from "../form/Input";
 import { useLanguage } from "../../context/LanguageContext";
+import { getReportSelectStyles, formatRichOption } from "./reportSelectHelpers";
 
 const CustomerProductPerformance = ({ selectedDepot }) => {
-    const { t } = useLanguage();
+    const { t, lang } = useLanguage();
+    const isBn = lang === "bn";
     const [customers, setCustomers] = useState([]);
     const [products, setProducts] = useState([]);
     const [selectedCustomer, setSelectedCustomer] = useState(null);
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
-    const [loading, setLoading] = useState(false);
+    const [loadingCustomers, setLoadingCustomers] = useState(false);
+    const [loadingProducts, setLoadingProducts] = useState(false);
 
     useEffect(() => {
+        setSelectedCustomer(null);
+        setSelectedProduct(null);
         fetchCustomers();
         fetchProducts();
     }, [selectedDepot]);
 
-    const customSelectStyles = {
-        control: (base, state) => ({
-            ...base,
-            backgroundColor: "var(--neu-surface, var(--bg-card))",
-            borderColor: state.isFocused ? "color-mix(in srgb, var(--primary) 55%, transparent)" : "var(--neu-bevel, var(--border))",
-            borderRadius: "12px",
-            fontSize: "0.85rem",
-            minHeight: "40px",
-            height: "40px",
-            boxShadow: state.isFocused ? "var(--neu-inset-sm), 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent)" : "var(--neu-inset-sm)",
-            "&:hover": { borderColor: "color-mix(in srgb, var(--primary) 45%, transparent)" },
-        }),
-        valueContainer: (base) => ({ ...base, height: "38px", padding: "0 10px" }),
-        indicatorsContainer: (base) => ({ ...base, height: "38px" }),
-        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
-        input: (base) => ({ ...base, color: "var(--text-primary)", margin: 0, padding: 0 }),
-        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
-        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
-        menu: (base) => ({
-            ...base,
-            zIndex: 9999,
-            backgroundColor: "var(--neu-surface, var(--bg-card))",
-            border: "1px solid var(--neu-bevel, var(--border))",
-            borderRadius: "14px",
-            padding: "4px",
-            boxShadow: "var(--neu-shadow-lg)",
-            overflow: "hidden",
-        }),
-        option: (base, state) => ({
-            ...base,
-            fontSize: "0.85rem",
-            borderRadius: "9px",
-            margin: "2px 0",
-            backgroundColor: state.isSelected
-                ? "var(--primary)"
-                : state.isFocused
-                    ? "color-mix(in srgb, var(--primary) 12%, var(--neu-surface, var(--bg-card)))"
-                    : "transparent",
-            color: state.isSelected ? "#ffffff" : state.isFocused ? "var(--primary)" : "var(--text-primary)",
-            cursor: "pointer",
-        }),
-    };
+    const customSelectStyles = getReportSelectStyles();
 
     const fetchCustomers = async () => {
-        const depotParam = selectedDepot ? `?depot_id=${selectedDepot}` : "";
-        const res = await axios.get(`/api/ledgerCustomer${depotParam}`);
-        setCustomers(res.data.map(c => ({ value: c.id, label: `${c.organization_name} (${c.owner_name}) | ${c.address}` })));
+        setLoadingCustomers(true);
+        try {
+            const depotParam = selectedDepot ? `?depot_id=${selectedDepot}` : "";
+            const res = await axios.get(`/api/ledgerCustomer${depotParam}`);
+            setCustomers(
+                (Array.isArray(res.data) ? res.data : []).map((c) => ({
+                    value: c.id,
+                    title: c.organization_name,
+                    meta: [c.owner_name, c.address].filter(Boolean).join(" • "),
+                    badge: c.phone || null,
+                    label: `${c.organization_name} ${c.owner_name || ""} ${c.phone || ""} ${c.address || ""}`,
+                }))
+            );
+        } finally {
+            setLoadingCustomers(false);
+        }
     };
 
     const fetchProducts = async () => {
-        const depotParam = selectedDepot ? `?depot_id=${selectedDepot}` : "";
-        const res = await axios.get(`/api/product-list${depotParam}`);
-        setProducts(res.data.map(p => ({ value: p.id, label: `${p.name} - ${p.code}` })));
+        setLoadingProducts(true);
+        try {
+            const depotParam = selectedDepot ? `?depot_id=${selectedDepot}` : "";
+            const res = await axios.get(`/api/product-list${depotParam}`);
+            setProducts(
+                (Array.isArray(res.data) ? res.data : []).map((p) => ({
+                    value: p.id,
+                    title: p.name,
+                    meta: p.category?.name || p.brand || null,
+                    badge: p.code || null,
+                    label: `${p.name} ${p.code || ""}`,
+                }))
+            );
+        } finally {
+            setLoadingProducts(false);
+        }
     };
 
     const generateReport = () => {
@@ -95,27 +85,45 @@ const CustomerProductPerformance = ({ selectedDepot }) => {
             </div>
 
             <div className="p-3 sm:p-3.5 space-y-3">
-                <div>
-                    <label className="form-label">{t("customer_label", "Customer")}</label>
-                    <Select
-                        options={customers}
-                        onChange={setSelectedCustomer}
-                        isSearchable
-                        isClearable
-                        className="text-body"
-                        styles={customSelectStyles}
-                    />
-                </div>
-                <div>
-                    <label className="form-label">{t("product_label", "Product")}</label>
-                    <Select
-                        options={products}
-                        onChange={setSelectedProduct}
-                        isSearchable
-                        isClearable
-                        className="text-body"
-                        styles={customSelectStyles}
-                    />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                        <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1.5">
+                            {t("customer_label", isBn ? "কাস্টমার" : "Customer")}
+                        </label>
+                        <Select
+                            options={customers}
+                            value={selectedCustomer}
+                            onChange={setSelectedCustomer}
+                            isLoading={loadingCustomers}
+                            isSearchable
+                            isClearable
+                            placeholder={isBn ? "কাস্টমার খুঁজুন (নাম, মালিক, ফোন)..." : "Search customer (name, owner, phone)..."}
+                            formatOptionLabel={formatRichOption}
+                            classNamePrefix="react-select"
+                            styles={customSelectStyles}
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
+                        />
+                    </div>
+                    <div>
+                        <label className="text-xs font-semibold text-[var(--text-secondary)] block mb-1.5">
+                            {t("product_label", isBn ? "পণ্য" : "Product")}
+                        </label>
+                        <Select
+                            options={products}
+                            value={selectedProduct}
+                            onChange={setSelectedProduct}
+                            isLoading={loadingProducts}
+                            isSearchable
+                            isClearable
+                            placeholder={isBn ? "পণ্য খুঁজুন (নাম বা কোড)..." : "Search product (name or code)..."}
+                            formatOptionLabel={formatRichOption}
+                            classNamePrefix="react-select"
+                            styles={customSelectStyles}
+                            menuPortalTarget={document.body}
+                            menuPosition="fixed"
+                        />
+                    </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>

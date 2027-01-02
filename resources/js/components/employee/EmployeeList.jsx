@@ -18,6 +18,7 @@ import {
 import axios from "axios";
 import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
+import { openPdfInNewTab } from "../../utils/openPdf";
 import { escapeHtml } from "../../utils/security";
 import Table from "../table/Table";
 import ListImportExport from "../ListImportExport";
@@ -253,10 +254,7 @@ const EmployeeList = () => {
                 }
                 const url = `/api/employee-salary-memo?employee_id=${encodeURIComponent(emp.id)}&month=${encodeURIComponent(value)}&lang=${encodeURIComponent(lang)}`;
                 // Open synchronously inside the OK click gesture so browser popup blockers do not block it
-                const win = window.open(url, "_blank", "noopener,noreferrer");
-                if (!win) {
-                    window.location.href = url;
-                }
+                openPdfInNewTab(url, { isBn, title: "salary-memo" });
                 return value;
             },
         });

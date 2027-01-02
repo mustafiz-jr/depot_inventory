@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { ClipLoader } from "react-spinners";
 import { useLanguage } from "./context/LanguageContext";
+import { usePermissions } from "./components/permission/PermissionContext";
 
 const CHILD_ROUTE_MAP = {
     sale: ["sale-create", "sale-list", "sale-edit/"],
@@ -78,7 +79,16 @@ const Sidebar = ({
 }) => {
     const location = useLocation();
     const { t } = useLanguage();
+    const { isSuperAdmin, depotLogoUrl } = usePermissions();
     const currentPathId = location.pathname.slice(1) || "dashboard";
+
+    const DEFAULT_BRAND_LOGO = "/favicon/android-chrome-192x192.png";
+    const isRealSuperAdmin = !localStorage.getItem("impersonating_admin_name") && (isSuperAdmin || userRole === "super-admin");
+    const savedDepotName = localStorage.getItem("depot_name") || "";
+    const resolvedBrandLogo = !isRealSuperAdmin && depotLogoUrl ? depotLogoUrl : DEFAULT_BRAND_LOGO;
+    const brandTitle = !isRealSuperAdmin && savedDepotName
+        ? savedDepotName
+        : "Torvexpos";
 
     // ---------------------------------------------------------
     // Impersonation state — "Return to Admin" button
@@ -99,16 +109,22 @@ const Sidebar = ({
             const res = await axios.post("/api/return-to-admin");
             if (res.data?.status === "success") {
                 const u = res.data?.user;
-                if (u?.role) {
-                    localStorage.setItem(
-                        "user_role",
-                        u.role.slug || u.role.name || "",
-                    );
-                }
-                if (u?.name) localStorage.setItem("owner_name", u.name);
-                if (u?.email) localStorage.setItem("user_email", u.email);
+                const roleNameRaw = u?.role?.name || "";
+                const formattedRole = roleNameRaw.toLowerCase().replace(/\s+/g, "-");
+
+                localStorage.setItem("user_name", u?.name || "");
+                localStorage.setItem("user_email", u?.email || "");
+                localStorage.setItem("user_role", u?.role?.slug || formattedRole);
+                localStorage.setItem("role_name", roleNameRaw);
+                localStorage.setItem("role_id", String(u?.role_id ?? "1"));
+                localStorage.removeItem("depot_id");
+                localStorage.removeItem("depot_name");
+                localStorage.removeItem("owner_name");
+                localStorage.removeItem("depot_username");
+                localStorage.removeItem("depot_logo_url");
                 localStorage.removeItem("impersonating_admin_name");
-                window.location.href = res.data.redirect || "/dashboard";
+
+                window.location.replace(res.data.redirect || "/dashboard");
             }
         } catch (error) {
             const status = error.response?.status;
@@ -203,16 +219,24 @@ const Sidebar = ({
                                         }}
                                     >
                                         <img
-                                            src="/favicon/android-chrome-192x192.png"
-                                            alt="Torvexpos"
+                                            src={resolvedBrandLogo}
+                                            alt={brandTitle}
                                             className="w-full h-full object-contain rounded-md"
+                                            onError={(e) => {
+                                                if (e.currentTarget.src !== window.location.origin + DEFAULT_BRAND_LOGO) {
+                                                    e.currentTarget.src = DEFAULT_BRAND_LOGO;
+                                                }
+                                            }}
                                         />
                                     </span>
                                     <div className="brand-text min-w-0">
-                                        <div className="brand-name truncate">
-                                            Torvexpos
+                                        <div
+                                            className="brand-name truncate text-[13px] sm:text-sm lg:text-[15px] leading-tight"
+                                            title={brandTitle}
+                                        >
+                                            {brandTitle}
                                         </div>
-                                        <div className="brand-sub truncate">
+                                        <div className="brand-sub truncate text-[11px] sm:text-xs">
                                             {userEmail || ownerName}
                                         </div>
                                     </div>
@@ -220,7 +244,7 @@ const Sidebar = ({
                             ) : (
                                 <div
                                     className="brand-logo-collapsed"
-                                    title="Torvexpos"
+                                    title={brandTitle}
                                     style={{
                                         overflow: "hidden",
                                         padding: 0,
@@ -228,9 +252,14 @@ const Sidebar = ({
                                     }}
                                 >
                                     <img
-                                        src="/favicon/android-chrome-192x192.png"
-                                        alt="Torvexpos"
+                                        src={resolvedBrandLogo}
+                                        alt={brandTitle}
                                         className="w-full h-full object-contain rounded-md"
+                                        onError={(e) => {
+                                            if (e.currentTarget.src !== window.location.origin + DEFAULT_BRAND_LOGO) {
+                                                e.currentTarget.src = DEFAULT_BRAND_LOGO;
+                                            }
+                                        }}
                                     />
                                 </div>
                             )}

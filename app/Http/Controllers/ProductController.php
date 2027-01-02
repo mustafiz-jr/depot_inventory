@@ -27,6 +27,7 @@ class ProductController extends Controller
 
         $isSuperAdmin = ((int) $user->role_id === 1)
             || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+        $hasFullAccess = \App\Support\ImpersonationContext::hasFullDepotAccess($user);
 
         if (!$isSuperAdmin) {
             $query->where('depot_id', $user->depot_id);
@@ -35,7 +36,7 @@ class ProductController extends Controller
         $products = $query->latest()->get();
 
         // Enforce buy/sale price visibility unconditionally on the server
-        if (!$isSuperAdmin) {
+        if (!$hasFullAccess) {
             $rolePermNames = DB::table('role_permissions')
                 ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
                 ->where('role_permissions.role_id', $user->role_id)
@@ -353,8 +354,8 @@ class ProductController extends Controller
         $depotId = ($user->role_id == 1) ? $request->depot : $user->depot_id;
         $supplierId = $request->supplier;
         $productId  = $request->product_id;
-        $startDate  = $request->start_date;
-        $endDate    = $request->end_date;
+        $startDate  = $request->filled('start_date') ? $request->start_date : null;
+        $endDate    = $request->filled('end_date') ? $request->end_date : null;
 
         if (!$depotId || !$productId) {
             return response()->json(['error' => 'Depot and Product are required.'], 400);
@@ -586,6 +587,10 @@ class ProductController extends Controller
 
     private function calculateStockUpToDate($productId, $depotId, $supplierId, $date, $before = true)
     {
+        if (empty($date)) {
+            return 0;
+        }
+
         $operator = $before ? '<' : '<=';
         $queryDate = $date;
 
@@ -659,7 +664,9 @@ class ProductController extends Controller
         $isSuperAdmin = ((int) $user->role_id === 1)
             || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
 
-        if (!$isSuperAdmin) {
+        $hasFullAccess = \App\Support\ImpersonationContext::hasFullDepotAccess($user);
+
+        if (!$hasFullAccess) {
             $neededPerms = null;
             if ($reportType === 'profit-margin') {
                 $neededPerms = ['reports.profit_margin'];
@@ -685,7 +692,7 @@ class ProductController extends Controller
             }
         }
 
-        $depot = Depot::find($depotId);
+        $depot = Depot::findOrFail($depotId);
         $user->setRelation('depot', $depot);
 
         $query = Product::with('supplier')
@@ -975,8 +982,8 @@ class ProductController extends Controller
         ]);
 
         $performanceType = $request->performance_type;
-        $startDate  = $request->start_date;
-        $endDate    = $request->end_date;
+        $startDate  = $request->filled('start_date') ? $request->start_date : null;
+        $endDate    = $request->filled('end_date') ? $request->end_date : null;
 
         $formatQty = function ($pieces, $pcsPerCarton) {
             if ($pcsPerCarton <= 0) {

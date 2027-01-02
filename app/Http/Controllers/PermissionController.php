@@ -7,6 +7,7 @@ use App\Models\DepotSubscription;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Support\DepotPackageCatalog;
+use App\Support\ImpersonationContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -211,15 +212,31 @@ class PermissionController extends Controller
         $user = auth()->user();
         $allPermissionNames = Permission::pluck('name')->all();
 
-        if ($this->isSuperAdmin($user)) {
+        $isRealSuper = $this->isSuperAdmin($user);
+        $isImpersonating = !$isRealSuper && ImpersonationContext::isImpersonatingDepot();
+
+        if ($isRealSuper || $isImpersonating) {
+            $subscription = $isImpersonating && $user->depot_id
+                ? DepotSubscription::where('depot_id', $user->depot_id)->first()
+                : null;
+            $expiryDate = $subscription?->expiry_date
+                ? \Carbon\Carbon::parse($subscription->expiry_date)->toDateString()
+                : null;
+
             return response()->json([
-                'is_super_admin' => true,
+                'is_super_admin' => $isRealSuper,
+                'is_impersonating' => $isImpersonating,
+                'impersonating_admin_name' => $isImpersonating ? ImpersonationContext::adminName() : null,
+                'depot_logo_url' => $isImpersonating ? ($user->depot?->logo_url ?: null) : null,
                 'permissions' => array_values($allPermissionNames),
                 'package_key' => 'full',
                 'package_name' => DepotPackageCatalog::packageName('full'),
                 'monthly_price' => DepotPackageCatalog::PACKAGES['full']['monthly_price'],
                 'yearly_price' => DepotPackageCatalog::PACKAGES['full']['yearly_price'],
                 'enabled_flows' => array_keys(DepotPackageCatalog::FLOWS),
+                'contract' => $isImpersonating && $expiryDate
+                    ? ['expiry_date' => $expiryDate, ...DepotPackageCatalog::remainingBreakdown($expiryDate)]
+                    : null,
             ]);
         }
 
@@ -262,6 +279,7 @@ class PermissionController extends Controller
 
         return response()->json([
             'is_super_admin' => false,
+            'depot_logo_url' => $user->depot?->logo_url ?: null,
             'permissions' => $effective,
             'package_key' => $packageKey,
             'package_name' => DepotPackageCatalog::packageName($packageKey),

@@ -110,25 +110,36 @@ const DepotList = () => {
         try {
             const res = await axios.post(`/api/login-as-depot/${row.id}`);
             if (res.data?.status === "success") {
-                // Update localStorage with new user info
                 const u = res.data.user;
-                if (u?.role) {
-                    localStorage.setItem(
-                        "user_role",
-                        u.role.slug || u.role.name || "",
-                    );
-                }
-                if (u?.name) localStorage.setItem("owner_name", u.name);
-                if (u?.email) localStorage.setItem("user_email", u.email);
+                const roleNameRaw = u?.role?.name || "";
+                const formattedRole = roleNameRaw.toLowerCase().replace(/\s+/g, "-");
 
-                // Save impersonation flag for sidebar
+                localStorage.setItem("user_name", u?.name || "");
+                localStorage.setItem("user_email", u?.email || "");
+                localStorage.setItem("user_role", u?.role?.slug || formattedRole);
+                localStorage.setItem("role_name", roleNameRaw);
+                localStorage.setItem("role_id", String(u?.role_id ?? ""));
+
+                if (u?.depot) {
+                    localStorage.setItem("depot_id", String(u.depot.id));
+                    localStorage.setItem("depot_name", u.depot.name || "");
+                    localStorage.setItem("owner_name", u.depot.owner_name || u?.name || "");
+                    localStorage.setItem("depot_username", u.depot.username || "");
+                    if (u.depot.logo_url) {
+                        localStorage.setItem("depot_logo_url", u.depot.logo_url);
+                    } else {
+                        localStorage.removeItem("depot_logo_url");
+                    }
+                }
+
+                // Save impersonation metadata (verified server-side in session)
                 localStorage.setItem(
                     "impersonating_admin_name",
-                    res.data.impersonating_admin_name || "Admin",
+                    res.data.impersonating_admin_name || "Super Admin",
                 );
 
-                // Full reload to reset app state
-                window.location.href = res.data.redirect;
+                // Full reload to cleanly switch router basename & permissions
+                window.location.replace(res.data.redirect || "/dashboard");
             }
         } catch (error) {
             SweetAlert.error(
@@ -227,22 +238,43 @@ const DepotList = () => {
                 </div>
             ),
             width: "18%",
-            render: (row) => (
-                <div className="flex items-center gap-2.5">
-                    <div className="neu-well-inline flex items-center justify-center w-8 h-8 rounded-xl text-[var(--primary)] shrink-0">
-                        <Home size={14} />
-                    </div>
-                    <div className="min-w-0">
-                        <div className="font-semibold text-sm text-[var(--text-primary)] truncate">
-                            {row.name}
+            render: (row) => {
+                const logoSrc = row.logo_url || (row.logo ? `/${row.logo}` : "");
+                return (
+                    <div className="flex items-center gap-2.5">
+                        <div className="neu-well-inline flex items-center justify-center w-9 h-9 rounded-xl text-[var(--primary)] shrink-0 overflow-hidden bg-[var(--bg-card)] border border-[var(--neu-bevel)]">
+                            {logoSrc ? (
+                                <>
+                                    <img
+                                        src={logoSrc}
+                                        alt={row.name}
+                                        className="w-full h-full object-contain p-0.5"
+                                        onError={(e) => {
+                                            e.currentTarget.style.display = "none";
+                                            const fallback = e.currentTarget.nextElementSibling;
+                                            if (fallback) fallback.style.display = "flex";
+                                        }}
+                                    />
+                                    <span className="hidden items-center justify-center w-full h-full">
+                                        <Home size={14} />
+                                    </span>
+                                </>
+                            ) : (
+                                <Home size={14} />
+                            )}
                         </div>
-                        <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                            <Hash size={10} />
-                            {isBn ? "ইউজার" : "User"}: {row.username}
+                        <div className="min-w-0">
+                            <div className="font-semibold text-sm text-[var(--text-primary)] truncate">
+                                {row.name}
+                            </div>
+                            <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                                <Hash size={10} />
+                                {isBn ? "ইউজার" : "User"}: {row.username}
+                            </div>
                         </div>
                     </div>
-                </div>
-            ),
+                );
+            },
         },
 
         // 3. Owner

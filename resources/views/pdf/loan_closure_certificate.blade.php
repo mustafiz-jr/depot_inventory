@@ -7,10 +7,7 @@
     ];
     $depotId = $depot->id ?? ($loan->depot_id ?? 1);
     $selectedColor = $colors[max(0, $depotId - 1) % count($colors)];
-    $logoPath = public_path('favicon/android-chrome-192x192.png');
-    $logoDataUri = is_file($logoPath)
-        ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
-        : null;
+    $logoDataUri = \App\Support\PdfGenerator::resolveBrandLogoDataUri($depot ?? ($loan->depot_id ?? auth()->user()?->depot));
 
     $closureType = $loan->closure_type ?: 'paid_off';
     $closureBadge = match($closureType) {
@@ -82,7 +79,7 @@
                 </td>
                 <td style="width:15%; text-align:right; vertical-align:top;">
                     @if(!empty($logoDataUri))
-                        <img src="{{ $logoDataUri }}" alt="Logo" style="width:54px; height:54px;" />
+                        <img src="{{ $logoDataUri }}" alt="{{ $depot->name ?? 'Brand Logo' }}" style="max-width:80px; max-height:54px;" />
                     @endif
                 </td>
             </tr>

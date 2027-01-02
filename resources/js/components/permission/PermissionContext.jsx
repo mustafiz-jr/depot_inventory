@@ -6,6 +6,9 @@ import axios from "axios";
 const PermissionContext = createContext({
     permissions: [],
     isSuperAdmin: false,
+    isImpersonating: false,
+    impersonatingAdminName: null,
+    depotLogoUrl: null,
     loaded: false,
     packageKey: "full",
     packageName: "Full ERP",
@@ -27,12 +30,33 @@ export const PermissionProvider = ({ children }) => {
     const [enabledFlows, setEnabledFlows] = useState([]);
     const [contract, setContract] = useState(null);
     const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+    const [isImpersonating, setIsImpersonating] = useState(false);
+    const [impersonatingAdminName, setImpersonatingAdminName] = useState(null);
+    const [depotLogoUrl, setDepotLogoUrl] = useState(() => {
+        try {
+            return localStorage.getItem("depot_logo_url") || null;
+        } catch {
+            return null;
+        }
+    });
     const [loaded, setLoaded] = useState(false);
 
     const refreshPermissions = useCallback(async () => {
         try {
             const res = await axios.get("/api/my-permissions");
-            setIsSuperAdmin(Boolean(res.data?.is_super_admin));
+            const superAdminFlag = Boolean(res.data?.is_super_admin);
+            const resolvedLogo = !superAdminFlag ? (res.data?.depot_logo_url || null) : null;
+            setIsSuperAdmin(superAdminFlag);
+            setIsImpersonating(Boolean(res.data?.is_impersonating));
+            setImpersonatingAdminName(res.data?.impersonating_admin_name || null);
+            setDepotLogoUrl(resolvedLogo);
+            try {
+                if (resolvedLogo) {
+                    localStorage.setItem("depot_logo_url", resolvedLogo);
+                } else {
+                    localStorage.removeItem("depot_logo_url");
+                }
+            } catch (_) { /* ignore */ }
             setPermissions(res.data?.permissions || []);
             if (res.data?.package_key) setPackageKey(res.data.package_key);
             if (res.data?.package_name) setPackageName(res.data.package_name);
@@ -47,6 +71,9 @@ export const PermissionProvider = ({ children }) => {
         } catch (_) {
             // Fail closed on error: clear privileged state
             setIsSuperAdmin(false);
+            setIsImpersonating(false);
+            setImpersonatingAdminName(null);
+            setDepotLogoUrl(null);
             setPermissions([]);
             setEnabledFlows([]);
         } finally {
@@ -83,6 +110,9 @@ export const PermissionProvider = ({ children }) => {
             value={{
                 permissions,
                 isSuperAdmin,
+                isImpersonating,
+                impersonatingAdminName,
+                depotLogoUrl,
                 loaded,
                 packageKey,
                 packageName,

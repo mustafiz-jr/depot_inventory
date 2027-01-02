@@ -36,8 +36,7 @@ class DailyTransactionController extends Controller
         if (!$user) {
             return false;
         }
-        $roleName = strtolower(trim(optional($user->role)->name ?? ''));
-        if ((int) $user->role_id === 1 || $roleName === 'super-admin') {
+        if (\App\Support\ImpersonationContext::hasFullDepotAccess($user)) {
             return true;
         }
 
@@ -897,9 +896,11 @@ class DailyTransactionController extends Controller
                 ->where('status', 'active')
                 ->orderBy('name')
                 ->get(['id', 'name', 'designation', 'salary_type']),
-            'users' => User::where(function ($q) use ($depotId) {
-                $q->where('depot_id', $depotId)->orWhere('role_id', 1);
-            })->where('status', 1)->orderBy('name')->get(['id', 'name', 'role_id']),
+            'users' => User::where('depot_id', $depotId)
+                ->where('role_id', '!=', 1)
+                ->where('status', 1)
+                ->orderBy('name')
+                ->get(['id', 'name', 'role_id']),
             'customers' => Customer::where('depot_id', $depotId)
                 ->orderBy('organization_name')
                 ->get(['id', 'organization_name', 'owner_name', 'phone']),

@@ -2,6 +2,7 @@ import React, { memo, useState, useEffect } from 'react';
 import { ArrowRight, DollarSignIcon, Lock } from "lucide-react";
 import Input from '../form/Input';
 import SweetAlert from '../form/SweetAlert';
+import { openPdfInNewTab } from '../../utils/openPdf';
 import axios from 'axios';
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -80,7 +81,7 @@ const MonthlyYearlyProfit = ({ externalDepot = undefined, requirePassword = fals
             lang: isBn ? 'bn' : 'en',
             ...(selectedDepot && { depot_id: selectedDepot })
         });
-        window.open(`/api/monthly-yearly-profit-report?${params.toString()}`, '_blank', 'noopener,noreferrer');
+        openPdfInNewTab(`/api/monthly-yearly-profit-report?${params.toString()}`, { isBn, title: 'monthly-yearly-profit-report' });
     };
 
     const depotOptions = depots.map((d) => ({ value: d.id, label: d.name }));

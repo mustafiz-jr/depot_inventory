@@ -16,6 +16,8 @@ import {
     Banknote,
     Smartphone,
     Coins,
+    ImagePlus,
+    Trash2,
 } from "lucide-react";
 import axios from "axios";
 import SweetAlert from "../form/SweetAlert";
@@ -64,6 +66,58 @@ const DepotForm = () => {
         note: "",
     });
     const [manualExpiryEdited, setManualExpiryEdited] = useState(false);
+    const [logoFile, setLogoFile] = useState(null);
+    const [logoPreview, setLogoPreview] = useState("");
+    const [removeLogo, setRemoveLogo] = useState(false);
+
+    useEffect(() => {
+        return () => {
+            if (logoPreview && logoPreview.startsWith("blob:")) {
+                URL.revokeObjectURL(logoPreview);
+            }
+        };
+    }, [logoPreview]);
+
+    const handleLogoSelect = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+        if (!allowedTypes.includes(file.type)) {
+            SweetAlert.error(
+                isBn ? "অসমর্থিত ফাইল" : "Unsupported File",
+                isBn
+                    ? "শুধু JPG, PNG, WEBP বা GIF ছবি আপলোড করুন।"
+                    : "Please upload a JPG, PNG, WEBP, or GIF image."
+            );
+            e.target.value = "";
+            return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+            SweetAlert.error(
+                isBn ? "ফাইল অনেক বড়" : "File Too Large",
+                isBn
+                    ? "লোগো ছবির সর্বোচ্চ সাইজ ২MB হতে পারবে।"
+                    : "Brand logo must be 2MB or smaller."
+            );
+            e.target.value = "";
+            return;
+        }
+        if (logoPreview && logoPreview.startsWith("blob:")) {
+            URL.revokeObjectURL(logoPreview);
+        }
+        setLogoFile(file);
+        setLogoPreview(URL.createObjectURL(file));
+        setRemoveLogo(false);
+    };
+
+    const handleRemoveLogo = () => {
+        if (logoPreview && logoPreview.startsWith("blob:")) {
+            URL.revokeObjectURL(logoPreview);
+        }
+        setLogoFile(null);
+        setLogoPreview("");
+        setRemoveLogo(true);
+    };
 
     const activeMonthlyRate =
         formData.package_key === "custom"
@@ -116,6 +170,9 @@ const DepotForm = () => {
                 email: data.user?.email || "",
                 password: "",
             }));
+            setLogoPreview(data.logo_url || (data.logo ? `/${data.logo}` : ""));
+            setLogoFile(null);
+            setRemoveLogo(false);
         } catch (error) {
             SweetAlert.error("Error!", "Failed to retrieve depot details.");
             navigate("/depot-management");
@@ -223,45 +280,48 @@ const DepotForm = () => {
 
         setLoading(true);
         try {
-            let payload = {};
+            const fd = new FormData();
+            fd.append("name", formData.name);
+            fd.append("username", formData.username);
+            fd.append("owner_name", formData.owner_name);
+            fd.append("phone", formData.phone);
+            fd.append("address", formData.address || "");
+            fd.append("opening_bank_balance", String(Number(formData.opening_bank_balance) || 0));
+            fd.append("opening_mobile_bank_balance", String(Number(formData.opening_mobile_bank_balance) || 0));
+            fd.append("opening_cash_balance", String(Number(formData.opening_cash_balance) || 0));
+            if (formData.accounting_spine_cutoff_date) {
+                fd.append("accounting_spine_cutoff_date", formData.accounting_spine_cutoff_date);
+            }
+            fd.append("admin_password", adminPassword);
 
-            // Common fields for both create & update
-            const commonFields = {
-                name: formData.name,
-                username: formData.username,
-                owner_name: formData.owner_name,
-                phone: formData.phone,
-                address: formData.address,
-                opening_bank_balance:
-                    Number(formData.opening_bank_balance) || 0,
-                opening_mobile_bank_balance:
-                    Number(formData.opening_mobile_bank_balance) || 0,
-                opening_cash_balance:
-                    Number(formData.opening_cash_balance) || 0,
-                accounting_spine_cutoff_date:
-                    formData.accounting_spine_cutoff_date || null,
-                admin_password: adminPassword,
-            };
+            if (logoFile) {
+                fd.append("logo", logoFile);
+            } else if (isEditMode && removeLogo) {
+                fd.append("remove_logo", "1");
+            }
 
             if (isEditMode) {
-                payload = commonFields;
-                await axios.put(`/api/depot-update/${id}`, payload);
+                fd.append("_method", "PUT");
+                await axios.post(`/api/depot-update/${id}`, fd, {
+                    headers: { "Content-Type": "multipart/form-data" },
+                });
                 SweetAlert.toast("Depot updated successfully.", "success");
             } else {
-                payload = {
-                    ...commonFields,
-                    email: formData.email,
-                    password: formData.password,
-                    password_confirmation: formData.password,
-                    package_key: formData.package_key,
-                    monthly_price: activeMonthlyRate,
-                    initial_paid_amount: Number(formData.initial_paid_amount),
-                    payment_date: formData.payment_date,
-                    payment_method: formData.payment_method,
-                    expiry_date: formData.expiry_date,
-                    note: formData.note || undefined,
-                };
-                const res = await axios.post("/api/depot-store", payload);
+                fd.append("email", formData.email);
+                fd.append("password", formData.password);
+                fd.append("password_confirmation", formData.password);
+                fd.append("package_key", formData.package_key);
+                fd.append("monthly_price", String(activeMonthlyRate));
+                fd.append("initial_paid_amount", String(Number(formData.initial_paid_amount)));
+                fd.append("payment_date", formData.payment_date);
+                fd.append("payment_method", formData.payment_method);
+                fd.append("expiry_date", formData.expiry_date);
+                if (formData.note) {
+                    fd.append("note", formData.note);
+                }
+                const res = await axios.post("/api/depot-store", fd, {
+                    headers: { "Content-Type": "multipart/form-data" },
+                });
                 const memoUrl = res.data?.data?.memo_url;
                 if (memoUrl) {
                     const openMemo = await SweetAlert.confirm(
@@ -355,6 +415,64 @@ const DepotForm = () => {
                 </div>
 
                 <div className="p-3.5 sm:p-4 border-b border-[var(--border-subtle)] space-y-3.5">
+                    {/* Brand Logo Upload */}
+                    <div className="neu-well-inline p-3 rounded-2xl border border-[var(--neu-bevel)] flex flex-col sm:flex-row sm:items-center gap-3.5">
+                        <div className="w-20 h-20 rounded-2xl border border-[var(--neu-bevel)] bg-[var(--bg-card)] flex items-center justify-center overflow-hidden shrink-0">
+                            {logoPreview ? (
+                                <img
+                                    src={logoPreview}
+                                    alt={formData.name || "Depot logo"}
+                                    className="w-full h-full object-contain p-1"
+                                />
+                            ) : (
+                                <Building2
+                                    size={28}
+                                    className="text-[var(--text-muted)] opacity-60"
+                                />
+                            )}
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                            <div className="text-xs sm:text-[13px] font-semibold text-[var(--text-primary)]">
+                                {isBn ? "ডিপো ব্র্যান্ড লোগো (ঐচ্ছিক)" : "Depot Brand Logo (Optional)"}
+                            </div>
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                                {isBn
+                                    ? "JPG, PNG, WEBP বা GIF ফরম্যাট (সর্বোচ্চ ২MB)। পরে যেকোনো সময় পরিবর্তন করা যাবে।"
+                                    : "JPG, PNG, WEBP, or GIF image (max 2MB). You can update it anytime."}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                <label className="h-8 px-3 rounded-xl neu-btn border border-[var(--neu-bevel)] text-xs font-semibold text-[var(--primary)] inline-flex items-center gap-1.5 cursor-pointer">
+                                    <ImagePlus size={13} />
+                                    <span>
+                                        {logoPreview
+                                            ? isBn
+                                                ? "লোগো পরিবর্তন করুন"
+                                                : "Change Logo"
+                                            : isBn
+                                              ? "লোগো আপলোড করুন"
+                                              : "Upload Logo"}
+                                    </span>
+                                    <input
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp,image/gif"
+                                        onChange={handleLogoSelect}
+                                        className="hidden"
+                                    />
+                                </label>
+                                {logoPreview && (
+                                    <button
+                                        type="button"
+                                        onClick={handleRemoveLogo}
+                                        className="h-8 px-3 rounded-xl neu-btn border border-[var(--neu-bevel)] text-xs font-semibold text-[var(--danger)] inline-flex items-center gap-1.5 cursor-pointer"
+                                    >
+                                        <Trash2 size={13} />
+                                        <span>{isBn ? "সরান" : "Remove"}</span>
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
                             <label className={labelClass}>

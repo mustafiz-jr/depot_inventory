@@ -208,11 +208,17 @@ const Login = () => {
                     localStorage.setItem('depot_name', user.depot.name);
                     localStorage.setItem('owner_name', user.depot.owner_name);
                     localStorage.setItem('depot_username', user.depot.username);
+                    if (user.depot.logo_url) {
+                        localStorage.setItem('depot_logo_url', user.depot.logo_url);
+                    } else {
+                        localStorage.removeItem('depot_logo_url');
+                    }
                 } else {
                     localStorage.removeItem('depot_id');
                     localStorage.removeItem('depot_name');
                     localStorage.removeItem('owner_name');
                     localStorage.removeItem('depot_username');
+                    localStorage.removeItem('depot_logo_url');
                 }
 
                 const isSuperAdmin = roleNameRaw.toLowerCase() === 'super-admin';

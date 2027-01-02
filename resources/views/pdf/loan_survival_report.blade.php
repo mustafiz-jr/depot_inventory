@@ -7,10 +7,7 @@
     ];
     $depotId = $depot->id ?? ($survival['period']['depot_id'] ?? 1);
     $selectedColor = $colors[max(0, $depotId - 1) % count($colors)];
-    $logoPath = public_path('favicon/android-chrome-192x192.png');
-    $logoDataUri = is_file($logoPath)
-        ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath))
-        : null;
+    $logoDataUri = \App\Support\PdfGenerator::resolveBrandLogoDataUri($depot ?? ($survival['period']['depot_id'] ?? auth()->user()?->depot));
 
     $wf = $survival['waterfall'] ?? [];
     $ds = $survival['debt_service'] ?? [];
@@ -83,7 +80,7 @@
             </td>
             <td style="width:15%; text-align:right; vertical-align:top;">
                 @if(!empty($logoDataUri))
-                    <img src="{{ $logoDataUri }}" alt="Logo" style="width:50px; height:50px;" />
+                    <img src="{{ $logoDataUri }}" alt="{{ $depot->name ?? 'Brand Logo' }}" style="max-width:78px; max-height:50px;" />
                 @endif
             </td>
         </tr>

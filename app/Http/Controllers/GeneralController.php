@@ -48,6 +48,10 @@ public function depotList()
         'updated_at',
     ];
 
+    if (\Illuminate\Support\Facades\Schema::hasColumn('depots', 'logo')) {
+        $columns[] = 'logo';
+    }
+
     $query = Depot::with([
             'user:id,depot_id,email,status,role_id',
             'subscription:id,depot_id,package_key,yearly_price,start_date,expiry_date,paid_amount,is_active_subscription',
@@ -96,6 +100,7 @@ public function depotList()
         'email' => 'required|email|max:255|unique:users,email',
         'password' => 'required|string|min:6|confirmed',
         'address' => 'nullable|string|max:1000',
+        'logo' => 'nullable|image|mimes:jpeg,jpg,png,webp,gif|max:2048',
         'opening_bank_balance' => 'nullable|numeric|min:0|max:99999999999.99',
         'opening_mobile_bank_balance' => 'nullable|numeric|min:0|max:99999999999.99',
         'opening_cash_balance' => 'nullable|numeric|min:0|max:99999999999.99',
@@ -109,13 +114,16 @@ public function depotList()
         'note' => 'nullable|string|max:500',
     ]);
 
-    return DB::transaction(function () use ($validated) {
+    $uploadedLogoPath = $this->storeDepotLogoFile($request);
+
+    return DB::transaction(function () use ($validated, $uploadedLogoPath) {
         $depot = Depot::create([
             'name' => $validated['name'],
             'username' => $validated['username'],
             'owner_name' => $validated['owner_name'],
             'phone' => $validated['phone'],
             'address' => $validated['address'] ?? null,
+            'logo' => $uploadedLogoPath,
             'status' => 1,
             'opening_bank_balance' => $validated['opening_bank_balance'] ?? 0,
             'opening_mobile_bank_balance' => $validated['opening_mobile_bank_balance'] ?? 0,
@@ -239,6 +247,8 @@ public function depotList()
         'owner_name' => 'nullable|string|max:255',
         'phone' => 'nullable|string|max:20',
         'address' => 'nullable|string|max:1000',
+        'logo' => 'nullable|image|mimes:jpeg,jpg,png,webp,gif|max:2048',
+        'remove_logo' => 'nullable|boolean',
         // ✅ NEW: opening balance + cutoff date
         'opening_bank_balance' => 'nullable|numeric|min:0|max:99999999999.99',
         'opening_mobile_bank_balance' => 'nullable|numeric|min:0|max:99999999999.99',
@@ -246,12 +256,25 @@ public function depotList()
         'accounting_spine_cutoff_date' => 'nullable|date',
     ]);
 
+    $logoPath = $depot->logo;
+    if ($request->hasFile('logo')) {
+        $newLogoPath = $this->storeDepotLogoFile($request);
+        if ($newLogoPath) {
+            $this->deleteDepotLogoFile($depot->logo);
+            $logoPath = $newLogoPath;
+        }
+    } elseif ($request->boolean('remove_logo')) {
+        $this->deleteDepotLogoFile($depot->logo);
+        $logoPath = null;
+    }
+
     $depot->update([
         'name' => $validated['name'],
         'username' => $validated['username'],
         'owner_name' => $validated['owner_name'] ?? $depot->owner_name,
         'phone' => $validated['phone'] ?? $depot->phone,
         'address' => $validated['address'] ?? $depot->address,
+        'logo' => $logoPath,
         // ✅ NEW: opening balance + cutoff date
         'opening_bank_balance' => $validated['opening_bank_balance'] ?? $depot->opening_bank_balance,
         'opening_mobile_bank_balance' => $validated['opening_mobile_bank_balance'] ?? $depot->opening_mobile_bank_balance,
@@ -262,9 +285,48 @@ public function depotList()
     return response()->json([
         'status' => 'success',
         'message' => 'Depot updated successfully!',
-        'data' => $depot
+        'data' => $depot->fresh()
     ]);
 }
+
+    private function storeDepotLogoFile(Request $request): ?string
+    {
+        if (!$request->hasFile('logo')) {
+            return null;
+        }
+
+        $file = $request->file('logo');
+        if (!$file || !$file->isValid()) {
+            return null;
+        }
+
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        if (!in_array($ext, ['jpeg', 'jpg', 'png', 'webp', 'gif'], true)) {
+            $ext = 'png';
+        }
+
+        $dir = public_path('uploads/depot-logos');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $filename = 'depot_' . date('Ymd_His') . '_' . Str::lower(Str::random(10)) . '.' . $ext;
+        $file->move($dir, $filename);
+
+        return 'uploads/depot-logos/' . $filename;
+    }
+
+    private function deleteDepotLogoFile(?string $relativePath): void
+    {
+        if (empty($relativePath) || !str_starts_with($relativePath, 'uploads/depot-logos/')) {
+            return;
+        }
+
+        $fullPath = public_path($relativePath);
+        if (is_file($fullPath)) {
+            @unlink($fullPath);
+        }
+    }
 
 
     public function depotToggleStatus(Request $request, $id)

@@ -82,6 +82,7 @@ const CLIENT_AUTH_KEYS = [
     'user_email',
     'depot_name',
     'depot_username',
+    'depot_logo_url',
     'owner_name',
     'depot_id',
     'role_id',
@@ -383,7 +384,38 @@ const App = () => {
    
     const userRole = localStorage.getItem('user_role') || 'Role';
     const depotName = localStorage.getItem('depot_name') || 'Torvexpos';
-    const { hasPermission, hasAnyPermission, loaded: permissionsLoaded, contract } = usePermissions();
+    const { hasPermission, hasAnyPermission, loaded: permissionsLoaded, contract, isImpersonating, impersonatingAdminName } = usePermissions();
+    const [returningToAdmin, setReturningToAdmin] = useState(false);
+
+    const handleBannerReturnToAdmin = async () => {
+        if (returningToAdmin) return;
+        setReturningToAdmin(true);
+        try {
+            const res = await axios.post('/api/return-to-admin');
+            if (res.data?.status === 'success') {
+                const u = res.data?.user;
+                const roleNameRaw = u?.role?.name || '';
+                const formattedRole = roleNameRaw.toLowerCase().replace(/\s+/g, '-');
+                localStorage.setItem('user_name', u?.name || '');
+                localStorage.setItem('user_email', u?.email || '');
+                localStorage.setItem('user_role', u?.role?.slug || formattedRole);
+                localStorage.setItem('role_name', roleNameRaw);
+                localStorage.setItem('role_id', String(u?.role_id ?? '1'));
+                localStorage.removeItem('depot_id');
+                localStorage.removeItem('depot_name');
+                localStorage.removeItem('owner_name');
+                localStorage.removeItem('depot_username');
+                localStorage.removeItem('depot_logo_url');
+                localStorage.removeItem('impersonating_admin_name');
+                window.location.replace(res.data.redirect || '/dashboard');
+            }
+        } catch (err) {
+            localStorage.removeItem('impersonating_admin_name');
+            window.location.reload();
+        } finally {
+            setReturningToAdmin(false);
+        }
+    };
     const showExpiryMarquee =
         userRole !== 'super-admin' &&
         contract &&
@@ -659,15 +691,10 @@ const App = () => {
                             >
                                 <Menu size={18} strokeWidth={1.9} />
                             </button>
-                            <Link to="/dashboard" className="hidden md:flex flex-col leading-tight min-w-0 neu-shell-brand">
-                                <span className="text-[15px] font-bold tracking-tight text-[var(--text-primary)] truncate">
-                                    {depotName}
+                            <Link to="/dashboard" className="flex items-center leading-tight min-w-0 neu-shell-brand">
+                                <span className="text-[13px] sm:text-[15px] lg:text-base font-bold tracking-tight text-[var(--text-primary)] truncate max-w-[160px] sm:max-w-[260px] lg:max-w-[360px]">
+                                    {localStorage.getItem('owner_name') || localStorage.getItem('user_name') || 'Torvexpos'}
                                 </span>
-                                {localStorage.getItem('owner_name') && (
-                                    <span className="text-[11px] font-medium text-[var(--text-muted)] truncate">
-                                        {localStorage.getItem('owner_name')}
-                                    </span>
-                                )}
                             </Link>
                         </div>
                         <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-3 min-w-0">
@@ -698,6 +725,37 @@ const App = () => {
                     </header>
 
                     <main className="flex-1 overflow-y-auto overflow-x-hidden p-1.5 sm:p-3 lg:p-4 relative neu-shell-main min-w-0 max-w-full">
+                        {isImpersonating && (
+                            <div
+                                className="mb-2.5 neu-card rounded-xl px-3.5 py-2 border flex flex-wrap items-center justify-between gap-2 print:hidden"
+                                style={{
+                                    backgroundColor: 'var(--info-bg)',
+                                    borderColor: 'var(--info-border)',
+                                }}
+                            >
+                                <div className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-2 min-w-0">
+                                    <span
+                                        className="w-2 h-2 rounded-full shrink-0"
+                                        style={{ backgroundColor: 'var(--primary)' }}
+                                    />
+                                    <span className="truncate">
+                                        {lang === 'bn'
+                                            ? `সুপার অ্যাডমিন ফুল অ্যাক্সেস (${impersonatingAdminName || 'Super Admin'}) — ${localStorage.getItem('depot_name') || 'Depot'}`
+                                            : `Super Admin Full Access (${impersonatingAdminName || 'Super Admin'}) — ${localStorage.getItem('depot_name') || 'Depot'}`}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    disabled={returningToAdmin}
+                                    onClick={handleBannerReturnToAdmin}
+                                    className="h-7 px-3 rounded-lg neu-btn-primary text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50 shrink-0"
+                                >
+                                    {returningToAdmin
+                                        ? (lang === 'bn' ? 'ফিরছে...' : 'Returning...')
+                                        : (lang === 'bn' ? 'সুপার অ্যাডমিনে ফিরুন' : 'Return to Admin')}
+                                </button>
+                            </div>
+                        )}
                         {showExpiryMarquee && (
                             <div
                                 className="mb-2 neu-shell-marquee rounded-xl px-3.5 py-2 text-xs font-semibold flex items-center gap-2.5 print:hidden"

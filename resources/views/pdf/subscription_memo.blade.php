@@ -14,6 +14,8 @@
         : $t('Contract Renewal', 'চুক্তি নবায়ন পত্র');
     $invoiceNo = $payment->invoice_no ?? ('SUB-' . str_pad($payment->id, 5, '0', STR_PAD_LEFT));
     $methodLabel = $tv($payment->payment_method ?: 'cash');
+    // Super Admin subscription/renewal memos always use the Torvexpos website brand logo
+    $logoDataUri = $logoDataUri ?? \App\Support\PdfGenerator::resolveBrandLogoDataUri(null, true);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $pdfLang ?? 'en' }}">

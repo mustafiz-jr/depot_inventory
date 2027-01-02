@@ -167,9 +167,8 @@ class AccountingVoucherService
 
         if ($userId !== null) {
             $exists = User::where('id', $userId)
-                ->where(function ($q) use ($depotId) {
-                    $q->where('depot_id', $depotId)->orWhere('role_id', 1);
-                })
+                ->where('depot_id', $depotId)
+                ->where('role_id', '!=', 1)
                 ->exists();
             if (!$exists) {
                 throw new DomainException('Selected user does not belong to this depot. / নির্বাচিত ইউজার এই ডিপোর নন।');

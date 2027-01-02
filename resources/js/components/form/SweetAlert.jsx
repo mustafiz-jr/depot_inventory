@@ -148,6 +148,18 @@ const getBaseOptions = () => {
         confirmButtonColor: "var(--primary, #2563eb)",
         cancelButtonColor: "var(--danger, #dc2626)",
         buttonsStyling: true,
+        animation: false,
+        showClass: {
+            popup: "",
+            backdrop: "",
+            icon: "",
+        },
+        hideClass: {
+            popup: "",
+            backdrop: "",
+            icon: "",
+        },
+        backdrop: dark ? "rgba(2, 8, 15, 0.55)" : "rgba(15, 23, 42, 0.28)",
         customClass: {
             popup: "neu-swal-popup !rounded-[22px] !font-sans !max-h-[90vh] !overflow-y-auto !opacity-100 !backdrop-blur-none",
             title: "neu-swal-title !text-sm sm:!text-base lg:!text-lg !font-bold !text-[var(--text-primary)] !pt-1 !pb-0 !opacity-100",
@@ -162,10 +174,13 @@ const getBaseOptions = () => {
         },
         didOpen: (popup) => {
             // CSS ওভাররাইড বা ট্রান্সপারেন্সি/ঝাপসা ভাব আটকাতে সলিড স্টাইল ফোর্স
+            // এবং SweetAlert2-এর close animationend/transitionend হ্যাং আটকাতে animation/transition বন্ধ
             popup.style.opacity = "1";
             popup.style.filter = "none";
             popup.style.backdropFilter = "none";
             popup.style.webkitBackdropFilter = "none";
+            popup.style.animation = "none";
+            popup.style.transition = "none";
             popup.style.backgroundColor = dark
                 ? "var(--neu-surface, var(--bg-card, #0f172a))"
                 : "var(--neu-surface, var(--bg-card, #ffffff))";

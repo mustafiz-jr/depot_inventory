@@ -47,7 +47,7 @@ class ListImportExportController extends Controller
             $data = $query->get();
 
             $extraExclude = [];
-            if ($listType === 'products' && !$this->isSuperAdminUser($user)) {
+            if ($listType === 'products' && !\App\Support\ImpersonationContext::hasFullDepotAccess($user)) {
                 $rolePerms = DB::table('role_permissions')
                     ->join('permissions', 'role_permissions.permission_id', '=', 'permissions.id')
                     ->where('role_permissions.role_id', $user->role_id)

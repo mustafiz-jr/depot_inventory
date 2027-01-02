@@ -17,6 +17,7 @@ import {
 import SweetAlert from '../form/SweetAlert';
 import { usePermissions } from '../permission/PermissionContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { getReportSelectStyles, formatRichOption } from './reportSelectHelpers';
 
 const LedgerSelect = ({ lockedType = null, externalDepot = undefined }) => {
     const navigate = useNavigate();
@@ -106,7 +107,10 @@ const LedgerSelect = ({ lockedType = null, externalDepot = undefined }) => {
                     if (Array.isArray(res.data)) {
                         options = res.data.map((c) => ({
                             value: c.id,
-                            label: `${c.organization_name} (${c.owner_name})${c.address ? ` | ${c.address}` : ''}`,
+                            title: c.organization_name,
+                            meta: [c.owner_name, c.address].filter(Boolean).join(' • '),
+                            badge: c.phone || null,
+                            label: `${c.organization_name} ${c.owner_name || ''} ${c.phone || ''} ${c.address || ''}`,
                         }));
                     }
                 } else if (ledgerType === 'supplier') {
@@ -114,7 +118,10 @@ const LedgerSelect = ({ lockedType = null, externalDepot = undefined }) => {
                     if (Array.isArray(res.data)) {
                         options = res.data.map((s) => ({
                             value: s.id,
-                            label: `${s.company_name}${s.agent_name ? ` (${s.agent_name})` : ''}`,
+                            title: s.company_name,
+                            meta: s.agent_name || null,
+                            badge: s.phone || null,
+                            label: `${s.company_name} ${s.agent_name || ''} ${s.phone || ''}`,
                         }));
                     }
                 } else if (ledgerType === 'employee') {
@@ -122,7 +129,10 @@ const LedgerSelect = ({ lockedType = null, externalDepot = undefined }) => {
                     if (Array.isArray(res.data)) {
                         options = res.data.map((e) => ({
                             value: e.id,
-                            label: `${e.name}${e.phone ? ` | ${e.phone}` : ''}${e.designation ? ` | ${e.designation}` : ''}`,
+                            title: e.name,
+                            meta: e.designation || null,
+                            badge: e.phone || null,
+                            label: `${e.name} ${e.phone || ''} ${e.designation || ''}`,
                         }));
                     }
                 } else if (ledgerType === 'loan') {
@@ -134,7 +144,10 @@ const LedgerSelect = ({ lockedType = null, externalDepot = undefined }) => {
                         }
                         options = data.map((l) => ({
                             value: l.id,
-                            label: `${l.lender_name}${l.lender_phone ? ` | ${l.lender_phone}` : ''}${l.lender_type ? ` | ${l.lender_type.replace(/_/g, ' ')}` : ''}`,
+                            title: l.lender_name,
+                            meta: l.lender_type ? l.lender_type.replace(/_/g, ' ') : null,
+                            badge: l.loan_code_display || l.lender_phone || null,
+                            label: `${l.lender_name} ${l.lender_phone || ''} ${l.loan_code_display || ''}`,
                         }));
                     }
                 }
@@ -348,6 +361,8 @@ const LedgerSelect = ({ lockedType = null, externalDepot = undefined }) => {
                                     value={selectedEntity}
                                     onChange={setSelectedEntity}
                                     isLoading={isFetching}
+                                    formatOptionLabel={formatRichOption}
+                                    styles={getReportSelectStyles()}
                                     isClearable
                                     isSearchable
                                     placeholder={
@@ -358,7 +373,6 @@ const LedgerSelect = ({ lockedType = null, externalDepot = undefined }) => {
                                                 : `Search & select ${ledgerType}...`)
                                     }
                                     classNamePrefix="react-select"
-                                    styles={customSelectStyles}
                                     menuPortalTarget={document.body}
                                     menuPosition="fixed"
                                 />

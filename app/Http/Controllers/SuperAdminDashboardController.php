@@ -346,10 +346,7 @@ class SuperAdminDashboardController extends Controller
             : ($sub ? round(((float) $sub->yearly_price) / 12, 2) : $defaultPrices['monthly_price']);
         $approvedBy = $payment->creator?->name ?? auth()->user()->name;
 
-        $logoPath = public_path('favicon/android-chrome-192x192.png');
-        $logoDataUri = is_file($logoPath)
-            ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath))
-            : null;
+        $logoDataUri = PdfGenerator::resolveBrandLogoDataUri(null, true);
 
         $viewData = [
             'lang' => $lang,

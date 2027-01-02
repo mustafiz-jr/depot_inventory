@@ -28,6 +28,7 @@ import Select from "react-select";
 import SweetAlert from "../form/SweetAlert";
 import { useLanguage } from "../../context/LanguageContext";
 import { usePermissions } from "../permission/PermissionContext";
+import { getReportSelectStyles, formatRichOption } from "../report/reportSelectHelpers";
 import BalanceBadge from "../BalanceBadge";
 
 const INCOME_CATEGORIES = ["Loan Taking", "Others Collection"];
@@ -68,10 +69,10 @@ const CHANNELS_BY_METHOD = {
     bank: [
         { value: "bank_deposit", label: "Bank Deposit", bn: "ব্যাংক জমা" },
         { value: "cheque", label: "Cheque", bn: "চেক" },
+        { value: "online_transfer", label: "Online Transfer", bn: "অনলাইন ট্রান্সফার" },
         { value: "npsb", label: "NPSB", bn: "NPSB" },
         { value: "beftn", label: "BEFTN", bn: "BEFTN" },
         { value: "rtgs", label: "RTGS", bn: "RTGS" },
-        { value: "online_transfer", label: "Online Transfer", bn: "অনলাইন ট্রান্সফার" },
         { value: "card", label: "Card", bn: "কার্ড" },
     ],
     mobile_bank: [
@@ -81,6 +82,52 @@ const CHANNELS_BY_METHOD = {
         { value: "upay", label: "Upay", bn: "উপায়" },
     ],
 };
+
+const BANGLADESH_BANKS = [
+    "Islami Bank Bangladesh PLC",
+    "Dutch-Bangla Bank PLC",
+    "BRAC Bank PLC",
+    "City Bank PLC",
+    "Sonali Bank PLC",
+    "Agrani Bank PLC",
+    "Janata Bank PLC",
+    "Rupali Bank PLC",
+    "Pubali Bank PLC",
+    "Uttara Bank PLC",
+    "Eastern Bank PLC",
+    "Prime Bank PLC",
+    "Mutual Trust Bank PLC",
+    "Jamuna Bank PLC",
+    "Mercantile Bank PLC",
+    "National Bank PLC",
+    "Social Islami Bank PLC",
+    "Al-Arafah Islami Bank PLC",
+    "First Security Islami Bank PLC",
+    "Shahjalal Islami Bank PLC",
+    "One Bank PLC",
+    "Trust Bank PLC",
+    "Bank Asia PLC",
+    "Southeast Bank PLC",
+    "Standard Bank PLC",
+    "EXIM Bank PLC",
+    "AB Bank PLC",
+    "IFIC Bank PLC",
+    "NCC Bank PLC",
+    "NRBC Bank PLC",
+    "Meghna Bank PLC",
+    "Midland Bank PLC",
+    "Modhumoti Bank PLC",
+    "Standard Chartered Bank",
+    "HSBC Bangladesh",
+];
+
+const OTHER_BANK_VALUE = "__other__";
+
+const CHEQUE_STATUS_OPTIONS = [
+    { value: "cleared", label: "Cleared", bn: "ক্লিয়ার্ড" },
+    { value: "pending", label: "Pending (Not in balance)", bn: "পেন্ডিং (ব্যালেন্সে যুক্ত হবে না)" },
+    { value: "bounced", label: "Bounced", bn: "বাউন্সড" },
+];
 
 const EMP_PAY_TYPES = [
     { value: "salary pay", label: "Salary Pay", bn: "বেতন প্রদান" },
@@ -138,6 +185,7 @@ const DailyTransactionForm = () => {
     // Step 2: Account & channel
     const [paymentMethod, setPaymentMethod] = useState("cash");
     const [paymentChannel, setPaymentChannel] = useState("hand_cash");
+    const [bankSelectValue, setBankSelectValue] = useState("");
     const [bankName, setBankName] = useState("");
     const [chequeNo, setChequeNo] = useState("");
     const [chequeDate, setChequeDate] = useState("");
@@ -145,7 +193,6 @@ const DailyTransactionForm = () => {
     const [transactionRef, setTransactionRef] = useState("");
 
     // Step 3: Handler + date/amount/note
-    const [handledByType, setHandledByType] = useState("employee");
     const [handledByEmployeeId, setHandledByEmployeeId] = useState("");
     const [handledByUserId, setHandledByUserId] = useState("");
     const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
@@ -163,99 +210,31 @@ const DailyTransactionForm = () => {
     const canPayEmployee = hasPermission("salary.pay");
     const canPayLoan = hasPermission("loans.payment");
 
-    const customSelectStyles = {
-        control: (base, state) => ({
-            ...base,
-            backgroundColor: "var(--neu-surface, var(--bg-card))",
-            borderColor: state.isFocused ? "var(--primary)" : "var(--neu-bevel, var(--border))",
-            borderRadius: "12px",
-            fontSize: "0.875rem",
-            minHeight: "40px",
-            boxShadow: state.isFocused
-                ? "0 0 0 2px color-mix(in srgb, var(--primary) 22%, transparent), var(--neu-inset-sm)"
-                : "var(--neu-inset-sm)",
-            transition: "all 150ms ease",
-            "&:hover": { borderColor: "var(--primary)" },
-        }),
-        singleValue: (base) => ({ ...base, color: "var(--text-primary)" }),
-        input: (base) => ({ ...base, color: "var(--text-primary)" }),
-        placeholder: (base) => ({ ...base, color: "var(--text-muted)" }),
-        menu: (base) => ({
-            ...base,
-            zIndex: 60,
-            backgroundColor: "var(--neu-surface, var(--bg-card))",
-            border: "1px solid var(--neu-bevel, var(--border))",
-            borderRadius: "14px",
-            boxShadow: "var(--neu-shadow-lg)",
-            overflow: "hidden",
-            padding: "4px",
-        }),
-        option: (base, state) => ({
-            ...base,
-            fontSize: "0.875rem",
-            borderRadius: "9px",
-            backgroundColor: state.isSelected
-                ? "var(--primary)"
-                : state.isFocused
-                    ? "var(--bg-hover)"
-                    : "transparent",
-            color: state.isSelected ? "#ffffff" : "var(--text-primary)",
-            cursor: "pointer",
-        }),
-    };
+    const customSelectStyles = getReportSelectStyles();
 
     const kindCards = useMemo(() => {
         const list = [
             {
                 key: "regular_income",
+                group: "income",
                 label: isBn ? "সাধারণ আয়" : "Regular Income",
                 sub: isBn ? "অন্যান্য আয়" : "Other cash in",
                 icon: ArrowDownLeft,
-                color: "var(--success)",
-                show: true,
-            },
-            {
-                key: "regular_expense",
-                label: isBn ? "সাধারণ খরচ" : "Regular Expense",
-                sub: isBn ? "ভাড়া, বিল, অফিস" : "Rent, bills, office",
-                icon: ArrowUpRight,
-                color: "var(--danger)",
+                color: "#0d9488",
                 show: true,
             },
             {
                 key: "linked_customer_collection",
+                group: "income",
                 label: isBn ? "কাস্টমার কালেকশন" : "Customer Collection",
                 sub: isBn ? "বাকি আদায় (লিংকড)" : "Receive due (linked)",
                 icon: Users,
-                color: "var(--primary)",
+                color: "#0d9488",
                 show: true, // temporarily shown; original: canCollect
             },
             {
-                key: "linked_supplier_payment",
-                label: isBn ? "সাপ্লায়ার পেমেন্ট" : "Supplier Payment",
-                sub: isBn ? "বাকি পরিশোধ (লিংকড)" : "Pay vendor (linked)",
-                icon: Truck,
-                color: "var(--primary)",
-                show: true, // temporarily shown; original: canPaySupplier
-            },
-            {
-                key: "linked_employee_payment",
-                label: isBn ? "কর্মচারী পেমেন্ট" : "Employee Payout",
-                sub: isBn ? "বেতন/অগ্রিম/বোনাস" : "Salary/adv/bonus",
-                icon: Briefcase,
-                color: "var(--primary)",
-                show: true, // temporarily shown; original: canPayEmployee
-            },
-            {
-                key: "linked_loan_payment",
-                label: isBn ? "লোন পরিশোধ" : "Loan Payment",
-                sub: isBn ? "কিস্তি / সুদ" : "Installment / interest",
-                icon: HandCoins,
-                color: "var(--primary)",
-                show: true, // temporarily shown; original: canPayLoan
-            },
-            {
                 key: "owner_capital",
+                group: "income",
                 label: isBn ? "মূলধন জমা" : "Owner Capital",
                 sub: isBn ? "আয়ে ধরা হবে না" : "Not income (equity)",
                 icon: PiggyBank,
@@ -263,7 +242,44 @@ const DailyTransactionForm = () => {
                 show: true,
             },
             {
+                key: "regular_expense",
+                group: "expense",
+                label: isBn ? "সাধারণ খরচ" : "Regular Expense",
+                sub: isBn ? "ভাড়া, বিল, অফিস" : "Rent, bills, office",
+                icon: ArrowUpRight,
+                color: "#dc2626",
+                show: true,
+            },
+            {
+                key: "linked_supplier_payment",
+                group: "expense",
+                label: isBn ? "সাপ্লায়ার পেমেন্ট" : "Supplier Payment",
+                sub: isBn ? "বাকি পরিশোধ (লিংকড)" : "Pay vendor (linked)",
+                icon: Truck,
+                color: "#dc2626",
+                show: true, // temporarily shown; original: canPaySupplier
+            },
+            {
+                key: "linked_employee_payment",
+                group: "expense",
+                label: isBn ? "কর্মচারী পেমেন্ট" : "Employee Payout",
+                sub: isBn ? "বেতন/অগ্রিম/বোনাস" : "Salary/adv/bonus",
+                icon: Briefcase,
+                color: "#dc2626",
+                show: true, // temporarily shown; original: canPayEmployee
+            },
+            {
+                key: "linked_loan_payment",
+                group: "expense",
+                label: isBn ? "লোন পরিশোধ" : "Loan Payment",
+                sub: isBn ? "কিস্তি / সুদ" : "Installment / interest",
+                icon: HandCoins,
+                color: "#dc2626",
+                show: true, // temporarily shown; original: canPayLoan
+            },
+            {
                 key: "owner_drawings",
+                group: "expense",
                 label: isBn ? "মালিকের উত্তোলন" : "Owner Drawings",
                 sub: isBn ? "খরচে ধরা হবে না" : "Not expense (equity)",
                 icon: Wallet,
@@ -272,10 +288,11 @@ const DailyTransactionForm = () => {
             },
             {
                 key: "contra",
+                group: "transfer",
                 label: isBn ? "অ্যাকাউন্ট ট্রান্সফার" : "Move Money",
-                sub: isBn ? "নিজের অ্যাকাউন্টে" : "Between own accounts",
+                sub: isBn ? "নিজের অ্যাকাউন্টে (লাভ-ক্ষতিতে প্রভাব নেই)" : "Between own accounts (no P&L impact)",
                 icon: ArrowLeftRight,
-                color: "var(--info)",
+                color: "var(--primary)",
                 show: !isEditMode,
             },
         ];
@@ -336,18 +353,21 @@ const DailyTransactionForm = () => {
                 const pm = d.payment_method === "online" ? "mobile_bank" : d.payment_method || "cash";
                 setPaymentMethod(pm);
                 setPaymentChannel(d.payment_channel || CHANNELS_BY_METHOD[pm][0].value);
-                setBankName(d.bank_name || "");
+                const loadedBank = d.bank_name || "";
+                setBankName(loadedBank);
+                if (!loadedBank) {
+                    setBankSelectValue("");
+                } else if (BANGLADESH_BANKS.includes(loadedBank)) {
+                    setBankSelectValue(loadedBank);
+                } else {
+                    setBankSelectValue(OTHER_BANK_VALUE);
+                }
                 setChequeNo(d.cheque_no || "");
                 setChequeDate(d.cheque_date || "");
                 setChequeStatus(d.cheque_status || "cleared");
                 setTransactionRef(d.transaction_ref || "");
-                if (d.handled_by_employee_id) {
-                    setHandledByType("employee");
-                    setHandledByEmployeeId(String(d.handled_by_employee_id));
-                } else if (d.handled_by_user_id) {
-                    setHandledByType("user");
-                    setHandledByUserId(String(d.handled_by_user_id));
-                }
+                setHandledByEmployeeId(d.handled_by_employee_id ? String(d.handled_by_employee_id) : "");
+                setHandledByUserId(d.handled_by_user_id ? String(d.handled_by_user_id) : "");
 
                 if (d.flow_kind === "non_cash_memo") {
                     setIsNonCashMemo(true);
@@ -504,8 +524,8 @@ const DailyTransactionForm = () => {
                 cheque_date: paymentChannel === "cheque" ? chequeDate || null : null,
                 cheque_status: paymentChannel === "cheque" ? chequeStatus : null,
                 transaction_ref: transactionRef || null,
-                handled_by_employee_id: handledByType === "employee" && handledByEmployeeId ? Number(handledByEmployeeId) : null,
-                handled_by_user_id: handledByType === "user" && handledByUserId ? Number(handledByUserId) : null,
+                handled_by_employee_id: handledByEmployeeId ? Number(handledByEmployeeId) : null,
+                handled_by_user_id: handledByUserId ? Number(handledByUserId) : null,
                 note: note || null,
             };
 
@@ -626,6 +646,56 @@ const DailyTransactionForm = () => {
         "w-full h-10 px-3 rounded-xl neu-well-inline border border-[var(--neu-bevel)] bg-transparent text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--primary)] transition";
     const labelClass = "text-xs font-semibold text-[var(--text-secondary)] flex items-center gap-1.5 mb-1.5";
 
+    const customerOptions = options.customers.map((c) => ({
+        value: String(c.id),
+        title: c.organization_name,
+        meta: [c.owner_name, c.address].filter(Boolean).join(" • "),
+        badge: c.phone || null,
+        label: `${c.organization_name} ${c.owner_name || ""} ${c.phone || ""} ${c.address || ""}`,
+    }));
+
+    const supplierOptions = options.suppliers.map((s) => ({
+        value: String(s.id),
+        title: s.company_name,
+        meta: [s.agent_name, s.address].filter(Boolean).join(" • "),
+        badge: s.phone || null,
+        label: `${s.company_name} ${s.agent_name || ""} ${s.phone || ""} ${s.address || ""}`,
+    }));
+
+    const bankOptions = [
+        ...BANGLADESH_BANKS.map((name) => ({ value: name, label: name })),
+        {
+            value: OTHER_BANK_VALUE,
+            label: isBn ? "অন্য ব্যাংক (নিজে লিখুন)" : "Other Bank (Type manually)",
+        },
+    ];
+
+    const channelOptions = (CHANNELS_BY_METHOD[paymentMethod] || []).map((ch) => ({
+        value: ch.value,
+        label: isBn ? ch.bn : ch.label,
+    }));
+
+    const chequeStatusOptions = CHEQUE_STATUS_OPTIONS.map((st) => ({
+        value: st.value,
+        label: isBn ? st.bn : st.label,
+    }));
+
+    const loanOptions = options.loans.map((l) => ({
+        value: String(l.id),
+        title: l.lender_name,
+        meta: l.lender_type === "bank" ? (isBn ? "ব্যাংক লোন" : "Bank Loan") : (isBn ? "প্রাইভেট ইনভেস্টর" : "Private Investor"),
+        badge: l.loan_code_display || l.lender_phone || null,
+        label: `${l.lender_name} ${l.lender_phone || ""} ${l.loan_code_display || ""}`,
+    }));
+
+    const userOptions = options.users.map((u) => ({
+        value: String(u.id),
+        title: u.name,
+        meta: u.email || null,
+        badge: null,
+        label: `${u.name} ${u.email || ""}`,
+    }));
+
     const employeeOptions = options.employees.map((e) => ({
         value: String(e.id),
         label: e.name,
@@ -744,34 +814,124 @@ const DailyTransactionForm = () => {
                         </span>
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                        {kindCards.map((c) => {
-                            const Icon = c.icon;
-                            const active = kind === c.key;
-                            return (
-                                <button
-                                    key={c.key}
-                                    type="button"
-                                    disabled={isEditMode}
-                                    onClick={() => {
-                                        setKind(c.key);
-                                        setCategory("");
-                                        setEntityBalance(null);
-                                    }}
-                                    className={`text-left p-2.5 rounded-xl border transition cursor-pointer disabled:cursor-not-allowed ${
-                                        active
-                                            ? "border-[var(--primary)] bg-[var(--primary)]/10 shadow-inner"
-                                            : "border-[var(--neu-bevel)] neu-btn"
-                                    }`}
-                                >
-                                    <div className="flex items-center gap-1.5 font-bold text-xs text-[var(--text-primary)]">
-                                        <Icon size={14} style={{ color: c.color }} className="shrink-0" />
-                                        <span className="truncate">{c.label}</span>
-                                    </div>
-                                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">{c.sub}</div>
-                                </button>
-                            );
-                        })}
+                    {/* Grouped Entry Types: Income | Expense | Transfer */}
+                    <div className="space-y-2.5">
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                            {/* INCOME GROUP */}
+                            <div className="lg:col-span-5 rounded-2xl p-3 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 dark:text-teal-300">
+                                        <ArrowDownLeft size={14} />
+                                        {isBn ? "টাকা আসছে (Income / জমা)" : "Money In (Income / Received)"}
+                                    </span>
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-700 dark:text-teal-300">
+                                        + IN
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-2">
+                                    {kindCards.filter((c) => c.group === "income").map((c) => {
+                                        const Icon = c.icon;
+                                        const active = kind === c.key;
+                                        return (
+                                            <button
+                                                key={c.key}
+                                                type="button"
+                                                disabled={isEditMode}
+                                                onClick={() => {
+                                                    setKind(c.key);
+                                                    setCategory("");
+                                                    setEntityBalance(null);
+                                                }}
+                                                className={`text-left p-2.5 rounded-xl border transition cursor-pointer disabled:cursor-not-allowed ${
+                                                    active
+                                                        ? "border-teal-600 bg-teal-500/15 shadow-inner ring-1 ring-teal-500/30"
+                                                        : "border-[var(--neu-bevel)] neu-btn"
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-1.5 font-bold text-xs text-[var(--text-primary)]">
+                                                    <Icon size={14} style={{ color: c.color }} className="shrink-0" />
+                                                    <span className="truncate">{c.label}</span>
+                                                </div>
+                                                <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">{c.sub}</div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* EXPENSE GROUP */}
+                            <div className="lg:col-span-7 rounded-2xl p-3 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 dark:text-rose-300">
+                                        <ArrowUpRight size={14} />
+                                        {isBn ? "টাকা যাচ্ছে (Expense / খরচ ও পরিশোধ)" : "Money Out (Expense / Payments)"}
+                                    </span>
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300">
+                                        − OUT
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                    {kindCards.filter((c) => c.group === "expense").map((c) => {
+                                        const Icon = c.icon;
+                                        const active = kind === c.key;
+                                        return (
+                                            <button
+                                                key={c.key}
+                                                type="button"
+                                                disabled={isEditMode}
+                                                onClick={() => {
+                                                    setKind(c.key);
+                                                    setCategory("");
+                                                    setEntityBalance(null);
+                                                }}
+                                                className={`text-left p-2.5 rounded-xl border transition cursor-pointer disabled:cursor-not-allowed ${
+                                                    active
+                                                        ? "border-rose-600 bg-rose-500/15 shadow-inner ring-1 ring-rose-500/30"
+                                                        : "border-[var(--neu-bevel)] neu-btn"
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-1.5 font-bold text-xs text-[var(--text-primary)]">
+                                                    <Icon size={14} style={{ color: c.color }} className="shrink-0" />
+                                                    <span className="truncate">{c.label}</span>
+                                                </div>
+                                                <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">{c.sub}</div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* INTERNAL TRANSFER */}
+                        {kindCards.some((c) => c.group === "transfer") && (
+                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                {kindCards.filter((c) => c.group === "transfer").map((c) => {
+                                    const Icon = c.icon;
+                                    const active = kind === c.key;
+                                    return (
+                                        <button
+                                            key={c.key}
+                                            type="button"
+                                            disabled={isEditMode}
+                                            onClick={() => {
+                                                setKind(c.key);
+                                                setCategory("");
+                                                setEntityBalance(null);
+                                            }}
+                                            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-left transition cursor-pointer disabled:cursor-not-allowed ${
+                                                active
+                                                    ? "border-[var(--primary)] bg-[var(--primary)]/12 shadow-inner ring-1 ring-[var(--primary)]/25"
+                                                    : "border-[var(--neu-bevel)] neu-btn"
+                                            }`}
+                                        >
+                                            <Icon size={14} style={{ color: c.color }} className="shrink-0" />
+                                            <span className="text-xs font-bold text-[var(--text-primary)]">{c.label}</span>
+                                            <span className="text-[11px] text-[var(--text-muted)] hidden sm:inline">• {c.sub}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
                     </div>
 
                     {/* Contextual fields based on Step 1 choice */}
@@ -795,48 +955,91 @@ const DailyTransactionForm = () => {
                     )}
 
                     {kind === "linked_customer_collection" && !isEditMode && (
-                        <div className="pt-2 flex flex-col sm:flex-row sm:items-end gap-2.5">
-                            <div className="flex-1">
-                                <label className={labelClass}>{isBn ? "কাস্টমার" : "Customer"} *</label>
-                                <Select
-                                    options={options.customers.map((c) => ({
-                                        value: String(c.id),
-                                        label: `${c.organization_name} (${c.owner_name || ""})`,
-                                    }))}
-                                    value={options.customers.map((c) => ({ value: String(c.id), label: `${c.organization_name} (${c.owner_name || ""})` })).find((o) => o.value === String(customerId)) || null}
-                                    onChange={(opt) => setCustomerId(opt ? opt.value : "")}
-                                    styles={customSelectStyles}
-                                    placeholder={isBn ? "কাস্টমার খুঁজুন..." : "Search customer..."}
-                                    menuPortalTarget={document.body}
-                                    menuPosition="fixed"
-                                />
+                        <div className="pt-2 space-y-2">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+                                <div className="min-w-0">
+                                    <label className={labelClass}>{isBn ? "কাস্টমার (Ledger)" : "Customer (Ledger)"} *</label>
+                                    <Select
+                                        options={customerOptions}
+                                        value={customerOptions.find((o) => o.value === String(customerId)) || null}
+                                        onChange={(opt) => setCustomerId(opt ? opt.value : "")}
+                                        formatOptionLabel={formatRichOption}
+                                        isSearchable
+                                        isClearable
+                                        classNamePrefix="react-select"
+                                        styles={customSelectStyles}
+                                        placeholder={isBn ? "কাস্টমার খুঁজুন (নাম, মালিক, ফোন)..." : "Search customer (name, owner, phone)..."}
+                                        menuPortalTarget={document.body}
+                                        menuPosition="fixed"
+                                    />
+                                </div>
+                                <div className="min-w-0">
+                                    <label className={labelClass}>{isBn ? "আদায়কারী কর্মচারী (Collector)" : "Collected By Employee"}</label>
+                                    <Select
+                                        options={employeeOptions}
+                                        value={employeeOptions.find((o) => o.value === String(handledByEmployeeId)) || null}
+                                        onChange={(opt) => {
+                                            setHandledByEmployeeId(opt ? opt.value : "");
+                                        }}
+                                        formatOptionLabel={formatEmployeeOption}
+                                        isSearchable
+                                        isClearable
+                                        classNamePrefix="react-select"
+                                        styles={customSelectStyles}
+                                        placeholder={isBn ? "কালেকশনকারী কর্মচারী বেছে নিন..." : "Select collector employee..."}
+                                        menuPortalTarget={document.body}
+                                        menuPosition="fixed"
+                                    />
+                                </div>
                             </div>
-                            {entityBalance?.entity === "customer" && (
-                                <BalanceBadge entity="customer" value={entityBalance.value} isBn={isBn} showAmount />
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                {entityBalance?.entity === "customer" && (
+                                    <BalanceBadge entity="customer" value={entityBalance.value} isBn={isBn} showAmount />
+                                )}
+                                <span className="text-[11px] text-[var(--text-muted)]">
+                                    {isBn
+                                        ? "কাস্টমার লেজার (Credit) + কর্মচারী কালেকশন ও ডেইলি ক্যাশ একসাথে সিঙ্ক হবে।"
+                                        : "Syncs Customer Ledger (Credit), Employee Collection & Daily Cash together."}
+                                </span>
+                            </div>
+                            {selectedHandledEmployee?.salary_type === "commission" && (
+                                <div className="px-3 py-2 rounded-xl bg-purple-500/10 border border-purple-500/25 text-xs text-purple-700 dark:text-purple-300">
+                                    {isBn
+                                        ? "এই কালেকশনটি স্বয়ংক্রিয়ভাবে এই কর্মচারীর Commission Efficiency এবং Salary Memo-তে যুক্ত হবে।"
+                                        : "This collection will automatically count in this employee's Commission Efficiency & Salary Memo."}
+                                </div>
                             )}
                         </div>
                     )}
 
                     {kind === "linked_supplier_payment" && !isEditMode && (
-                        <div className="pt-2 flex flex-col sm:flex-row sm:items-end gap-2.5">
-                            <div className="flex-1">
-                                <label className={labelClass}>{isBn ? "সাপ্লায়ার" : "Supplier"} *</label>
+                        <div className="pt-2 space-y-2">
+                            <div className="min-w-0">
+                                <label className={labelClass}>{isBn ? "সাপ্লায়ার (Ledger)" : "Supplier (Ledger)"} *</label>
                                 <Select
-                                    options={options.suppliers.map((s) => ({
-                                        value: String(s.id),
-                                        label: `${s.company_name} (${s.agent_name || ""})`,
-                                    }))}
-                                    value={options.suppliers.map((s) => ({ value: String(s.id), label: `${s.company_name} (${s.agent_name || ""})` })).find((o) => o.value === String(supplierId)) || null}
+                                    options={supplierOptions}
+                                    value={supplierOptions.find((o) => o.value === String(supplierId)) || null}
                                     onChange={(opt) => setSupplierId(opt ? opt.value : "")}
+                                    formatOptionLabel={formatRichOption}
+                                    isSearchable
+                                    isClearable
+                                    classNamePrefix="react-select"
                                     styles={customSelectStyles}
-                                    placeholder={isBn ? "সাপ্লায়ার খুঁজুন..." : "Search supplier..."}
+                                    placeholder={isBn ? "সাপ্লায়ার খুঁজুন (নাম, প্রতিনিধি, ফোন)..." : "Search supplier (name, agent, phone)..."}
                                     menuPortalTarget={document.body}
                                     menuPosition="fixed"
                                 />
                             </div>
-                            {entityBalance?.entity === "supplier" && (
-                                <BalanceBadge entity="supplier" value={entityBalance.value} isBn={isBn} showAmount />
-                            )}
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                {entityBalance?.entity === "supplier" && (
+                                    <BalanceBadge entity="supplier" value={entityBalance.value} isBn={isBn} showAmount />
+                                )}
+                                <span className="text-[11px] text-[var(--text-muted)]">
+                                    {isBn
+                                        ? "সাপ্লায়ার পেমেন্ট ও লেজার (Debit) এবং ডেইলি খরচ একসাথে সিঙ্ক হবে।"
+                                        : "Syncs Supplier Payment, Supplier Ledger (Debit) & Daily Expense together."}
+                                </span>
+                            </div>
                         </div>
                     )}
 
@@ -893,27 +1096,57 @@ const DailyTransactionForm = () => {
                                 <div className="md:col-span-1">
                                     <label className={labelClass}>{isBn ? "লোন নির্বাচন করুন" : "Active Loan"} *</label>
                                     <Select
-                                        options={options.loans.map((l) => ({
-                                            value: String(l.id),
-                                            label: `${l.lender_name} (${l.lender_type === "bank" ? (isBn ? "ব্যাংক" : "Bank") : (isBn ? "প্রাইভেট" : "Private")})`,
-                                        }))}
-                                        value={options.loans.map((l) => ({ value: String(l.id), label: `${l.lender_name} (${l.lender_type === "bank" ? (isBn ? "ব্যাংক" : "Bank") : (isBn ? "প্রাইভেট" : "Private")})` })).find((o) => o.value === String(loanId)) || null}
+                                        options={loanOptions}
+                                        value={loanOptions.find((o) => o.value === String(loanId)) || null}
                                         onChange={(opt) => setLoanId(opt ? opt.value : "")}
+                                        formatOptionLabel={formatRichOption}
+                                        isSearchable
+                                        isClearable
+                                        classNamePrefix="react-select"
                                         styles={customSelectStyles}
-                                        placeholder={isBn ? "লোন বেছে নিন..." : "Select loan..."}
+                                        placeholder={isBn ? "লোন খুঁজুন (কোড বা ঋণদাতা)..." : "Search loan (code or lender)..."}
                                         menuPortalTarget={document.body}
                                         menuPosition="fixed"
                                     />
                                 </div>
                                 <div>
                                     <label className={labelClass}>{isBn ? "আসল পরিশোধ" : "Principal Paid"}</label>
-                                    <input type="text" inputMode="decimal" value={principalPaid} onChange={(e) => setPrincipalPaid(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className={inputClass} />
+                                    <input
+                                        type="text"
+                                        inputMode="decimal"
+                                        value={principalPaid}
+                                        onChange={(e) => {
+                                            const v = e.target.value.replace(/[^0-9.]/g, "");
+                                            setPrincipalPaid(v);
+                                            const sum = (parseFloat(v) || 0) + (parseFloat(interestPaid) || 0);
+                                            if (sum > 0) setAmount(String(Number(sum.toFixed(2))));
+                                        }}
+                                        placeholder="0.00"
+                                        className={inputClass}
+                                    />
                                 </div>
                                 <div>
                                     <label className={labelClass}>{isBn ? "সুদ পরিশোধ" : "Interest Paid"}</label>
-                                    <input type="text" inputMode="decimal" value={interestPaid} onChange={(e) => setInterestPaid(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="0.00" className={inputClass} />
+                                    <input
+                                        type="text"
+                                        inputMode="decimal"
+                                        value={interestPaid}
+                                        onChange={(e) => {
+                                            const v = e.target.value.replace(/[^0-9.]/g, "");
+                                            setInterestPaid(v);
+                                            const sum = (parseFloat(principalPaid) || 0) + (parseFloat(v) || 0);
+                                            if (sum > 0) setAmount(String(Number(sum.toFixed(2))));
+                                        }}
+                                        placeholder="0.00"
+                                        className={inputClass}
+                                    />
                                 </div>
                             </div>
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                                {isBn
+                                    ? "লোন পেমেন্ট, লোন লেজার (Credit) ও ডেইলি খরচ একসাথে সিঙ্ক হবে। আসল + সুদ লিখলে মোট টাকা অটো বসে যাবে।"
+                                    : "Syncs Loan Payment, Loan Ledger (Credit) & Daily Expense together. Total amount auto-fills from Principal + Interest."}
+                            </p>
                         </div>
                     )}
                 </div>
@@ -981,33 +1214,100 @@ const DailyTransactionForm = () => {
                                 </div>
                             </div>
                         ) : (
-                            <>
-                                <div>
-                                    <label className={labelClass}>{isBn ? "চ্যানেল" : "Payment Channel"}</label>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {(CHANNELS_BY_METHOD[paymentMethod] || []).map((ch) => (
-                                            <button
-                                                key={ch.value}
-                                                type="button"
-                                                onClick={() => setPaymentChannel(ch.value)}
-                                                className={`px-3 h-8 rounded-xl text-xs font-semibold border cursor-pointer ${
-                                                    paymentChannel === ch.value
-                                                        ? "bg-[var(--primary)] text-white border-[var(--primary)]"
-                                                        : "neu-btn border-[var(--neu-bevel)] text-[var(--text-primary)]"
-                                                }`}
-                                            >
-                                                {isBn ? ch.bn : ch.label}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {paymentChannel === "cheque" && (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-                                        <div>
-                                            <label className={labelClass}>{isBn ? "ব্যাংকের নাম" : "Bank Name"}</label>
-                                            <input type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder={isBn ? "যেমন: ইসলামী ব্যাংক" : "e.g. IBBL"} className={inputClass} />
+                            <div className="space-y-3 pt-1">
+                                {/* Method-specific dropdowns: Bank & Mobile Bank */}
+                                {paymentMethod === "bank" && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                                        <div className="min-w-0">
+                                            <label className={labelClass}>
+                                                {isBn ? "লেনদেনের ধরন (Online / Cheque)" : "Transaction Type / Channel"}
+                                            </label>
+                                            <Select
+                                                options={channelOptions}
+                                                value={channelOptions.find((o) => o.value === paymentChannel) || null}
+                                                onChange={(opt) => setPaymentChannel(opt ? opt.value : "bank_deposit")}
+                                                isSearchable
+                                                classNamePrefix="react-select"
+                                                styles={customSelectStyles}
+                                                placeholder={isBn ? "ধরন নির্বাচন করুন..." : "Select channel..."}
+                                                menuPortalTarget={document.body}
+                                                menuPosition="fixed"
+                                            />
                                         </div>
+                                        <div className="min-w-0">
+                                            <label className={labelClass}>
+                                                {isBn ? "ব্যাংকের নাম (ঐচ্ছিক)" : "Bank Name (Optional)"}
+                                            </label>
+                                            <Select
+                                                options={bankOptions}
+                                                value={bankOptions.find((o) => o.value === bankSelectValue) || null}
+                                                onChange={(opt) => {
+                                                    const val = opt ? opt.value : "";
+                                                    setBankSelectValue(val);
+                                                    if (val === OTHER_BANK_VALUE) {
+                                                        setBankName("");
+                                                    } else {
+                                                        setBankName(val);
+                                                    }
+                                                }}
+                                                isSearchable
+                                                isClearable
+                                                classNamePrefix="react-select"
+                                                styles={customSelectStyles}
+                                                placeholder={isBn ? "ব্যাংক বেছে নিন..." : "Select bank..."}
+                                                menuPortalTarget={document.body}
+                                                menuPosition="fixed"
+                                            />
+                                        </div>
+                                        {paymentChannel !== "cheque" ? (
+                                            <div className="min-w-0">
+                                                <label className={labelClass}>
+                                                    {isBn ? "ট্রানজাকশন আইডি / রেফারেন্স (ঐচ্ছিক)" : "Transaction Ref (Optional)"}
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={transactionRef}
+                                                    onChange={(e) => setTransactionRef(e.target.value)}
+                                                    placeholder="TrxID / Ref"
+                                                    className={inputClass}
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div className="min-w-0">
+                                                <label className={labelClass}>
+                                                    {isBn ? "চেকের অবস্থা" : "Cheque Status"}
+                                                </label>
+                                                <Select
+                                                    options={chequeStatusOptions}
+                                                    value={chequeStatusOptions.find((o) => o.value === chequeStatus) || chequeStatusOptions[0]}
+                                                    onChange={(opt) => setChequeStatus(opt ? opt.value : "cleared")}
+                                                    classNamePrefix="react-select"
+                                                    styles={customSelectStyles}
+                                                    menuPortalTarget={document.body}
+                                                    menuPosition="fixed"
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
+                                {paymentMethod === "bank" && bankSelectValue === OTHER_BANK_VALUE && (
+                                    <div className="max-w-md">
+                                        <label className={labelClass}>
+                                            {isBn ? "অন্য ব্যাংকের নাম লিখুন" : "Enter Custom Bank Name"}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={bankName}
+                                            onChange={(e) => setBankName(e.target.value)}
+                                            placeholder={isBn ? "যেমন: বাংলাদেশ কৃষি ব্যাংক" : "e.g. Bangladesh Krishi Bank"}
+                                            className={inputClass}
+                                        />
+                                    </div>
+                                )}
+
+                                {paymentMethod === "bank" && paymentChannel === "cheque" && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <div>
                                             <label className={labelClass}>{isBn ? "চেক নম্বর" : "Cheque No"}</label>
                                             <input type="text" value={chequeNo} onChange={(e) => setChequeNo(e.target.value)} placeholder="CHQ-..." className={inputClass} />
@@ -1016,43 +1316,92 @@ const DailyTransactionForm = () => {
                                             <label className={labelClass}>{isBn ? "চেকের তারিখ" : "Cheque Date"}</label>
                                             <input type="date" value={chequeDate} onChange={(e) => setChequeDate(e.target.value)} className={inputClass} />
                                         </div>
-                                        <div>
-                                            <label className={labelClass}>{isBn ? "চেকের অবস্থা" : "Cheque Status"}</label>
-                                            <div className="flex gap-1.5">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setChequeStatus("cleared")}
-                                                    className={`flex-1 h-10 rounded-xl text-xs font-semibold border cursor-pointer ${chequeStatus === "cleared" ? "bg-teal-600 text-white border-teal-600" : "neu-btn border-[var(--neu-bevel)]"}`}
-                                                >
-                                                    {isBn ? "ক্লিয়ার্ড" : "Cleared"}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setChequeStatus("pending")}
-                                                    className={`flex-1 h-10 rounded-xl text-xs font-semibold border cursor-pointer ${chequeStatus === "pending" ? "bg-amber-600 text-white border-amber-600" : "neu-btn border-[var(--neu-bevel)]"}`}
-                                                >
-                                                    {isBn ? "পেন্ডিং" : "Pending"}
-                                                </button>
-                                            </div>
+                                    </div>
+                                )}
+
+                                {paymentMethod === "mobile_bank" && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div className="min-w-0">
+                                            <label className={labelClass}>
+                                                {isBn ? "মোবাইল ব্যাংকিং প্রোভাইডার" : "Mobile Bank Provider"}
+                                            </label>
+                                            <Select
+                                                options={channelOptions}
+                                                value={channelOptions.find((o) => o.value === paymentChannel) || null}
+                                                onChange={(opt) => setPaymentChannel(opt ? opt.value : "bkash")}
+                                                classNamePrefix="react-select"
+                                                styles={customSelectStyles}
+                                                placeholder={isBn ? "প্রোভাইডার বেছে নিন..." : "Select provider..."}
+                                                menuPortalTarget={document.body}
+                                                menuPosition="fixed"
+                                            />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <label className={labelClass}>
+                                                {isBn ? "ট্রানজাকশন আইডি / TrxID (ঐচ্ছিক)" : "Transaction Ref / TrxID (Optional)"}
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={transactionRef}
+                                                onChange={(e) => setTransactionRef(e.target.value)}
+                                                placeholder="TrxID / Ref"
+                                                className={inputClass}
+                                            />
                                         </div>
                                     </div>
                                 )}
 
-                                {((paymentMethod === "bank" && paymentChannel !== "cheque") || paymentMethod === "mobile_bank") && (
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                                        {paymentMethod === "bank" && (
-                                            <div>
-                                                <label className={labelClass}>{isBn ? "ব্যাংকের নাম (ঐচ্ছিক)" : "Bank Name (Optional)"}</label>
-                                                <input type="text" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder={isBn ? "ব্যাংকের নাম" : "Bank name"} className={inputClass} />
+                                {/* Both Employee & User optional dropdown lists for Cash, Bank & Mobile Bank */}
+                                <div className="pt-2 border-t border-[var(--border-subtle)] space-y-2">
+                                    <div className="text-[11px] font-semibold text-[var(--text-muted)]">
+                                        {paymentMethod === "cash"
+                                            ? (isBn ? "নগদ ক্যাশ কার মাধ্যমে লেনদেন হলো (দুটিই ঐচ্ছিক):" : "Hand Cash Handled By (both optional):")
+                                            : paymentMethod === "bank"
+                                                ? (isBn ? "ব্যাংক লেনদেন কার মাধ্যমে হলো (দুটিই ঐচ্ছিক):" : "Bank Transaction Handled By (both optional):")
+                                                : (isBn ? "মোবাইল ব্যাংক লেনদেন কার মাধ্যমে হলো (দুটিই ঐচ্ছিক):" : "Mobile Bank Transaction Handled By (both optional):")}
+                                    </div>
+                                    <div className={`grid grid-cols-1 ${kind === "linked_customer_collection" ? "sm:grid-cols-1 max-w-md" : "sm:grid-cols-2"} gap-3`}>
+                                        {kind !== "linked_customer_collection" && (
+                                            <div className="min-w-0">
+                                                <label className={labelClass}>
+                                                    {isBn ? "কর্মচারী (ঐচ্ছিক)" : "Employee (Optional)"}
+                                                </label>
+                                                <Select
+                                                    options={employeeOptions}
+                                                    value={employeeOptions.find((o) => o.value === String(handledByEmployeeId)) || null}
+                                                    onChange={(opt) => setHandledByEmployeeId(opt ? opt.value : "")}
+                                                    formatOptionLabel={formatEmployeeOption}
+                                                    isSearchable
+                                                    isClearable
+                                                    classNamePrefix="react-select"
+                                                    styles={customSelectStyles}
+                                                    placeholder={isBn ? "কর্মচারী তালিকা থেকে বেছে নিন..." : "Select employee from list..."}
+                                                    menuPortalTarget={document.body}
+                                                    menuPosition="fixed"
+                                                />
                                             </div>
                                         )}
-                                        <div>
-                                            <label className={labelClass}>{isBn ? "ট্রানজাকশন আইডি / রেফারেন্স (ঐচ্ছিক)" : "Transaction Ref (Optional)"}</label>
-                                            <input type="text" value={transactionRef} onChange={(e) => setTransactionRef(e.target.value)} placeholder="TrxID / Ref" className={inputClass} />
+                                        <div className="min-w-0">
+                                            <label className={labelClass}>
+                                                {isBn ? "ইউজার (ঐচ্ছিক)" : "User (Optional)"}
+                                            </label>
+                                            <Select
+                                                options={userOptions}
+                                                value={userOptions.find((o) => o.value === String(handledByUserId)) || null}
+                                                onChange={(opt) => setHandledByUserId(opt ? opt.value : "")}
+                                                formatOptionLabel={formatRichOption}
+                                                isSearchable
+                                                isClearable
+                                                classNamePrefix="react-select"
+                                                styles={customSelectStyles}
+                                                placeholder={isBn ? "ইউজার তালিকা থেকে বেছে নিন..." : "Select user from list..."}
+                                                menuPortalTarget={document.body}
+                                                menuPosition="fixed"
+                                            />
                                         </div>
                                     </div>
-                                )}
-                            </>
+                                </div>
+                            </div>
                         )}
                     </div>
                 )}
@@ -1068,7 +1417,7 @@ const DailyTransactionForm = () => {
                         </span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div>
                             <label className={labelClass}><Calendar size={13} className="text-[var(--primary)]" /> {isBn ? "তারিখ" : "Date"} *</label>
                             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={isNonCashMemo} required className={inputClass} />
@@ -1091,56 +1440,7 @@ const DailyTransactionForm = () => {
                                 className={`${inputClass} font-bold text-base tabular-nums`}
                             />
                         </div>
-                        {!isNonCashMemo && kind !== "contra" && (
-                            <div>
-                                <div className="flex items-center justify-between mb-1.5">
-                                    <label className="text-xs font-semibold text-[var(--text-secondary)]">
-                                        {isBn ? "কার মাধ্যমে (ঐচ্ছিক)" : "Handled By (Optional)"}
-                                    </label>
-                                    <div className="flex gap-1 text-[10px]">
-                                        <button type="button" onClick={() => setHandledByType("employee")} className={`px-2 py-0.5 rounded-full cursor-pointer ${handledByType === "employee" ? "bg-[var(--primary)] text-white" : "text-[var(--text-muted)]"}`}>
-                                            {isBn ? "কর্মচারী" : "Emp"}
-                                        </button>
-                                        <button type="button" onClick={() => setHandledByType("user")} className={`px-2 py-0.5 rounded-full cursor-pointer ${handledByType === "user" ? "bg-[var(--primary)] text-white" : "text-[var(--text-muted)]"}`}>
-                                            {isBn ? "ইউজার" : "User"}
-                                        </button>
-                                    </div>
-                                </div>
-                                {handledByType === "employee" ? (
-                                    <Select
-                                        options={employeeOptions}
-                                        value={employeeOptions.find((o) => o.value === String(handledByEmployeeId)) || null}
-                                        onChange={(opt) => setHandledByEmployeeId(opt ? opt.value : "")}
-                                        formatOptionLabel={formatEmployeeOption}
-                                        isClearable
-                                        styles={customSelectStyles}
-                                        placeholder={isBn ? "কর্মচারী বেছে নিন..." : "Select employee..."}
-                                        menuPortalTarget={document.body}
-                                        menuPosition="fixed"
-                                    />
-                                ) : (
-                                    <Select
-                                        options={options.users.map((u) => ({ value: String(u.id), label: u.name }))}
-                                        value={options.users.map((u) => ({ value: String(u.id), label: u.name })).find((o) => o.value === String(handledByUserId)) || null}
-                                        onChange={(opt) => setHandledByUserId(opt ? opt.value : "")}
-                                        isClearable
-                                        styles={customSelectStyles}
-                                        placeholder={isBn ? "ইউজার বেছে নিন..." : "Select user..."}
-                                        menuPortalTarget={document.body}
-                                        menuPosition="fixed"
-                                    />
-                                )}
-                            </div>
-                        )}
                     </div>
-
-                    {kind === "linked_customer_collection" && selectedHandledEmployee?.salary_type === "commission" && (
-                        <div className="px-3 py-2 rounded-xl bg-purple-500/10 border border-purple-500/25 text-xs text-purple-700 dark:text-purple-300">
-                            {isBn
-                                ? "এই কালেকশনটি স্বয়ংক্রিয়ভাবে এই কর্মচারীর Commission Efficiency এবং Salary Memo-তে যুক্ত হবে।"
-                                : "This collection will automatically count in this employee's Commission Efficiency & Salary Memo."}
-                        </div>
-                    )}
 
                     <div>
                         <label className={labelClass}><FileText size={13} className="text-[var(--primary)]" /> {isBn ? "মন্তব্য / নোট (ঐচ্ছিক)" : "Note / Remarks (Optional)"}</label>

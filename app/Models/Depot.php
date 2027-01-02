@@ -8,11 +8,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Depot extends Model
 {
     protected $fillable = [
-        'name', 'username', 'owner_name', 'phone', 'address', 'status',
+        'name', 'username', 'owner_name', 'phone', 'address', 'logo', 'status',
         'opening_bank_balance', 'opening_mobile_bank_balance', 'opening_cash_balance',
         'accounting_spine_cutoff_date',
         'deactivation_scheduled_at',
     ];
+
+    protected $appends = ['logo_url'];
+
+    public function getLogoUrlAttribute(): ?string
+    {
+        if (empty($this->logo)) {
+            return null;
+        }
+        return asset($this->logo);
+    }
 
     protected $casts = [
         'opening_bank_balance' => 'decimal:2',

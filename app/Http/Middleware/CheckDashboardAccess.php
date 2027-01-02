@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\DepotSubscription;
+use App\Support\ImpersonationContext;
 use Carbon\Carbon;
 use Closure;
 use Illuminate\Http\Request;
@@ -41,39 +42,42 @@ class CheckDashboardAccess
             return $next($request);
         }
 
-        if ((int) $user->status !== 1) {
-            return $this->sessionInvalid($request, 'Your account has been deactivated.');
-        }
+        $isImpersonating = ImpersonationContext::isImpersonatingDepot($request);
 
-
-        if ($user->role && isset($user->role->is_active) && !$user->role->is_active) {
-            return $this->sessionInvalid($request, 'Your role has been deactivated.');
-        }
-
-        $allowedRoles = ['super-admin', 'admin', 'manager'];
-        $userRole = strtolower(trim($user->role?->slug ?? $user->role?->name ?? ''));
-        $isSuperAdmin = ((int) $user->role_id === 1) || ($userRole === 'super-admin');
-
-        if (!$isSuperAdmin && !in_array($userRole, $allowedRoles, true)) {
-            return $this->sessionInvalid($request, 'Access Denied! Unauthorized role.');
-        }
-
-        // Enforce contract expiry lock strictly at midnight 12:00 AM after expiry date passes
-        if ($userRole !== 'super-admin' && (int) $user->role_id !== 1 && $user->depot_id) {
-            $sub = DepotSubscription::where('depot_id', $user->depot_id)->first();
-            if ($sub && $sub->expiry_date && Carbon::today()->greaterThan(Carbon::parse($sub->expiry_date)->startOfDay())) {
-                if ($sub->is_active_subscription) {
-                    $sub->update(['is_active_subscription' => false]);
-                }
-                if ($user->depot && (int) $user->depot->status === 1) {
-                    $user->depot->update(['status' => 0]);
-                }
-                return $this->sessionInvalid($request, self::CONTRACT_EXPIRED_MESSAGE, 'CONTRACT_EXPIRED');
+        if (!$isImpersonating) {
+            if ((int) $user->status !== 1) {
+                return $this->sessionInvalid($request, 'Your account has been deactivated.');
             }
-        }
 
-        if ($user->depot && (int) $user->depot->status !== 1) {
-            return $this->sessionInvalid($request, 'Your depot has been deactivated.');
+            if ($user->role && isset($user->role->is_active) && !$user->role->is_active) {
+                return $this->sessionInvalid($request, 'Your role has been deactivated.');
+            }
+
+            $allowedRoles = ['super-admin', 'admin', 'manager'];
+            $userRole = strtolower(trim($user->role?->slug ?? $user->role?->name ?? ''));
+            $isSuperAdmin = ((int) $user->role_id === 1) || ($userRole === 'super-admin');
+
+            if (!$isSuperAdmin && !in_array($userRole, $allowedRoles, true)) {
+                return $this->sessionInvalid($request, 'Access Denied! Unauthorized role.');
+            }
+
+            // Enforce contract expiry lock strictly at midnight 12:00 AM after expiry date passes
+            if ($userRole !== 'super-admin' && (int) $user->role_id !== 1 && $user->depot_id) {
+                $sub = DepotSubscription::where('depot_id', $user->depot_id)->first();
+                if ($sub && $sub->expiry_date && Carbon::today()->greaterThan(Carbon::parse($sub->expiry_date)->startOfDay())) {
+                    if ($sub->is_active_subscription) {
+                        $sub->update(['is_active_subscription' => false]);
+                    }
+                    if ($user->depot && (int) $user->depot->status === 1) {
+                        $user->depot->update(['status' => 0]);
+                    }
+                    return $this->sessionInvalid($request, self::CONTRACT_EXPIRED_MESSAGE, 'CONTRACT_EXPIRED');
+                }
+            }
+
+            if ($user->depot && (int) $user->depot->status !== 1) {
+                return $this->sessionInvalid($request, 'Your depot has been deactivated.');
+            }
         }
 
         // Enforce 30-minute server-side idle timeout

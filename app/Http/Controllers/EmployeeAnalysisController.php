@@ -85,6 +85,25 @@ class EmployeeAnalysisController extends Controller
         }
         $attSummary['earned_amount'] = round($attSummary['earned_amount'], 2);
 
+        // Attendance Performance (primary metric for Fixed employees)
+        $evaluatedDays = $attSummary['P'] + $attSummary['H'] + $attSummary['A'];
+        $effectivePresentDays = round($attSummary['P'] + ($attSummary['H'] * 0.5), 2);
+        $mandatoryFridays = (int) ($effectiveConfig['mandatory_fridays'] ?? 0);
+        if ($evaluatedDays > 0) {
+            $attendanceRate = round(($effectivePresentDays / $evaluatedDays) * 100, 2);
+            $attendanceStatus = $attendanceRate >= 90 ? 'good' : ($attendanceRate >= 75 ? 'normal' : 'risky');
+        } else {
+            $attendanceRate = null;
+            $attendanceStatus = 'na';
+        }
+        $fridayComplianceMet = $mandatoryFridays <= 0 || $attSummary['worked_fridays'] >= $mandatoryFridays;
+        $attSummary['evaluated_days'] = $evaluatedDays;
+        $attSummary['effective_present_days'] = $effectivePresentDays;
+        $attSummary['total_recorded_days'] = $evaluatedDays + $attSummary['L'];
+        $attSummary['attendance_rate'] = $attendanceRate;
+        $attSummary['attendance_status'] = $attendanceStatus;
+        $attSummary['friday_compliance_met'] = $fridayComplianceMet;
+
         // Sales, Returns & Collections for selected month
         $salesRows = Sale::with('customer:id,organization_name')
             ->where('depot_id', $depotId)
@@ -265,8 +284,14 @@ class EmployeeAnalysisController extends Controller
                 'is_excess_recovery' => $efficiency['is_excess_recovery'],
                 'total_advance' => $totalAdvance,
                 'current_balance' => $currentBalance,
-                'mandatory_fridays' => (int) ($effectiveConfig['mandatory_fridays'] ?? 0),
+                'mandatory_fridays' => $mandatoryFridays,
                 'worked_fridays' => $attSummary['worked_fridays'],
+                'attendance_rate' => $attendanceRate,
+                'attendance_status' => $attendanceStatus,
+                'evaluated_days' => $evaluatedDays,
+                'effective_present_days' => $effectivePresentDays,
+                'friday_compliance_met' => $fridayComplianceMet,
+                'performance_basis' => $effectiveConfig['salary_type'] === 'commission' ? 'sale_and_collection' : 'attendance',
             ],
             'memo_archive' => $memoArchive,
             'attendance' => [

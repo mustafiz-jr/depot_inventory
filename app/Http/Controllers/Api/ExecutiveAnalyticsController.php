@@ -480,6 +480,7 @@ class ExecutiveAnalyticsController extends Controller
 
     private function hasEffectivePermission($user, string $permissionName): bool
     {
+        if (\App\Support\ImpersonationContext::hasFullDepotAccess($user)) return true;
         if (!$user || !$user->depot_id) return false;
         $permId = DB::table('permissions')->where('name', $permissionName)->value('id');
         if (!$permId) return false;

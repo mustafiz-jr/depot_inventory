@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Depot;
 use App\Models\DepotSubscription;
+use App\Models\User;
 use App\Support\DepotPackageCatalog;
+use App\Support\ImpersonationContext;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -74,7 +77,6 @@ class AuthController extends Controller
 
         $user = Auth::user()->load('role', 'depot');
 
-        // Auto-lock & block login if contract expiry date has passed (after midnight 12:00 AM)
         $contract = $this->checkDepotContract($user);
         if ($contract && $contract['is_expired']) {
             Auth::logout();
@@ -140,33 +142,41 @@ class AuthController extends Controller
 
         if ($user) {
             $user->loadMissing('role', 'depot');
-            $contract = $this->checkDepotContract($user);
-            if ($contract && $contract['is_expired']) {
-                Auth::guard('web')->logout();
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
+            $isImpersonating = ImpersonationContext::isImpersonatingDepot($request);
 
-                return response()->json([
-                    'active'  => false,
-                    'message' => self::CONTRACT_EXPIRED_MESSAGE,
-                    'code'    => 'CONTRACT_EXPIRED',
-                ], 401);
+            if (!$isImpersonating) {
+                $contract = $this->checkDepotContract($user);
+                if ($contract && $contract['is_expired']) {
+                    Auth::guard('web')->logout();
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
+
+                    return response()->json([
+                        'active'  => false,
+                        'message' => self::CONTRACT_EXPIRED_MESSAGE,
+                        'code'    => 'CONTRACT_EXPIRED',
+                    ], 401);
+                }
+
+                if (
+                    (int) $user->status !== 1
+                    || ($user->depot && (int) $user->depot->status !== 1)
+                ) {
+                    Auth::guard('web')->logout();
+                    $request->session()->invalidate();
+                    $request->session()->regenerateToken();
+
+                    return response()->json([
+                        'active'  => false,
+                        'message' => 'Account or depot deactivated',
+                        'code'    => 'SESSION_INVALID',
+                    ], 401);
+                }
             }
-        }
-
-        if (
-            !$user
-            || (int) $user->status !== 1
-            || ($user->depot && (int) $user->depot->status !== 1)
-        ) {
-
-            Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
+        } else {
             return response()->json([
                 'active'  => false,
-                'message' => 'Account or depot deactivated',
+                'message' => 'Unauthenticated',
                 'code'    => 'SESSION_INVALID',
             ], 401);
         }
@@ -174,6 +184,7 @@ class AuthController extends Controller
         return response()->json([
             'active' => true,
             'contract' => $contract ?? null,
+            'is_impersonating' => $isImpersonating ?? false,
         ]);
     }
 
@@ -230,37 +241,28 @@ class AuthController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Depot not found.'], 404);
         }
 
-        if ((int) $depot->status !== 1) {
-            return response()->json(['status' => 'error', 'message' => 'Depot is deactivated.'], 403);
-        }
+        $targetUser = User::with('role')
+            ->where('depot_id', $depotId)
+            ->orderByRaw("CASE WHEN role_id = 2 THEN 0 WHEN role_id = 3 THEN 1 ELSE 2 END")
+            ->orderByDesc('status')
+            ->orderBy('id', 'asc')
+            ->first();
 
-        $sub = DepotSubscription::where('depot_id', $depotId)->first();
-        if ($sub && $sub->expiry_date) {
-            $expiry = Carbon::parse($sub->expiry_date)->toDateString();
-            $breakdown = DepotPackageCatalog::remainingBreakdown($expiry);
-            if ($breakdown['is_expired']) {
-                return response()->json([
-                    'status'  => 'error',
-                    'message' => 'Depot contract is expired. Cannot login as this depot.',
-                ], 403);
-            }
-        }
-
-        $targetUser = User::where('depot_id', $depotId)->first();
         if (!$targetUser) {
-            return response()->json(['status' => 'error', 'message' => 'No user found for this depot.'], 404);
-        }
-
-        if ((int) $targetUser->status !== 1) {
-            return response()->json(['status' => 'error', 'message' => 'Depot user is not active.'], 403);
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'No user account exists for this depot yet. Please create an Admin user for this depot first.',
+            ], 404);
         }
 
         $originalAdminId = $admin->id;
         $originalAdminName = $admin->name;
 
-        Auth::login($targetUser);
+        Auth::guard('web')->login($targetUser);
+
         $request->session()->put('super_admin_return_id', $originalAdminId);
         $request->session()->put('super_admin_return_name', $originalAdminName);
+        $request->session()->put('impersonating_depot_id', (int) $depot->id);
         $request->session()->regenerate();
         $request->session()->put('last_activity_at_ts', now()->timestamp);
 
@@ -271,10 +273,11 @@ class AuthController extends Controller
 
         return response()->json([
             'status'                    => 'success',
-            'message'                   => 'Logged in as depot user.',
+            'message'                   => 'Logged in to depot with full access.',
             'user'                      => $targetUser->load('role', 'depot'),
             'redirect'                  => $redirectUrl,
             'impersonating_admin_name'  => $originalAdminName,
+            'depot_status'              => (int) $depot->status,
         ]);
     }
 
@@ -298,10 +301,11 @@ class AuthController extends Controller
             ], 404);
         }
 
-        Auth::login($admin);
+        Auth::guard('web')->login($admin);
+
         $request->session()->regenerate();
         $request->session()->put('last_activity_at_ts', now()->timestamp);
-        $request->session()->forget(['super_admin_return_id', 'super_admin_return_name']);
+        $request->session()->forget(['super_admin_return_id', 'super_admin_return_name', 'impersonating_depot_id']);
 
         return response()->json([
             'status'   => 'success',

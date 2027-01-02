@@ -87,6 +87,17 @@ const EmployeeAnalysisView = () => {
         fetchAnalysis();
     }, [fetchAnalysis]);
 
+    // Keep sub-tab strictly aligned to employee type (Commission => Sales & Collection, Fixed => Attendance)
+    useEffect(() => {
+        if (!data) return;
+        const isCommEmp = data?.effective_config?.salary_type === 'commission';
+        if (isCommEmp && activeSubTab === 'attendance') {
+            setActiveSubTab('sales');
+        } else if (!isCommEmp && activeSubTab === 'sales') {
+            setActiveSubTab('attendance');
+        }
+    }, [data, activeSubTab]);
+
     const openPdf = async (url, fallbackName = 'report.pdf') => {
         try {
             const res = await axios.get(url, { responseType: 'blob' });
@@ -148,9 +159,17 @@ const EmployeeAnalysisView = () => {
     const sc = data?.sales_and_collection || {};
     const colMix = sc.collection_summary || {};
     const att = data?.attendance || {};
+    const attSum = att.summary || {};
     const archive = data?.memo_archive || [];
     const histories = data?.history_and_adjustments?.salary_histories || [];
     const adjustments = data?.history_and_adjustments?.commission_adjustments || [];
+
+    const attChartData = [
+        { name: isBn ? 'উপস্থিত (P)' : 'Present (P)', count: attSum.P || 0, fill: '#16a34a' },
+        { name: isBn ? 'হাফ ডে (H)' : 'Half Day (H)', count: attSum.H || 0, fill: '#d97706' },
+        { name: isBn ? 'অনুপস্থিত (A)' : 'Absent (A)', count: attSum.A || 0, fill: '#dc2626' },
+        { name: isBn ? 'ছুটি (L)' : 'Leave (L)', count: attSum.L || 0, fill: '#64748b' },
+    ];
 
     const mixChartData = [
         { name: isBn ? 'ক্যাশ' : 'Cash', amount: colMix.cash || 0, fill: '#16a34a' },
@@ -321,14 +340,27 @@ const EmployeeAnalysisView = () => {
                         </div>
                         <div className="neu-card rounded-2xl p-3.5 min-w-0">
                             <div className="flex items-center justify-between text-xs font-semibold text-[var(--text-muted)]">
-                                <span>{isBn ? 'হাজিরা ও শুক্রবার' : 'Attendance & Fridays'}</span>
+                                <span>{isBn ? 'হাজিরা পারফরম্যান্স' : 'Attendance Performance'}</span>
                                 <CalendarCheck size={15} style={{ color: 'var(--success)' }} />
                             </div>
                             <div className="text-lg font-bold text-[var(--text-primary)] tabular-nums mt-1">
-                                {att.summary?.P || 0}P / {att.summary?.A || 0}A / {att.summary?.H || 0}H
+                                {attSum.P || 0}P / {attSum.A || 0}A / {attSum.H || 0}H
                             </div>
-                            <div className="text-[11px] text-[var(--text-muted)] mt-1">
-                                {isBn ? `শুক্রবার: ${kpis.worked_fridays}/${kpis.mandatory_fridays}` : `Fridays: ${kpis.worked_fridays}/${kpis.mandatory_fridays}`}
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                <EffBadge
+                                    status={kpis.attendance_status}
+                                    pct={kpis.attendance_rate}
+                                    excess={false}
+                                    isBn={isBn}
+                                />
+                                <span
+                                    className="text-[11px] font-semibold"
+                                    style={{ color: kpis.friday_compliance_met ? 'var(--success)' : 'var(--warning)' }}
+                                >
+                                    {isBn
+                                        ? `শুক্র: ${kpis.worked_fridays || 0}/${kpis.mandatory_fridays || 0}`
+                                        : `Fri: ${kpis.worked_fridays || 0}/${kpis.mandatory_fridays || 0}`}
+                                </span>
                             </div>
                         </div>
                         <div className="neu-card rounded-2xl p-3.5 min-w-0">
@@ -361,12 +393,13 @@ const EmployeeAnalysisView = () => {
                 )}
             </div>
 
-            {/* 4 SUB-TABS */}
+            {/* SUB-TABS (Role-specific Performance View) */}
             <div className="neu-tab-track inline-flex flex-wrap items-center gap-1 p-1 rounded-xl max-w-full">
                 {[
                     { key: 'archive', icon: FileText, label: isBn ? 'মেমো আর্কাইভ' : 'Memo Archive' },
-                    { key: 'attendance', icon: Calendar, label: isBn ? 'হাজিরা' : 'Attendance' },
-                    { key: 'sales', icon: BarChart3, label: isBn ? 'সেল ও কালেকশন' : 'Sales & Collection' },
+                    ...(isComm
+                        ? [{ key: 'sales', icon: BarChart3, label: isBn ? 'সেল ও কালেকশন (পারফরম্যান্স)' : 'Sales & Collection (Performance)' }]
+                        : [{ key: 'attendance', icon: Calendar, label: isBn ? 'হাজিরা (পারফরম্যান্স)' : 'Attendance (Performance)' }]),
                     { key: 'history', icon: History, label: isBn ? 'হিস্টোরি ও অ্যাডজাস্টমেন্ট' : 'History & Adjustments' },
                 ].map((tb) => {
                     const Icon = tb.icon;
@@ -454,53 +487,91 @@ const EmployeeAnalysisView = () => {
                 </div>
             )}
 
-            {/* TAB 2: ATTENDANCE */}
-            {activeSubTab === 'attendance' && (
-                <div className="neu-card rounded-2xl overflow-hidden">
-                    <div className="p-3 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[var(--text-secondary)]">
-                            {isBn ? `${selectedMonth} দৈনিক হাজিরা` : `Daily Attendance — ${selectedMonth}`}
-                        </span>
-                        <span className="text-xs text-[var(--text-muted)] tabular-nums">
-                            P: {att.summary?.P || 0} • A: {att.summary?.A || 0} • H: {att.summary?.H || 0} • L: {att.summary?.L || 0}
-                        </span>
-                    </div>
-                    {isComm && (
-                        <div className="mx-3 mt-3 px-3 py-2 rounded-xl text-xs" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}>
-                            {isBn ? 'নোট: কমিশন কর্মচারীর হাজিরা শুধু রেকর্ডের জন্য; বেতন শুধু Net Sales থেকে হিসাব হয়।' : 'Note: Attendance is logged for record-keeping only; pay is calculated strictly from Net Sales.'}
+            {/* TAB 2: ATTENDANCE (Fixed Employee Performance) */}
+            {!isComm && activeSubTab === 'attendance' && (
+                <div className="space-y-3.5">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+                        <div className="lg:col-span-5 neu-card rounded-2xl p-4 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-[var(--text-secondary)]">
+                                    {isBn ? 'হাজিরা পারফরম্যান্স বিশ্লেষণ' : 'Attendance Performance Breakdown'}
+                                </span>
+                                <EffBadge
+                                    status={kpis.attendance_status}
+                                    pct={kpis.attendance_rate}
+                                    excess={false}
+                                    isBn={isBn}
+                                />
+                            </div>
+                            <div className="h-[190px] w-full">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={attChartData}>
+                                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" />
+                                        <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+                                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} width={36} />
+                                        <Tooltip />
+                                        <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                                            {attChartData.map((entry, idx) => <Cell key={idx} fill={entry.fill} />)}
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                            <div className="text-[11px] text-[var(--text-muted)] pt-1 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                                <span>
+                                    {isBn
+                                        ? `মূল্যায়িত দিন: ${attSum.evaluated_days || 0} (কার্যকর উপস্থিতি: ${attSum.effective_present_days || 0})`
+                                        : `Evaluated: ${attSum.evaluated_days || 0}d (Effective: ${attSum.effective_present_days || 0}d)`}
+                                </span>
+                                <span className="font-semibold" style={{ color: kpis.friday_compliance_met ? 'var(--success)' : 'var(--warning)' }}>
+                                    {isBn
+                                        ? `শুক্রবার: ${kpis.worked_fridays || 0}/${kpis.mandatory_fridays || 0}`
+                                        : `Fridays: ${kpis.worked_fridays || 0}/${kpis.mandatory_fridays || 0}`}
+                                </span>
+                            </div>
                         </div>
-                    )}
-                    <div className="overflow-x-auto p-2">
-                        <table className="w-full text-xs">
-                            <thead>
-                                <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
-                                    <th className="py-2 px-3 text-left">{isBn ? 'তারিখ' : 'Date'}</th>
-                                    <th className="py-2 px-3 text-center">{isBn ? 'অবস্থা' : 'Status'}</th>
-                                    <th className="py-2 px-3 text-right">{isBn ? 'দৈনিক হার' : 'Daily Rate'}</th>
-                                    <th className="py-2 px-3 text-right">{isBn ? 'অর্জিত' : 'Earned'}</th>
-                                    <th className="py-2 px-3 text-left">{isBn ? 'নোট' : 'Note'}</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[var(--border-subtle)]">
-                                {(att.records || []).length === 0 ? (
-                                    <tr><td colSpan={5} className="py-6 text-center text-[var(--text-muted)]">{isBn ? 'কোনো হাজিরা পাওয়া যায়নি।' : 'No attendance records found.'}</td></tr>
-                                ) : (att.records || []).map((r) => (
-                                    <tr key={r.date} className="hover:bg-[var(--bg-hover)]">
-                                        <td className="py-2 px-3 tabular-nums font-medium">{r.date} {r.is_friday && <span className="text-[11px] font-bold text-[var(--primary)]">({isBn ? 'শুক্রবার' : 'Fri'})</span>}</td>
-                                        <td className="py-2 px-3 text-center capitalize font-semibold">{r.status.replace('_', ' ')}</td>
-                                        <td className="py-2 px-3 text-right tabular-nums">৳{fmt(r.daily_rate)}</td>
-                                        <td className="py-2 px-3 text-right tabular-nums">৳{fmt(r.earned_amount)}</td>
-                                        <td className="py-2 px-3 text-[var(--text-muted)]">{r.note || '—'}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+
+                        <div className="lg:col-span-7 neu-card rounded-2xl overflow-hidden">
+                            <div className="p-3 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-[var(--text-secondary)]">
+                                    {isBn ? `${selectedMonth} দৈনিক হাজিরা` : `Daily Attendance — ${selectedMonth}`}
+                                </span>
+                                <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                                    P: {attSum.P || 0} • A: {attSum.A || 0} • H: {attSum.H || 0} • L: {attSum.L || 0}
+                                </span>
+                            </div>
+                            <div className="overflow-x-auto max-h-[320px] p-2">
+                                <table className="w-full text-xs">
+                                    <thead>
+                                        <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                                            <th className="py-2 px-3 text-left">{isBn ? 'তারিখ' : 'Date'}</th>
+                                            <th className="py-2 px-3 text-center">{isBn ? 'অবস্থা' : 'Status'}</th>
+                                            <th className="py-2 px-3 text-right">{isBn ? 'দৈনিক হার' : 'Daily Rate'}</th>
+                                            <th className="py-2 px-3 text-right">{isBn ? 'অর্জিত' : 'Earned'}</th>
+                                            <th className="py-2 px-3 text-left">{isBn ? 'নোট' : 'Note'}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[var(--border-subtle)]">
+                                        {(att.records || []).length === 0 ? (
+                                            <tr><td colSpan={5} className="py-6 text-center text-[var(--text-muted)]">{isBn ? 'কোনো হাজিরা পাওয়া যায়নি।' : 'No attendance records found.'}</td></tr>
+                                        ) : (att.records || []).map((r) => (
+                                            <tr key={r.date} className="hover:bg-[var(--bg-hover)]">
+                                                <td className="py-2 px-3 tabular-nums font-medium">{r.date} {r.is_friday && <span className="text-[11px] font-bold text-[var(--primary)]">({isBn ? 'শুক্রবার' : 'Fri'})</span>}</td>
+                                                <td className="py-2 px-3 text-center capitalize font-semibold">{r.status.replace('_', ' ')}</td>
+                                                <td className="py-2 px-3 text-right tabular-nums">৳{fmt(r.daily_rate)}</td>
+                                                <td className="py-2 px-3 text-right tabular-nums">৳{fmt(r.earned_amount)}</td>
+                                                <td className="py-2 px-3 text-[var(--text-muted)]">{r.note || '—'}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}
 
-            {/* TAB 3: SALES & COLLECTION */}
-            {activeSubTab === 'sales' && (
+            {/* TAB 3: SALES & COLLECTION (Commission Employee Performance) */}
+            {isComm && activeSubTab === 'sales' && (
                 <div className="space-y-3.5">
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
                         <div className="lg:col-span-5 neu-card rounded-2xl p-4 space-y-2.5">

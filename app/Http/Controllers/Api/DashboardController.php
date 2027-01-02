@@ -37,8 +37,7 @@ class DashboardController extends Controller
         $currentMonthStart = $today->copy()->startOfMonth()->startOfDay();
         $currentYearStart = $today->copy()->startOfYear()->startOfDay();
 
-        $isSuperAdmin = ((int) $user->role_id === 1)
-            || (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
+        $isSuperAdmin = \App\Support\ImpersonationContext::hasFullDepotAccess($user);
 
         $checkedPermNames = [
             'dashboard.live_balances',
