@@ -24,159 +24,181 @@ class GeneralController extends Controller
             (optional($user->role)->name && strtolower(trim($user->role->name)) === 'super-admin');
     }
 
+public function depotList()
+{
+    $user = auth()->user();
 
-    public function depotList()
-    {
-        $user = auth()->user();
-
-        if (!$this->isSuperAdmin($user)) {
-            return response()->json(
-                Depot::with('user:id,depot_id,email,status,role_id')
-                    ->where('id', $user->depot_id)
-                    ->orderBy('id', 'desc')
-                    ->get()
-            );
-        }
-
-        return response()->json(
-            Depot::with('user:id,depot_id,email,status,role_id')
-                ->orderBy('id', 'desc')
-                ->get()
-        );
+    if (!$user) {
+        return response()->json([], 401);
     }
 
-    public function depotStore(Request $request)
-    {
-        $user = auth()->user();
+    $columns = [
+        'id',
+        'name',
+        'username',
+        'owner_name',
+        'phone',
+        'address',
+        'status',
+        'opening_bank_balance',
+        'opening_mobile_bank_balance',
+        'opening_cash_balance',
+        'accounting_spine_cutoff_date',
+        'created_at',
+        'updated_at',
+    ];
 
-        if (!$this->isSuperAdmin($user)) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Unauthorized. Only Super Admin can create depots.'
-            ], 403);
-        }
+    $query = Depot::with([
+            'user:id,depot_id,email,status,role_id',
+            'subscription:id,depot_id,package_key,yearly_price,start_date,expiry_date,paid_amount,is_active_subscription',
+        ])
+        ->select($columns)
+        ->orderBy('id', 'desc');
 
-        if ($guard = $this->requireSuperAdminPassword($request)) {
-            return $guard;
-        }
+    if (!$this->isSuperAdmin($user)) {
+        $query->where('id', $user->depot_id);
+    }
 
-        $generatedUsername = Str::lower(Str::slug((string) $request->name, '_'));
-        if ($generatedUsername === '' || in_array($generatedUsername, ['login', 'logout', 'api', 'sanctum', 'dashboard', 'up'], true)) {
-            $generatedUsername = 'depot_' . Str::lower(Str::random(6));
-        }
-        $request->merge(['username' => $generatedUsername]);
+    return response()->json($query->get());
+}
 
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'username' => [
-                'required',
-                'string',
-                'max:100',
-                'regex:/^[a-z0-9][a-z0-9_-]*$/',
-                Rule::notIn(['login', 'logout', 'api', 'sanctum', 'dashboard', 'up']),
-                'unique:depots,username',
-            ],
-            'owner_name' => 'required|string|max:255',
-            'phone' => 'required|string|max:20',
-            'email' => 'required|email|max:255|unique:users,email',
-            'password' => 'required|string|min:6|confirmed',
-            'address' => 'nullable|string|max:1000',
-            'package_key' => 'nullable|in:half_inventory,full,custom',
-            'monthly_price' => 'nullable|numeric|min:1|max:9999999.99',
-            'initial_paid_amount' => 'required|numeric|min:1|max:99999999.99',
-            'payment_date' => 'nullable|date',
-            'payment_method' => 'nullable|string|max:30',
-            'expiry_date' => 'nullable|date|after_or_equal:payment_date',
-            'note' => 'nullable|string|max:500',
+   public function depotStore(Request $request)
+{
+    $user = auth()->user();
+
+    if (!$this->isSuperAdmin($user)) {
+        return response()->json([
+            'status' => 'error',
+            'message' => 'Unauthorized. Only Super Admin can create depots.'
+        ], 403);
+    }
+
+    if ($guard = $this->requireSuperAdminPassword($request)) {
+        return $guard;
+    }
+
+    $generatedUsername = Str::lower(Str::slug((string) $request->name, '_'));
+    if ($generatedUsername === '' || in_array($generatedUsername, ['login', 'logout', 'api', 'sanctum', 'dashboard', 'up'], true)) {
+        $generatedUsername = 'depot_' . Str::lower(Str::random(6));
+    }
+    $request->merge(['username' => $generatedUsername]);
+
+    $validated = $request->validate([
+        'name' => 'required|string|max:255',
+        'username' => [
+            'required', 'string', 'max:100',
+            'regex:/^[a-z0-9][a-z0-9_-]*$/',
+            Rule::notIn(['login', 'logout', 'api', 'sanctum', 'dashboard', 'up']),
+            'unique:depots,username',
+        ],
+        'owner_name' => 'required|string|max:255',
+        'phone' => 'required|string|max:20',
+        'email' => 'required|email|max:255|unique:users,email',
+        'password' => 'required|string|min:6|confirmed',
+        'address' => 'nullable|string|max:1000',
+        'opening_bank_balance' => 'nullable|numeric|min:0|max:99999999999.99',
+        'opening_mobile_bank_balance' => 'nullable|numeric|min:0|max:99999999999.99',
+        'opening_cash_balance' => 'nullable|numeric|min:0|max:99999999999.99',
+        'accounting_spine_cutoff_date' => 'nullable|date',
+        'package_key' => 'nullable|in:half_inventory,full,custom',
+        'monthly_price' => 'nullable|numeric|min:1|max:9999999.99',
+        'initial_paid_amount' => 'required|numeric|min:1|max:99999999.99',
+        'payment_date' => 'nullable|date',
+        'payment_method' => 'nullable|string|max:30',
+        'expiry_date' => 'nullable|date|after_or_equal:payment_date',
+        'note' => 'nullable|string|max:500',
+    ]);
+
+    return DB::transaction(function () use ($validated) {
+        $depot = Depot::create([
+            'name' => $validated['name'],
+            'username' => $validated['username'],
+            'owner_name' => $validated['owner_name'],
+            'phone' => $validated['phone'],
+            'address' => $validated['address'] ?? null,
+            'status' => 1,
+            'opening_bank_balance' => $validated['opening_bank_balance'] ?? 0,
+            'opening_mobile_bank_balance' => $validated['opening_mobile_bank_balance'] ?? 0,
+            'opening_cash_balance' => $validated['opening_cash_balance'] ?? 0,
+            'accounting_spine_cutoff_date' => $validated['accounting_spine_cutoff_date'] ?? null,
         ]);
 
-        return DB::transaction(function () use ($validated) {
-            $depot = Depot::create([
-                'name' => $validated['name'],
-                'username' => $validated['username'],
-                'owner_name' => $validated['owner_name'],
-                'phone' => $validated['phone'],
-                'address' => $validated['address'] ?? null,
-                'status' => 1,
-            ]);
+        User::create([
+            'depot_id' => $depot->id,
+            'role_id' => 2,
+            'name' => $validated['owner_name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'password_encrypted' => \Illuminate\Support\Facades\Crypt::encryptString($validated['password']),
+            'status' => 1,
+        ]);
 
-            User::create([
-                'depot_id' => $depot->id,
-                'role_id' => 2,
-                'name' => $validated['owner_name'],
-                'email' => $validated['email'],
-                'password' => Hash::make($validated['password']),
-                'password_encrypted' => \Illuminate\Support\Facades\Crypt::encryptString($validated['password']),
-                'status' => 1,
-            ]);
+        $packageKey = DepotPackageCatalog::normalizePackageKey($validated['package_key'] ?? DepotPackageCatalog::DEFAULT_PACKAGE);
+        $prices = DepotPackageCatalog::resolvePrices(
+            $packageKey,
+            isset($validated['monthly_price']) ? (float) $validated['monthly_price'] : null,
+            null, null
+        );
 
-            $packageKey = DepotPackageCatalog::normalizePackageKey($validated['package_key'] ?? DepotPackageCatalog::DEFAULT_PACKAGE);
-            $prices = DepotPackageCatalog::resolvePrices(
-                $packageKey,
-                isset($validated['monthly_price']) ? (float) $validated['monthly_price'] : null,
-                null,
-                null
-            );
+        $paymentDate = Carbon::parse($validated['payment_date'] ?? now()->toDateString())->startOfDay();
+        $amount = (float) $validated['initial_paid_amount'];
+        $calc = DepotPackageCatalog::calculateExpiry($paymentDate, $amount, $prices['monthly_price']);
 
-            $paymentDate = Carbon::parse($validated['payment_date'] ?? now()->toDateString())->startOfDay();
-            $amount = (float) $validated['initial_paid_amount'];
-            $calc = DepotPackageCatalog::calculateExpiry($paymentDate, $amount, $prices['monthly_price']);
+        $finalExpiry = !empty($validated['expiry_date'])
+            ? Carbon::parse($validated['expiry_date'])->startOfDay()
+            : Carbon::parse($calc['new_expiry_date'])->startOfDay();
+        $finalDaysCovered = max(0, (int) $paymentDate->diffInDays($finalExpiry, false));
 
-            $finalExpiry = !empty($validated['expiry_date'])
-                ? Carbon::parse($validated['expiry_date'])->startOfDay()
-                : Carbon::parse($calc['new_expiry_date'])->startOfDay();
-            $finalDaysCovered = max(0, (int) $paymentDate->diffInDays($finalExpiry, false));
+        $subscription = DepotSubscription::create([
+            'depot_id' => $depot->id,
+            'package_key' => $packageKey,
+            'yearly_price' => $prices['yearly_price'],
+            'start_date' => $paymentDate->toDateString(),
+            'expiry_date' => $finalExpiry->toDateString(),
+            'paid_amount' => round($amount, 2),
+            'advance_months' => $calc['months_covered'],
+            'is_active_subscription' => true,
+        ]);
 
-            $subscription = DepotSubscription::create([
-                'depot_id' => $depot->id,
+        $payment = DepotSubscriptionPayment::create([
+            'depot_id' => $depot->id,
+            'invoice_no' => DepotPackageCatalog::generateInvoiceNo(),
+            'type' => 'initial',
+            'package_key' => $packageKey,
+            'monthly_price' => $prices['monthly_price'],
+            'payment_method' => $validated['payment_method'] ?? 'cash',
+            'amount' => round($amount, 2),
+            'months_covered' => $calc['months_covered'],
+            'days_covered' => $finalDaysCovered,
+            'payment_date' => $paymentDate->toDateString(),
+            'previous_expiry_date' => null,
+            'new_expiry_date' => $finalExpiry->toDateString(),
+            'note' => $validated['note'] ?? 'Opening subscription payment',
+            'created_by' => auth()->id(),
+        ]);
+
+        $allPermissionNames = Permission::pluck('name')->all();
+        if (!empty($allPermissionNames)) {
+            $enabledNames = $packageKey === 'custom'
+                ? $allPermissionNames
+                : DepotPackageCatalog::permissionNamesForPackage($packageKey, $allPermissionNames);
+            DepotPackageCatalog::syncDepotPermissions($depot->id, $enabledNames);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Depot and admin user created successfully!',
+            'data' => [
+                'depot' => $depot,
+                'role' => 'Admin',
                 'package_key' => $packageKey,
-                'yearly_price' => $prices['yearly_price'],
-                'start_date' => $paymentDate->toDateString(),
-                'expiry_date' => $finalExpiry->toDateString(),
-                'paid_amount' => round($amount, 2),
-                'advance_months' => $calc['months_covered'],
-                'is_active_subscription' => true,
-            ]);
-
-            $payment = DepotSubscriptionPayment::create([
-                'depot_id' => $depot->id,
-                'invoice_no' => DepotPackageCatalog::generateInvoiceNo(),
-                'type' => 'initial',
-                'package_key' => $packageKey,
-                'monthly_price' => $prices['monthly_price'],
-                'payment_method' => $validated['payment_method'] ?? 'cash',
-                'amount' => round($amount, 2),
-                'months_covered' => $calc['months_covered'],
-                'days_covered' => $finalDaysCovered,
-                'payment_date' => $paymentDate->toDateString(),
-                'previous_expiry_date' => null,
-                'new_expiry_date' => $finalExpiry->toDateString(),
-                'note' => $validated['note'] ?? 'Opening subscription payment',
-                'created_by' => auth()->id(),
-            ]);
-
-            $allPermissionNames = Permission::pluck('name')->all();
-            if (!empty($allPermissionNames)) {
-                $enabledNames = $packageKey === 'custom'
-                    ? $allPermissionNames
-                    : DepotPackageCatalog::permissionNamesForPackage($packageKey, $allPermissionNames);
-                DepotPackageCatalog::syncDepotPermissions($depot->id, $enabledNames);
-            }
-
-            return response()->json([
-                'status' => 'success',
-                'message' => 'Depot and admin user created successfully!',
-                'data' => [
-                    'depot' => $depot,
-                    'role' => 'Admin',
-                    'package_key' => $packageKey,
-                    'subscription' => $subscription,
-                    'payment' => $payment,
-                    'memo_url' => "/api/super-admin/subscription-payments/{$payment->id}/memo-pdf",
-                ]
-            ], 201);
-        });
-    }
+                'subscription' => $subscription,
+                'payment' => $payment,
+                'memo_url' => "/api/super-admin/subscription-payments/{$payment->id}/memo-pdf",
+            ]
+        ], 201);
+    });
+}
 
 
     public function depotShow($id)
@@ -194,48 +216,55 @@ class GeneralController extends Controller
         return response()->json($depot);
     }
 
-    public function depotUpdate(Request $request, $id)
-    {
-        if ($guard = $this->requireSuperAdminPassword($request)) {
-            return $guard;
-        }
-
-        $user = auth()->user();
-
-        $depot = Depot::findOrFail($id);
-
-        $request->merge(['username' => strtolower(trim((string) $request->input('username', '')))]);
-
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'username' => [
-                'required',
-                'string',
-                'max:100',
-                'regex:/^[a-z0-9][a-z0-9_-]*$/',
-                Rule::notIn(['login', 'logout', 'api', 'sanctum', 'dashboard', 'up']),
-                Rule::unique('depots', 'username')->ignore($depot->id),
-            ],
-            'owner_name' => 'nullable|string|max:255',
-            'phone' => 'nullable|string|max:20',
-            'address' => 'nullable|string|max:1000',
-
-        ]);
-
-        $depot->update([
-            'name' => $validated['name'],
-            'username' => $validated['username'],
-            'owner_name' => $validated['owner_name'] ?? $depot->owner_name,
-            'phone' => $validated['phone'] ?? $depot->phone,
-            'address' => $validated['address'] ?? $depot->address,
-        ]);
-
-        return response()->json([
-            'status' => 'success',
-            'message' => 'Depot updated successfully!',
-            'data' => $depot
-        ]);
+  public function depotUpdate(Request $request, $id)
+{
+    if ($guard = $this->requireSuperAdminPassword($request)) {
+        return $guard;
     }
+
+    $user = auth()->user();
+
+    $depot = Depot::findOrFail($id);
+
+    $request->merge(['username' => strtolower(trim((string) $request->input('username', '')))]);
+
+    $validated = $request->validate([
+        'name' => 'required|string|max:255',
+        'username' => [
+            'required', 'string', 'max:100',
+            'regex:/^[a-z0-9][a-z0-9_-]*$/',
+            Rule::notIn(['login', 'logout', 'api', 'sanctum', 'dashboard', 'up']),
+            Rule::unique('depots', 'username')->ignore($depot->id),
+        ],
+        'owner_name' => 'nullable|string|max:255',
+        'phone' => 'nullable|string|max:20',
+        'address' => 'nullable|string|max:1000',
+        // ✅ NEW: opening balance + cutoff date
+        'opening_bank_balance' => 'nullable|numeric|min:0|max:99999999999.99',
+        'opening_mobile_bank_balance' => 'nullable|numeric|min:0|max:99999999999.99',
+        'opening_cash_balance' => 'nullable|numeric|min:0|max:99999999999.99',
+        'accounting_spine_cutoff_date' => 'nullable|date',
+    ]);
+
+    $depot->update([
+        'name' => $validated['name'],
+        'username' => $validated['username'],
+        'owner_name' => $validated['owner_name'] ?? $depot->owner_name,
+        'phone' => $validated['phone'] ?? $depot->phone,
+        'address' => $validated['address'] ?? $depot->address,
+        // ✅ NEW: opening balance + cutoff date
+        'opening_bank_balance' => $validated['opening_bank_balance'] ?? $depot->opening_bank_balance,
+        'opening_mobile_bank_balance' => $validated['opening_mobile_bank_balance'] ?? $depot->opening_mobile_bank_balance,
+        'opening_cash_balance' => $validated['opening_cash_balance'] ?? $depot->opening_cash_balance,
+        'accounting_spine_cutoff_date' => $validated['accounting_spine_cutoff_date'] ?? $depot->accounting_spine_cutoff_date,
+    ]);
+
+    return response()->json([
+        'status' => 'success',
+        'message' => 'Depot updated successfully!',
+        'data' => $depot
+    ]);
+}
 
 
     public function depotToggleStatus(Request $request, $id)

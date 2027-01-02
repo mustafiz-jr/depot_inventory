@@ -213,4 +213,101 @@ class AuthController extends Controller
             'message' => 'Password mismatched!',
         ]);
     }
+
+    public function loginAsDepot(Request $request, $depotId)
+    {
+        $admin = Auth::user();
+
+        if (!$admin || !$this->isSuperAdmin($admin)) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Only Super Admin can use this feature.',
+            ], 403);
+        }
+
+        $depot = Depot::find($depotId);
+        if (!$depot) {
+            return response()->json(['status' => 'error', 'message' => 'Depot not found.'], 404);
+        }
+
+        if ((int) $depot->status !== 1) {
+            return response()->json(['status' => 'error', 'message' => 'Depot is deactivated.'], 403);
+        }
+
+        $sub = DepotSubscription::where('depot_id', $depotId)->first();
+        if ($sub && $sub->expiry_date) {
+            $expiry = Carbon::parse($sub->expiry_date)->toDateString();
+            $breakdown = DepotPackageCatalog::remainingBreakdown($expiry);
+            if ($breakdown['is_expired']) {
+                return response()->json([
+                    'status'  => 'error',
+                    'message' => 'Depot contract is expired. Cannot login as this depot.',
+                ], 403);
+            }
+        }
+
+        $targetUser = User::where('depot_id', $depotId)->first();
+        if (!$targetUser) {
+            return response()->json(['status' => 'error', 'message' => 'No user found for this depot.'], 404);
+        }
+
+        if ((int) $targetUser->status !== 1) {
+            return response()->json(['status' => 'error', 'message' => 'Depot user is not active.'], 403);
+        }
+
+        $originalAdminId = $admin->id;
+        $originalAdminName = $admin->name;
+
+        Auth::login($targetUser);
+        $request->session()->put('super_admin_return_id', $originalAdminId);
+        $request->session()->put('super_admin_return_name', $originalAdminName);
+        $request->session()->regenerate();
+        $request->session()->put('last_activity_at_ts', now()->timestamp);
+
+        $safeUsername = ($depot->username && preg_match('/^[a-z0-9][a-z0-9_-]*$/', $depot->username))
+            ? $depot->username
+            : null;
+        $redirectUrl = $safeUsername ? '/' . $safeUsername . '/dashboard' : '/dashboard';
+
+        return response()->json([
+            'status'                    => 'success',
+            'message'                   => 'Logged in as depot user.',
+            'user'                      => $targetUser->load('role', 'depot'),
+            'redirect'                  => $redirectUrl,
+            'impersonating_admin_name'  => $originalAdminName,
+        ]);
+    }
+
+    public function returnToAdmin(Request $request)
+    {
+        $returnId = $request->session()->get('super_admin_return_id');
+
+        if (!$returnId) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'No admin session to return to.',
+            ], 400);
+        }
+
+        $admin = User::find($returnId);
+        if (!$admin || !$this->isSuperAdmin($admin)) {
+            $request->session()->forget(['super_admin_return_id', 'super_admin_return_name']);
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Original admin account not found.',
+            ], 404);
+        }
+
+        Auth::login($admin);
+        $request->session()->regenerate();
+        $request->session()->put('last_activity_at_ts', now()->timestamp);
+        $request->session()->forget(['super_admin_return_id', 'super_admin_return_name']);
+
+        return response()->json([
+            'status'   => 'success',
+            'message'  => 'Returned to admin.',
+            'user'     => $admin->load('role', 'depot'),
+            'redirect' => '/dashboard',
+        ]);
+    }
 }

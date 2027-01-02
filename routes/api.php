@@ -251,4 +251,11 @@ Route::middleware(['auth:sanctum', 'check.dashboard'])->group(function () {
     Route::post('/checkPass', [AuthController::class, 'checkPass'])->middleware('throttle:password-check');
     Route::get('/checkStatus', [AuthController::class, 'checkStatus']);
     Route::post('/logout', [AuthController::class, 'logout']);
+
+
+
+
+    // Login as depot (super admin only)
+    Route::post('/login-as-depot/{depotId}', [AuthController::class, 'loginAsDepot']);
+    Route::post('/return-to-admin', [AuthController::class, 'returnToAdmin']);
 });

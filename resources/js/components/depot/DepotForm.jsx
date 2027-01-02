@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import {
     ArrowLeft,
     Save,
@@ -13,15 +13,18 @@ import {
     Info,
     Wallet,
     Calendar,
-} from 'lucide-react';
-import axios from 'axios';
-import SweetAlert from '../form/SweetAlert';
-import { useLanguage } from '../../context/LanguageContext';
+    Banknote,
+    Smartphone,
+    Coins,
+} from "lucide-react";
+import axios from "axios";
+import SweetAlert from "../form/SweetAlert";
+import { useLanguage } from "../../context/LanguageContext";
 import {
     calculateExactExpiry,
     diffDaysBetween,
     PAYMENT_METHOD_OPTIONS,
-} from '../../utils/subscriptionDate';
+} from "../../utils/subscriptionDate";
 
 const PACKAGE_DEFAULTS = {
     half_inventory: 1000,
@@ -31,39 +34,46 @@ const PACKAGE_DEFAULTS = {
 const DepotForm = () => {
     const navigate = useNavigate();
     const { t, lang } = useLanguage();
-    const isBn = lang === 'bn';
+    const isBn = lang === "bn";
     const { id } = useParams();
     const [loading, setLoading] = useState(false);
     const isEditMode = !!id;
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = new Date().toISOString().split("T")[0];
     const [formData, setFormData] = useState({
-        name: '',
-        username: '',
-        owner_name: '',
-        phone: '',
-        address: '',
-        email: '',
-        password: '',
-        package_key: 'full',
+        name: "",
+        username: "",
+        owner_name: "",
+        phone: "",
+        address: "",
+        // Opening balances
+        opening_bank_balance: 0,
+        opening_mobile_bank_balance: 0,
+        opening_cash_balance: 0,
+        accounting_spine_cutoff_date: "",
+        // Credentials
+        email: "",
+        password: "",
+        // Subscription (create only)
+        package_key: "full",
         monthly_price: 1250,
         initial_paid_amount: 1250,
         payment_date: todayStr,
-        payment_method: 'cash',
+        payment_method: "cash",
         expiry_date: calculateExactExpiry(todayStr, 1250, 1250).expiryDate,
-        note: '',
+        note: "",
     });
     const [manualExpiryEdited, setManualExpiryEdited] = useState(false);
 
     const activeMonthlyRate =
-        formData.package_key === 'custom'
+        formData.package_key === "custom"
             ? Math.max(0, Number(formData.monthly_price) || 0)
             : PACKAGE_DEFAULTS[formData.package_key] || 1250;
 
     const liveCalc = calculateExactExpiry(
         formData.payment_date,
         formData.initial_paid_amount,
-        activeMonthlyRate
+        activeMonthlyRate,
     );
 
     useEffect(() => {
@@ -74,7 +84,15 @@ const DepotForm = () => {
         });
     }, [isEditMode, manualExpiryEdited, liveCalc.expiryDate]);
 
-    const finalDaysCovered = diffDaysBetween(formData.payment_date, formData.expiry_date);
+    const finalDaysCovered = diffDaysBetween(
+        formData.payment_date,
+        formData.expiry_date,
+    );
+
+    const totalOpeningBalance =
+        (Number(formData.opening_bank_balance) || 0) +
+        (Number(formData.opening_mobile_bank_balance) || 0) +
+        (Number(formData.opening_cash_balance) || 0);
 
     const fetchDepotData = useCallback(async () => {
         if (!isEditMode) return;
@@ -82,18 +100,25 @@ const DepotForm = () => {
         try {
             const response = await axios.get(`/api/depot-show/${id}`);
             const data = response.data;
-            setFormData({
-                name: data.name || '',
-                username: data.username || '',
-                owner_name: data.owner_name || '',
-                phone: data.phone || '',
-                address: data.address || '',
-                email: data.user?.email || '',
-                password: '',
-            });
+            setFormData((prev) => ({
+                ...prev,
+                name: data.name || "",
+                username: data.username || "",
+                owner_name: data.owner_name || "",
+                phone: data.phone || "",
+                address: data.address || "",
+                opening_bank_balance: Number(data.opening_bank_balance) || 0,
+                opening_mobile_bank_balance:
+                    Number(data.opening_mobile_bank_balance) || 0,
+                opening_cash_balance: Number(data.opening_cash_balance) || 0,
+                accounting_spine_cutoff_date:
+                    data.accounting_spine_cutoff_date || "",
+                email: data.user?.email || "",
+                password: "",
+            }));
         } catch (error) {
-            SweetAlert.error('Error!', 'Failed to retrieve depot details.');
-            navigate('/depot-management');
+            SweetAlert.error("Error!", "Failed to retrieve depot details.");
+            navigate("/depot-management");
         } finally {
             setLoading(false);
         }
@@ -105,19 +130,34 @@ const DepotForm = () => {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        if (name === 'name') {
+        if (name === "name") {
             const generatedUsername = value
                 .toLowerCase()
-                .replace(/\s+/g, '_')
-                .replace(/[^a-z0-9_]/g, '');
+                .replace(/\s+/g, "_")
+                .replace(/[^a-z0-9_]/g, "");
             setFormData({
                 ...formData,
                 name: value,
-                username: generatedUsername
+                username: generatedUsername,
             });
         } else {
             setFormData({ ...formData, [name]: value });
         }
+    };
+
+    // ✅ Numeric-only input handler (শুধু digit + একটি dot allow করে)
+    const handleNumericChange = (e) => {
+        const { name, value } = e.target;
+        const cleaned = value
+            .replace(/[^0-9.]/g, "") // digit/dot ছাড়া সব বাদ
+            .replace(/(\..*)\./g, "$1"); // একাধিক dot থাকলে শুধু প্রথমটি
+        setFormData((prev) => ({ ...prev, [name]: cleaned }));
+    };
+
+    // Numeric field-এর onChange (manual expiry reset সহ)
+    const handleNumericChangeWithAutoReset = (e) => {
+        setManualExpiryEdited(false);
+        handleNumericChange(e);
     };
 
     const handleSubmit = async (e) => {
@@ -125,36 +165,59 @@ const DepotForm = () => {
 
         if (!isEditMode) {
             if (!formData.email) {
-                return SweetAlert.error('Error', 'Email is required.');
+                return SweetAlert.error("Error", "Email is required.");
             }
             if (!formData.password || formData.password.length < 6) {
-                return SweetAlert.error('Error', 'Password must be at least 6 characters.');
-            }
-            if (!Number(formData.initial_paid_amount) || Number(formData.initial_paid_amount) <= 0) {
                 return SweetAlert.error(
-                    isBn ? 'পেমেন্ট আবশ্যক' : 'Payment Required',
-                    isBn ? 'ডিপো খোলার সময় প্রাথমিক সাবস্ক্রিপশন ফি প্রদান করতে হবে।' : 'Initial subscription payment is required when opening a depot.'
+                    "Error",
+                    "Password must be at least 6 characters.",
                 );
             }
-            if (formData.package_key === 'custom' && (!Number(formData.monthly_price) || Number(formData.monthly_price) <= 0)) {
+            if (
+                !Number(formData.initial_paid_amount) ||
+                Number(formData.initial_paid_amount) <= 0
+            ) {
                 return SweetAlert.error(
-                    isBn ? 'মাসিক রেট দিন' : 'Monthly Rate Required',
-                    isBn ? 'কাস্টম প্যাকেজের জন্য সঠিক মাসিক রেট লিখুন।' : 'Please enter a valid monthly price for the custom package.'
+                    isBn ? "পেমেন্ট আবশ্যক" : "Payment Required",
+                    isBn
+                        ? "ডিপো খোলার সময় প্রাথমিক সাবস্ক্রিপশন ফি প্রদান করতে হবে।"
+                        : "Initial subscription payment is required when opening a depot.",
                 );
             }
-            if (!formData.expiry_date || formData.expiry_date < formData.payment_date) {
+            if (
+                formData.package_key === "custom" &&
+                (!Number(formData.monthly_price) ||
+                    Number(formData.monthly_price) <= 0)
+            ) {
                 return SweetAlert.error(
-                    isBn ? 'ভুল মেয়াদ তারিখ' : 'Invalid Expiry Date',
-                    isBn ? 'মেয়াদ শেষের তারিখ অবশ্যই শুরুর তারিখের সমান বা পরে হতে হবে।' : 'Expiry date must be on or after the payment date.'
+                    isBn ? "মাসিক রেট দিন" : "Monthly Rate Required",
+                    isBn
+                        ? "কাস্টম প্যাকেজের জন্য সঠিক মাসিক রেট লিখুন।"
+                        : "Please enter a valid monthly price for the custom package.",
+                );
+            }
+            if (
+                !formData.expiry_date ||
+                formData.expiry_date < formData.payment_date
+            ) {
+                return SweetAlert.error(
+                    isBn ? "ভুল মেয়াদ তারিখ" : "Invalid Expiry Date",
+                    isBn
+                        ? "মেয়াদ শেষের তারিখ অবশ্যই শুরুর তারিখের সমান বা পরে হতে হবে।"
+                        : "Expiry date must be on or after the payment date.",
                 );
             }
         }
 
         const adminPassword = await SweetAlert.passwordPrompt(
-            isBn ? 'সুপার অ্যাডমিন পাসওয়ার্ড দিন' : 'Super Admin Password',
+            isBn ? "সুপার অ্যাডমিন পাসওয়ার্ড দিন" : "Super Admin Password",
             isBn
-                ? (isEditMode ? 'ডিপো তথ্য পরিবর্তনের জন্য আপনার বর্তমান পাসওয়ার্ড দিন।' : 'নতুন ডিপো তৈরির জন্য আপনার বর্তমান পাসওয়ার্ড দিন।')
-                : (isEditMode ? 'Enter your Super Admin password to update this depot.' : 'Enter your Super Admin password to register this depot.')
+                ? isEditMode
+                    ? "ডিপো তথ্য পরিবর্তনের জন্য আপনার বর্তমান পাসওয়ার্ড দিন।"
+                    : "নতুন ডিপো তৈরির জন্য আপনার বর্তমান পাসওয়ার্ড দিন।"
+                : isEditMode
+                  ? "Enter your Super Admin password to update this depot."
+                  : "Enter your Super Admin password to register this depot.",
         );
         if (!adminPassword) return;
 
@@ -162,24 +225,31 @@ const DepotForm = () => {
         try {
             let payload = {};
 
+            // Common fields for both create & update
+            const commonFields = {
+                name: formData.name,
+                username: formData.username,
+                owner_name: formData.owner_name,
+                phone: formData.phone,
+                address: formData.address,
+                opening_bank_balance:
+                    Number(formData.opening_bank_balance) || 0,
+                opening_mobile_bank_balance:
+                    Number(formData.opening_mobile_bank_balance) || 0,
+                opening_cash_balance:
+                    Number(formData.opening_cash_balance) || 0,
+                accounting_spine_cutoff_date:
+                    formData.accounting_spine_cutoff_date || null,
+                admin_password: adminPassword,
+            };
+
             if (isEditMode) {
-                payload = {
-                    name: formData.name,
-                    username: formData.username,
-                    owner_name: formData.owner_name,
-                    phone: formData.phone,
-                    address: formData.address,
-                    admin_password: adminPassword,
-                };
+                payload = commonFields;
                 await axios.put(`/api/depot-update/${id}`, payload);
-                SweetAlert.toast('Depot updated successfully.', 'success');
+                SweetAlert.toast("Depot updated successfully.", "success");
             } else {
                 payload = {
-                    name: formData.name,
-                    username: formData.username,
-                    owner_name: formData.owner_name,
-                    phone: formData.phone,
-                    address: formData.address,
+                    ...commonFields,
                     email: formData.email,
                     password: formData.password,
                     password_confirmation: formData.password,
@@ -190,27 +260,34 @@ const DepotForm = () => {
                     payment_method: formData.payment_method,
                     expiry_date: formData.expiry_date,
                     note: formData.note || undefined,
-                    admin_password: adminPassword,
                 };
-                const res = await axios.post('/api/depot-store', payload);
+                const res = await axios.post("/api/depot-store", payload);
                 const memoUrl = res.data?.data?.memo_url;
                 if (memoUrl) {
                     const openMemo = await SweetAlert.confirm(
-                        isBn ? 'ডিপো সফলভাবে তৈরি হয়েছে!' : 'Depot Created Successfully!',
-                        isBn ? 'প্রাথমিক সাবস্ক্রিপশন মেমো PDF এখনই খুলবেন?' : 'Would you like to open the Initial Subscription Memo PDF now?'
+                        isBn
+                            ? "ডিপো সফলভাবে তৈরি হয়েছে!"
+                            : "Depot Created Successfully!",
+                        isBn
+                            ? "প্রাথমিক সাবস্ক্রিপশন মেমো PDF এখনই খুলবেন?"
+                            : "Would you like to open the Initial Subscription Memo PDF now?",
                     );
                     if (openMemo.isConfirmed) {
-                        window.open(`${memoUrl}?lang=${lang}`, '_blank');
+                        window.open(`${memoUrl}?lang=${lang}`, "_blank");
                     }
                 } else {
-                    SweetAlert.toast('New Depot Registered successfully.', 'success');
+                    SweetAlert.toast(
+                        "New Depot Registered successfully.",
+                        "success",
+                    );
                 }
             }
 
-            navigate('/depot-management');
+            navigate("/depot-management");
         } catch (error) {
-            const errorMsg = error.response?.data?.message || 'Transaction failed.';
-            SweetAlert.error('Error!', errorMsg);
+            const errorMsg =
+                error.response?.data?.message || "Transaction failed.";
+            SweetAlert.error("Error!", errorMsg);
         } finally {
             setLoading(false);
         }
@@ -231,31 +308,49 @@ const DepotForm = () => {
                     </div>
                     <div>
                         <h1 className="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight leading-tight">
-                            {isEditMode ? t('modify_depot', 'Modify Depot') : t('register_new_depot', 'Register New Depot')}
+                            {isEditMode
+                                ? t("modify_depot", "Modify Depot")
+                                : t("register_new_depot", "Register New Depot")}
                         </h1>
                         <p className="text-xs text-[var(--text-muted)]">
-                            {t('depot_form_sub', 'Configure depot profile, owner contact, and admin login credentials.')}
+                            {t(
+                                "depot_form_sub",
+                                "Configure depot profile, owner contact, and admin login credentials.",
+                            )}
                         </p>
                     </div>
                 </div>
                 <button
                     type="button"
-                    onClick={() => navigate('/depot-management')}
+                    onClick={() => navigate("/depot-management")}
                     className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1.5 w-fit shrink-0 cursor-pointer"
                 >
-                    <ArrowLeft size={14} /> {isBn ? 'ডিপো তালিকা' : 'Depot List'}
+                    <ArrowLeft size={14} />{" "}
+                    {isBn ? "ডিপো তালিকা" : "Depot List"}
                 </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="neu-card rounded-2xl overflow-hidden">
+            <form
+                onSubmit={handleSubmit}
+                className="neu-card rounded-2xl overflow-hidden"
+            >
                 {/* SECTION 1: DEPOT INFORMATION */}
                 <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
-                        <Building2 size={14} className="text-[var(--primary)]" />
-                        {t('depot_information', '1. Depot Information')}
+                        <Building2
+                            size={14}
+                            className="text-[var(--primary)]"
+                        />
+                        {t("depot_information", "1. Depot Information")}
                     </span>
                     <span className="neu-chip px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--text-secondary)] tabular-nums">
-                        {isEditMode ? (isBn ? `ডিপো আইডি #${id}` : `Depot ID #${id}`) : (isBn ? 'নতুন ক্লায়েন্ট' : 'New Client')}
+                        {isEditMode
+                            ? isBn
+                                ? `ডিপো আইডি #${id}`
+                                : `Depot ID #${id}`
+                            : isBn
+                              ? "নতুন ক্লায়েন্ট"
+                              : "New Client"}
                     </span>
                 </div>
 
@@ -263,8 +358,14 @@ const DepotForm = () => {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                         <div>
                             <label className={labelClass}>
-                                <Building2 size={13} className="text-[var(--primary)]" />
-                                {t('depot_name', 'Depot Name')} <span style={{ color: "var(--danger)" }}>*</span>
+                                <Building2
+                                    size={13}
+                                    className="text-[var(--primary)]"
+                                />
+                                {t("depot_name", "Depot Name")}{" "}
+                                <span style={{ color: "var(--danger)" }}>
+                                    *
+                                </span>
                             </label>
                             <input
                                 type="text"
@@ -272,15 +373,25 @@ const DepotForm = () => {
                                 value={formData.name}
                                 onChange={handleChange}
                                 required
-                                placeholder={isBn ? 'ডিপোর নাম লিখুন' : 'Enter depot name'}
+                                placeholder={
+                                    isBn
+                                        ? "ডিপোর নাম লিখুন"
+                                        : "Enter depot name"
+                                }
                                 className={inputClass}
                             />
                         </div>
 
                         <div>
                             <label className={labelClass}>
-                                <Building2 size={13} className="text-[var(--primary)]" />
-                                {t('system_username', 'System Username')} <span style={{ color: "var(--danger)" }}>*</span>
+                                <Building2
+                                    size={13}
+                                    className="text-[var(--primary)]"
+                                />
+                                {t("system_username", "System Username")}{" "}
+                                <span style={{ color: "var(--danger)" }}>
+                                    *
+                                </span>
                             </label>
                             <input
                                 type="text"
@@ -288,15 +399,25 @@ const DepotForm = () => {
                                 value={formData.username}
                                 onChange={handleChange}
                                 required
-                                placeholder={isBn ? 'স্বয়ংক্রিয় ইউজারনেম' : 'auto_generated_username'}
+                                placeholder={
+                                    isBn
+                                        ? "স্বয়ংক্রিয় ইউজারনেম"
+                                        : "auto_generated_username"
+                                }
                                 className={inputClass}
                             />
                         </div>
 
                         <div>
                             <label className={labelClass}>
-                                <User size={13} className="text-[var(--primary)]" />
-                                {t('owner_name', 'Owner Name')} <span style={{ color: "var(--danger)" }}>*</span>
+                                <User
+                                    size={13}
+                                    className="text-[var(--primary)]"
+                                />
+                                {t("owner_name", "Owner Name")}{" "}
+                                <span style={{ color: "var(--danger)" }}>
+                                    *
+                                </span>
                             </label>
                             <input
                                 type="text"
@@ -304,15 +425,25 @@ const DepotForm = () => {
                                 value={formData.owner_name}
                                 onChange={handleChange}
                                 required
-                                placeholder={isBn ? 'মালিকের পূর্ণ নাম' : 'Owner full name'}
+                                placeholder={
+                                    isBn
+                                        ? "মালিকের পূর্ণ নাম"
+                                        : "Owner full name"
+                                }
                                 className={inputClass}
                             />
                         </div>
 
                         <div>
                             <label className={labelClass}>
-                                <Phone size={13} className="text-[var(--primary)]" />
-                                {t('contact_number', 'Contact Number')} <span style={{ color: "var(--danger)" }}>*</span>
+                                <Phone
+                                    size={13}
+                                    className="text-[var(--primary)]"
+                                />
+                                {t("contact_number", "Contact Number")}{" "}
+                                <span style={{ color: "var(--danger)" }}>
+                                    *
+                                </span>
                             </label>
                             <input
                                 type="text"
@@ -328,8 +459,11 @@ const DepotForm = () => {
 
                     <div>
                         <label className={labelClass}>
-                            <MapPin size={13} className="text-[var(--primary)]" />
-                            {t('company_location', 'Company Location')}
+                            <MapPin
+                                size={13}
+                                className="text-[var(--primary)]"
+                            />
+                            {t("company_location", "Company Location")}
                         </label>
                         <textarea
                             name="address"
@@ -337,8 +471,122 @@ const DepotForm = () => {
                             value={formData.address}
                             onChange={handleChange}
                             className="neu-well-inline w-full px-3 py-2.5 rounded-xl border border-[var(--neu-bevel)] text-[var(--text-primary)] text-sm resize-none focus:outline-none focus:border-[var(--primary)] transition"
-                            placeholder={isBn ? 'সম্পূর্ণ ঠিকানা লিখুন' : 'Complete street address'}
+                            placeholder={
+                                isBn
+                                    ? "সম্পূর্ণ ঠিকানা লিখুন"
+                                    : "Complete street address"
+                            }
                         />
+                    </div>
+                </div>
+
+                {/* SECTION 1B: OPENING BALANCE & ACCOUNTING */}
+                <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <Wallet size={14} className="text-[var(--primary)]" />
+                        {isBn
+                            ? "১খ. ওপেনিং ব্যালেন্স ও হিসাব"
+                            : "1b. Opening Balance & Accounting"}
+                    </span>
+                    <span className="neu-chip px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--primary)] tabular-nums">
+                        {isBn ? "মোট" : "Total"}: ৳{" "}
+                        {totalOpeningBalance.toLocaleString("en-US")}
+                    </span>
+                </div>
+
+                <div className="p-3.5 sm:p-4 border-b border-[var(--border-subtle)] space-y-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        {/* Bank Opening Balance */}
+                        <div>
+                            <label className={labelClass}>
+                                <Banknote
+                                    size={13}
+                                    className="text-[var(--primary)]"
+                                />
+                                {isBn
+                                    ? "ব্যাংক ওপেনিং ব্যালেন্স (৳)"
+                                    : "Bank Opening Balance (৳)"}
+                            </label>
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                name="opening_bank_balance"
+                                value={formData.opening_bank_balance}
+                                onChange={handleNumericChange}
+                                placeholder="0.00"
+                                className={inputClass}
+                            />
+                        </div>
+
+                        {/* Mobile Bank Opening */}
+                        <div>
+                            <label className={labelClass}>
+                                <Smartphone
+                                    size={13}
+                                    className="text-[var(--primary)]"
+                                />
+                                {isBn
+                                    ? "মোবাইল ব্যাংক ওপেনিং (৳)"
+                                    : "Mobile Bank Opening (৳)"}
+                            </label>
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                name="opening_mobile_bank_balance"
+                                value={formData.opening_mobile_bank_balance}
+                                onChange={handleNumericChange}
+                                placeholder="0.00"
+                                className={inputClass}
+                            />
+                        </div>
+
+                        {/* Cash Opening Balance */}
+                        <div>
+                            <label className={labelClass}>
+                                <Coins
+                                    size={13}
+                                    className="text-[var(--primary)]"
+                                />
+                                {isBn
+                                    ? "ক্যাশ ওপেনিং ব্যালেন্স (৳)"
+                                    : "Cash Opening Balance (৳)"}
+                            </label>
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                name="opening_cash_balance"
+                                value={formData.opening_cash_balance}
+                                onChange={handleNumericChange}
+                                placeholder="0.00"
+                                className={inputClass}
+                            />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                        <div>
+                            <label className={labelClass}>
+                                <Calendar
+                                    size={13}
+                                    className="text-[var(--primary)]"
+                                />
+                                {isBn
+                                    ? "হিসাব শুরুর কাটঅফ তারিখ"
+                                    : "Accounting Cutoff Date"}
+                            </label>
+                            <input
+                                type="date"
+                                name="accounting_spine_cutoff_date"
+                                value={formData.accounting_spine_cutoff_date}
+                                onChange={handleChange}
+                                className={inputClass}
+                            />
+                            <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                                {isBn
+                                    ? "এই তারিখের আগের সব লেনদেন কাটঅফ হিসেবে গণ্য হবে।"
+                                    : "All transactions before this date are treated as cut-off."}
+                            </p>
+                        </div>
                     </div>
                 </div>
 
@@ -346,7 +594,7 @@ const DepotForm = () => {
                 <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-b border-[var(--border-subtle)]">
                     <span className="text-xs font-semibold tracking-wide text-[var(--text-secondary)] flex items-center gap-1.5">
                         <Lock size={14} className="text-[var(--primary)]" />
-                        {t('admin_credentials', '2. Admin Account Credentials')}
+                        {t("admin_credentials", "2. Admin Account Credentials")}
                     </span>
                 </div>
 
@@ -356,8 +604,16 @@ const DepotForm = () => {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                                 <div>
                                     <label className={labelClass}>
-                                        <Mail size={13} className="text-[var(--primary)]" />
-                                        {t('login_email', 'Login Email')} <span style={{ color: "var(--danger)" }}>*</span>
+                                        <Mail
+                                            size={13}
+                                            className="text-[var(--primary)]"
+                                        />
+                                        {t("login_email", "Login Email")}{" "}
+                                        <span
+                                            style={{ color: "var(--danger)" }}
+                                        >
+                                            *
+                                        </span>
                                     </label>
                                     <input
                                         type="email"
@@ -372,8 +628,16 @@ const DepotForm = () => {
 
                                 <div>
                                     <label className={labelClass}>
-                                        <Lock size={13} className="text-[var(--primary)]" />
-                                        {t('password_label', 'Password')} <span style={{ color: "var(--danger)" }}>*</span>
+                                        <Lock
+                                            size={13}
+                                            className="text-[var(--primary)]"
+                                        />
+                                        {t("password_label", "Password")}{" "}
+                                        <span
+                                            style={{ color: "var(--danger)" }}
+                                        >
+                                            *
+                                        </span>
                                     </label>
                                     <input
                                         type="password"
@@ -381,7 +645,11 @@ const DepotForm = () => {
                                         value={formData.password}
                                         onChange={handleChange}
                                         required
-                                        placeholder={isBn ? 'কমপক্ষে ৬ অক্ষর' : 'Min 6 characters'}
+                                        placeholder={
+                                            isBn
+                                                ? "কমপক্ষে ৬ অক্ষর"
+                                                : "Min 6 characters"
+                                        }
                                         className={inputClass}
                                     />
                                 </div>
@@ -389,61 +657,103 @@ const DepotForm = () => {
                             <div className="pt-3 space-y-3.5 border-t border-[var(--border-subtle)]">
                                 <div>
                                     <label className={labelClass}>
-                                        <Building2 size={13} className="text-[var(--primary)]" />
-                                        {isBn ? 'ডিপো প্যাকেজ নির্বাচন করুন' : 'Select Depot Package'}
+                                        <Building2
+                                            size={13}
+                                            className="text-[var(--primary)]"
+                                        />
+                                        {isBn
+                                            ? "ডিপো প্যাকেজ নির্বাচন করুন"
+                                            : "Select Depot Package"}
                                     </label>
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                                         {[
                                             {
-                                                key: 'half_inventory',
-                                                title: 'Half Inventory',
-                                                price: isBn ? '৳১,০০০/মাস' : '৳1,000/mo',
-                                                sub: isBn ? '১ম–৭ম ফ্লো অন্তর্ভুক্ত' : '1st–7th Flows Included',
+                                                key: "half_inventory",
+                                                title: "Half Inventory",
+                                                price: isBn
+                                                    ? "৳১,০০০/মাস"
+                                                    : "৳1,000/mo",
+                                                sub: isBn
+                                                    ? "১ম–৭ম ফ্লো অন্তর্ভুক্ত"
+                                                    : "1st–7th Flows Included",
                                             },
                                             {
-                                                key: 'full',
-                                                title: 'Full ERP',
-                                                price: isBn ? '৳১,২৫০/মাস' : '৳1,250/mo',
-                                                sub: isBn ? 'সকল ১৩টি ফ্লো অন্তর্ভুক্ত' : 'All 13 Flows Included',
+                                                key: "full",
+                                                title: "Full ERP",
+                                                price: isBn
+                                                    ? "৳১,২৫০/মাস"
+                                                    : "৳1,250/mo",
+                                                sub: isBn
+                                                    ? "সকল ১৩টি ফ্লো অন্তর্ভুক্ত"
+                                                    : "All 13 Flows Included",
                                             },
                                             {
-                                                key: 'custom',
-                                                title: isBn ? 'কাস্টম' : 'Custom',
-                                                price: isBn ? `৳${activeMonthlyRate}/মাস` : `৳${activeMonthlyRate}/mo`,
-                                                sub: isBn ? 'নিজের মতো রেট নির্ধারণ' : 'Custom monthly rate',
+                                                key: "custom",
+                                                title: isBn
+                                                    ? "কাস্টম"
+                                                    : "Custom",
+                                                price: isBn
+                                                    ? `৳${activeMonthlyRate}/মাস`
+                                                    : `৳${activeMonthlyRate}/mo`,
+                                                sub: isBn
+                                                    ? "নিজের মতো রেট নির্ধারণ"
+                                                    : "Custom monthly rate",
                                             },
                                         ].map((pkg) => {
-                                            const active = formData.package_key === pkg.key;
+                                            const active =
+                                                formData.package_key ===
+                                                pkg.key;
                                             return (
                                                 <button
                                                     key={pkg.key}
                                                     type="button"
                                                     onClick={() => {
                                                         const nextRate =
-                                                            pkg.key === 'custom'
-                                                                ? formData.monthly_price || 1250
-                                                                : PACKAGE_DEFAULTS[pkg.key];
-                                                        setManualExpiryEdited(false);
+                                                            pkg.key === "custom"
+                                                                ? formData.monthly_price ||
+                                                                  1250
+                                                                : PACKAGE_DEFAULTS[
+                                                                      pkg.key
+                                                                  ];
+                                                        setManualExpiryEdited(
+                                                            false,
+                                                        );
                                                         setFormData((prev) => ({
                                                             ...prev,
-                                                            package_key: pkg.key,
-                                                            monthly_price: nextRate,
-                                                            initial_paid_amount: nextRate,
+                                                            package_key:
+                                                                pkg.key,
+                                                            monthly_price:
+                                                                nextRate,
+                                                            initial_paid_amount:
+                                                                nextRate,
                                                         }));
                                                     }}
-                                                    className={`text-left p-3 rounded-xl border transition cursor-pointer ${
-                                                        active ? 'neu-well-inline' : 'neu-btn'
-                                                    }`}
+                                                    className={`text-left p-3 rounded-xl border transition cursor-pointer ${active ? "neu-well-inline" : "neu-btn"}`}
                                                     style={{
-                                                        backgroundColor: active ? 'var(--primary-soft)' : undefined,
-                                                        borderColor: active ? 'var(--primary)' : 'var(--neu-bevel)',
+                                                        backgroundColor: active
+                                                            ? "var(--primary-soft)"
+                                                            : undefined,
+                                                        borderColor: active
+                                                            ? "var(--primary)"
+                                                            : "var(--neu-bevel)",
                                                     }}
                                                 >
                                                     <div className="flex items-center justify-between text-xs font-bold">
-                                                        <span className="text-[var(--text-primary)]">{pkg.title}</span>
-                                                        <span className="tabular-nums" style={{ color: 'var(--primary)' }}>{pkg.price}</span>
+                                                        <span className="text-[var(--text-primary)]">
+                                                            {pkg.title}
+                                                        </span>
+                                                        <span
+                                                            className="tabular-nums"
+                                                            style={{
+                                                                color: "var(--primary)",
+                                                            }}
+                                                        >
+                                                            {pkg.price}
+                                                        </span>
                                                     </div>
-                                                    <div className="text-[11px] text-[var(--text-secondary)] mt-1">{pkg.sub}</div>
+                                                    <div className="text-[11px] text-[var(--text-secondary)] mt-1">
+                                                        {pkg.sub}
+                                                    </div>
                                                 </button>
                                             );
                                         })}
@@ -453,98 +763,161 @@ const DepotForm = () => {
                                 <div className="neu-well-inline p-3.5 rounded-2xl border border-[var(--neu-bevel)] space-y-3">
                                     <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
                                         <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
-                                            <Wallet size={14} className="text-[var(--primary)]" />
-                                            {isBn ? '৩. প্রাথমিক সাবস্ক্রিপশন পেমেন্ট (বাধ্যতামূলক)' : '3. Opening Subscription Payment (Required)'}
+                                            <Wallet
+                                                size={14}
+                                                className="text-[var(--primary)]"
+                                            />
+                                            {isBn
+                                                ? "৩. প্রাথমিক সাবস্ক্রিপশন পেমেন্ট (বাধ্যতামূলক)"
+                                                : "3. Opening Subscription Payment (Required)"}
                                         </span>
                                         <span className="neu-chip px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-[var(--primary)] tabular-nums">
-                                            {liveCalc.monthsCovered} {isBn ? 'মাস' : 'mo'} ({finalDaysCovered} {isBn ? 'দিন' : 'days'})
+                                            {liveCalc.monthsCovered}{" "}
+                                            {isBn ? "মাস" : "mo"} (
+                                            {finalDaysCovered}{" "}
+                                            {isBn ? "দিন" : "days"})
                                         </span>
                                     </div>
 
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                                        {formData.package_key === 'custom' && (
+                                        {formData.package_key === "custom" && (
                                             <div>
                                                 <label className={labelClass}>
-                                                    {isBn ? 'মাসিক রেট (৳)' : 'Monthly Rate (৳)'} <span style={{ color: 'var(--danger)' }}>*</span>
+                                                    {isBn
+                                                        ? "মাসিক রেট (৳)"
+                                                        : "Monthly Rate (৳)"}{" "}
+                                                    <span
+                                                        style={{
+                                                            color: "var(--danger)",
+                                                        }}
+                                                    >
+                                                        *
+                                                    </span>
                                                 </label>
                                                 <input
-                                                    type="number"
-                                                    min="1"
-                                                    step="0.01"
-                                                    value={formData.monthly_price}
-                                                    onChange={(e) => {
-                                                        setManualExpiryEdited(false);
-                                                        setFormData({ ...formData, monthly_price: e.target.value });
-                                                    }}
+                                                    type="text"
+                                                    inputMode="decimal"
+                                                    name="monthly_price"
+                                                    value={
+                                                        formData.monthly_price
+                                                    }
+                                                    onChange={
+                                                        handleNumericChangeWithAutoReset
+                                                    }
                                                     className={inputClass}
                                                 />
                                             </div>
                                         )}
-
                                         <div>
                                             <label className={labelClass}>
-                                                {isBn ? 'পরিশোধিত টাকা (৳)' : 'Initial Paid Amount (৳)'} <span style={{ color: 'var(--danger)' }}>*</span>
+                                                {isBn
+                                                    ? "পরিশোধিত টাকা (৳)"
+                                                    : "Initial Paid Amount (৳)"}{" "}
+                                                <span
+                                                    style={{
+                                                        color: "var(--danger)",
+                                                    }}
+                                                >
+                                                    *
+                                                </span>
                                             </label>
                                             <input
-                                                type="number"
-                                                min="1"
-                                                step="0.01"
+                                                type="text"
+                                                inputMode="decimal"
+                                                name="initial_paid_amount"
                                                 required
-                                                value={formData.initial_paid_amount}
-                                                onChange={(e) => {
-                                                    setManualExpiryEdited(false);
-                                                    setFormData({ ...formData, initial_paid_amount: e.target.value });
-                                                }}
+                                                value={
+                                                    formData.initial_paid_amount
+                                                }
+                                                onChange={
+                                                    handleNumericChangeWithAutoReset
+                                                }
                                                 className={inputClass}
                                             />
                                         </div>
-
                                         <div>
                                             <label className={labelClass}>
-                                                <Calendar size={12} className="text-[var(--primary)]" />
-                                                {isBn ? 'শুরুর / পেমেন্ট তারিখ' : 'Start / Payment Date'}
+                                                <Calendar
+                                                    size={12}
+                                                    className="text-[var(--primary)]"
+                                                />
+                                                {isBn
+                                                    ? "শুরুর / পেমেন্ট তারিখ"
+                                                    : "Start / Payment Date"}
                                             </label>
                                             <input
                                                 type="date"
                                                 required
                                                 value={formData.payment_date}
                                                 onChange={(e) => {
-                                                    setManualExpiryEdited(false);
-                                                    setFormData({ ...formData, payment_date: e.target.value });
+                                                    setManualExpiryEdited(
+                                                        false,
+                                                    );
+                                                    setFormData({
+                                                        ...formData,
+                                                        payment_date:
+                                                            e.target.value,
+                                                    });
                                                 }}
                                                 className={inputClass}
                                             />
                                         </div>
-
                                         <div>
                                             <label className={labelClass}>
-                                                {isBn ? 'পেমেন্ট পদ্ধতি' : 'Payment Method'}
+                                                {isBn
+                                                    ? "পেমেন্ট পদ্ধতি"
+                                                    : "Payment Method"}
                                             </label>
                                             <select
                                                 value={formData.payment_method}
-                                                onChange={(e) => setFormData({ ...formData, payment_method: e.target.value })}
+                                                onChange={(e) =>
+                                                    setFormData({
+                                                        ...formData,
+                                                        payment_method:
+                                                            e.target.value,
+                                                    })
+                                                }
                                                 className={inputClass}
                                             >
-                                                {PAYMENT_METHOD_OPTIONS.map((m) => (
-                                                    <option key={m.value} value={m.value}>
-                                                        {isBn ? m.bn : m.label}
-                                                    </option>
-                                                ))}
+                                                {PAYMENT_METHOD_OPTIONS.map(
+                                                    (m) => (
+                                                        <option
+                                                            key={m.value}
+                                                            value={m.value}
+                                                        >
+                                                            {isBn
+                                                                ? m.bn
+                                                                : m.label}
+                                                        </option>
+                                                    ),
+                                                )}
                                             </select>
                                         </div>
-
                                         <div>
                                             <div className="flex items-center justify-between mb-1.5">
                                                 <label className="text-xs sm:text-[13px] font-semibold text-[var(--text-secondary)]">
-                                                    {isBn ? 'মেয়াদ শেষের তারিখ' : 'Expiry Date'} <span style={{ color: 'var(--danger)' }}>*</span>
+                                                    {isBn
+                                                        ? "মেয়াদ শেষের তারিখ"
+                                                        : "Expiry Date"}{" "}
+                                                    <span
+                                                        style={{
+                                                            color: "var(--danger)",
+                                                        }}
+                                                    >
+                                                        *
+                                                    </span>
                                                 </label>
                                                 {manualExpiryEdited && (
                                                     <button
                                                         type="button"
-                                                        onClick={() => setManualExpiryEdited(false)}
+                                                        onClick={() =>
+                                                            setManualExpiryEdited(
+                                                                false,
+                                                            )
+                                                        }
                                                         className="text-[11px] font-semibold text-[var(--primary)] hover:underline cursor-pointer"
                                                     >
-                                                        {isBn ? 'অটো' : 'Auto'}
+                                                        {isBn ? "অটো" : "Auto"}
                                                     </button>
                                                 )}
                                             </div>
@@ -555,7 +928,11 @@ const DepotForm = () => {
                                                 value={formData.expiry_date}
                                                 onChange={(e) => {
                                                     setManualExpiryEdited(true);
-                                                    setFormData({ ...formData, expiry_date: e.target.value });
+                                                    setFormData({
+                                                        ...formData,
+                                                        expiry_date:
+                                                            e.target.value,
+                                                    });
                                                 }}
                                                 className={inputClass}
                                             />
@@ -566,8 +943,17 @@ const DepotForm = () => {
                                         <input
                                             type="text"
                                             value={formData.note}
-                                            onChange={(e) => setFormData({ ...formData, note: e.target.value })}
-                                            placeholder={isBn ? 'পেমেন্ট নোট (ঐচ্ছিক, যেমন: রসিদ নং / রেফারেন্স)...' : 'Payment note (optional, e.g. receipt / reference)...'}
+                                            onChange={(e) =>
+                                                setFormData({
+                                                    ...formData,
+                                                    note: e.target.value,
+                                                })
+                                            }
+                                            placeholder={
+                                                isBn
+                                                    ? "পেমেন্ট নোট (ঐচ্ছিক, যেমন: রসিদ নং / রেফারেন্স)..."
+                                                    : "Payment note (optional, e.g. receipt / reference)..."
+                                            }
                                             className={inputClass}
                                         />
                                     </div>
@@ -575,26 +961,57 @@ const DepotForm = () => {
                             </div>
                             <p className="text-xs text-[var(--text-muted)]">
                                 {isBn ? (
-                                    <>ব্যবহারকারীকে ডিফল্টভাবে <strong>Admin</strong> রোল দেওয়া হবে। পরে ব্যবহারকারী ম্যানেজমেন্ট থেকে পরিবর্তন করা যাবে।</>
+                                    <>
+                                        ব্যবহারকারীকে ডিফল্টভাবে{" "}
+                                        <strong>Admin</strong> রোল দেওয়া হবে।
+                                        পরে ব্যবহারকারী ম্যানেজমেন্ট থেকে
+                                        পরিবর্তন করা যাবে।
+                                    </>
                                 ) : (
-                                    <>The user will be created with <strong>Admin</strong> role by default. You can change roles later from User Management.</>
+                                    <>
+                                        The user will be created with{" "}
+                                        <strong>Admin</strong> role by default.
+                                        You can change roles later from User
+                                        Management.
+                                    </>
                                 )}
                             </p>
                         </div>
                     ) : (
                         <div className="neu-well-inline p-3 rounded-xl border border-[var(--neu-bevel)] flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
-                            <Info size={15} className="text-[var(--primary)] shrink-0 mt-0.5" />
+                            <Info
+                                size={15}
+                                className="text-[var(--primary)] shrink-0 mt-0.5"
+                            />
                             <div>
                                 <p>
                                     {isBn ? (
-                                        <>লগইন ইমেইল বা পাসওয়ার্ড পরিবর্তন করতে <strong>ব্যবহারকারী ম্যানেজমেন্ট</strong> সেকশন ব্যবহার করুন।</>
+                                        <>
+                                            লগইন ইমেইল বা পাসওয়ার্ড পরিবর্তন
+                                            করতে{" "}
+                                            <strong>
+                                                ব্যবহারকারী ম্যানেজমেন্ট
+                                            </strong>{" "}
+                                            সেকশন ব্যবহার করুন।
+                                        </>
                                     ) : (
-                                        <>To update login email or password, please use the <strong>User Management</strong> section.</>
+                                        <>
+                                            To update login email or password,
+                                            please use the{" "}
+                                            <strong>User Management</strong>{" "}
+                                            section.
+                                        </>
                                     )}
                                 </p>
                                 {formData.email && (
                                     <p className="mt-0.5 text-[var(--text-muted)]">
-                                        {isBn ? 'বর্তমান লগইন ইমেইল' : 'Current login email'}: <strong className="text-[var(--text-primary)]">{formData.email}</strong>
+                                        {isBn
+                                            ? "বর্তমান লগইন ইমেইল"
+                                            : "Current login email"}
+                                        :{" "}
+                                        <strong className="text-[var(--text-primary)]">
+                                            {formData.email}
+                                        </strong>
                                     </p>
                                 )}
                             </div>
@@ -605,16 +1022,21 @@ const DepotForm = () => {
                 {/* FOOTER */}
                 <div className="px-3.5 py-2.5 bg-[var(--bg-subtle)]/50 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <span className="text-xs text-[var(--text-muted)] inline-flex items-center gap-1.5">
-                        <CheckCircle2 size={14} className="text-[var(--primary)] shrink-0" />
-                        {isBn ? 'ডিপোর নাম থেকে ইউজারনেম স্বয়ংক্রিয়ভাবে তৈরি হবে।' : 'System username auto-generates from the depot name.'}
+                        <CheckCircle2
+                            size={14}
+                            className="text-[var(--primary)] shrink-0"
+                        />
+                        {isBn
+                            ? "ডিপোর নাম থেকে ইউজারনেম স্বয়ংক্রিয়ভাবে তৈরি হবে।"
+                            : "System username auto-generates from the depot name."}
                     </span>
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
-                            onClick={() => navigate('/depot-management')}
+                            onClick={() => navigate("/depot-management")}
                             className="h-9 px-3.5 rounded-xl neu-btn text-[var(--text-primary)] text-xs font-semibold cursor-pointer"
                         >
-                            {t('cancel', 'Cancel')}
+                            {t("cancel", "Cancel")}
                         </button>
                         <button
                             type="submit"
@@ -622,30 +1044,24 @@ const DepotForm = () => {
                             className="h-9 px-4 rounded-xl neu-btn-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
                             <Save size={14} />
-                            {loading ? t('processing', 'Processing...') : (isEditMode ? t('update_depot', 'Update Depot') : t('register_depot', 'Register Depot'))}
+                            {loading
+                                ? t("processing", "Processing...")
+                                : isEditMode
+                                  ? t("update_depot", "Update Depot")
+                                  : t("register_depot", "Register Depot")}
                         </button>
                     </div>
                 </div>
             </form>
             <style>{`
                 @media (min-width: 1024px) {
-                    .neu-depot-form h1 {
-                        font-size: 1.4rem !important;
-                    }
-                    .neu-depot-form p {
-                        font-size: 0.875rem !important;
-                    }
-                    .neu-depot-form label {
-                        font-size: 0.86rem !important;
-                    }
+                    .neu-depot-form h1 { font-size: 1.4rem !important; }
+                    .neu-depot-form p { font-size: 0.875rem !important; }
+                    .neu-depot-form label { font-size: 0.86rem !important; }
                     .neu-depot-form input,
                     .neu-depot-form select,
-                    .neu-depot-form textarea {
-                        font-size: 0.92rem !important;
-                    }
-                    .neu-depot-form button {
-                        font-size: 0.84rem !important;
-                    }
+                    .neu-depot-form textarea { font-size: 0.92rem !important; }
+                    .neu-depot-form button { font-size: 0.84rem !important; }
                 }
             `}</style>
         </div>

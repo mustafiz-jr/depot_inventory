@@ -1,18 +1,51 @@
-import React, { useEffect } from "react";
-import { Sidebar as ProSidebar, Menu, MenuItem, SubMenu } from "react-pro-sidebar";
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+import SweetAlert from "./components/form/SweetAlert";
+import {
+    Sidebar as ProSidebar,
+    Menu,
+    MenuItem,
+    SubMenu,
+} from "react-pro-sidebar";
 import { Link, useLocation } from "react-router-dom";
-import { LayoutDashboard, X, Settings as SettingsIcon, LogOut } from "lucide-react";
+import {
+    LayoutDashboard,
+    X,
+    Settings as SettingsIcon,
+    LogOut,
+    ArrowLeftCircle,
+} from "lucide-react";
 import { ClipLoader } from "react-spinners";
 import { useLanguage } from "./context/LanguageContext";
 
 const CHILD_ROUTE_MAP = {
     sale: ["sale-create", "sale-list", "sale-edit/"],
     purchase: ["purchase-create", "purchase-list", "purchase-edit/"],
-    "sales-return": ["sales-return-create", "sales-return-list", "sales-return-edit/"],
-    "purchase-return": ["purchase-return-create", "purchase-return-list", "purchase-return-edit/"],
-    "customer-list": ["customer-create", "customer-update/", "customer-performance/"],
-    "supplier-list": ["supplier-create", "supplier-edit/", "supplier-performance/"],
-    "employee-portal": ["employee-create", "employee-update/", "employee-attendance"],
+    "sales-return": [
+        "sales-return-create",
+        "sales-return-list",
+        "sales-return-edit/",
+    ],
+    "purchase-return": [
+        "purchase-return-create",
+        "purchase-return-list",
+        "purchase-return-edit/",
+    ],
+    "customer-list": [
+        "customer-create",
+        "customer-update/",
+        "customer-performance/",
+    ],
+    "supplier-list": [
+        "supplier-create",
+        "supplier-edit/",
+        "supplier-performance/",
+    ],
+    "employee-portal": [
+        "employee-create",
+        "employee-update/",
+        "employee-attendance",
+    ],
     "product-inventory": ["products/create", "products/edit/"],
     "loan-list": ["loan-create", "loan-update/"],
     "user-management": ["user-create", "user-update/"],
@@ -23,7 +56,9 @@ const CHILD_ROUTE_MAP = {
 const isItemActive = (itemId, pathId) => {
     if (pathId === itemId) return true;
     const children = CHILD_ROUTE_MAP[itemId] || [];
-    return children.some((prefix) => pathId === prefix || pathId.startsWith(prefix));
+    return children.some(
+        (prefix) => pathId === prefix || pathId.startsWith(prefix),
+    );
 };
 
 const Sidebar = ({
@@ -33,17 +68,64 @@ const Sidebar = ({
     ownerName = localStorage.getItem("owner_name") || "Torvexpos",
     userEmail = localStorage.getItem("user_email") || "",
     isMobile = false,
-    onClose = () => { },
+    onClose = () => {},
     showDashboard = true,
     showSettings = false,
-    onSettingsClick = () => { },
-    onLogoutClick = () => { },
+    onSettingsClick = () => {},
+    onLogoutClick = () => {},
     isLoggingOut = false,
     userRole = localStorage.getItem("user_role") || "",
 }) => {
     const location = useLocation();
     const { t } = useLanguage();
     const currentPathId = location.pathname.slice(1) || "dashboard";
+
+    // ---------------------------------------------------------
+    // Impersonation state — "Return to Admin" button
+    // ---------------------------------------------------------
+    const [impersonatingAdmin] = useState(() => {
+        try {
+            return localStorage.getItem("impersonating_admin_name") || "";
+        } catch {
+            return "";
+        }
+    });
+    const [returning, setReturning] = useState(false);
+
+    const handleReturnToAdmin = async () => {
+        if (returning) return;
+        setReturning(true);
+        try {
+            const res = await axios.post("/api/return-to-admin");
+            if (res.data?.status === "success") {
+                const u = res.data?.user;
+                if (u?.role) {
+                    localStorage.setItem(
+                        "user_role",
+                        u.role.slug || u.role.name || "",
+                    );
+                }
+                if (u?.name) localStorage.setItem("owner_name", u.name);
+                if (u?.email) localStorage.setItem("user_email", u.email);
+                localStorage.removeItem("impersonating_admin_name");
+                window.location.href = res.data.redirect || "/dashboard";
+            }
+        } catch (error) {
+            const status = error.response?.status;
+            if (status === 400 || status === 404) {
+                // Stale localStorage — self-heal
+                localStorage.removeItem("impersonating_admin_name");
+                window.location.reload();
+                return;
+            }
+            SweetAlert.error(
+                "Error!",
+                error.response?.data?.message || "Failed to return to admin.",
+            );
+        } finally {
+            setReturning(false);
+        }
+    };
 
     useEffect(() => {
         if (isMobile && isSidebarOpen) {
@@ -73,7 +155,9 @@ const Sidebar = ({
                 />
             )}
 
-            <div className={`sidebar-root neu-sidebar ${isMobile ? "mobile-sidebar" : "desktop-sidebar"}`}>
+            <div
+                className={`sidebar-root neu-sidebar ${isMobile ? "mobile-sidebar" : "desktop-sidebar"}`}
+            >
                 <ProSidebar
                     collapsed={!isSidebarOpen}
                     transitionDuration={260}
@@ -110,7 +194,14 @@ const Sidebar = ({
                         <div className="sidebar-header">
                             {isSidebarOpen ? (
                                 <div className="brand-wrap min-w-0">
-                                    <span className="brand-logo" style={{ overflow: "hidden", padding: 0, background: "transparent" }}>
+                                    <span
+                                        className="brand-logo"
+                                        style={{
+                                            overflow: "hidden",
+                                            padding: 0,
+                                            background: "transparent",
+                                        }}
+                                    >
                                         <img
                                             src="/favicon/android-chrome-192x192.png"
                                             alt="Torvexpos"
@@ -118,14 +209,24 @@ const Sidebar = ({
                                         />
                                     </span>
                                     <div className="brand-text min-w-0">
-                                        <div className="brand-name truncate">Torvexpos</div>
+                                        <div className="brand-name truncate">
+                                            Torvexpos
+                                        </div>
                                         <div className="brand-sub truncate">
                                             {userEmail || ownerName}
                                         </div>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="brand-logo-collapsed" title="Torvexpos" style={{ overflow: "hidden", padding: 0, background: "transparent" }}>
+                                <div
+                                    className="brand-logo-collapsed"
+                                    title="Torvexpos"
+                                    style={{
+                                        overflow: "hidden",
+                                        padding: 0,
+                                        background: "transparent",
+                                    }}
+                                >
                                     <img
                                         src="/favicon/android-chrome-192x192.png"
                                         alt="Torvexpos"
@@ -138,10 +239,17 @@ const Sidebar = ({
                         <Menu className="sidebar-menu">
                             {showDashboard && (
                                 <MenuItem
-                                    icon={<LayoutDashboard size={18} strokeWidth={1.75} />}
+                                    icon={
+                                        <LayoutDashboard
+                                            size={18}
+                                            strokeWidth={1.75}
+                                        />
+                                    }
                                     active={currentPathId === "dashboard"}
                                     component={<Link to="/dashboard" />}
-                                    onClick={() => isMobile && setIsSidebarOpen(false)}
+                                    onClick={() =>
+                                        isMobile && setIsSidebarOpen(false)
+                                    }
                                 >
                                     {t("dashboard", "Dashboard")}
                                 </MenuItem>
@@ -151,8 +259,15 @@ const Sidebar = ({
                                 <SubMenu
                                     key={group.title}
                                     label={group.title}
-                                    icon={<group.icon size={18} strokeWidth={1.75} />}
-                                    defaultOpen={group.items.some((item) => isItemActive(item.id, currentPathId))}
+                                    icon={
+                                        <group.icon
+                                            size={18}
+                                            strokeWidth={1.75}
+                                        />
+                                    }
+                                    defaultOpen={group.items.some((item) =>
+                                        isItemActive(item.id, currentPathId),
+                                    )}
                                     onClick={() => {
                                         if (!isSidebarOpen && !isMobile) {
                                             setIsSidebarOpen(true);
@@ -162,10 +277,23 @@ const Sidebar = ({
                                     {group.items.map((item) => (
                                         <MenuItem
                                             key={item.id}
-                                            active={isItemActive(item.id, currentPathId)}
-                                            icon={<item.icon size={16} strokeWidth={1.75} />}
-                                            component={<Link to={`/${item.id}`} />}
-                                            onClick={() => isMobile && setIsSidebarOpen(false)}
+                                            active={isItemActive(
+                                                item.id,
+                                                currentPathId,
+                                            )}
+                                            icon={
+                                                <item.icon
+                                                    size={16}
+                                                    strokeWidth={1.75}
+                                                />
+                                            }
+                                            component={
+                                                <Link to={`/${item.id}`} />
+                                            }
+                                            onClick={() =>
+                                                isMobile &&
+                                                setIsSidebarOpen(false)
+                                            }
                                         >
                                             {item.name}
                                         </MenuItem>
@@ -176,6 +304,40 @@ const Sidebar = ({
                     </div>
 
                     <div className="sidebar-footer">
+                        {/* ⬇️ Return to Admin — only when impersonating */}
+                        {impersonatingAdmin && (
+                            <button
+                                type="button"
+                                onClick={handleReturnToAdmin}
+                                disabled={returning}
+                                title={`Return to ${impersonatingAdmin}`}
+                                className={`sidebar-footer-btn return-admin ${!isSidebarOpen && !isMobile ? "collapsed" : ""}`}
+                            >
+                                {returning ? (
+                                    <ClipLoader
+                                        size={15}
+                                        color="var(--primary)"
+                                    />
+                                ) : (
+                                    <ArrowLeftCircle
+                                        size={17}
+                                        strokeWidth={1.75}
+                                        className="shrink-0"
+                                    />
+                                )}
+                                {(isSidebarOpen || isMobile) && (
+                                    <span className="truncate">
+                                        {returning
+                                            ? t("returning", "Returning...")
+                                            : t(
+                                                  "return_to_admin",
+                                                  "Return to Admin",
+                                              )}
+                                    </span>
+                                )}
+                            </button>
+                        )}
+
                         {showSettings && (
                             <button
                                 type="button"
@@ -186,12 +348,17 @@ const Sidebar = ({
                                 title={t("settings", "Settings")}
                                 className={`sidebar-footer-btn ${!isSidebarOpen && !isMobile ? "collapsed" : ""}`}
                             >
-                                <SettingsIcon size={17} strokeWidth={1.75} className="shrink-0" />
+                                <SettingsIcon
+                                    size={17}
+                                    strokeWidth={1.75}
+                                    className="shrink-0"
+                                />
                                 {(isSidebarOpen || isMobile) && (
                                     <span>{t("settings", "Settings")}</span>
                                 )}
                             </button>
                         )}
+
                         <button
                             type="button"
                             onClick={() => {
@@ -205,7 +372,11 @@ const Sidebar = ({
                             {isLoggingOut ? (
                                 <ClipLoader size={15} color="var(--danger)" />
                             ) : (
-                                <LogOut size={17} strokeWidth={1.75} className="shrink-0" />
+                                <LogOut
+                                    size={17}
+                                    strokeWidth={1.75}
+                                    className="shrink-0"
+                                />
                             )}
                             {(isSidebarOpen || isMobile) && (
                                 <>
@@ -603,6 +774,19 @@ const Sidebar = ({
                 .sidebar-footer-btn.logout:hover {
                     background-color: color-mix(in srgb, var(--danger) 10%, var(--neu-sb-bg));
                     color: var(--danger);
+                }
+                /* ⬇️ Return to Admin highlight */
+                .sidebar-footer-btn.return-admin {
+                    color: var(--primary);
+                }
+                .sidebar-footer-btn.return-admin:hover {
+                    background-color: color-mix(in srgb, var(--primary) 12%, var(--neu-sb-bg));
+                    color: var(--primary);
+                }
+                .sidebar-footer-btn.return-admin:disabled {
+                    opacity: 0.55;
+                    cursor: wait;
+                    transform: none;
                 }
                 @media (min-width: 769px) {
                     .mobile-sidebar .mobile-overlay {

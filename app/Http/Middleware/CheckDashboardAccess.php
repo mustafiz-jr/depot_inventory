@@ -16,29 +16,36 @@ class CheckDashboardAccess
 
     public function handle(Request $request, Closure $next): Response
     {
-    
+
         $publicRoutes = [
-            'login', 'logout', 'register',
-            'password/reset', 'password/email', 'password/confirm',
+            'login',
+            'logout',
+            'register',
+            'password/reset',
+            'password/email',
+            'password/confirm',
         ];
         if ($request->is($publicRoutes)) {
             return $next($request);
         }
 
-      
+
         if (!Auth::check()) {
             return $this->sessionInvalid($request, 'Unauthenticated.');
         }
 
         /** @var \App\Models\User $user */
         $user = Auth::user();
+        // Special bypass: return-to-admin is always allowed for super admin returning
+        if ($request->is('api/return-to-admin') && $request->session()->has('super_admin_return_id')) {
+            return $next($request);
+        }
 
-      
         if ((int) $user->status !== 1) {
             return $this->sessionInvalid($request, 'Your account has been deactivated.');
         }
 
-      
+
         if ($user->role && isset($user->role->is_active) && !$user->role->is_active) {
             return $this->sessionInvalid($request, 'Your role has been deactivated.');
         }

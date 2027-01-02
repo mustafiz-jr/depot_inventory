@@ -1,17 +1,17 @@
 @php
     $colors = [
-        '#019185', '#92400E', '#9D174D', '#C2410C', '#6D28D9', '#1D4ED8', '#166534', '#52525B',
+       '#019185', '#9D174D', '#C2410C', '#6D28D9', '#1D4ED8', '#166534', '#52525B',
         '#5B21B6', '#4D7C0F', '#991B1B', '#155E75', '#4338CA', '#A16207', '#0F766E', '#7E22CE',
         '#4F46E5', '#4B5563', '#15803D', '#B45309', '#0369A1', '#6B21A8', '#B91C1C', '#581C87',
         '#0891B2', '#65A30D', '#92400E', '#2563EB', '#166534',
     ];
     $depotId = $depot->id ?? (auth()->user()?->depot_id ?? 1);
     $selectedColor = $colors[max(0, $depotId - 1) % count($colors)];
-    $hex = ltrim($selectedColor, '#');
-    $r = (int) round(hexdec(substr($hex, 0, 2)) * 0.12 + 255 * 0.88);
-    $g = (int) round(hexdec(substr($hex, 2, 2)) * 0.12 + 255 * 0.88);
-    $b = (int) round(hexdec(substr($hex, 4, 2)) * 0.12 + 255 * 0.88);
-    $headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
+   $hex = ltrim($selectedColor, '#');
+$r = (int) round(hexdec(substr($hex, 0, 2)) * 0.05 + 226 * 0.95);
+$g = (int) round(hexdec(substr($hex, 2, 2)) * 0.05 + 232 * 0.95);
+$b = (int) round(hexdec(substr($hex, 4, 2)) * 0.05 + 240 * 0.95);
+$headerBgTint = sprintf('#%02x%02x%02x', $r, $g, $b);
 
     $isCustomer = ($kind ?? 'customer') === 'customer';
     $reportTitle = $isCustomer

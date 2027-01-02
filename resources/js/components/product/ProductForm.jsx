@@ -423,7 +423,7 @@ const ProductForm = () => {
                             name="name"
                             value={formData.name}
                             onChange={handleChange}
-                            placeholder={isBn ? 'যেমন: ফ্রেশ সয়াবিন তেল ৫ লিটার' : 'e.g. Fresh Soyabean Oil 5L'}
+                            placeholder={isBn ? 'আপনার পণ্যের নাম লিখুন...' : 'write your product name...'}
                             required
                             className={inputClass}
                         />
@@ -451,7 +451,7 @@ const ProductForm = () => {
                                 name="big_unit_name"
                                 value={formData.big_unit_name}
                                 onChange={handleChange}
-                                placeholder="Ctn"
+                                placeholder={isBn ? 'Ctn' : 'e.g. Ctn'}
                                 className={inputClass}
                             />
                         </div>
@@ -463,7 +463,7 @@ const ProductForm = () => {
                                 name="small_unit_name"
                                 value={formData.small_unit_name}
                                 onChange={handleChange}
-                                placeholder="Pcs"
+                                placeholder={isBn ? 'Pcs' : 'e.g. Pcs'}
                                 className={inputClass}
                             />
                         </div>
